@@ -31,12 +31,13 @@ interface TrashedVideo {
   deletedAt: Date | string | null;
 }
 
-/** Restore, and for owners and admins delete for good, one trashed video. */
+/** For owners and admins: restore, or delete for good, one trashed video. Members see the trash read-only. */
 function RowActions({ video, canManage }: { video: TrashedVideo; canManage: boolean }) {
   const restore = useRestoreVideo();
   const remove = useDeleteVideoPermanently();
   const [confirming, setConfirming] = useState(false);
 
+  if (!canManage) return null;
   return (
     <div className="flex justify-end gap-1">
       <Button
@@ -118,10 +119,10 @@ export function TrashPage() {
         description={
           canManage
             ? `Trashed videos stop playing and are deleted for good ${String(TRASH_RETENTION_DAYS)} days after they were trashed.`
-            : `Trashed videos stop playing and are deleted for good after ${String(TRASH_RETENTION_DAYS)} days. Only owners and admins can delete them sooner.`
+            : `Trashed videos stop playing and are deleted for good after ${String(TRASH_RETENTION_DAYS)} days. Only owners and admins can restore them or delete them sooner.`
         }
         actions={
-          total > 0 ? (
+          total > 0 && canManage ? (
             <>
               <Button
                 variant="outline"
@@ -133,18 +134,16 @@ export function TrashPage() {
                 <RotateCcw />
                 Restore all
               </Button>
-              {canManage ? (
-                <Button
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirm("empty");
-                  }}
-                >
-                  <Trash2 />
-                  Empty trash
-                </Button>
-              ) : null}
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={() => {
+                  setConfirm("empty");
+                }}
+              >
+                <Trash2 />
+                Empty trash
+              </Button>
             </>
           ) : null
         }
@@ -256,17 +255,17 @@ export function TrashPage() {
         </nav>
       ) : null}
 
-      <SelectionBar count={selection.count} pending={bulk.isPending} onClear={selection.clear}>
-        <SelectionBarButton
-          disabled={busy}
-          onClick={() => {
-            bulk.mutate({ videoIds: selection.ids, action: { kind: "restore" } }, { onSuccess: selection.clear });
-          }}
-        >
-          <RotateCcw />
-          Restore
-        </SelectionBarButton>
-        {canManage ? (
+      {canManage ? (
+        <SelectionBar count={selection.count} pending={bulk.isPending} onClear={selection.clear}>
+          <SelectionBarButton
+            disabled={busy}
+            onClick={() => {
+              bulk.mutate({ videoIds: selection.ids, action: { kind: "restore" } }, { onSuccess: selection.clear });
+            }}
+          >
+            <RotateCcw />
+            Restore
+          </SelectionBarButton>
           <SelectionBarButton
             className="hover:text-red-300"
             disabled={busy}
@@ -277,8 +276,8 @@ export function TrashPage() {
             <Trash2 />
             Delete permanently
           </SelectionBarButton>
-        ) : null}
-      </SelectionBar>
+        </SelectionBar>
+      ) : null}
 
       <ConfirmDialog
         open={confirm === "delete-selected"}

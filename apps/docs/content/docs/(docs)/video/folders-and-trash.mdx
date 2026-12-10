@@ -85,7 +85,7 @@ Set a video's folder with `PATCH /api/v1/videos/{id}` and `{ "folderId": "fld_â€
 
 It sends `video.trashed`, and the video's `deletedAt` is set. Trashing needs an owner or admin role (API keys have it). Trashing a video that is already in the trash changes nothing and sends nothing.
 
-`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Any member can restore, and a restore sends no webhook.
+`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Restoring needs an owner or admin role (API keys have it), like trashing; members see the trash read-only. A restore sends no webhook.
 
 ### Permanent delete
 

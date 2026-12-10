@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { videos } from "@vidcastx/database/schema/video-schema";
+
 import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -147,17 +151,16 @@ describe("POST /api/v1/videos", () => {
     );
     const id = data?.data.id ?? "";
 
-    const { data: upload } = await api.v1
-      .videos({ id })
-      .multipart.init.post({ contentType: "video/quicktime" }, { headers: session.headers });
-    expect(upload?.key).toBe(`raw/${session.orgId}/${id}.mov`);
+    // The key stays on the server (KNOWN-03): read it from the row.
+    const [row] = await db.select({ key: videos.masterAccessUrl }).from(videos).where(eq(videos.id, id));
+    expect(row?.key).toBe(`raw/${session.orgId}/${id}.mov`);
   });
 });
 
 describe("PATCH /api/v1/videos/:id", () => {
   it("moves a video into a folder of the same organization", async () => {
     const session = await createSession({ role: "member" });
-    const video = await insertVideo(session.orgId);
+    const video = await insertVideo(session.orgId, { uploaderId: session.userId });
     const folder = await insertFolder(session.orgId);
 
     const { status } = await api.v1

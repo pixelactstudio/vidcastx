@@ -1,5 +1,6 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
+import { canEditVideo, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { searchLibrary } from "@server/ai/search";
@@ -276,6 +277,7 @@ const updateVideo = defineTool({
     }
     const found = await ownVideo(videoId, context);
     if (!found) return refuse(VIDEO_NOT_FOUND);
+    if (!canEditVideo(context.principal, found)) return refuse(EDIT_VIDEO_FORBIDDEN);
 
     const patch: { title?: string; description?: string | null; visibility?: "private" | "public" } = {};
     if (title !== undefined) patch.title = title;

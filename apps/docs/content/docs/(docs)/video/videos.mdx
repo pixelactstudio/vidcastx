@@ -259,7 +259,7 @@ curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe
   -d '{"title":"All-hands, December","visibility":"public"}'
 ```
 
-Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Any member can update a video.
+Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Owners, admins and API keys can update any video; a member only the videos they uploaded (`403` otherwise).
 
 ## Trash and permanent delete
 

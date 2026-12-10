@@ -1,7 +1,7 @@
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
-import { canManage } from "@server/auth/principal";
+import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -176,10 +176,13 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
+      beforeHandle: function requireEditor({ video, principal, status }) {
+        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
+      },
       body: UpdateVideoBody,
-      response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
+      response: { 200: SuccessResponse, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -230,8 +233,11 @@ const videoItemController = new Elysia({
       return { status: "restored", videoId: video.id };
     },
     {
-      detail: operation("Videos", "Restore a video from the trash"),
-      response: { 200: SuccessResponse, 404: ErrorResponse },
+      detail: operation("Videos", "Restore a video from the trash", {
+        description: "Brings a trashed video back unchanged. Needs an owner or admin role (API keys qualify), like trashing.",
+      }),
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 

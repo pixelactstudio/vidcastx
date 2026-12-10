@@ -106,7 +106,9 @@ Each member of an organization has one role: `owner`, `admin` or `member`. The c
 | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ----- | ------- |
 | See videos, folders, live streams, captions, transcripts and summaries; search        | Yes                             | Yes   | Yes   | Yes     |
 | Create videos, upload files, upload from a URL, create and cancel direct uploads      | Yes                             | Yes   | Yes   | Yes     |
-| Edit videos, restore them from the trash, create and edit folders                     | Yes                             | Yes   | Yes   | Yes     |
+| Edit videos (title, description, visibility, folder, pin, IDs)                        | Only the videos they uploaded   | Yes   | Yes   | Yes     |
+| Create and edit folders                                                               | Yes                             | Yes   | Yes   | Yes     |
+| Restore videos from the trash                                                         | No                              | Yes   | Yes   | Yes     |
 | Create and edit live streams, read their health and sessions                          | Yes                             | Yes   | Yes   | Yes     |
 | Create playback tokens                                                                | Yes                             | Yes   | Yes   | Yes     |
 | Move videos to the trash, delete them permanently                                     | Only their own unfinished draft | Yes   | Yes   | Yes     |
@@ -121,7 +123,7 @@ Each member of an organization has one role: `owner`, `admin` or `member`. The c
 | Change the organization's name and slug                                               | No                              | Yes   | Yes   | No      |
 | Delete the organization                                                               | No                              | No    | Yes   | No      |
 
-The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
+A member cannot make someone else's video public or private, move it, or restore what an admin trashed: those answer `403`. The MCP server's `update_video` tool follows the same rule. The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
 
 ## Other credentials
 

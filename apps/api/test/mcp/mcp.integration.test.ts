@@ -481,6 +481,20 @@ describe("MCP tools", () => {
     expect(ingestJobs).toEqual([]);
   });
 
+  it("update_video lets a member change only the videos they uploaded", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const theirs = await insertReadyVideo(owner.orgId, { title: "Board meeting", visibility: "private" });
+    const mine = await insertReadyVideo(owner.orgId, { title: "My clip", uploaderId: member.userId });
+    const client = await connect(member.headers);
+
+    expect(await callError(client, "update_video", { videoId: theirs.id, visibility: "public" })).toContain(
+      "only the videos they uploaded",
+    );
+    const updated = await callOk(client, "update_video", { videoId: mine.id, title: "My better clip" });
+    expect(updated.title).toBe("My better clip");
+  });
+
   it("update_video changes the title, description and visibility, only in the caller's organization", async () => {
     const { client, orgId } = await tenant();
     const video = await insertReadyVideo(orgId, { title: "Old", description: "Old text", visibility: "private" });
