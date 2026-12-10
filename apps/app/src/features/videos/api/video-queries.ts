@@ -149,3 +149,20 @@ export function reviewQueryOptions(orgId: string, videoId: string) {
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).review.get()),
   });
 }
+
+/** The video's signed share links that have not expired, newest first. */
+export function shareLinksQueryOptions(orgId: string, videoId: string, enabled = true) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "share-links"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["share-links"].get()).shareLinks,
+    enabled,
+  });
+}
+
+/** The video's own playback ID first, then its extra ones. */
+export function playbackIdsQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "playback-ids"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].get()).playbackIds,
+  });
+}

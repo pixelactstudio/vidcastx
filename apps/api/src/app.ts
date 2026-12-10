@@ -52,7 +52,9 @@ export const app = new Elysia({ name: "api-app" })
       origin: env.TRUSTED_ORIGINS,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
       // X-Captcha-Response carries the captcha answer on sign-up, sign-in and password reset.
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Captcha-Response"],
+      // Idempotency-Key makes a create safe to retry (API-21).
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Captcha-Response", "Idempotency-Key"],
+      exposeHeaders: ["Idempotent-Replayed"],
       credentials: true,
       maxAge: 300,
     }),

@@ -601,11 +601,11 @@ describe("the recording token", () => {
     const recordingToken = body.recordingToken;
     if (typeof recordingToken !== "string") throw new TypeError("expected a recording token");
 
-    const expiresAt = await playbackTokenExpiry(recordingToken, recording.playbackId);
+    const expiresAt = await playbackTokenExpiry(recordingToken, recording);
     expect(expiresAt).not.toBeNull();
     expect(expiresAt?.getTime()).toBeLessThanOrEqual(streamToken.expiresAt.getTime());
     // It plays the recording and nothing else.
-    expect(await playbackTokenExpiry(recordingToken, playbackId)).toBeNull();
+    expect(await playbackTokenExpiry(recordingToken, { playbackId, orgId: stream.orgId })).toBeNull();
     expect((await get(`${recording.playbackId}?token=${encodeURIComponent(recordingToken)}`)).status).toBe(200);
     expect((await get(recording.playbackId)).status).toBe(401);
   });

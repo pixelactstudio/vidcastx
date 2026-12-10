@@ -286,12 +286,73 @@ export function useDeleteCaptions(videoId: string) {
   });
 }
 
-/** Mints a playback token for a private video, to share a link that works until it expires. */
-export function useCreateShareToken(videoId: string) {
+/** What a new share link is: who it is for, how long it plays and, optionally, which playback ID it is for. */
+export interface ShareLinkInput {
+  label?: string;
+  ttlSeconds: number;
+  playbackId?: string;
+}
+
+/** Refresh one video's list under `part` (`share-links`, `playback-ids`). */
+function useInvalidateVideoPart(videoId: string, part: "share-links" | "playback-ids") {
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
+  return async () => {
+    await queryClient.invalidateQueries({ queryKey: [...queryKeys.videos(orgId), videoId, part] });
+  };
+}
+
+/** Creates a signed share link of a private video; resolves with its token, which the API shows only this once. */
+export function useCreateShareLink(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "share-links");
   return useMutation({
-    mutationFn: async (ttlSeconds: number) =>
-      unwrap(await api.api.v1.videos({ id: videoId })["playback-token"].post({ ttlSeconds })),
+    mutationFn: async (input: ShareLinkInput) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["share-links"].post(input)),
+    onSuccess: invalidate,
     onError: reportFailure("Could not create the link"),
+  });
+}
+
+/** Revokes one share link (`linkId`), or every link of the video (`null`). */
+export function useRevokeShareLinks(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "share-links");
+  return useMutation({
+    mutationFn: async (linkId: string | null) => {
+      const links = api.api.v1.videos({ id: videoId })["share-links"];
+      if (linkId === null) return unwrap(await links.delete());
+      return unwrap(await links({ linkId }).delete());
+    },
+    onSuccess: async (result) => {
+      toast.success(result.revoked === 1 ? "Link revoked" : `${String(result.revoked)} links revoked`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not revoke the link"),
+  });
+}
+
+export function useCreatePlaybackId(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "playback-ids");
+  return useMutation({
+    mutationFn: async (policy: "public" | "signed") =>
+      unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].post({ policy })),
+    onSuccess: async () => {
+      toast.success("Playback ID added");
+      await invalidate();
+    },
+    onError: reportFailure("Could not add the playback ID"),
+  });
+}
+
+export function useRevokePlaybackId(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "playback-ids");
+  return useMutation({
+    mutationFn: async (playbackId: string) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"]({ playbackId }).delete()),
+    onSuccess: async () => {
+      toast.success("Playback ID revoked");
+      await invalidate();
+    },
+    onError: reportFailure("Could not revoke the playback ID"),
   });
 }
 

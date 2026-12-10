@@ -172,7 +172,9 @@ function playbackClient(incoming: Parameters<typeof requestClientIp>[0]): Playba
   };
 }
 
-type TokenViewer = { ok: true; viewerId: string } | { ok: false; code: 400 | 401 | 403 | 404; error: string };
+type TokenViewer =
+  | { ok: true; viewerId: string; videoPlaybackId: string }
+  | { ok: false; code: 400 | 401 | 403 | 404; error: string };
 
 /**
  * The viewer a playback token names, for progress (MKT-27). The video must play (and a signed one
@@ -183,9 +185,11 @@ async function tokenViewer(playbackId: string, token: string | undefined): Promi
   if (!access.ok) return access;
   if (access.playable.kind === "live") return { ok: false, code: 404, error: "Live streams have no progress" };
   if (!token) return { ok: false, code: 400, error: "Progress needs a playback token that names a viewer" };
-  const viewerId = await playbackTokenViewer(token, playbackId);
+  const { playable } = access;
+  const viewerId = await playbackTokenViewer(token, { playbackId: playable.playbackId, orgId: playable.orgId });
   if (viewerId === null) return { ok: false, code: 400, error: "Progress needs a playback token that names a viewer" };
-  return { ok: true, viewerId };
+  // Progress belongs to the video, whichever of its playback IDs played it.
+  return { ok: true, viewerId, videoPlaybackId: playable.videoPlaybackId };
 }
 
 function cacheControl(playable: Playable, kind: "shared" | "presigned"): string {
@@ -497,7 +501,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const viewer = await tokenViewer(params.playbackId, query.token);
       if (!viewer.ok) return status(viewer.code, { error: viewer.error });
       set.headers["cache-control"] = "private, no-store";
-      return { progress: await ViewerProgressService.forPlayback(params.playbackId, viewer.viewerId) };
+      return { progress: await ViewerProgressService.forPlayback(viewer.videoPlaybackId, viewer.viewerId) };
     },
     {
       params: PlaybackParams,
@@ -524,7 +528,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         return status(429, { error: "Too many requests. Try again later." });
       const viewer = await tokenViewer(params.playbackId, query.token);
       if (!viewer.ok) return status(viewer.code, { error: viewer.error });
-      const progress = await ViewerProgressService.record(params.playbackId, viewer.viewerId, body);
+      const progress = await ViewerProgressService.record(viewer.videoPlaybackId, viewer.viewerId, body);
       if (!progress) return status(404, { error: "Playback not found" });
       return progress;
     },
@@ -556,7 +560,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
       if (access.playable.kind === "live") return status(404, { error: "Live streams cannot be reported here" });
-      const result = await ReportService.file(params.playbackId, body, client.ip);
+      // Reports belong to the video, whichever of its playback IDs played it.
+      const result = await ReportService.file(access.playable.videoPlaybackId, body, client.ip);
       if (!result) return status(404, { error: "Playback not found" });
       return { received: true as const };
     },

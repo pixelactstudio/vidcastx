@@ -1,10 +1,11 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
+import type { ApiKeyScope } from "@server/auth/scopes";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { searchLibrary } from "@server/ai/search";
-import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
+import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN, hasScope } from "@server/auth/principal";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { startIngest } from "@server/ingest/enqueue";
@@ -64,6 +65,8 @@ interface ToolSpec<Schema extends z.ZodObject> {
   description: string;
   input: Schema;
   hints: ToolHints;
+  /** The scope an API key needs to call the tool (API-03); sessions are limited by their role alone. */
+  scope: ApiKeyScope;
   run: (input: z.infer<Schema>, context: ToolContext) => Promise<ToolOutcome>;
 }
 
@@ -98,6 +101,7 @@ function defineTool<Schema extends z.ZodObject>(spec: ToolSpec<Schema>): McpTool
       annotations: { title: spec.title, ...spec.hints },
     },
     call: async (args, context) => {
+      if (!hasScope(context.principal, spec.scope)) return errorResult(`This API key lacks the ${spec.scope} scope`);
       const parsed = spec.input.safeParse(args ?? {});
       if (!parsed.success) return errorResult(`Invalid arguments:\n${z.prettifyError(parsed.error)}`);
       const outcome = await spec.run(parsed.data, context);
@@ -152,6 +156,7 @@ const searchVideos = defineTool({
     query: z.string().trim().min(1).max(500).describe("What to look for: a phrase, a question or a topic"),
     limit: z.number().int().min(1).max(50).default(10).describe("Most matches to return"),
   }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ query, limit }, { principal }) => {
     const { mode, results } = await searchLibrary(principal.orgId, query, { limit });
@@ -180,6 +185,7 @@ const listVideos = defineTool({
     limit: z.number().int().min(1).max(100).default(20).describe("Videos per page"),
     cursor: z.string().min(1).optional().describe("`nextCursor` from the previous page"),
   }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async (input, { principal }) => {
     const cursor = input.cursor === undefined ? undefined : decodeListCursor(input.cursor);
@@ -208,6 +214,7 @@ const getVideo = defineTool({
     "A video's details: title, description, status, visibility, duration, dates and its thumbnail and playback URLs." +
     USER_CONTENT,
   input: z.object({ videoId: VideoId }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ videoId }, context) => {
     const found = await ownVideo(videoId, context);
@@ -228,6 +235,7 @@ const getTranscript = defineTool({
     from: z.number().min(0).optional().describe("Start of the stretch, in seconds"),
     to: z.number().positive().optional().describe("End of the stretch, in seconds"),
   }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ videoId, from, to }, context) => {
     if (from !== undefined && to !== undefined && to <= from) return refuse("`to` must be after `from`");
@@ -249,6 +257,7 @@ const getInsights = defineTool({
     "What the AI pipeline produced for a video: a summary with key points, its topics and chapters (start seconds and title). `status` is `disabled` when the server has no AI configured, and `completed` once everything is ready." +
     USER_CONTENT,
   input: z.object({ videoId: VideoId }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ videoId }, context) => {
     const found = await ownVideo(videoId, context);
@@ -276,6 +285,7 @@ const getWatchLink = defineTool({
     videoId: VideoId,
     atSeconds: z.number().min(0).default(0).describe("Second to start playing at"),
   }),
+  scope: "videos:read",
   hints: { ...READ_ONLY, idempotentHint: false },
   run: async ({ videoId, atSeconds }, context) => {
     const found = await ownVideo(videoId, context);
@@ -284,6 +294,9 @@ const getWatchLink = defineTool({
     if (found.status !== "ready") return refuse(`The video is not ready to watch (status: ${found.status})`);
     if (found.duration !== null && Math.floor(atSeconds) > found.duration) {
       return refuse(`atSeconds is past the end of the video (${String(found.duration)} seconds long)`);
+    }
+    if (found.playbackPolicy === "signed" && !hasScope(context.principal, "playback:write")) {
+      return refuse("This API key lacks the playback:write scope a private video's link needs");
     }
     const token =
       found.playbackPolicy === "signed"
@@ -316,6 +329,7 @@ const createVideoFromUrl = defineTool({
     tags: Tags.optional(),
     metadata: Metadata.optional(),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   run: async ({ url, ...settings }, { principal }) => {
     const reviewFirst = await mustStartPrivate(principal);
@@ -368,6 +382,7 @@ const updateVideo = defineTool({
     tags: Tags.optional(),
     metadata: Metadata.optional(),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId, ...patch }, context) => {
     if (Object.values(patch).every((value: unknown) => value === undefined)) {
@@ -383,6 +398,7 @@ const retryVideo = defineTool({
   description:
     "Transcode a failed video again from the source file its upload kept, for a failure with a passing cause (a restart, a storage outage). Only a `failed` video whose source is still stored can be retried. Returns the video, now `queued`; check progress with get_video.",
   input: z.object({ videoId: VideoId }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId }, context) => {
     const found = await ownVideo(videoId, context);
@@ -410,6 +426,7 @@ const setVideoVisibility = defineTool({
     videoId: VideoId,
     visibility: z.enum(["private", "public"]).describe("`public` or `private`"),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId, visibility }, context) => patchVideo(videoId, { visibility }, context),
 });
@@ -421,6 +438,7 @@ const listFolders = defineTool({
     "The folders directly inside a folder (the root when `parentId` is omitted), with how many videos and subfolders each holds. Use a folder's `id` with list_videos, create_video_from_url or update_video." +
     USER_CONTENT,
   input: z.object({ parentId: FolderId.optional().describe("The folder to look in; the root by default") }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ parentId }, { principal }) => {
     if (parentId !== undefined && !(await FolderService.getByIdIfOwner(parentId, principal.orgId))) {
@@ -450,6 +468,7 @@ const createFolder = defineTool({
     parentId: FolderId.optional().describe("Parent folder; the root by default"),
     description: z.string().max(280).optional().describe("Description"),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   run: async ({ name, parentId, description }, { principal }) => {
     const created = await FolderService.create(principal.orgId, principal.userId, {
@@ -468,6 +487,7 @@ const listCaptions = defineTool({
   description:
     "A video's caption tracks: language, label, where each came from (`generated`, `translated` or `uploaded`) and a presigned WebVTT `url`.",
   input: z.object({ videoId: VideoId }),
+  scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ videoId }, context) => {
     const found = await ownVideo(videoId, context);
@@ -493,6 +513,7 @@ const uploadCaptions = defineTool({
       .describe("Name in the player's captions menu; the language's name by default"),
     vtt: z.string().min(1).max(MAX_CAPTIONS_BYTES).describe("The WebVTT file's contents"),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId, language, label, vtt }, context) => {
     if (!canManage(context.principal.role)) return refuse(MANAGER_ONLY);
@@ -520,6 +541,7 @@ const deleteCaptions = defineTool({
   title: "Delete a caption track",
   description: "Remove a video's caption track in one language, and its file. Needs an owner or admin role.",
   input: z.object({ videoId: VideoId, language: Language }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId, language }, context) => {
     if (!canManage(context.principal.role)) return refuse(MANAGER_ONLY);
@@ -539,6 +561,7 @@ const translateCaptions = defineTool({
     videoId: VideoId,
     languages: z.array(Language).min(1).max(20).describe("Languages to translate into, at most 20"),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   run: async ({ videoId, languages }, context) => {
     if (!canManage(context.principal.role)) return refuse(MANAGER_ONLY);

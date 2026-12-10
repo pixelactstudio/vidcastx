@@ -16,6 +16,7 @@
     "abuse-reports",
     "live-streams",
     "api-keys",
+    "signing-keys",
     "webhooks"
   ]
 }

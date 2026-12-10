@@ -10,6 +10,7 @@ import { playbackController } from "./playback";
 import { playlistController, publicPlaylistController } from "./playlists";
 import { reportController } from "./reports";
 import { searchController } from "./search";
+import { signingKeyController } from "./signing-keys";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
@@ -36,6 +37,7 @@ const v1Router = new Elysia({
   .use(aiController)
   .use(liveStreamController)
   .use(apiKeyController)
+  .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
   .use(accessibilityController)

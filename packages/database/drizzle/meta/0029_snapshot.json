@@ -1,5 +1,5 @@
 {
-  "id": "de2a0e47-f65e-4e60-907d-0270a2afe7c6",
+  "id": "850e393e-1aa4-4c16-810d-57e3d4dbc7b3",
   "prevId": "f4f42b9d-fd29-4d3a-b5da-dc16d10f8c1e",
   "version": "7",
   "dialect": "postgresql",
@@ -1075,43 +1075,6 @@
           "notNull": false,
           "default": "'{}'::jsonb"
         },
-        "tags": {
-          "name": "tags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "audio_description": {
-          "name": "audio_description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "review_status": {
-          "name": "review_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "taken_down_at": {
-          "name": "taken_down_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "takedown_reason": {
-          "name": "takedown_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "taken_down_by": {
-          "name": "taken_down_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -1279,53 +1242,6 @@
           "method": "btree",
           "with": {}
         },
-        "video_tags_idx": {
-          "name": "video_tags_idx",
-          "columns": [
-            {
-              "expression": "tags",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "video_metadata_idx": {
-          "name": "video_metadata_idx",
-          "columns": [
-            {
-              "expression": "metadata",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "jsonb_path_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "video_scheduledAt_idx": {
-          "name": "video_scheduledAt_idx",
-          "columns": [
-            {
-              "expression": "scheduled_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"video\".\"scheduled_at\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "video_deletedAt_idx": {
           "name": "video_deletedAt_idx",
           "columns": [
@@ -1367,15 +1283,6 @@
           "tableFrom": "video",
           "tableTo": "folder",
           "columnsFrom": ["folder_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "video_taken_down_by_user_id_fk": {
-          "name": "video_taken_down_by_user_id_fk",
-          "tableFrom": "video",
-          "tableTo": "user",
-          "columnsFrom": ["taken_down_by"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
@@ -1463,18 +1370,6 @@
           "notNull": true,
           "default": 0
         },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_by": {
-          "name": "reviewed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -1521,15 +1416,6 @@
           "columnsFrom": ["video_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "caption_track_reviewed_by_user_id_fk": {
-          "name": "caption_track_reviewed_by_user_id_fk",
-          "tableFrom": "caption_track",
-          "tableTo": "user",
-          "columnsFrom": ["reviewed_by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2644,6 +2530,19 @@
         "created_by": {
           "name": "created_by",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{admin}'::text[]"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },
@@ -3986,13 +3885,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "require_review": {
-          "name": "require_review",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "brand_name": {
           "name": "brand_name",
           "type": "text",
@@ -4053,107 +3945,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.playlist_item": {
-      "name": "playlist_item",
-      "schema": "",
-      "columns": {
-        "playlist_id": {
-          "name": "playlist_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "playlist_item_playlistId_position_idx": {
-          "name": "playlist_item_playlistId_position_idx",
-          "columns": [
-            {
-              "expression": "playlist_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "playlist_item_videoId_idx": {
-          "name": "playlist_item_videoId_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "playlist_item_playlist_id_playlist_id_fk": {
-          "name": "playlist_item_playlist_id_playlist_id_fk",
-          "tableFrom": "playlist_item",
-          "tableTo": "playlist",
-          "columnsFrom": ["playlist_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "playlist_item_video_id_video_id_fk": {
-          "name": "playlist_item_video_id_video_id_fk",
-          "tableFrom": "playlist_item",
-          "tableTo": "video",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "playlist_item_playlist_id_video_id_pk": {
-          "name": "playlist_item_playlist_id_video_id_pk",
-          "columns": ["playlist_id", "video_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.playlist": {
-      "name": "playlist",
+    "public.playback_signing_key": {
+      "name": "playback_signing_key",
       "schema": "",
       "columns": {
         "id": {
@@ -4168,28 +3961,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "description": {
-          "name": "description",
+        "algorithm": {
+          "name": "algorithm",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "visibility": {
-          "name": "visibility",
-          "type": "visibility",
-          "typeSchema": "public",
-          "primaryKey": false,
           "notNull": true,
-          "default": "'private'"
+          "default": "'RS256'"
         },
-        "playback_id": {
-          "name": "playback_id",
+        "public_key": {
+          "name": "public_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -4200,15 +3986,20 @@
           "primaryKey": false,
           "notNull": false
         },
-        "created_at": {
-          "name": "created_at",
+        "last_used_at": {
+          "name": "last_used_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
@@ -4216,32 +4007,11 @@
         }
       },
       "indexes": {
-        "playlist_orgId_createdAt_idx": {
-          "name": "playlist_orgId_createdAt_idx",
+        "playback_signing_key_orgId_idx": {
+          "name": "playback_signing_key_orgId_idx",
           "columns": [
             {
               "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "playlist_createdBy_idx": {
-          "name": "playlist_createdBy_idx",
-          "columns": [
-            {
-              "expression": "created_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4254,18 +4024,18 @@
         }
       },
       "foreignKeys": {
-        "playlist_org_id_organization_id_fk": {
-          "name": "playlist_org_id_organization_id_fk",
-          "tableFrom": "playlist",
+        "playback_signing_key_org_id_organization_id_fk": {
+          "name": "playback_signing_key_org_id_organization_id_fk",
+          "tableFrom": "playback_signing_key",
           "tableTo": "organization",
           "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "playlist_created_by_user_id_fk": {
-          "name": "playlist_created_by_user_id_fk",
-          "tableFrom": "playlist",
+        "playback_signing_key_created_by_user_id_fk": {
+          "name": "playback_signing_key_created_by_user_id_fk",
+          "tableFrom": "playback_signing_key",
           "tableTo": "user",
           "columnsFrom": ["created_by"],
           "columnsTo": ["id"],
@@ -4274,19 +4044,13 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "playlist_playback_id_unique": {
-          "name": "playlist_playback_id_unique",
-          "nullsNotDistinct": false,
-          "columns": ["playback_id"]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.video_review_event": {
-      "name": "video_review_event",
+    "public.share_link": {
+      "name": "share_link",
       "schema": "",
       "columns": {
         "id": {
@@ -4307,21 +4071,33 @@
           "primaryKey": false,
           "notNull": true
         },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "action": {
-          "name": "action",
+        "playback_id": {
+          "name": "playback_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "comment": {
-          "name": "comment",
+        "label": {
+          "name": "label",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },
@@ -4334,47 +4110,11 @@
         }
       },
       "indexes": {
-        "video_review_event_videoId_createdAt_idx": {
-          "name": "video_review_event_videoId_createdAt_idx",
+        "share_link_videoId_idx": {
+          "name": "share_link_videoId_idx",
           "columns": [
             {
               "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "video_review_event_orgId_idx": {
-          "name": "video_review_event_orgId_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "video_review_event_actorId_idx": {
-          "name": "video_review_event_actorId_idx",
-          "columns": [
-            {
-              "expression": "actor_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4387,29 +4127,29 @@
         }
       },
       "foreignKeys": {
-        "video_review_event_org_id_organization_id_fk": {
-          "name": "video_review_event_org_id_organization_id_fk",
-          "tableFrom": "video_review_event",
+        "share_link_org_id_organization_id_fk": {
+          "name": "share_link_org_id_organization_id_fk",
+          "tableFrom": "share_link",
           "tableTo": "organization",
           "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "video_review_event_video_id_video_id_fk": {
-          "name": "video_review_event_video_id_video_id_fk",
-          "tableFrom": "video_review_event",
+        "share_link_video_id_video_id_fk": {
+          "name": "share_link_video_id_video_id_fk",
+          "tableFrom": "share_link",
           "tableTo": "video",
           "columnsFrom": ["video_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "video_review_event_actor_id_user_id_fk": {
-          "name": "video_review_event_actor_id_user_id_fk",
-          "tableFrom": "video_review_event",
+        "share_link_created_by_user_id_fk": {
+          "name": "share_link_created_by_user_id_fk",
+          "tableFrom": "share_link",
           "tableTo": "user",
-          "columnsFrom": ["actor_id"],
+          "columnsFrom": ["created_by"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
@@ -4421,147 +4161,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.viewer_progress": {
-      "name": "viewer_progress",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "viewer_id": {
-          "name": "viewer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "watched_ranges": {
-          "name": "watched_ranges",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "watched_seconds": {
-          "name": "watched_seconds",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "viewer_progress_orgId_viewerId_idx": {
-          "name": "viewer_progress_orgId_viewerId_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "viewer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "viewer_progress_videoId_updatedAt_idx": {
-          "name": "viewer_progress_videoId_updatedAt_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "viewer_progress_video_id_video_id_fk": {
-          "name": "viewer_progress_video_id_video_id_fk",
-          "tableFrom": "viewer_progress",
-          "tableTo": "video",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "viewer_progress_org_id_organization_id_fk": {
-          "name": "viewer_progress_org_id_organization_id_fk",
-          "tableFrom": "viewer_progress",
-          "tableTo": "organization",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "viewer_progress_video_id_viewer_id_pk": {
-          "name": "viewer_progress_video_id_viewer_id_pk",
-          "columns": ["video_id", "viewer_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.abuse_report": {
-      "name": "abuse_report",
+    "public.video_playback_id": {
+      "name": "video_playback_id",
       "schema": "",
       "columns": {
         "id": {
@@ -4570,66 +4171,23 @@
           "primaryKey": true,
           "notNull": true
         },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "video_id": {
           "name": "video_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "reason": {
-          "name": "reason",
+        "org_id": {
+          "name": "org_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reporter_email": {
-          "name": "reporter_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reporter_hash": {
-          "name": "reporter_hash",
+        "policy": {
+          "name": "policy",
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "resolution": {
-          "name": "resolution",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -4637,38 +4195,17 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "abuse_report_orgId_status_createdAt_idx": {
-          "name": "abuse_report_orgId_status_createdAt_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "abuse_report_videoId_idx": {
-          "name": "abuse_report_videoId_idx",
+        "video_playback_id_videoId_idx": {
+          "name": "video_playback_id_videoId_idx",
           "columns": [
             {
               "expression": "video_id",
@@ -4681,49 +4218,25 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "abuse_report_resolvedBy_idx": {
-          "name": "abuse_report_resolvedBy_idx",
-          "columns": [
-            {
-              "expression": "resolved_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
-        "abuse_report_org_id_organization_id_fk": {
-          "name": "abuse_report_org_id_organization_id_fk",
-          "tableFrom": "abuse_report",
-          "tableTo": "organization",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "abuse_report_video_id_video_id_fk": {
-          "name": "abuse_report_video_id_video_id_fk",
-          "tableFrom": "abuse_report",
+        "video_playback_id_video_id_video_id_fk": {
+          "name": "video_playback_id_video_id_video_id_fk",
+          "tableFrom": "video_playback_id",
           "tableTo": "video",
           "columnsFrom": ["video_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "abuse_report_resolved_by_user_id_fk": {
-          "name": "abuse_report_resolved_by_user_id_fk",
-          "tableFrom": "abuse_report",
-          "tableTo": "user",
-          "columnsFrom": ["resolved_by"],
+        "video_playback_id_org_id_organization_id_fk": {
+          "name": "video_playback_id_org_id_organization_id_fk",
+          "tableFrom": "video_playback_id",
+          "tableTo": "organization",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

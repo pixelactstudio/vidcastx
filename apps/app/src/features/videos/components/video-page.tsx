@@ -22,6 +22,7 @@ import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
 import { REVIEW_STATUS_LABELS, ReviewCard } from "#app/features/videos/components/review-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
@@ -277,6 +278,7 @@ export function VideoPage({ videoId, startAt, moveAction, playlistAction }: Vide
             />
           )}
           <ShareCard video={data} />
+          {data.deletedAt ? null : <PlaybackIdsCard videoId={data.id} canManage={canManage} />}
           <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>
