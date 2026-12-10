@@ -9,21 +9,21 @@ A Vidcastx install holds its users' videos and the keys their servers use. This 
 
 Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
 
-| Secret                     | Protects                                                                                                                          | Required       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
-| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                                           | Yes            |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes            |
-| `TRANSCODER_SECRET`        | How the transcoders get those tokens. Shared with every transcoder. At least 32 characters. | Yes |
+| Secret                     | Protects                                                                                                                          | Required        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                                           | Yes             |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes             |
+| `TRANSCODER_SECRET`        | How the transcoders get those tokens. Shared with every transcoder. At least 32 characters.                                       | Yes             |
 | `LIVE_WORKER_SECRET`       | How the live workers get theirs, which reach the live session endpoints only. Empty: `TRANSCODER_SECRET`. At least 32 characters. | With live nodes |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                           | Yes            |
-| `POSTGRES_PASSWORD`        | The database's owner, a superuser. Only the migrate and `postgres-roles` jobs use it.                     | Yes            |
-| `POSTGRES_APP_PASSWORD`    | The API's database role, which reads and writes the tables but cannot change the schema or run programs.  | Yes            |
-| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                   | Yes            |
-| `MINIO_ROOT_PASSWORD`      | The bundled MinIO's root, and with it every bucket. Only MinIO and `minio-init` use it.                   | Yes            |
-| `MINIO_APP_PASSWORD`       | The services' bucket user: every video file, but no MinIO administration and no other bucket.             | Yes            |
-| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                             | With live      |
-| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                    | With TURN      |
-| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                             | With simulcast |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                           | Yes             |
+| `POSTGRES_PASSWORD`        | The database's owner, a superuser. Only the migrate and `postgres-roles` jobs use it.                                             | Yes             |
+| `POSTGRES_APP_PASSWORD`    | The API's database role, which reads and writes the tables but cannot change the schema or run programs.                          | Yes             |
+| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                   | Yes             |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO's root, and with it every bucket. Only MinIO and `minio-init` use it.                                           | Yes             |
+| `MINIO_APP_PASSWORD`       | The services' bucket user: every video file, but no MinIO administration and no other bucket.                                     | Yes             |
+| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                             | With live       |
+| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                    | With TURN       |
+| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                             | With simulcast  |
 
 `SMTP_PASSWORD`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 
@@ -35,8 +35,8 @@ Change the value in `prod.env` and recreate the stack with `up -d`. What else ha
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                                                                                                                                                        |
 | `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                                                                                                                                                            |
-| `TRANSCODER_SECRET`        | Set the same value on every transcoder, then restart them. |
-| `LIVE_WORKER_SECRET`       | Set the same value on every live node, then restart them. |
+| `TRANSCODER_SECRET`        | Set the same value on every transcoder, then restart them.                                                                                                                                                                                                                                                      |
+| `LIVE_WORKER_SECRET`       | Set the same value on every live node, then restart them.                                                                                                                                                                                                                                                       |
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback).                                                                                                                                   |
 | `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                                                                                                                                                                |
 | `SIMULCAST_ENCRYPTION_KEY` | Put the old key in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` and the new one here. Each stored stream key is encrypted again with the new key the next time its stream goes live; once every stream with targets has, remove the old key. Without the old key, stored keys cannot be read and must be entered again. |

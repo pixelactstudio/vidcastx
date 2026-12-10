@@ -131,7 +131,7 @@ Every machine uses the main machine's secrets, and none of them leaves the priva
 | Secret                                     | What it does on a live node                                                                                                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `LIVE_READ_SECRET`                         | The password live workers read streams with. Every MediaMTX checks it with the API, so one secret serves all servers.                                                    |
-| `LIVE_WORKER_SECRET`                       | How live workers authenticate against the API's internal endpoints. Their token reaches the live session endpoints only, never the video reports.     |
+| `LIVE_WORKER_SECRET`                       | How live workers authenticate against the API's internal endpoints. Their token reaches the live session endpoints only, never the video reports.                        |
 | `REDIS_PASSWORD`                           | The live workers' access to Redis.                                                                                                                                       |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The live workers' access to the bucket, to upload recordings. With the bundled MinIO, the main machine's `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, never the root keys. |
 

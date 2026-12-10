@@ -19,7 +19,10 @@ export function isPrivateCaller(address: string): boolean {
 /** Every address a request says it was forwarded for (`X-Forwarded-For`, `X-Real-IP`, `CLIENT_IP_HEADER`). */
 function forwardedAddresses(request: Request): string[] {
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",") ?? [];
-  const single = [request.headers.get("x-real-ip"), env.CLIENT_IP_HEADER ? request.headers.get(env.CLIENT_IP_HEADER) : null];
+  const single = [
+    request.headers.get("x-real-ip"),
+    env.CLIENT_IP_HEADER ? request.headers.get(env.CLIENT_IP_HEADER) : null,
+  ];
   return [...forwardedFor, ...single.filter((value) => value !== null)].map((part) => part.trim());
 }
 
