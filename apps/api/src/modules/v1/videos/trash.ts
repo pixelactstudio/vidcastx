@@ -1,8 +1,9 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, eq, isNotNull, lt } from "@vidcastx/database";
+import { and, eq, isNotNull, lt, notExists } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { cancelPendingTranscodeJob } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
@@ -126,6 +127,37 @@ export async function purgeExpiredTrash(now: Date): Promise<number> {
       purged += 1;
     } catch (error) {
       console.error(`[Trash] Failed to purge video ${video.id}`, error);
+    }
+  }
+  return purged;
+}
+
+/**
+ * Delete drafts created before `cutoff` whose upload never finished (an API
+ * or dashboard upload left half done), with any multipart session still open
+ * on them. A draft a direct upload is still waiting on is left to that
+ * upload's own timeout. One failing draft is logged and skipped. Returns how
+ * many drafts were deleted.
+ */
+export async function purgeAbandonedDrafts(cutoff: Date): Promise<number> {
+  const waitingUpload = db
+    .select({ id: uploads.id })
+    .from(uploads)
+    .where(and(eq(uploads.videoId, videos.id), eq(uploads.status, "waiting")));
+  const abandoned = await db.query.videos.findMany({
+    where: and(eq(videos.status, "draft"), lt(videos.createdAt, cutoff), notExists(waitingUpload)),
+    with: { assets: { columns: { storageKey: true } } },
+    limit: 500,
+  });
+
+  let purged = 0;
+  for (const draft of abandoned) {
+    try {
+      if (draft.masterAccessUrl) await objectStorage().abortOpenMultipartUploads(draft.masterAccessUrl);
+      await deleteVideoPermanently(draft);
+      purged += 1;
+    } catch (error) {
+      console.error(`[Drafts] Failed to delete abandoned draft ${draft.id}`, error);
     }
   }
   return purged;

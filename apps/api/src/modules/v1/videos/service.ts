@@ -343,11 +343,15 @@ export const VideoService = {
   },
 
   /**
-   * Start the Multipart Upload on S3. The content type is kept on the video:
-   * every part URL is signed for it, so storage refuses any other.
+   * Start the Multipart Upload on S3, aborting any session started before.
+   * The content type is kept on the video: every part URL is signed for it,
+   * so storage refuses any other.
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
+    // Starting again abandons the earlier session: abort it, or its parts keep using storage.
+    const aborted = await objectStorage().abortOpenMultipartUploads(video.masterAccessUrl);
+    if (aborted > 0) console.warn(`[VideoService] Aborted ${String(aborted)} earlier upload session(s) of ${video.id}`);
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
     await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 

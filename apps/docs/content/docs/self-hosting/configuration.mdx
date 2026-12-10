@@ -188,6 +188,7 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | `MAX_TRANSCODES_PER_ORG`    | No       | `2`     | Videos one organization may have `dispatched` or `processing` at once. Workers still cap the total with `CONCURRENT_JOBS`. |
 | `STALE_JOB_TIMEOUT_MINUTES` | No       | `180`   | A video with no progress report for this long while `dispatched` or `processing` is re-queued by the reaper. At least 1.   |
 | `STALE_JOB_MAX_REQUEUES`    | No       | `2`     | Re-queues before the reaper marks such a video `failed`.                                                                   |
+| `DRAFT_RETENTION_HOURS` | No | `168` | A `draft` whose upload never finished (an API or dashboard upload left half done) is deleted after this many hours, with any multipart upload session still open on it. An hourly job checks. Direct uploads keep their own timeout. At least 1. |
 
 ### Webhooks
 

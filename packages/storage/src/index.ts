@@ -10,6 +10,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   NoSuchKey,
@@ -378,6 +379,35 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
       UploadId: uploadId,
     }),
   );
+}
+
+/**
+ * Aborts every multipart upload still open on `key` (their parts use storage
+ * until aborted), whoever started them. Returns how many were aborted.
+ * @param key - The S3 key.
+ */
+export async function abortOpenMultipartUploads(key: string): Promise<number> {
+  let aborted = 0;
+  let keyMarker: string | undefined;
+  let uploadIdMarker: string | undefined;
+  for (;;) {
+    const page = await s3Client.send(
+      new ListMultipartUploadsCommand({
+        Bucket: BUCKET_NAME,
+        Prefix: key,
+        KeyMarker: keyMarker,
+        UploadIdMarker: uploadIdMarker,
+      }),
+    );
+    for (const upload of page.Uploads ?? []) {
+      if (upload.Key !== key || !upload.UploadId) continue;
+      await abortMultipartUpload(key, upload.UploadId);
+      aborted += 1;
+    }
+    if (!page.IsTruncated) return aborted;
+    keyMarker = page.NextKeyMarker;
+    uploadIdMarker = page.NextUploadIdMarker;
+  }
 }
 
 /**

@@ -22,6 +22,7 @@ const LOCKS = [
   "stale-reaper:lock",
   "live-reconciler:lock",
   "upload-timeout:lock",
+  "draft-purge:lock",
 ];
 const HOUR = 60 * 60 * 1000;
 
@@ -103,8 +104,9 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash purge, the stale-job reaper and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash and draft purges, the stale-job reaper and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
+      "draft-purge",
       "fairness-dispatcher",
       "live-reconciler",
       "live-recording-sweeper",
@@ -121,6 +123,7 @@ describe("the scheduled jobs", () => {
     expect(gap("upload-timeout")).toBe(60_000);
     expect(gap("live-recording-sweeper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
+    expect(gap("draft-purge")).toBe(HOUR);
   });
 });
 
@@ -167,6 +170,42 @@ describe("the trash-purge job", () => {
     await jobs["trash-purge"].trigger();
 
     expect(await videoExists(expired.id)).toBe(false);
+  });
+});
+
+describe("the draft-purge job (API-13)", () => {
+  it("deletes drafts older than DRAFT_RETENTION_HOURS and aborts their open upload sessions", async () => {
+    const orgId = await createOrganization();
+    const abandoned = await insertVideo(orgId, { createdAt: daysAgo(8) });
+    const recent = await insertVideo(orgId, { createdAt: daysAgo(1) });
+    const queued = await insertVideo(orgId, { status: "queued", createdAt: daysAgo(30) });
+    const key = abandoned.masterAccessUrl ?? "";
+    await storage().initMultipartUpload(key);
+
+    await jobs["draft-purge"].trigger();
+
+    expect(await videoExists(abandoned.id)).toBe(false);
+    expect(storage().sweptUploads).toEqual([key]);
+    expect(await videoExists(recent.id)).toBe(true);
+    expect(await videoExists(queued.id)).toBe(true);
+  });
+
+  it("leaves a draft a direct upload is still waiting on to that upload's timeout", async () => {
+    const orgId = await createOrganization();
+    const draft = await insertVideo(orgId, { createdAt: daysAgo(8) });
+    await db.insert(uploads).values({
+      id: `upl_${draft.id}`,
+      orgId,
+      videoId: draft.id,
+      tokenHash: `hash-${draft.id}`,
+      corsOrigin: "https://customer.example",
+      timeoutSeconds: 3600,
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+
+    await jobs["draft-purge"].trigger();
+
+    expect(await videoExists(draft.id)).toBe(true);
   });
 });
 

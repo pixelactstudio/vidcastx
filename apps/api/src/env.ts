@@ -49,6 +49,9 @@ export const env = createEnv({
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
+    // multipart sessions. Direct uploads keep their own timeout.
+    DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
