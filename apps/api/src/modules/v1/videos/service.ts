@@ -440,11 +440,7 @@ export const VideoService = {
    * draft → (S3 complete + HEAD, size checked against `UPLOAD_MAX_BYTES`) → uploaded → queued. The status moves are
    * conditional updates, so a concurrent second `complete` cannot re-queue.
    */
-  async completeMultipart(
-    video: Video,
-    uploadId: string,
-    parts: { ETag: string; PartNumber: number }[],
-  ) {
+  async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
     if (video.status !== "draft") {
       return notDraft();
     }

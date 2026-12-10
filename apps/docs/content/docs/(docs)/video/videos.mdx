@@ -79,7 +79,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `thumbnailUrl`   | string or null  | The poster JPEG. For a `public` video, its playback route (`/api/v1/playback/{playbackId}/thumbnail.jpg`), which never expires; for a private one, a presigned storage URL valid for one hour. `null` until there is a poster. |
 | `previewUrl`     | string or null  | The six-second hover preview (WebM, no sound), the same way: a stable route (`/preview.webm`) for a `public` video, a one-hour presigned URL for a private one.                                                                |
 | `playbackUrl`    | string or null  | The HLS master playlist on your API, once the video has renditions. For a `signed` video, add `?token=`; see [Signed playback](/docs/video/signed-playback).                                                                   |
-| `progress`       | integer or null | Only on `GET /api/v1/videos/{id}`: while `processing`, how far the transcode is, from 0 to 100, as the worker reports it. `null` otherwise.                                      |
+| `progress`       | integer or null | Only on `GET /api/v1/videos/{id}`: while `processing`, how far the transcode is, from 0 to 100, as the worker reports it. `null` otherwise.                                                                                    |
 
 For a `public` video, `thumbnailUrl` and `previewUrl` are the stable playback routes ([Playback](/docs/video/playback)), so you can store them. For a private video they point straight at storage and expire after an hour: a playback token in a stable URL would open the whole video, not only its poster. Use those right after you fetch the video, and fetch it again for fresh ones.
 
