@@ -41,8 +41,8 @@ export const Metadata = t.Record(
 export const AudioDescription = t.Union(
   AUDIO_DESCRIPTION_STATES.map((state) => t.Literal(state)),
   {
-  description:
-    "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
+    description:
+      "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
   },
 );
 

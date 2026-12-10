@@ -40,27 +40,29 @@ function fakeListServer(count: number) {
   const videos = Array.from({ length: count }, (_, index) =>
     videoDetail({ id: `vid_${String(index + 1)}`, title: `Episode ${String(index + 1)}` }),
   );
-  return installFakeApi()
-    .on("GET", LIST, ({ query }) => {
-      const page = Number(query.get("page") ?? "1");
-      const limit = Number(query.get("limit") ?? "20");
-      const status = query.get("status");
-      const matching = status ? videos.filter((video) => video.status === status) : videos;
-      return reply({
-        page,
-        limit,
-        total: matching.length,
-        nextCursor: null,
-        videos: matching.slice((page - 1) * limit, page * limit),
-      });
-    })
-    .on(
-      "GET",
-      "/api/v1/folders/browse",
-      reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }),
-    )
-    // The tag filter lists the organization's tags.
-    .on("GET", "/api/v1/videos/tags", reply({ tags: [] }));
+  return (
+    installFakeApi()
+      .on("GET", LIST, ({ query }) => {
+        const page = Number(query.get("page") ?? "1");
+        const limit = Number(query.get("limit") ?? "20");
+        const status = query.get("status");
+        const matching = status ? videos.filter((video) => video.status === status) : videos;
+        return reply({
+          page,
+          limit,
+          total: matching.length,
+          nextCursor: null,
+          videos: matching.slice((page - 1) * limit, page * limit),
+        });
+      })
+      .on(
+        "GET",
+        "/api/v1/folders/browse",
+        reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }),
+      )
+      // The tag filter lists the organization's tags.
+      .on("GET", "/api/v1/videos/tags", reply({ tags: [] }))
+  );
 }
 
 describe("All videos page", () => {
