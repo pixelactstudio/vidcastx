@@ -1,3 +1,4 @@
+import { notifyVideoOutcome } from "@server/notifications/notify";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
@@ -578,6 +579,7 @@ export const VideoService = {
     // After the commit: `ready` makes the video playable, and a re-transcode brings new assets.
     await invalidatePlayable(outcome.playbackId);
     await enqueueDeliveries(outcome.deliveryIds);
+    if (status !== "processing" && outcome.previous !== status) await notifyVideoOutcome(videoId, status);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
   },

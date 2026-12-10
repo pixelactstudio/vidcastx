@@ -2,6 +2,7 @@ import type { Executor } from "@server/webhooks/emit";
 import type { CaptionTrackEvent } from "@server/webhooks/events";
 import type { SQL } from "@vidcastx/database";
 import { tryCatch } from "@server/utils/try-catch";
+import { notifyVideoOutcome } from "@server/notifications/notify";
 import { emitEvent, stageEvent } from "@server/webhooks/emit";
 
 import { and, eq } from "@vidcastx/database";
@@ -54,6 +55,10 @@ export async function emitVideoEvent(
       if (presented) await emitEvent(presented.orgId, type, presented.video);
     })(),
   );
+  // The uploader, or the live stream's creator, hears about the outcome by email if they asked to (CFGO-11).
+  if (type === "video.failed" || type === "video.ready") {
+    await notifyVideoOutcome(videoId, type === "video.ready" ? "ready" : "failed");
+  }
 }
 
 /**

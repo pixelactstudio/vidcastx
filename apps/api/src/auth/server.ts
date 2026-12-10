@@ -6,6 +6,7 @@ import { env } from "../env";
 import { authLogLevel } from "../lib/request-logger";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { organizationPlaybackIds } from "../modules/v1/playback/live-organization";
+import { notifyMemberJoined } from "../notifications/notify";
 import { webAppOrigin } from "./app-origin";
 import { captchaSettings } from "./captcha";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
@@ -33,6 +34,8 @@ export const auth = initAuth({
     const playbackIds = await organizationPlaybackIds(organizationId);
     await Promise.all(playbackIds.map(async (playbackId) => invalidatePlayable(playbackId)));
   },
+  // Owners and admins hear who joined, if they asked to (CFGO-11).
+  onMemberJoined: async ({ organizationId, userId }) => notifyMemberJoined(organizationId, userId),
   githubClientId: env.GITHUB_CLIENT_ID,
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,
