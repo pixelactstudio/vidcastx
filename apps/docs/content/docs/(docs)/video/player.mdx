@@ -118,7 +118,7 @@ import "@vidcastx/player";
 
 Without a bundler, load the script-tag bundle (`dist/cdn/vidcastx-player.js`) from wherever you host it, then use the element the same way. The player is as wide as its container and takes the video's aspect ratio. The playback routes allow any origin, so the page can be on any site.
 
-For a `signed` video, set the `token` attribute. When the token expires, set a new one (attribute or property) and the player loads the video again.
+For a `signed` video, set the `token` attribute. When the token expires, the player reports `error` with the code `bad-token`; set a new one (attribute or property) and the player loads the video again and picks up where the viewer was, playing if it was. A token renewed before it expires does the same, without a break.
 
 | Attribute     | Description                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -143,7 +143,7 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `a
 | `duration`, `paused`        | Read-only state. `duration` is `Infinity` for a live stream.                            |
 | `metadata`                  | The loaded playback metadata, or `null`.                                                |
 | `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.                     |
-| `reload()`                  | Load the video again.                                                                   |
+| `reload()`                  | Load the video again, keeping its place.                                                |
 | `liveState`, `transport`    | Where a live stream stands and whether it plays over WebRTC or HLS; `null` for a video. |
 
 | Event             | Fired when                                                                                       |
@@ -243,6 +243,10 @@ Chapters come from the video's [AI](/docs/video/ai) run; the timeline splits at 
 ### Live streams
 
 Give the player a live stream's playback ID and it plays in live mode by itself: a Live badge instead of a timeline, a waiting screen before the stream starts, a reconnecting state after a drop, an ended screen, and a switch to the recording once it is ready. A stream with a DVR window gets a seek bar, and one that offers WebRTC plays over WebRTC with HLS as the fallback. The element's `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) lets you style each state. [Live streams](/docs/live) has the details.
+
+### Long videos and network trouble
+
+Segment URLs in the playlist are presigned and expire after two hours (unless a [CDN](/docs/self-hosting/cdn) serves them). When storage refuses a segment because its URL expired, or a network error outlasts three retries, the player asks the API for fresh playback metadata and continues at the same time, so a three-hour lecture or a video paused over lunch plays on. It reloads twice in a row at most before it shows an error. The count of retries, decoder recoveries and reloads starts again once the video has played on for 10 seconds, so a flaky connection does not end a long video after a few blips.
 
 ### Content Security Policy
 

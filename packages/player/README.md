@@ -61,7 +61,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).   |
 | `metadata`                  | The loaded playback metadata, or `null`.                        |
 | `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
-| `reload()`                  | Load the video again, for example after its token was renewed.  |
+| `reload()`                  | Load the video again, keeping its place, for example after its token was renewed. |
 | `liveState`                 | A live stream's state (see Live streams), or `null` for videos. |
 | `transport`                 | How a live stream plays: `webrtc`, `hls`, or `null`.            |
 
@@ -78,6 +78,12 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `error`           | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
 The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent` and `VidcastxErrorEvent`, all exported.
+
+## Recovery and renewed tokens
+
+Segment URLs in the playlist are presigned and expire (two hours by default). When storage refuses one, or a network error outlasts three retries, the player asks the API for fresh playback metadata and picks up at the same time, playing if it was; it does this twice in a row at most. Network retries, decoder recoveries and reloads are counted again once the video plays on for 10 seconds, so a long video survives more than a few blips.
+
+Changing `token` (or calling `reload()`) on the same video keeps the viewer's place. When a signed video's token has expired, the player reports `error` with the code `bad-token`; set a new `token` and it continues where it stopped.
 
 ## Live streams
 

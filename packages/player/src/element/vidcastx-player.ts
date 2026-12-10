@@ -16,8 +16,9 @@ import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
+import type { ResumeState } from "../core/resume";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
-import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
+import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
   liveHlsSource,
@@ -37,6 +38,7 @@ import {
   PlaybackMetadataError,
 } from "../core/metadata";
 import { playbackEndpoints } from "../core/playback-api";
+import { pickResume, sourceKey } from "../core/resume";
 import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
@@ -62,6 +64,17 @@ const MEDIA_FLAGS = ["autoplay", "muted", "loop"] as const;
 type PlayerKind = "video" | "live";
 
 /** The answer to a metadata request. */
+/**
+ * Where to pick a video up again after it loads afresh (a new token, `reload()`, or expired
+ * segment URLs): the same source, the playhead, whether it was playing, and what carries over.
+ */
+interface ResumePoint extends ResumeState {
+  /** Kept when the reload is itself a recovery, so a broken source cannot reload forever. */
+  budget: RecoveryBudget | null;
+  /** The view already counted for this page. */
+  reportView: (() => Promise<boolean>) | null;
+}
+
 type MetadataResult =
   | { kind: "ok"; metadata: PlaybackMetadata }
   | { kind: "failed"; failure: PlaybackFailure }
@@ -149,10 +162,14 @@ export class VidcastxPlayerElement extends HTMLElement {
   #chapters: ChapterCue[] = [];
   #chapterIndex = -1;
   #reportView: (() => Promise<boolean>) | null = null;
-  #attempts = { network: 0, media: 0 };
+  #budget = new RecoveryBudget();
+  /** What the next load of the same source resumes from; set by a recovery or a failed reload. */
+  #resume: ResumePoint | null = null;
   /** Seconds to park the playhead at once the stream is known; null when there is nothing to do. */
   #pendingStart: number | null = null;
 
+  /** `api-url|playback-id` of the video on show, for picking it up again after a reload. */
+  #loadedSource: string | null = null;
   /** The routes of the playback ID being shown, for polling a live stream. */
   #endpoints: PlaybackEndpoints | null = null;
   /** The live stream's state for the viewer; null for a video. */
@@ -341,7 +358,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
   }
 
-  /** Loads the video again, for example after a new token was set without changing the attribute. */
+  /**
+   * Loads the video again, for example after a new token was set without changing the attribute.
+   * A video picks up where it was, playing if it was.
+   */
   reload(): void {
     this.#queueLoad();
   }
@@ -507,9 +527,9 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#loading?.abort();
     const loading = new AbortController();
     this.#loading = loading;
-    this.#clearVideo();
-
     const { playbackId, apiUrl } = this;
+    const resume = this.#resumePoint(sourceKey(apiUrl, playbackId));
+    this.#clearVideo();
     if (!playbackId || !apiUrl) return;
 
     let endpoints: PlaybackEndpoints;
@@ -525,12 +545,36 @@ export class VidcastxPlayerElement extends HTMLElement {
     const result = await this.#requestMetadata(endpoints.metadata, loading.signal);
     if (result.kind === "aborted" || loading.signal.aborted) return;
     if (result.kind === "failed") {
+      // Kept for the next load of this video: a renewed token picks up where the viewer was.
+      this.#resume = resume;
       this.#fail(result.failure);
       return;
     }
     this.#endpoints = endpoints;
     if (result.metadata.live) this.#showLive(result.metadata, endpoints.views);
-    else this.#show(result.metadata, endpoints.views);
+    else this.#show(result.metadata, endpoints.views, resume);
+  }
+
+  /**
+   * Where a load of `source` picks up: what a recovery or a failed load left for it, or else the
+   * video playing now when it is the same source (its token changed, or `reload()`). A live stream
+   * and a different video start fresh.
+   */
+  #resumePoint(source: string): ResumePoint | null {
+    const saved = this.#resume;
+    this.#resume = null;
+    const media = this.#media;
+    const current =
+      media && this.#loadedSource !== null && this.#liveState === null
+        ? {
+            source: this.#loadedSource,
+            time: media.currentTime,
+            playing: !media.paused,
+            budget: null,
+            reportView: this.#reportView,
+          }
+        : null;
+    return pickResume(saved, source, current);
   }
 
   /** Asks the API for playback metadata; a refusal or an unusable answer becomes the failure to show. */
@@ -560,7 +604,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#syncPoster();
   }
 
-  #show(metadata: PlaybackMetadata, viewsUrl: string): void {
+  #show(metadata: PlaybackMetadata, viewsUrl: string, resume: ResumePoint | null = null): void {
     this.#ensureBuilt("video");
     const media = this.#media;
     const menu = this.#menu;
@@ -583,10 +627,28 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#chapters = tracks.chapters;
     menu.setChapters(tracks.chapters);
 
-    this.#reportView = createViewBeacon({ url: viewsUrl, viewerId: () => browserViewerId() });
-    this.#pendingStart = parseStartTime(this.startTime);
+    this.#reportView = resume?.reportView ?? createViewBeacon({ url: viewsUrl, viewerId: () => browserViewerId() });
+    if (resume?.budget) this.#budget = resume.budget;
+    this.#pendingStart = resume ? resume.time : parseStartTime(this.startTime);
+    this.#loadedSource = resume?.source ?? sourceKey(this.apiUrl, this.playbackId);
     this.#hideMessage();
     media.source = { src: metadata.playbackUrl, type: HLS_MIME_TYPE };
+    if (resume?.playing) this.#playOnceLoaded(media);
+  }
+
+  /** Plays as soon as the new source has its metadata (and the playhead is back in place). */
+  #playOnceLoaded(media: HlsJsVideoElement): void {
+    const signal = this.#built?.signal;
+    media.addEventListener(
+      "loadedmetadata",
+      () => {
+        media.play().catch((error: unknown) => {
+          // The browser's autoplay policy: the viewer starts it again with the play button.
+          console.warn("vidcastx-player: could not resume playback", error);
+        });
+      },
+      { once: true, ...(signal ? { signal } : {}) },
+    );
   }
 
   // ─── Live streams ───────────────────────────────────────────────────
@@ -926,6 +988,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#liveView = null;
     this.#endpoints = endpoints;
     this.#show(result.metadata, endpoints.views);
+    // The recording is another playback ID: a reload of the element loads the stream again.
+    this.#loadedSource = null;
     this.#setLiveState("recording");
   }
 
@@ -986,7 +1050,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#chapters = [];
     this.#chapterIndex = -1;
     this.#reportView = null;
-    this.#attempts = { network: 0, media: 0 };
+    this.#budget = new RecoveryBudget();
+    this.#loadedSource = null;
     this.#pendingStart = null;
     this.#endpoints = null;
     this.#reconnects = 0;
@@ -1009,6 +1074,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #onTimeUpdate(): void {
     const media = this.#media;
     if (!media) return;
+    this.#budget.progressed(media.currentTime);
     this.dispatchEvent(new VidcastxTimeUpdateEvent(media.currentTime, media.duration));
 
     const index = chapterIndexAt(this.#chapters, media.currentTime);
@@ -1039,17 +1105,32 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     const engine = media.engine;
-    const action = fatalErrorAction(hlsErrorType(media.error), this.#attempts);
+    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, hlsErrorStatus(media.error));
     if (engine && action === "retry-load") {
-      this.#attempts.network += 1;
+      this.#budget.recovered("network", media.currentTime);
       this.#store?.dismissError();
       engine.startLoad();
       return;
     }
     if (engine && action === "recover-media") {
-      this.#attempts.media += 1;
+      this.#budget.recovered("media", media.currentTime);
       this.#store?.dismissError();
       engine.recoverMediaError();
+      return;
+    }
+    if (action === "reload-source" && this.#loadedSource !== null) {
+      // The playlist's presigned segment URLs expired (or kept failing): ask the API for fresh ones
+      // and pick up at the same time.
+      this.#budget.recovered("reload", media.currentTime);
+      this.#store?.dismissError();
+      this.#resume = {
+        source: this.#loadedSource,
+        time: media.currentTime,
+        playing: this.#viewerWasPlaying,
+        budget: this.#budget,
+        reportView: this.#reportView,
+      };
+      this.#queueLoad();
       return;
     }
     console.error("vidcastx-player: the video could not be played", media.error);
