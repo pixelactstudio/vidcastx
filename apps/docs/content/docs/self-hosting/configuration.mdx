@@ -355,12 +355,12 @@ An hourly job deletes rows past their window. `0` keeps them forever.
 | `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                                                                                                                         |
 | `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                                                                                                                    |
 | `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold).                                                                                             |
+| `EXPORT_RETENTION_DAYS`           | No       | `7`     | Data exports can be downloaded for this many days, then the file and its record are deleted. 1 to 7. |
 | `SOURCE_RETENTION_DAYS`           | No       | none    | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
-| `EXPORT_RETENTION_DAYS`           | No       | `7`     | Data exports can be downloaded for this many days, then the file and its record are deleted. 1 to 7.                                                                                             |
 
 #### Source retention
 
-The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting. Videos in the trash are left to the trash purge.
+The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting, as does a video under a [legal hold](/docs/dashboard/data#legal-hold) or in an organization under one. Videos in the trash are left to the trash purge.
 Once the original is gone, a video still plays, but whatever reads the original is refused with `409`: retrying a failed transcode, generating a storyboard, adding MP4 downloads and making clips. Replace the video's file (`POST /api/v1/videos/{id}/replace`) to bring those back.
 
 ### Live streaming

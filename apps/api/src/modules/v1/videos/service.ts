@@ -757,7 +757,8 @@ export const VideoService = {
     const readyVideoId = "readyVideoId" in outcome ? outcome.readyVideoId : videoId;
     if ("replaced" in outcome && outcome.replaced) await deleteReplacedMedia(readyVideoId, outcome.replaced);
     if ("orphanKeys" in outcome) await deleteFiles(videoId, outcome.orphanKeys);
-    if (status !== "processing" && outcome.previous !== status) await notifyVideoOutcome(videoId, status);
+    // A replacement (MKT-44) is announced on the video it replaced: the draft that carried the file is gone.
+    if (status !== "processing" && outcome.previous !== status) await notifyVideoOutcome(readyVideoId, status);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous, videoId: readyVideoId };
   },

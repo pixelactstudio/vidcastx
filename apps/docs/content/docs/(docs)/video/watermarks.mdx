@@ -24,7 +24,7 @@ curl -X PATCH "$API/v1/organization/watermark" \
 
 The text is sized by each rendition's short side (about 4.5 % of it), so it looks the same on a phone and on a TV.
 
-It applies to videos transcoded after the change. Videos that are already ready keep their renditions. The audit log records each change.
+The HEVC and AV1 renditions and the MP4 [download](/docs/video/downloads) carry it as well, including a download turned on later. It applies to videos transcoded after the change. Videos that are already ready keep their renditions. The audit log records each change.
 
 ## Set it for one video
 
