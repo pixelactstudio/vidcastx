@@ -233,6 +233,11 @@ export const simulcastTargets = pgTable(
     status: simulcastTargetStatusEnum("status").default("idle").notNull(),
     /** Why the last attempt failed (secrets removed), while `retrying` or `failed`. */
     lastError: text("last_error"),
+    /**
+     * How many times someone asked to reconnect the target (the reconnect route, or saving a `failed`
+     * one). The live worker restarts its forwarder when the number changes, even with the same URL.
+     */
+    reconnects: integer("reconnects").notNull().default(0),
     statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")

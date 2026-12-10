@@ -37,6 +37,8 @@ export interface WorkerSimulcastTarget {
   id: string;
   publishUrl: string;
   streamKey: string;
+  /** Changes when someone asks to reconnect: the worker restarts the target's forwarder (KNOWN-05). */
+  reconnects: number;
 }
 
 export type WorkerTargetsResult =
@@ -86,7 +88,7 @@ async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<Worke
     await setStatus(target, "failed", url.error);
     return null;
   }
-  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey), streamKey };
+  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey), streamKey, reconnects: target.reconnects };
 }
 
 export const SimulcastService = {
@@ -154,9 +156,9 @@ export const SimulcastService = {
   },
 
   /**
-   * Change a target. A new server or key clears a `failed` status (back to
-   * `idle`), so the worker tries it again; a live stream picks the change up
-   * within seconds.
+   * Change a target. Saving a `failed` target, changed or not, is a request
+   * to reconnect it (KNOWN-05): back to `idle`, and the worker tries again. A
+   * live stream picks the change up within seconds.
    */
   async update(target: SimulcastTarget, patch: UpdateSimulcastTarget) {
     const set: Partial<typeof simulcastTargets.$inferInsert> = {};
@@ -173,8 +175,15 @@ export const SimulcastService = {
       set.streamKeyEncrypted = encryptStreamKey(patch.streamKey, key, target.id);
       set.streamKeyHint = streamKeyHint(patch.streamKey);
     }
-    const retry = (set.url !== undefined || set.streamKeyEncrypted !== undefined) && target.status === "failed";
-    if (retry) Object.assign(set, { status: "idle", lastError: null, statusChangedAt: new Date() });
+    const retry = target.status === "failed";
+    if (retry) {
+      Object.assign(set, {
+        status: "idle",
+        lastError: null,
+        statusChangedAt: new Date(),
+        reconnects: sql`${simulcastTargets.reconnects} + 1`,
+      });
+    }
 
     const [updated] =
       Object.keys(set).length === 0
@@ -184,6 +193,27 @@ export const SimulcastService = {
     await emitSimulcastTargetEvent("simulcast_target.updated", updated);
     if (retry) await emitSimulcastTargetEvent("simulcast_target.idle", updated);
     return { ok: true as const, target: presentSimulcastTarget(updated) };
+  },
+
+  /**
+   * Reconnect a target now, whatever its status (KNOWN-05): it goes back to
+   * `idle` and the live worker restarts its forwarder within seconds, with a
+   * fresh retry budget. Sends `simulcast_target.idle` when the status changed.
+   */
+  async reconnect(target: SimulcastTarget) {
+    const [updated] = await db
+      .update(simulcastTargets)
+      .set({
+        status: "idle",
+        lastError: null,
+        reconnects: sql`${simulcastTargets.reconnects} + 1`,
+        ...(target.status === "idle" ? {} : { statusChangedAt: new Date() }),
+      })
+      .where(eq(simulcastTargets.id, target.id))
+      .returning();
+    if (!updated) throw new Error(`Reconnect of simulcast target ${target.id} returned no row`);
+    if (target.status !== "idle") await emitSimulcastTargetEvent("simulcast_target.idle", updated);
+    return presentSimulcastTarget(updated);
   },
 
   /** Remove a target; a live stream stops forwarding to it within seconds. */

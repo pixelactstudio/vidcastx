@@ -105,7 +105,7 @@ Simulcast runs only during a session. A target gets nothing between sessions.
 
 The worker retries after 2 seconds, then 4, 8 and so on, up to a minute between attempts. After 8 failures in a row, about three minutes of trying, it gives up and the target turns `failed`. A connection that held for 30 seconds resets the count, so a platform that drops the stream now and then is retried for as long as the broadcast lasts.
 
-A `failed` target stays failed for the rest of the session, so a wrong key does not keep hammering the platform. Changing its `url` or `streamKey` to a new value sets it back to `idle`, clears `lastError`, and the worker connects again within about 10 seconds. Sending the same values again also sets the status to `idle`, but the worker only reconnects when the URL or key actually differs, so it waits for the next session. When a session ends, every target goes back to `idle`, and a failed target keeps its `lastError` until its status changes again.
+A `failed` target stays failed for the rest of the session, so a wrong key does not keep hammering the platform, until you ask for another try. [Reconnect a simulcast target](/docs/api-reference/live-streams/reconnect-a-simulcast-target) (`POST /v1/live-streams/:id/simulcast-targets/:targetId/reconnect`, or **Reconnect** next to a failed target in the dashboard) sets it back to `idle`, clears `lastError`, and the worker connects again within about 10 seconds with a fresh set of retries. Saving a failed target with `PATCH`, changed or not, does the same. On a target that is not failed, the reconnect route restarts its connection. When a session ends, every target goes back to `idle`, and a failed target keeps its `lastError` until its status changes again.
 
 ## Change or remove a target
 
@@ -153,7 +153,7 @@ Target keys are encrypted with AES-256-GCM under `SIMULCAST_ENCRYPTION_KEY` befo
 
 | Symptom                                       | Cause and fix                                                                                                                                                                      |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `failed` with a refused or closed connection  | The platform refused the connection. Check the server URL and key against the platform's live dashboard and correct them; a changed URL or key is retried within about 10 seconds. |
+| `failed` with a refused or closed connection  | The platform refused the connection. Check the server URL and key against the platform's live dashboard and correct them; then reconnect it. |
 | `failed` with a timeout or a resolution error | The live worker cannot reach the platform. Check the server URL and the worker's outbound network.                                                                                 |
 | `retrying` again and again                    | The platform accepts the stream and drops it. Check that the encoder's settings meet the platform's requirements, since the stream is forwarded as it is.                          |
 | Stays `idle` while the stream is live         | The target is disabled, or the server has no `SIMULCAST_ENCRYPTION_KEY` (the API logs that no target can be forwarded to).                                                         |

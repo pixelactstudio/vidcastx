@@ -108,6 +108,7 @@ interface FakeTarget {
   id: string;
   publishUrl: string;
   streamKey: string;
+  reconnects?: number;
 }
 
 class FakeApi {
@@ -522,6 +523,39 @@ describe("a simulcast target that drops", () => {
     for (const error of errors) {
       expect(error).not.toContain(unreachable.streamKey);
       expect(error).not.toContain(READ_SECRET);
+    }
+  });
+
+  it("tries a failed target again when someone asks to reconnect it, with the same URL (KNOWN-05)", async () => {
+    const data = newSession();
+    const unreachable: FakeTarget = { id: "sct_reconnect", streamKey: `sk-${randomUUID()}`, publishUrl: "" };
+    unreachable.publishUrl = `rtmp://127.0.0.1:9/live/${unreachable.streamKey}`;
+    api.targets.set(data.sessionId, [unreachable]);
+    publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const simulcast = new SessionSimulcast({
+      api: liveApi(),
+      sessionId: data.sessionId,
+      inputUrl: inputUrl(data.streamId),
+      redact: redactRead,
+      policy: { maxFailures: 1, baseDelayMs: 200, maxDelayMs: 400, stableAfterMs: 60_000 },
+      refreshMs: 300,
+      tag: "[test]",
+    });
+    simulcast.start();
+    try {
+      await until(() => (api.statusesOf(unreachable.id).includes("failed") ? true : undefined), "the failed report");
+      const reportsWhenFailed = api.statusesOf(unreachable.id).length;
+
+      api.targets.set(data.sessionId, [{ ...unreachable, reconnects: 1 }]);
+
+      await until(
+        () => (api.statusesOf(unreachable.id).slice(reportsWhenFailed).includes("starting") ? true : undefined),
+        "a new attempt",
+      );
+    } finally {
+      await simulcast.stop();
     }
   });
 
