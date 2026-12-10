@@ -168,7 +168,10 @@ const liveStreamItemController = new Elysia({
   .post(
     "/playback-token",
     async function createLiveStreamPlaybackToken({ liveStream, body, status }) {
-      const lifetime = playbackTokenTtl(body?.ttlSeconds, (await resolveOrgDefaults(liveStream.orgId)).playbackTokenTtlSeconds);
+      const lifetime = playbackTokenTtl(
+        body?.ttlSeconds,
+        (await resolveOrgDefaults(liveStream.orgId)).playbackTokenTtlSeconds,
+      );
       if (!lifetime.ok) return status(400, { error: lifetime.error });
       const { token, expiresAt } = await signPlaybackToken(liveStream.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };

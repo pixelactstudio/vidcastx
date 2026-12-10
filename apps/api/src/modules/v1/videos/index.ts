@@ -6,8 +6,8 @@ import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
-import { playbackTokenTtl } from "../playback/settings";
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
@@ -190,7 +190,10 @@ const videoItemController = new Elysia({
   .post(
     "/playback-token",
     async function createPlaybackToken({ video, body, status }) {
-      const lifetime = playbackTokenTtl(body?.ttlSeconds, (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds);
+      const lifetime = playbackTokenTtl(
+        body?.ttlSeconds,
+        (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
+      );
       if (!lifetime.ok) return status(400, { error: lifetime.error });
       const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
