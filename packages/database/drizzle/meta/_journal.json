@@ -204,6 +204,13 @@
       "when": 1796928097288,
       "tag": "0028_r2_webhooks_ai_search",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796935105908,
+      "tag": "0029_r2_viewer_access",
+      "breakpoints": true
     }
   ]
 }
