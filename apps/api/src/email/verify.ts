@@ -14,7 +14,8 @@ export async function verifyEmailTransport(mailer: Mailer): Promise<"verified" |
   try {
     const result = await mailer.verify();
     if (result === "verified") console.warn(`[email] Sending through ${mailer.mode}: connection and credentials OK`);
-    else console.warn(`[email] Sending through ${mailer.mode}: it cannot be checked without sending; send a test email`);
+    else
+      console.warn(`[email] Sending through ${mailer.mode}: it cannot be checked without sending; send a test email`);
     return result;
   } catch (error) {
     console.error(`[email] Sending through ${mailer.mode} will fail: the check was refused`, error);

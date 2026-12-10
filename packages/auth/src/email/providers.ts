@@ -188,7 +188,11 @@ const PROVIDERS: Record<ApiEmailProvider, ProviderSpec> = {
       }),
     }),
     messageId: (_body, response) => response.headers.get("x-message-id"),
-    verify: (settings) => ({ path: "/v3/scopes", method: "GET", headers: { accept: "application/json", ...bearer(settings) } }),
+    verify: (settings) => ({
+      path: "/v3/scopes",
+      method: "GET",
+      headers: { accept: "application/json", ...bearer(settings) },
+    }),
   },
   mailgun: {
     send: (message, { from, replyTo }, settings) => {
@@ -203,7 +207,11 @@ const PROVIDERS: Record<ApiEmailProvider, ProviderSpec> = {
       return { path: `/v3/${mailgunDomain(settings)}/messages`, headers: mailgunAuth(settings), body: form };
     },
     messageId: (body) => stringField(body, "id"),
-    verify: (settings) => ({ path: `/v3/domains/${mailgunDomain(settings)}`, method: "GET", headers: mailgunAuth(settings) }),
+    verify: (settings) => ({
+      path: `/v3/domains/${mailgunDomain(settings)}`,
+      method: "GET",
+      headers: mailgunAuth(settings),
+    }),
   },
 };
 

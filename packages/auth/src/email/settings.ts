@@ -165,7 +165,9 @@ function resolveTransport(env: EmailEnvValues): TransportSettings {
 function resolveFrom(env: EmailEnvValues, transport: TransportSettings): Mailbox {
   if (transport.provider === "log") return parseMailbox(env.EMAIL_FROM ?? DEFAULT_EMAIL_FROM, "EMAIL_FROM");
   if (!env.EMAIL_FROM) {
-    throw new TypeError(`EMAIL_FROM is required to send email (${transport.provider}), e.g. "Videos <no-reply@your-domain>"`);
+    throw new TypeError(
+      `EMAIL_FROM is required to send email (${transport.provider}), e.g. "Videos <no-reply@your-domain>"`,
+    );
   }
   const from = parseMailbox(env.EMAIL_FROM, "EMAIL_FROM");
   if (env.NODE_ENV === "production" && isPlaceholderDomain(mailboxDomain(from))) {

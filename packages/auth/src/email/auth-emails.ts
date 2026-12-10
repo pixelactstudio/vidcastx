@@ -100,7 +100,13 @@ export function createAuthEmails({ mailer, appUrl, branding = DEFAULT_BRANDING }
     },
 
     /** After the user asked to delete their account; `deleteAt` is when the data is erased. */
-    sendAccountDeletionScheduled: async ({ user, deleteAt }: { user: RecipientUser; deleteAt: Date }): Promise<void> => {
+    sendAccountDeletionScheduled: async ({
+      user,
+      deleteAt,
+    }: {
+      user: RecipientUser;
+      deleteAt: Date;
+    }): Promise<void> => {
       await mailer.send({ to: user.email, ...accountDeletionScheduledEmail({ brand, userName: user.name, deleteAt }) });
     },
 

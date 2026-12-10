@@ -2,7 +2,13 @@ import type { MockInstance } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MailMessage, MailTransport, SmtpTransportOptions, SmtpTransportSettings } from "../../src/email";
-import { createMailer, formatMailbox, isPermanentEmailFailure, parseMailbox, resolveEmailSettings } from "../../src/email";
+import {
+  createMailer,
+  formatMailbox,
+  isPermanentEmailFailure,
+  parseMailbox,
+  resolveEmailSettings,
+} from "../../src/email";
 
 const MESSAGE: MailMessage = {
   to: "ada@example.com",
@@ -106,9 +112,7 @@ describe("EMAIL_FROM and EMAIL_REPLY_TO (CFGP-04)", () => {
     expect(() =>
       resolveEmailSettings({ SMTP_HOST: "h", EMAIL_FROM: "no-reply@localhost", NODE_ENV: "production" }),
     ).toThrow("localhost");
-    expect(resolveEmailSettings({ ...placeholder, NODE_ENV: "development" }).from.address).toBe(
-      "no-reply@example.com",
-    );
+    expect(resolveEmailSettings({ ...placeholder, NODE_ENV: "development" }).from.address).toBe("no-reply@example.com");
   });
 
   it("reads an optional Reply-To mailbox", () => {

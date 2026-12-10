@@ -18,7 +18,8 @@ export const systemController = new Elysia({
     "/test-email",
     async function sendTestEmail({ principal, status }) {
       if (principal.role !== "owner") return status(403, { error: "Only an organization owner can send a test email" });
-      if (principal.userId === null) return status(403, { error: "API keys cannot send a test email; sign in instead" });
+      if (principal.userId === null)
+        return status(403, { error: "API keys cannot send a test email; sign in instead" });
       const outcome = await SystemService.sendTestEmail(mailer(), principal.userId);
       if (!outcome.ok) return status(502, { error: outcome.error });
       return { provider: outcome.provider, delivered: outcome.delivered, messageId: outcome.messageId, to: outcome.to };

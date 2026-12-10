@@ -86,7 +86,11 @@ describe("the email queue (CFGP-03)", () => {
   });
 
   it("retries after a network error or a provider outage until the provider accepts", async () => {
-    const provider = scriptedMailer(new TypeError("fetch failed"), new EmailProviderError("resend", 503, "busy"), "msg_3");
+    const provider = scriptedMailer(
+      new TypeError("fetch failed"),
+      new EmailProviderError("resend", 503, "busy"),
+      "msg_3",
+    );
     setMailer(provider);
 
     const job = await queue.add("send", { message: MESSAGE }, { attempts: 5, backoff: { type: "fixed", delay: 10 } });
@@ -134,7 +138,8 @@ describe("the check at startup (CFGP-05)", () => {
     const broken: Mailer = {
       ...scriptedMailer(),
       mode: "smtp",
-      verify: () => Promise.reject(Object.assign(new Error("Invalid login: 535 Authentication failed"), { responseCode: 535 })),
+      verify: () =>
+        Promise.reject(Object.assign(new Error("Invalid login: 535 Authentication failed"), { responseCode: 535 })),
     };
 
     expect(await verifyEmailTransport(broken)).toBe("failed");
@@ -144,6 +149,8 @@ describe("the check at startup (CFGP-05)", () => {
   it("says when the credentials were checked", async () => {
     const working: Mailer = { ...scriptedMailer(), mode: "postmark", verify: () => Promise.resolve("verified") };
     expect(await verifyEmailTransport(working)).toBe("verified");
-    expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).toContain("postmark: connection and credentials OK");
+    expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).toContain(
+      "postmark: connection and credentials OK",
+    );
   });
 });

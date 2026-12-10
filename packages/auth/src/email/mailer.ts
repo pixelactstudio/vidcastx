@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-
 import { createTransport } from "nodemailer";
 
 import type { Mailbox } from "./mailbox";

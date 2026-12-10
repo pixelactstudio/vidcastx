@@ -20,15 +20,15 @@ The templates also hold security notices (password changed, email address change
 
 `EMAIL_PROVIDER` picks the transport:
 
-| `EMAIL_PROVIDER`  | Sends through                                         | Needs                                   |
-| ----------------- | ----------------------------------------------------- | --------------------------------------- |
-| empty (default)   | SMTP when `SMTP_HOST` is set, otherwise log mode      |                                         |
-| `smtp`            | Any SMTP server                                       | `SMTP_HOST` and the other `SMTP_*`      |
-| `resend`          | [Resend](https://resend.com)'s HTTP API               | `EMAIL_API_KEY`                         |
-| `postmark`        | [Postmark](https://postmarkapp.com)'s HTTP API        | `EMAIL_API_KEY` (a server token)        |
-| `sendgrid`        | [SendGrid](https://sendgrid.com)'s HTTP API           | `EMAIL_API_KEY`                         |
-| `mailgun`         | [Mailgun](https://www.mailgun.com)'s HTTP API         | `EMAIL_API_KEY` and `MAILGUN_DOMAIN`    |
-| `log`             | Nothing: each email is one line in the API log        |                                         |
+| `EMAIL_PROVIDER` | Sends through                                    | Needs                                |
+| ---------------- | ------------------------------------------------ | ------------------------------------ |
+| empty (default)  | SMTP when `SMTP_HOST` is set, otherwise log mode |                                      |
+| `smtp`           | Any SMTP server                                  | `SMTP_HOST` and the other `SMTP_*`   |
+| `resend`         | [Resend](https://resend.com)'s HTTP API          | `EMAIL_API_KEY`                      |
+| `postmark`       | [Postmark](https://postmarkapp.com)'s HTTP API   | `EMAIL_API_KEY` (a server token)     |
+| `sendgrid`       | [SendGrid](https://sendgrid.com)'s HTTP API      | `EMAIL_API_KEY`                      |
+| `mailgun`        | [Mailgun](https://www.mailgun.com)'s HTTP API    | `EMAIL_API_KEY` and `MAILGUN_DOMAIN` |
+| `log`            | Nothing: each email is one line in the API log   |                                      |
 
 The HTTP APIs use HTTPS (port 443) only. Use one when your host blocks outgoing SMTP ports, as several VPS providers do for new accounts.
 
@@ -36,26 +36,26 @@ Every transport needs `EMAIL_FROM`, an address on a domain you verified with the
 
 ## Settings
 
-| Variable                       | Default                         | Notes                                                                                                         |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `EMAIL_PROVIDER`               | empty                           | `smtp`, `resend`, `postmark`, `sendgrid`, `mailgun` or `log`. See above.                                      |
-| `EMAIL_FROM`                   | `Vidcastx <no-reply@localhost>` | The `From` header: `Name <address>` or an address. Required once mail is sent.                                |
-| `EMAIL_REPLY_TO`               | empty                           | Where replies go, such as a support mailbox. Empty: no `Reply-To` header.                                     |
-| `EMAIL_API_KEY`                | empty                           | The provider's API key (Postmark: the server token).                                                          |
+| Variable                       | Default                         | Notes                                                                                                              |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `EMAIL_PROVIDER`               | empty                           | `smtp`, `resend`, `postmark`, `sendgrid`, `mailgun` or `log`. See above.                                           |
+| `EMAIL_FROM`                   | `Vidcastx <no-reply@localhost>` | The `From` header: `Name <address>` or an address. Required once mail is sent.                                     |
+| `EMAIL_REPLY_TO`               | empty                           | Where replies go, such as a support mailbox. Empty: no `Reply-To` header.                                          |
+| `EMAIL_API_KEY`                | empty                           | The provider's API key (Postmark: the server token).                                                               |
 | `EMAIL_API_BASE_URL`           | the provider's                  | Another API origin: Mailgun's EU region `https://api.eu.mailgun.net`, SendGrid's EU `https://api.eu.sendgrid.com`. |
-| `MAILGUN_DOMAIN`               | empty                           | The Mailgun sending domain, such as `mg.videos.example.com`.                                                  |
-| `SMTP_HOST`                    | empty                           | The SMTP server.                                                                                              |
-| `SMTP_PORT`                    | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                |
-| `SMTP_SECURE`                  | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS.                                      |
-| `SMTP_USER`                    | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                         |
-| `SMTP_PASSWORD`                | empty                           | One of the two without the other stops the API at startup.                                                    |
-| `SMTP_REQUIRE_TLS`             | on with a login                 | Refuse to send unless the server upgrades with STARTTLS. See [TLS](#tls).                                     |
-| `SMTP_TLS_REJECT_UNAUTHORIZED` | `true`                          | `false` accepts a server certificate nobody vouches for. Only for a relay on your own network.                |
-| `SMTP_CA_FILE`                 | empty                           | A PEM file with the CA that signed the server's certificate, for a relay with a private CA.                   |
-| `EMAIL_PRODUCT_NAME`           | `Vidcastx`                      | The name in every subject, body and footer.                                                                   |
-| `EMAIL_LOGO_URL`               | empty                           | An `https` image shown above every email's heading, 32 pixels high.                                           |
-| `EMAIL_FOOTER_TEXT`            | empty                           | A line under every email: your company's postal address, a support contact.                                   |
-| `EMAIL_VERIFICATION_REQUIRED`  | empty                           | Whether email and password accounts must verify their address. See below.                                     |
+| `MAILGUN_DOMAIN`               | empty                           | The Mailgun sending domain, such as `mg.videos.example.com`.                                                       |
+| `SMTP_HOST`                    | empty                           | The SMTP server.                                                                                                   |
+| `SMTP_PORT`                    | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                     |
+| `SMTP_SECURE`                  | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS.                                           |
+| `SMTP_USER`                    | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                              |
+| `SMTP_PASSWORD`                | empty                           | One of the two without the other stops the API at startup.                                                         |
+| `SMTP_REQUIRE_TLS`             | on with a login                 | Refuse to send unless the server upgrades with STARTTLS. See [TLS](#tls).                                          |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | `true`                          | `false` accepts a server certificate nobody vouches for. Only for a relay on your own network.                     |
+| `SMTP_CA_FILE`                 | empty                           | A PEM file with the CA that signed the server's certificate, for a relay with a private CA.                        |
+| `EMAIL_PRODUCT_NAME`           | `Vidcastx`                      | The name in every subject, body and footer.                                                                        |
+| `EMAIL_LOGO_URL`               | empty                           | An `https` image shown above every email's heading, 32 pixels high.                                                |
+| `EMAIL_FOOTER_TEXT`            | empty                           | A line under every email: your company's postal address, a support contact.                                        |
+| `EMAIL_VERIFICATION_REQUIRED`  | empty                           | Whether email and password accounts must verify their address. See below.                                          |
 
 Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`, which recreates the API.
 
@@ -118,12 +118,12 @@ EMAIL_FROM="Videos <no-reply@videos.example.com>"
 
 ### Any SMTP server
 
-| Provider over SMTP | `SMTP_HOST`             | `SMTP_USER`      | `SMTP_PASSWORD` |
-| ------------------ | ----------------------- | ---------------- | --------------- |
-| Resend             | `smtp.resend.com`       | `resend`         | the API key     |
-| Postmark           | `smtp.postmarkapp.com`  | the server token | the server token |
-| SendGrid           | `smtp.sendgrid.net`     | `apikey`         | the API key     |
-| Mailgun            | `smtp.mailgun.org`      | the SMTP login   | its password    |
+| Provider over SMTP | `SMTP_HOST`            | `SMTP_USER`      | `SMTP_PASSWORD`  |
+| ------------------ | ---------------------- | ---------------- | ---------------- |
+| Resend             | `smtp.resend.com`      | `resend`         | the API key      |
+| Postmark           | `smtp.postmarkapp.com` | the server token | the server token |
+| SendGrid           | `smtp.sendgrid.net`    | `apikey`         | the API key      |
+| Mailgun            | `smtp.mailgun.org`     | the SMTP login   | its password     |
 
 With TLS from the first byte use `SMTP_PORT=465` and `SMTP_SECURE=true`; with STARTTLS, `SMTP_PORT=587` and `SMTP_SECURE=false`.
 
@@ -154,11 +154,11 @@ Vidcastx does not receive bounce or complaint webhooks. Resend, Postmark, SendGr
 
 `EMAIL_VERIFICATION_REQUIRED` decides whether someone who signs up with email and password must open the emailed link before they can sign in.
 
-| Value           | Verification required                                       |
-| --------------- | ----------------------------------------------------------- |
+| Value           | Verification required                                                 |
+| --------------- | --------------------------------------------------------------------- |
 | empty (default) | When email is sent (any `EMAIL_PROVIDER` but `log`). Off in log mode. |
-| `true`          | Always.                                                     |
-| `false`         | Never.                                                      |
+| `true`          | Always.                                                               |
+| `false`         | Never.                                                                |
 
 The default lets an install without email sign people up. GitHub and Discord sign-in never need an emailed link.
 

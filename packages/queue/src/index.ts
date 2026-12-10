@@ -12,8 +12,8 @@ import type {
   VideoIngestJobData,
   WebhookDeliveryJobData,
 } from "./types";
-import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES } from "./types";
 import { EMAIL_JOB_OPTIONS } from "./email";
+import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
 const defaultOptions: QueueOptions = {

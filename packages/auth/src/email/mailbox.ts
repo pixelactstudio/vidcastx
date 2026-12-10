@@ -41,6 +41,8 @@ export function mailboxDomain(mailbox: Mailbox): string {
 /** Formats a mailbox for a header, quoting the name when it holds characters with a meaning there. */
 export function formatMailbox(mailbox: Mailbox): string {
   if (!mailbox.name) return mailbox.address;
-  const name = /[",.;:<>@()[\]\\]/.test(mailbox.name) ? `"${mailbox.name.replaceAll('"', String.raw`\"`)}"` : mailbox.name;
+  const name = /[",.;:<>@()[\]\\]/.test(mailbox.name)
+    ? `"${mailbox.name.replaceAll('"', String.raw`\"`)}"`
+    : mailbox.name;
   return `${name} <${mailbox.address}>`;
 }
