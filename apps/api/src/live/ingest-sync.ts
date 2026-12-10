@@ -446,7 +446,9 @@ async function endStrandedSessions(
     const server = ingestServerOf(stream);
     if (!unreachable.has(server.id)) continue;
     const downSince = await ingestServerDownSince(server.id);
-    if (downSince !== null) count(await giveUpOnServer(stream, downSince, now));
+    if (downSince === null) continue;
+    // Only an ended session counts: the others are left alone, as before.
+    if ((await giveUpOnServer(stream, downSince, now)) === "idle") count("idle");
   }
 }
 

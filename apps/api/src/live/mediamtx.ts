@@ -151,7 +151,7 @@ export function createMediaMtxClient(
   baseUrl: string,
   credentials?: { user: string; password: string },
 ): MediaMtxClient {
-  const authorization =
+  const authorization: Record<string, string> =
     credentials === undefined
       ? {}
       : { authorization: `Basic ${Buffer.from(`${credentials.user}:${credentials.password}`).toString("base64")}` };
