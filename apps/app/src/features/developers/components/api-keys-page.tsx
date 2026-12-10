@@ -19,8 +19,8 @@ import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-querie
 import { CreateApiKeyDialog } from "#app/features/developers/components/create-api-key-dialog";
 import { DocsNote } from "#app/features/developers/components/docs-note";
 import { SecretDialog } from "#app/features/developers/components/secret-dialog";
-import { useActiveOrg } from "#app/features/organizations";
 import { describeScopes } from "#app/features/developers/utils/api-key-access";
+import { useActiveOrg } from "#app/features/organizations";
 import { canManageDeveloperTools } from "#app/lib/permissions";
 
 /** When a key expires; a past date reads as expired. */

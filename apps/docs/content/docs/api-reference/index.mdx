@@ -39,13 +39,13 @@ const { videos, total, nextCursor } = await response.json();
 
 ## Authentication
 
-| Credential     | How to send it                                   | Used for                                                                                           |
-| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization, within the key's scopes.     |
-| Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                    |
+| Credential     | How to send it                                   | Used for                                                                                                                             |
+| -------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization, within the key's scopes.                                       |
+| Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                                                      |
 | Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`). Minted by the API, or signed by your server with a signing key. |
-| Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                    |
-| Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)). |
+| Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                                                      |
+| Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)).                                   |
 
 An API key belongs to one organization and can do what an owner or admin can, within its [scopes](/docs/authentication#scopes), except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
 
@@ -62,13 +62,13 @@ A network error can leave you not knowing whether a create went through. Send an
 - `POST /api/v1/videos`, `/uploads`, `/live-streams`, `/webhooks`, `/folders`, `/api-keys` and `/signing-keys`
 - `POST /api/v1/videos/{id}/playback-ids` and `/api/v1/videos/{id}/share-links`
 
-| Case                                              | Answer                                                                                              |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| First request with the key                        | Runs as usual. A `2xx` answer is kept for 24 hours, per organization.                               |
-| Same key, same request, within 24 hours           | The kept answer, with the header `Idempotent-Replayed: true`. Nothing is created again.            |
-| Same key, another body or another endpoint        | `422` `This Idempotency-Key was already used with a different request`                             |
-| Same key while the first request is still running | `409`. Retry a little later.                                                                        |
-| The first request failed (`4xx` or `5xx`)         | Nothing is kept: the next request with the key runs again.                                          |
+| Case                                              | Answer                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| First request with the key                        | Runs as usual. A `2xx` answer is kept for 24 hours, per organization.                   |
+| Same key, same request, within 24 hours           | The kept answer, with the header `Idempotent-Replayed: true`. Nothing is created again. |
+| Same key, another body or another endpoint        | `422` `This Idempotency-Key was already used with a different request`                  |
+| Same key while the first request is still running | `409`. Retry a little later.                                                            |
+| The first request failed (`4xx` or `5xx`)         | Nothing is kept: the next request with the key runs again.                              |
 
 A replay returns secrets the first answer had (an API key's `secret`, a signing key's `privateKey`), so keep idempotency keys as private as the request itself. When the server sets `DATA_ENCRYPTION_KEY`, kept answers are encrypted in Redis.
 
@@ -137,21 +137,21 @@ do {
 
 IDs are strings: a prefix that names the type, an underscore and 21 letters and digits, such as `vid_7Qm2XkP9bTzR4nWc8LhJd`. Treat them as opaque and compare them as whole strings.
 
-| Prefix | Object                                           |
-| ------ | ------------------------------------------------ |
-| `vid_` | Video                                            |
-| `pb_`  | Playback ID, the public ID in playback URLs      |
-| `fld_` | Folder                                           |
-| `upl_` | Direct upload                                    |
-| `ls_`  | Live stream                                      |
-| `lss_` | Live session                                     |
-| `sct_` | Simulcast target                                 |
-| `key_` | API key (the key itself starts with `vcx_live_`) |
-| `skey_` | Playback signing key                            |
-| `shl_` | Share link                                       |
-| `wh_`  | Webhook endpoint                                 |
-| `whd_` | Webhook delivery                                 |
-| `evt_` | Webhook event                                    |
+| Prefix  | Object                                           |
+| ------- | ------------------------------------------------ |
+| `vid_`  | Video                                            |
+| `pb_`   | Playback ID, the public ID in playback URLs      |
+| `fld_`  | Folder                                           |
+| `upl_`  | Direct upload                                    |
+| `ls_`   | Live stream                                      |
+| `lss_`  | Live session                                     |
+| `sct_`  | Simulcast target                                 |
+| `key_`  | API key (the key itself starts with `vcx_live_`) |
+| `skey_` | Playback signing key                             |
+| `shl_`  | Share link                                       |
+| `wh_`   | Webhook endpoint                                 |
+| `whd_`  | Webhook delivery                                 |
+| `evt_`  | Webhook event                                    |
 
 A video's `id` is for the API. Its `playbackId` is the one to put in pages and players: it is all a viewer sees.
 

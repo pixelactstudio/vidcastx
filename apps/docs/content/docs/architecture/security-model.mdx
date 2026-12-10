@@ -60,13 +60,13 @@ Roles are per organization: `owner`, `admin` and `member`. Managing API keys and
 
 Servers call the API with an organization API key in `Authorization: Bearer vcx_live_...`.
 
-| Property   | Detail                                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created. |
-| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.   |
+| Property   | Detail                                                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created.                                                                                                                                   |
+| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.                                                                                                                                     |
 | Scope      | One organization, with the `admin` role, narrowed by the key's scopes (`videos:read`, `uploads:write` and so on; `admin` for everything). The route's path decides the scope it needs, and a path no scope names needs `admin`. |
-| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.       |
-| Revocation | A revoked or expired key is refused on the next request. `lastUsedAt` is updated at most once a minute. |
+| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.                                                                                                                                         |
+| Revocation | A revoked or expired key is refused on the next request. `lastUsedAt` is updated at most once a minute.                                                                                                                         |
 
 The API tries the API key first and the session second. Every handler filters by the caller's organization, so one organization never sees another's rows.
 
@@ -145,7 +145,7 @@ Three features make the API or a worker connect to an address a user chose:
 | Passwords               | Better Auth's password hash.                                                                                                                                                                                                                               |
 | API keys                | SHA-256 hash.                                                                                                                                                                                                                                              |
 | Playback signing keys   | Only the public key (SPKI PEM). The private key is returned once, when the key is created, and never stored.                                                                                                                                               |
-| Idempotent responses    | In Redis for 24 hours, per organization; AES-256-GCM with `DATA_ENCRYPTION_KEY` when it is set, since a replay can carry a new key's secret.                                                                                                                 |
+| Idempotent responses    | In Redis for 24 hours, per organization; AES-256-GCM with `DATA_ENCRYPTION_KEY` when it is set, since a replay can carry a new key's secret.                                                                                                               |
 | Stream keys             | SHA-256 hash of the secret part.                                                                                                                                                                                                                           |
 | Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                                                                                                            |
 | Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                                                                                                                   |

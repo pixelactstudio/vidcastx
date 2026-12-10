@@ -82,8 +82,8 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
       <CardHeader>
         <CardTitle>Playback IDs</CardTitle>
         <CardDescription>
-          Play one video under several IDs, each public or signed on its own: for example public on your site and
-          signed in an app. The default ID follows the video&apos;s visibility.
+          Play one video under several IDs, each public or signed on its own: for example public on your site and signed
+          in an app. The default ID follows the video&apos;s visibility.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

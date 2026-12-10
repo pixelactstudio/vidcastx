@@ -85,7 +85,10 @@ describe("Share card", () => {
   });
 
   test("lists the links handed out, and revokes one", async () => {
-    const api = fakeLinkServer([shareLink(), shareLink({ id: "shl_old", label: null, createdBy: null, revokedAt: new Date("2026-12-09T10:00:00Z") })]);
+    const api = fakeLinkServer([
+      shareLink(),
+      shareLink({ id: "shl_old", label: null, createdBy: null, revokedAt: new Date("2026-12-09T10:00:00Z") }),
+    ]);
     const { user } = await renderInApp(<ShareCard video={videoDetail()} />);
 
     const list = within(await screen.findByRole("region", { name: "Share links" }));

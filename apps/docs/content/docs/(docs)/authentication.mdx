@@ -47,15 +47,15 @@ A key acts as an admin of its organization, within its scopes. With full access 
 
 Give a key only what it needs. A scope names a resource and `read` (GET requests) or `write` (everything, reads included):
 
-| Resource       | Routes                                                                                               |
-| -------------- | ---------------------------------------------------------------------------------------------------- |
-| `videos`       | `/videos` and everything under it, `/folders`, `/search`, `/ai`, and the MCP server's tools          |
-| `uploads`      | `/uploads` (direct uploads)                                                                          |
-| `playback`     | `/videos/{id}/playback-token` and `/videos/{id}/share-links`                                         |
-| `live`         | `/live-streams`                                                                                      |
-| `webhooks`     | `/webhooks`                                                                                          |
-| `organization` | `/organization`, `/system`                                                                           |
-| `admin`        | Everything above, plus the routes no other scope names, such as `/signing-keys`                      |
+| Resource       | Routes                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `videos`       | `/videos` and everything under it, `/folders`, `/search`, `/ai`, and the MCP server's tools |
+| `uploads`      | `/uploads` (direct uploads)                                                                 |
+| `playback`     | `/videos/{id}/playback-token` and `/videos/{id}/share-links`                                |
+| `live`         | `/live-streams`                                                                             |
+| `webhooks`     | `/webhooks`                                                                                 |
+| `organization` | `/organization`, `/system`                                                                  |
+| `admin`        | Everything above, plus the routes no other scope names, such as `/signing-keys`             |
 
 For example, `["videos:read", "uploads:write"]` lets a key upload and read videos, but not delete them or mint playback tokens. A route outside the key's scopes answers `403` with `This API key lacks the videos:write scope` (naming the scope it needs). The MCP tools that only read (search, list, get) need `videos:read`; the others need `videos:write`, and `get_watch_link` also needs `playback:write` for a private video.
 
@@ -173,16 +173,16 @@ Playback itself needs no API key or session. A `public` video plays with its pla
 
 Authentication errors have the same `{ "error": "…" }` body as every other API error:
 
-| Status | `error`                                                        | When                                                                                                                               |
-| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Status | `error`                                                        | When                                                                                                                                    |
+| ------ | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist, was revoked or has expired, an expired session, or an account scheduled for deletion. |
-| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                      |
-| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                            |
-| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                          |
-| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                     |
-| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                   |
-| `403`  | `This API key lacks the videos:write scope`                    | The key's scopes do not cover the route. The message names the scope it needs.                                                     |
-| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits). |
+| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                           |
+| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                                 |
+| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                               |
+| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                          |
+| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                        |
+| `403`  | `This API key lacks the videos:write scope`                    | The key's scopes do not cover the route. The message names the scope it needs.                                                          |
+| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits).      |
 
 For example:
 

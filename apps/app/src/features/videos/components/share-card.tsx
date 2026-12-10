@@ -67,8 +67,8 @@ function CreateSignedLink({ videoId }: { videoId: string }) {
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium">Signed link</span>
         <p className="text-muted-foreground text-xs">
-          Share this private video with someone outside the organization. The link stops working when it expires or
-          when you revoke it.
+          Share this private video with someone outside the organization. The link stops working when it expires or when
+          you revoke it.
         </p>
       </div>
       <form

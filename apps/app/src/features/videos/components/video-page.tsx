@@ -19,8 +19,8 @@ import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/ap
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
-import { ProcessingCard } from "#app/features/videos/components/processing-card";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
+import { ProcessingCard } from "#app/features/videos/components/processing-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
 import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";

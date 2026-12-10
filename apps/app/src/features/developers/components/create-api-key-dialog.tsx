@@ -127,7 +127,8 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
                             value={field.state.value[resource.id]}
                             onChange={(event) => {
                               const level = event.target.value;
-                              if (isAccessLevel(level)) field.handleChange({ ...field.state.value, [resource.id]: level });
+                              if (isAccessLevel(level))
+                                field.handleChange({ ...field.state.value, [resource.id]: level });
                             }}
                           >
                             {ACCESS_LEVELS.map((option) => (

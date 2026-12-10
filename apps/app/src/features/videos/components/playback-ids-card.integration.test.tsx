@@ -23,8 +23,14 @@ function fakeIdServer(initial: PlaybackIdItem[]): FakeApi {
   return installFakeApi()
     .on("GET", IDS_PATH, () => reply({ playbackIds: ids }))
     .on("POST", IDS_PATH, ({ body }) => {
-      const policy = typeof body === "object" && body !== null && "policy" in body && body.policy === "public" ? "public" : "signed";
-      const created: PlaybackIdItem = { id: `pb_extra${String(ids.length)}`, policy, createdAt: new Date(), default: false };
+      const policy =
+        typeof body === "object" && body !== null && "policy" in body && body.policy === "public" ? "public" : "signed";
+      const created: PlaybackIdItem = {
+        id: `pb_extra${String(ids.length)}`,
+        policy,
+        createdAt: new Date(),
+        default: false,
+      };
       ids.push(created);
       return reply(created);
     })

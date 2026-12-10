@@ -45,7 +45,10 @@ function fakeSigningKeyServer(initial: SigningKeyItem[]): FakeApi {
 
 describe("signing keys page", () => {
   test("lists each key with its key ID and when it was last used", async () => {
-    fakeSigningKeyServer([signingKey(), signingKey({ id: "skey_old", name: "Old", lastUsedAt: new Date("2026-12-05T10:00:00Z") })]);
+    fakeSigningKeyServer([
+      signingKey(),
+      signingKey({ id: "skey_old", name: "Old", lastUsedAt: new Date("2026-12-05T10:00:00Z") }),
+    ]);
     await renderInApp(<SigningKeysPage />);
 
     const web = within(await screen.findByRole("row", { name: /Web server/ }));

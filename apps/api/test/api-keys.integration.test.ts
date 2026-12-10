@@ -220,10 +220,7 @@ describe("naming keys and their creators", () => {
   });
 });
 
-async function createScopedKey(
-  headers: { cookie: string },
-  body: Parameters<(typeof api.v1)["api-keys"]["post"]>[0],
-) {
+async function createScopedKey(headers: { cookie: string }, body: Parameters<(typeof api.v1)["api-keys"]["post"]>[0]) {
   const { data, status } = await api.v1["api-keys"].post(body, { headers });
   if (status !== 200 || !data) throw new Error(`could not create API key (status ${String(status)})`);
   return data;

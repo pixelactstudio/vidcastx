@@ -73,12 +73,12 @@ A share link is a token that Vidcastx records, so you can see what you handed ou
 
 `POST /api/v1/videos/{id}/share-links` takes the same `ttlSeconds` and `playbackId` as a token, plus an optional `label` (up to 100 characters) to tell links apart. The answer carries the `token` once; add it to a watch or embed URL as `?token=`.
 
-| Call                                             | What it does                                                                       |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `POST /api/v1/videos/{id}/share-links`           | Creates a link. Send an `Idempotency-Key` header to make retries safe.             |
-| `GET /api/v1/videos/{id}/share-links`            | Lists the links that have not expired, newest first, revoked ones included. Never the tokens. |
-| `DELETE /api/v1/videos/{id}/share-links/{linkId}` | Revokes one link.                                                                 |
-| `DELETE /api/v1/videos/{id}/share-links`         | Revokes every link of the video. Plain tokens and signing-key tokens keep working. |
+| Call                                              | What it does                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `POST /api/v1/videos/{id}/share-links`            | Creates a link. Send an `Idempotency-Key` header to make retries safe.                        |
+| `GET /api/v1/videos/{id}/share-links`             | Lists the links that have not expired, newest first, revoked ones included. Never the tokens. |
+| `DELETE /api/v1/videos/{id}/share-links/{linkId}` | Revokes one link.                                                                             |
+| `DELETE /api/v1/videos/{id}/share-links`          | Revokes every link of the video. Plain tokens and signing-key tokens keep working.            |
 
 A revoked link stops at once on the watch page, the embed and every playlist. Segment URLs a player already loaded keep working until the token expires (two hours at most with the default delivery), and behind a CDN that checks tokens at the edge, the edge cannot know about the revocation either. Keep share links short when that matters.
 
@@ -88,14 +88,14 @@ Any member can create, list and revoke share links; an API key needs `playback:r
 
 A token is a JWT. Vidcastx signs its own with HS256 and the server's `PLAYBACK_SIGNING_SECRET`; your servers can sign them with a [signing key](#sign-tokens-with-a-signing-key) instead (RS256).
 
-| Claim or header | Value                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| `sub`           | The playback ID (`pb_…`), not the video ID.                                                |
-| `aud`           | `playback`                                                                                 |
-| `iat`           | When it was created.                                                                       |
-| `exp`           | When it stops working. Required.                                                           |
-| `jti`           | Only on a share link's token: the link's ID (`shl_…`).                                     |
-| `kid` (header)  | Only on a token signed with a signing key: the key's ID (`skey_…`).                        |
+| Claim or header | Value                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| `sub`           | The playback ID (`pb_…`), not the video ID.                         |
+| `aud`           | `playback`                                                          |
+| `iat`           | When it was created.                                                |
+| `exp`           | When it stops working. Required.                                    |
+| `jti`           | Only on a share link's token: the link's ID (`shl_…`).              |
+| `kid` (header)  | Only on a token signed with a signing key: the key's ID (`skey_…`). |
 
 Vidcastx accepts a token only when the signature checks out, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. Without a `kid`, the algorithm must be HS256 and the secret the server's (or the [previous one](#rotate-the-server-secret) during a rotation). With a `kid`, the algorithm must be RS256 and the key must be an active signing key of the organization that owns the playback ID. A share link's token also needs its link to be unrevoked. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
 
@@ -204,21 +204,21 @@ Without `PLAYBACK_SIGNING_SECRET_PREVIOUS`, the change is a hard cut: every toke
 
 A video can have extra playback IDs, each with its own policy, next to the one its visibility sets. Use them to play one video publicly in one place and only with a token in another, or to give a partner an ID you can revoke without touching the rest.
 
-| Call                                                    | What it does                                                                                        |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/videos/{id}/playback-ids`                  | The video's own ID first (`default: true`), then its extra ones.                                    |
-| `POST /api/v1/videos/{id}/playback-ids`                 | Adds an ID with `policy` `public` or `signed`. At most 20 per video.                                |
-| `DELETE /api/v1/videos/{id}/playback-ids/{playbackId}`  | Revokes an extra ID: it answers `404` from then on. The video's own ID cannot be revoked this way.  |
+| Call                                                   | What it does                                                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/videos/{id}/playback-ids`                 | The video's own ID first (`default: true`), then its extra ones.                                   |
+| `POST /api/v1/videos/{id}/playback-ids`                | Adds an ID with `policy` `public` or `signed`. At most 20 per video.                               |
+| `DELETE /api/v1/videos/{id}/playback-ids/{playbackId}` | Revokes an extra ID: it answers `404` from then on. The video's own ID cannot be revoked this way. |
 
 An extra ID plays exactly like the default one, on every playback route, the watch page and the embed. Its policy does not follow the video's visibility. A `signed` ID needs a token whose `sub` is that ID: pass `playbackId` when you create a token or a share link, or sign one with a signing key. Owners, admins and API keys (`videos:write`) can manage the IDs of any video; a member only of the videos they uploaded. Behind a CDN, files already cached under a revoked ID stay there until you purge `/api/v1/playback/<playbackId>/`.
 
 ## Errors
 
-| Status | Error                               | Cause                                                                                                                |
-| ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                                    |
+| Status | Error                               | Cause                                                                                                                                                             |
+| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                                                                                 |
 | 403    | `Invalid or expired playback token` | The token expired, belongs to another playback ID, was signed with an old secret or a revoked key, belongs to a revoked share link, or was cut short when copied. |
-| 404    | `Playback not found`                | The playback ID does not exist or was revoked, the video is not `ready`, or it is in the trash. A valid token does not change this. |
-| 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                                     |
+| 404    | `Playback not found`                | The playback ID does not exist or was revoked, the video is not `ready`, or it is in the trash. A valid token does not change this.                               |
+| 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                                                                                  |
 
 The watch page and the embed turn these into messages for viewers: "This video is private" without a token, and "This link has expired" for a rejected one. See [Player, watch page and embed](/docs/video/player).
