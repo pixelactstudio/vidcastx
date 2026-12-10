@@ -10,6 +10,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
+import { failVideo } from "./events";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
@@ -404,11 +405,11 @@ export const VideoService = {
     if (video.status !== "draft") return notDraft();
     await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    const [aborted] = await db
-      .update(videos)
-      .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
-      .where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId), eq(videos.status, "draft")))
-      .returning({ id: videos.id });
+    const aborted = await failVideo(
+      video.id,
+      UPLOAD_ABORTED_REASON,
+      and(eq(videos.orgId, video.orgId), eq(videos.status, "draft")),
+    );
     if (!aborted) return notDraft();
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);

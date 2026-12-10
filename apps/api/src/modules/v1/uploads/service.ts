@@ -9,6 +9,7 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 import type { DraftSettings } from "../videos/service";
+import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
@@ -32,7 +33,7 @@ const CLOSED_REFUSALS: Record<Exclude<UploadStatus, "waiting">, { code: 409 | 41
 
 /** Events are a side effect of a change that already happened: a failure is logged, not raised. */
 async function emitUploadEvent(
-  type: "upload.created" | "upload.completed" | "upload.cancelled" | "upload.timed_out",
+  type: "upload.created" | "upload.completed" | "upload.cancelled" | "upload.timed_out" | "upload.errored",
   upload: Upload,
 ): Promise<void> {
   const [, error] = await tryCatch(emitEvent(upload.orgId, type, presentUpload(upload)));
@@ -130,6 +131,7 @@ export const UploadService = {
     });
 
     await emitUploadEvent("upload.created", upload);
+    if (upload.videoId) await emitVideoEvent("video.created", upload.videoId);
     return {
       ok: true as const,
       upload: {
@@ -239,7 +241,8 @@ export const UploadService = {
     if (refusal) return refusal;
     const result = await VideoService.abortMultipart(video, uploadId);
     if (!result.ok) return result;
-    await transition(upload.id, { status: "errored", multipartUploadId: null });
+    const errored = await transition(upload.id, { status: "errored", multipartUploadId: null });
+    if (errored) await emitUploadEvent("upload.errored", errored);
     return { ok: true as const };
   },
 

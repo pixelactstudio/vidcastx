@@ -2,7 +2,8 @@ import type { CaptionTrackEvent } from "@server/webhooks/events";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
 
-import { eq } from "@vidcastx/database";
+import type { SQL } from "@vidcastx/database";
+import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
@@ -70,4 +71,22 @@ export async function emitVideoDeleted(video: Video): Promise<void> {
       await emitEvent(video.orgId, "video.deleted", await presentVideo(video));
     })(),
   );
+}
+
+/**
+ * Fail a video and send `video.failed`: the one way every path outside a
+ * worker report (dispatcher, stale-job reaper, aborted uploads) fails a
+ * video. The update only applies while `guard` still holds (for example the
+ * status it expects), so a racing change wins and nothing is sent. Returns
+ * whether the video was failed.
+ */
+export async function failVideo(videoId: string, errorReason: string, guard?: SQL): Promise<boolean> {
+  const [failed] = await db
+    .update(videos)
+    .set({ status: "failed", errorReason })
+    .where(and(eq(videos.id, videoId), guard))
+    .returning({ id: videos.id });
+  if (!failed) return false;
+  await emitVideoEvent("video.failed", videoId);
+  return true;
 }

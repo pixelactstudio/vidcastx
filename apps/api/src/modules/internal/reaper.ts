@@ -1,3 +1,5 @@
+import { failVideo } from "@server/modules/v1/videos/events";
+
 import { and, eq, inArray, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -89,14 +91,11 @@ export async function reapStaleVideos(
       requeued += rows.length;
       if (rows.length > 0) console.warn(`[Reaper] Re-queued stale video ${video.id} (was ${video.status})`);
     } else {
-      const rows = await db
-        .update(videos)
-        .set({ status: "failed", errorReason: STALE_FAILURE_REASON })
-        .where(stillStale(video.id))
-        .returning({ id: videos.id });
-      failed += rows.length;
-      if (rows.length > 0)
+      const wasFailed = await failVideo(video.id, STALE_FAILURE_REASON, stillStale(video.id));
+      if (wasFailed) {
+        failed += 1;
         console.error(`[Reaper] Failed stale video ${video.id} after ${String(video.requeueCount)} re-queues`);
+      }
     }
   }
 

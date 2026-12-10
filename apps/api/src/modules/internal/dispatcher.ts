@@ -1,6 +1,7 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { transcodeJobId } from "@vidcastx/queue/types";
 import { env } from "@server/env";
+import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
 
 import { and, count, eq, inArray, isNull } from "@vidcastx/database";
@@ -47,10 +48,7 @@ type QueuedVideo = typeof videos.$inferSelect;
 /** Source is unusable: fail it so it cannot sit at the head of its organization's line forever. */
 async function failUnprocessable(video: QueuedVideo): Promise<void> {
   console.error(`[Dispatcher] Failing video ${video.id} — missing its source file key`);
-  await db
-    .update(videos)
-    .set({ status: "failed", errorReason: "Source file is missing" })
-    .where(and(eq(videos.id, video.id), eq(videos.status, "queued")));
+  await failVideo(video.id, "Source file is missing", eq(videos.status, "queued"));
 }
 
 /** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
