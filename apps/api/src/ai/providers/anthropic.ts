@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AiTuning, AnthropicConfig } from "../config";
-import type { InsightsProvider, TranslationProvider } from "../types";
+import type { InsightsProvider, StructuredProvider, StructuredRequest, TranslationProvider } from "../types";
 import { DEFAULT_AI_TUNING } from "../config";
 import {
   INSIGHTS_JSON_SCHEMA,
@@ -9,6 +9,7 @@ import {
   InsightsFormatError,
   insightsUserPrompt,
   parseInsights,
+  withOrganizationInstructions,
 } from "../insights";
 import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
 import { AiProviderError, AiRefusedError, providerErrorFrom } from "./errors";
@@ -48,12 +49,6 @@ const MessageResponse = z.object({
   stop_details: z.looseObject({ category: z.string().nullable().optional() }).nullable().optional(),
   usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
 });
-
-interface StructuredRequest {
-  system: string;
-  user: string;
-  schema: Readonly<Record<string, unknown>>;
-}
 
 type ClaudeMessage = z.infer<typeof MessageResponse>;
 
@@ -112,7 +107,7 @@ export function createClaudeInsights(
     model: config.model,
     async generate(input) {
       const message = await sendStructured(config, tuning, {
-        system: INSIGHTS_SYSTEM_PROMPT,
+        system: withOrganizationInstructions(INSIGHTS_SYSTEM_PROMPT, input.instructions),
         user: insightsUserPrompt(input),
         schema: INSIGHTS_JSON_SCHEMA,
       });
@@ -120,7 +115,11 @@ export function createClaudeInsights(
         throw new InsightsRefusedError(message.stop_details?.category ?? null);
       }
       if (message.stop_reason === "max_tokens") throw new InsightsFormatError("Insights reply was cut off");
-      return { insights: parseInsights(replyText(message), input.durationSeconds), tokensUsed: tokensOf(message) };
+      return {
+        insights: parseInsights(replyText(message), input.durationSeconds),
+        tokensUsed: tokensOf(message),
+        outputTokens: message.usage.output_tokens,
+      };
     },
   };
 }
@@ -147,7 +146,30 @@ export function createClaudeTranslation(
         const category = message.stop_details?.category;
         throw new AiRefusedError(`Claude declined to translate the captions${category ? ` (${category})` : ""}`);
       }
-      return { reply: replyText(message), tokensUsed: tokensOf(message) };
+      return { reply: replyText(message), tokensUsed: tokensOf(message), outputTokens: message.usage.output_tokens };
+    },
+  };
+}
+
+/**
+ * Any structured reply (tags, extraction), one Claude call with structured
+ * JSON output. A reply cut off at the token limit is returned as it is:
+ * the caller's validation reports it.
+ */
+export function createClaudeStructured(
+  config: AnthropicConfig,
+  tuning: ChatTuning = DEFAULT_AI_TUNING,
+): StructuredProvider {
+  return {
+    name: PROVIDER,
+    model: config.model,
+    async complete(request: StructuredRequest) {
+      const message = await sendStructured(config, tuning, request);
+      if (message.stop_reason === "refusal") {
+        const category = message.stop_details?.category;
+        throw new AiRefusedError(`Claude declined the request${category ? ` (${category})` : ""}`);
+      }
+      return { reply: replyText(message), tokensUsed: tokensOf(message), outputTokens: message.usage.output_tokens };
     },
   };
 }

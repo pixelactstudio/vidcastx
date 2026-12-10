@@ -44,19 +44,26 @@ export async function generateInsights(
   provider: InsightsProvider,
   input: InsightsInput,
   contextTokens: number,
-): Promise<{ insights: VideoInsights; tokensUsed: number | null }> {
-  if (estimateTokens(formatTranscriptForPrompt(input.segments)) <= contextTokens) return provider.generate(input);
+): Promise<{ insights: VideoInsights; tokensUsed: number | null; outputTokens: number | null }> {
+  if (estimateTokens(formatTranscriptForPrompt(input.segments)) <= contextTokens) {
+    const single = await provider.generate(input);
+    return { ...single, outputTokens: single.outputTokens ?? null };
+  }
 
   const parts = splitByTokens(input.segments, contextTokens);
   let tokensUsed: number | null = null;
-  const add = (more: number | null) => {
-    if (more !== null) tokensUsed = (tokensUsed ?? 0) + more;
+  let outputTokens: number | null = null;
+  const add = (result: { tokensUsed: number | null; outputTokens?: number | null }) => {
+    if (result.tokensUsed !== null) tokensUsed = (tokensUsed ?? 0) + result.tokensUsed;
+    if (result.outputTokens !== undefined && result.outputTokens !== null) {
+      outputTokens = (outputTokens ?? 0) + result.outputTokens;
+    }
   };
 
   const mapped: { start: number; insights: VideoInsights }[] = [];
   for (const segments of parts) {
     const result = await provider.generate({ ...input, segments });
-    add(result.tokensUsed);
+    add(result);
     mapped.push({ start: segments[0]?.start ?? 0, insights: result.insights });
   }
 
@@ -68,7 +75,7 @@ export async function generateInsights(
       text: insights.summary,
     })),
   });
-  add(reduced.tokensUsed);
+  add(reduced);
 
   return {
     insights: {
@@ -82,5 +89,6 @@ export async function generateInsights(
       ),
     },
     tokensUsed,
+    outputTokens,
   };
 }
