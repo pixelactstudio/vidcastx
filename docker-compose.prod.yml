@@ -55,7 +55,10 @@ services:
   # ----------------------------------------------------------------------------------------
   postgres:
     <<: *restart
-    image: pgvector/pgvector:pg16
+    # Data-store images are pinned by version and digest: `docker compose pull` never moves them on its own. A
+    # Vidcastx release (Renovate) moves them, and the release notes say so. Keep Postgres on major 16: a new
+    # major needs a dump and restore (see the upgrade guide).
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-vidcastx}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -70,7 +73,7 @@ services:
 
   redis:
     <<: *restart
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
@@ -85,7 +88,8 @@ services:
   minio:
     <<: *restart
     # Docker Hub no longer serves minio/minio; this image is distroless (no shell, no curl).
-    image: cgr.dev/chainguard/minio:latest
+    # Chainguard publishes only `latest` for free, so the digest is the version.
+    image: cgr.dev/chainguard/minio:latest@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidcastx}
@@ -100,7 +104,7 @@ services:
   # out short-lived presigned URLs. The client image has no shell, so `mc` runs directly and
   # reads its alias from MC_HOST_<alias>.
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest
+    image: cgr.dev/chainguard/minio-client:latest@sha256:0d6058d66ccc4e2251d66dce457428ee8a916031671d8f20e47758350cd1e48f
     depends_on:
       - minio
     environment:

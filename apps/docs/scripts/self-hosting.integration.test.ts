@@ -289,3 +289,17 @@ describe("one machine running everything", () => {
     assert.equal(Number(worker.mem_limit), 4 * 1024 ** 3);
   });
 });
+
+describe("the images", () => {
+  it("pin every image that is not a Vidcastx release by digest, so `pull` never moves a data store (OPS-11)", async () => {
+    const floating: string[] = [];
+    for (const project of [await prodConfig(), await liveNodeConfig()]) {
+      for (const [name, definition] of Object.entries(project.services)) {
+        const image = definition.image ?? "";
+        if (image.includes("/vidcastx-")) continue;
+        if (!/@sha256:[a-f0-9]{64}$/.test(image)) floating.push(`${name}: ${image}`);
+      }
+    }
+    assert.deepEqual(floating, []);
+  });
+});

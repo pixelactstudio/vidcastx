@@ -61,6 +61,8 @@ docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 
 Compose recreates every container whose image or settings changed. The migrate job runs first, and the API starts only after it succeeds.
 
+The data stores (Postgres, Redis, MinIO) are pinned by version and digest in the compose file, so `pull` moves them only when the Vidcastx release you checked out moves them, and its release notes say so. Postgres stays on major 16; a new major needs a dump and a restore ([Backups](/docs/self-hosting/backups)).
+
 </Step>
 <Step>
 
