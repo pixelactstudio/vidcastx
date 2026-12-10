@@ -547,7 +547,7 @@ interface RunContext {
 }
 
 async function runJob(video: Video, job: PlannedJob, meter: TokenMeter, run: RunContext): Promise<StageOutcome> {
-  const { providers, config, extras } = run;
+  const { providers, config } = run;
   const tuning = aiTuning(config);
   switch (job.stage) {
     case "transcribe": {
