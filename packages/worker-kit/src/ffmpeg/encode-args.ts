@@ -10,7 +10,14 @@ import { bt709TagArgs, PLAIN_PICTURE, pictureFilterChain } from "./filters";
 export const GOP_SECONDS = 2;
 
 /** FFmpeg H.264 encoders the workers know how to drive; an env setting outside this list fails at start-up. */
-export const H264_ENCODERS = ["libx264", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_videotoolbox", "h264_amf"] as const;
+export const H264_ENCODERS = [
+  "libx264",
+  "h264_nvenc",
+  "h264_qsv",
+  "h264_vaapi",
+  "h264_videotoolbox",
+  "h264_amf",
+] as const;
 
 export const DEFAULT_CRF = 23;
 export const DEFAULT_AUDIO_BITRATE_KBPS = 128;
