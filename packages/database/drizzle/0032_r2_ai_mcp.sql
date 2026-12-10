@@ -1,4 +1,7 @@
+-- The position of an ai_job_type value does not matter: nothing sorts or compares job types.
+-- squawk-ignore require-enum-value-ordering
 ALTER TYPE "public"."ai_job_type" ADD VALUE 'generate_tags';--> statement-breakpoint
+-- squawk-ignore require-enum-value-ordering
 ALTER TYPE "public"."ai_job_type" ADD VALUE 'extract';--> statement-breakpoint
 CREATE TABLE "ai_org_settings" (
 	"org_id" text PRIMARY KEY NOT NULL,
