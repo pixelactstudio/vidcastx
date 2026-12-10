@@ -39,7 +39,7 @@ export const Metadata = t.Record(
 
 // Not t.UnionEnum: it defaults to its first value, so every update would state the audio description.
 export const AudioDescription = t.Union(
-  AUDIO_DESCRIPTION_STATES.map((state) => t.Literal(state)),
+  [t.Literal(AUDIO_DESCRIPTION_STATES[0]), t.Literal(AUDIO_DESCRIPTION_STATES[1])],
   {
     description:
       "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
