@@ -9,33 +9,26 @@ export interface SocialCard {
   path: string;
 }
 
-const TEAL = "#2dd4bf";
-const MUTED = "rgba(226, 240, 238, 0.72)";
+const ORANGE = "#ff4d00";
+const ORANGE_LIGHT = "#ff9d6b";
+const TEXT = "#fff7f2";
+const MUTED = "rgba(255, 240, 230, 0.7)";
+/** The squircle of the Vidcastx mark, on a 40×40 grid; a ring and a dot sit on it. */
+const MARK_TILE =
+  "M20 0C27.4768 0 31.2154 0 34 1.60742C35.8242 2.66064 37.3394 4.17577 38.3926 6C40.0002 8.7846 40 12.5232 40 20C40 27.4768 40.0002 31.2154 38.3926 34C37.3394 35.8242 35.8242 37.3394 34 38.3926C31.2154 40.0002 27.4768 40 20 40C12.5232 40 8.7846 40.0002 6 38.3926C4.17577 37.3394 2.66064 35.8242 1.60742 34C0 31.2154 0 27.4768 0 20C0 12.5232 0 8.7846 1.60742 6C2.66064 4.17577 4.17577 2.66064 6 1.60742C8.7846 0 12.5232 0 20 0Z";
 
 function brand() {
   return h(
     "div",
     { style: { display: "flex", alignItems: "center", gap: 18 } },
     h(
-      "div",
-      {
-        style: {
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 56,
-          height: 56,
-          borderRadius: 14,
-          backgroundColor: "#0f766e",
-        },
-      },
-      h(
-        "svg",
-        { width: 26, height: 26, viewBox: "0 0 24 24" },
-        h("path", { d: "M7 4.5v15l12.5-7.5z", fill: "#f0fdfa" }),
-      ),
+      "svg",
+      { width: 56, height: 56, viewBox: "0 0 40 40" },
+      h("path", { d: MARK_TILE, fill: ORANGE }),
+      h("circle", { cx: 22, cy: 20, r: 16, fill: "#ffffff" }),
+      h("circle", { cx: 26, cy: 20, r: 10, fill: ORANGE }),
     ),
-    h("div", { style: { fontSize: 34, fontWeight: 600, color: "#f0fdfa" } }, "Vidcastx"),
+    h("div", { style: { fontSize: 34, fontWeight: 600, color: TEXT } }, "Vidcastx"),
     h("div", { style: { fontSize: 34, color: MUTED } }, "Docs"),
   );
 }
@@ -51,9 +44,9 @@ export function renderSocialCard({ title, description, path }: SocialCard): Imag
         width: "100%",
         height: "100%",
         padding: "72px 80px",
-        backgroundColor: "#081110",
-        backgroundImage: "radial-gradient(circle at 85% 0%, rgba(45, 212, 191, 0.22), transparent 55%)",
-        color: "#f0fdfa",
+        backgroundColor: "#0f0906",
+        backgroundImage: "radial-gradient(circle at 85% 0%, rgba(255, 77, 0, 0.24), transparent 55%)",
+        color: TEXT,
       },
     },
     brand(),
@@ -76,9 +69,9 @@ export function renderSocialCard({ title, description, path }: SocialCard): Imag
           display: "flex",
           marginTop: 48,
           paddingTop: 28,
-          borderTop: "2px solid rgba(45, 212, 191, 0.25)",
+          borderTop: "2px solid rgba(255, 77, 0, 0.3)",
           fontSize: 26,
-          color: TEAL,
+          color: ORANGE_LIGHT,
         },
       },
       `vidcastx.damnlabs.com${path}`,
