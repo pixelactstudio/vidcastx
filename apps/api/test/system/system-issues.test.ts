@@ -15,7 +15,15 @@ function facts(overrides: Partial<SystemFacts> = {}): SystemFacts {
   return {
     checks: { postgres: "up", redis: "up", storage: "up" },
     queues: { "video-transcode": queue(), live: queue() },
-    ai: { transcription: true, insights: true, embeddings: true, translation: true, autoTranslation: false, tags: true, extraction: true },
+    ai: {
+      transcription: true,
+      insights: true,
+      embeddings: true,
+      translation: true,
+      autoTranslation: false,
+      tags: true,
+      extraction: true,
+    },
     emailProvider: "smtp",
     liveEnabled: false,
     delivery: "presigned",
