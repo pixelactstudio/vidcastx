@@ -27,7 +27,6 @@ describe("playlists", () => {
       insertVideo(owner.orgId, { status: "ready" }),
       insertVideo(owner.orgId, { status: "ready" }),
     ]);
-    if (!a || !b || !c) throw new Error("fixtures missing");
 
     const created = await call("POST", "/playlists", {
       headers: owner.headers,

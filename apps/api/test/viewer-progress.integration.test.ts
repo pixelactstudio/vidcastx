@@ -65,7 +65,8 @@ describe("viewer progress", () => {
 
     await report(video.playbackId, token, 60, [[0, 60]]);
     const done = await report(video.playbackId, token, 95, [[60, 95]]);
-    expect((await done.json()) as { completedAt: string | null }).toMatchObject({ completedAt: expect.any(String) });
+    const completed = (await done.json()) as { completedAt: string | null };
+    expect(typeof completed.completedAt).toBe("string");
     await report(video.playbackId, token, 100, [[95, 100]]);
 
     const events = await deliveredEventTypes(endpoint);

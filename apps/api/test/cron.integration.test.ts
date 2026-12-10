@@ -348,15 +348,15 @@ describe("the upload-timeout job", () => {
   });
 });
 
-describe("the scheduled-publish job", () => {
-  async function visibilityOf(videoId: string) {
-    const [row] = await db
-      .select({ visibility: videos.visibility, scheduledAt: videos.scheduledAt, publishedAt: videos.publishedAt })
-      .from(videos)
-      .where(eq(videos.id, videoId));
-    return row;
-  }
+async function visibilityOf(videoId: string) {
+  const [row] = await db
+    .select({ visibility: videos.visibility, scheduledAt: videos.scheduledAt, publishedAt: videos.publishedAt })
+    .from(videos)
+    .where(eq(videos.id, videoId));
+  return row;
+}
 
+describe("the scheduled-publish job", () => {
   it("publishes a ready private video whose time has come and leaves later ones alone", async () => {
     const orgId = await createOrganization();
     const due = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() - 60_000) });
