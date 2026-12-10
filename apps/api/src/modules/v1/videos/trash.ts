@@ -1,7 +1,7 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, eq, isNotNull, lt, notExists } from "@vidcastx/database";
+import { and, eq, inArray, isNotNull, lt, notExists } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -140,14 +140,26 @@ export async function purgeExpiredTrash(now: Date): Promise<number> {
  * many drafts were deleted.
  */
 export async function purgeAbandonedDrafts(cutoff: Date): Promise<number> {
+  // Ids first: the relational query aliases the video table, which a correlated subquery cannot name.
   const waitingUpload = db
     .select({ id: uploads.id })
     .from(uploads)
     .where(and(eq(uploads.videoId, videos.id), eq(uploads.status, "waiting")));
+  const ids = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(eq(videos.status, "draft"), lt(videos.createdAt, cutoff), notExists(waitingUpload)))
+    .limit(500);
+  if (ids.length === 0) return 0;
   const abandoned = await db.query.videos.findMany({
-    where: and(eq(videos.status, "draft"), lt(videos.createdAt, cutoff), notExists(waitingUpload)),
+    where: and(
+      inArray(
+        videos.id,
+        ids.map((row) => row.id),
+      ),
+      eq(videos.status, "draft"),
+    ),
     with: { assets: { columns: { storageKey: true } } },
-    limit: 500,
   });
 
   let purged = 0;
