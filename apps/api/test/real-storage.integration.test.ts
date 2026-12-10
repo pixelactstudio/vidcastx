@@ -40,7 +40,7 @@ describe("uploading a video from the browser", () => {
 
     const { data: init } = await upload.init.post({ contentType: "video/mp4" }, { headers: session.headers });
     const uploadId = init?.uploadId ?? "";
-    const key = init?.key ?? "";
+    const key = `raw/${session.orgId}/${video.id}.mp4`;
     const { data: signed } = await upload["sign-part"].get({
       query: { uploadId, partNumber: 1 },
       headers: session.headers,
@@ -54,7 +54,7 @@ describe("uploading a video from the browser", () => {
       { headers: session.headers },
     );
 
-    expect(key).toBe(`raw/${session.orgId}/${video.id}.mp4`);
+    expect(init).toEqual({ uploadId: expect.any(String) });
     expect(put.status).toBe(200);
     expect(listed).toEqual([{ PartNumber: 1, ETag: etag, Size: 4096 }]);
     expect(status).toBe(200);
@@ -87,7 +87,7 @@ describe("uploading a video from the browser", () => {
     const { status } = await upload.abort.delete({ uploadId }, { headers: session.headers });
 
     expect(status).toBe(200);
-    expect(await objectExists(init?.key ?? "")).toBe(false);
+    expect(await objectExists(`raw/${session.orgId}/${video.id}.mp4`)).toBe(false);
     const after = await upload["list-parts"].get({ query: { uploadId }, headers: session.headers });
     expect(after.status).toBeGreaterThanOrEqual(400);
   });

@@ -147,8 +147,11 @@ export async function uploadVideo(file: File, onProgress: (percent: number) => v
   uppy.use(AwsS3, {
     shouldUseMultipart: true,
     limit: 4,
-    createMultipartUpload: () =>
-      call<{ uploadId: string; key: string }>(`${url}/multipart/init`, sendJson("POST", { contentType })),
+    createMultipartUpload: async () => {
+      const { uploadId } = await call<{ uploadId: string }>(`${url}/multipart/init`, sendJson("POST", { contentType }));
+      // Uppy wants a key; Vidcastx keeps the storage path to itself, so the upload ID stands in.
+      return { uploadId, key: uploadId };
+    },
     signPart: (_file, { uploadId, partNumber }) =>
       call<{ url: string; headers: Record<string, string> }>(
         `${url}/multipart/sign-part?${new URLSearchParams({ uploadId, partNumber: String(partNumber) })}`,

@@ -199,9 +199,9 @@ export const SuccessResponse = t.Object({
 });
 
 // Multipart init response
+// The object's storage key stays on the server: every later step finds it from the video.
 export const MultipartInitResponse = t.Object({
   uploadId: t.String(),
-  key: t.String(),
 });
 
 // Multipart sign-part response

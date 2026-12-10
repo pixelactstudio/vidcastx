@@ -131,7 +131,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
     async function initDirectUpload({ upload, video, body, status }) {
       const result = await UploadService.startMultipart(upload, video, body.contentType, body.size);
       if (!result.ok) return status(result.code, { error: result.error });
-      return { uploadId: result.uploadId, key: result.key };
+      return { uploadId: result.uploadId };
     },
     {
       detail: operation("Uploads", "Start a direct upload's multipart upload", {

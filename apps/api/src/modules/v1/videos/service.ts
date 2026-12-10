@@ -337,7 +337,7 @@ export const VideoService = {
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
     await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
-    return { uploadId, key: video.masterAccessUrl };
+    return { uploadId };
   },
 
   /**
