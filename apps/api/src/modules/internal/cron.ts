@@ -4,6 +4,7 @@ import Elysia from "elysia";
 
 import { redis } from "@vidcastx/redis";
 
+import { maintainSearchIndex } from "../../ai/maintenance";
 import { env } from "../../env";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
@@ -12,8 +13,11 @@ import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
+import { relayPendingDeliveries } from "../../webhooks/emit";
+import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
+import { applyRetention } from "./retention";
 
 /** Run `task` only if no other API instance holds the Redis lock `key`. */
 async function runExclusive(key: string, ttlSeconds: number, task: () => Promise<void>): Promise<void> {
@@ -100,6 +104,31 @@ async function timeOutUploadsOnce(): Promise<void> {
   });
 }
 
+/** Delete rows past their retention window (DATA-17), guarded by a Redis lock. */
+async function applyRetentionOnce(): Promise<void> {
+  await runExclusive("retention:lock", 600, async () => {
+    const report = await applyRetention(new Date());
+    const pruned = Object.entries(report).filter(([, rows]) => rows > 0);
+    if (pruned.length > 0) console.warn("[Retention] Pruned", Object.fromEntries(pruned));
+  });
+}
+
+/**
+ * Queue webhook deliveries recorded but never queued (AI-09), encrypt
+ * signing secrets stored before DATA_ENCRYPTION_KEY was set (DATA-11), and
+ * catch the search index up (AI-01, AI-16), guarded by a Redis lock.
+ */
+async function maintainOnce(): Promise<void> {
+  await runExclusive("maintenance:lock", 120, async () => {
+    const relayed = await relayPendingDeliveries();
+    if (relayed > 0) console.warn(`[webhooks] Queued ${String(relayed)} stranded delivery(ies)`);
+    const sealed = await sealPlainSecrets();
+    if (sealed > 0) console.warn(`[webhooks] Encrypted ${String(sealed)} signing secret(s)`);
+    const index = await maintainSearchIndex();
+    if (index.backfilled + index.reindexQueued > 0) console.warn("[ai] Search index maintenance", index);
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -148,6 +177,26 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(requeueRecordingsOnce());
         if (err) console.error("[CRON ERROR] Failed to queue stalled live recordings:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "retention",
+      pattern: "0 41 * * * *", // hourly
+      async run() {
+        const [, err] = await tryCatch(applyRetentionOnce());
+        if (err) console.error("[CRON ERROR] Failed to apply retention:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "maintenance",
+      pattern: "20 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(maintainOnce());
+        if (err) console.error("[CRON ERROR] Failed to run maintenance:", err);
       },
     }),
   )

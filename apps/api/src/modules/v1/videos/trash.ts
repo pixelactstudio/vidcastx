@@ -5,18 +5,19 @@ import { and, eq, isNotNull, lt } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import { env } from "@server/env";
 import { emitVideoDeleted } from "./events";
 import { storyboardPrefix } from "./service";
 
-/** How long a trashed video is kept before the purge job removes it. */
-export const TRASH_RETENTION_DAYS = 30;
+/** How long a trashed video is kept before the purge job removes it (`TRASH_RETENTION_DAYS`; 0 keeps it). */
+export const TRASH_RETENTION_DAYS = env.TRASH_RETENTION_DAYS;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type DeletableVideo = typeof videos.$inferSelect & { assets: { storageKey: string }[] };
 
 /** Videos trashed before this instant are due for permanent deletion. */
-export function trashCutoff(now: Date): Date {
-  return new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS);
+export function trashCutoff(now: Date, retentionDays: number = TRASH_RETENTION_DAYS): Date {
+  return new Date(now.getTime() - retentionDays * DAY_MS);
 }
 
 /**
@@ -59,9 +60,11 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
  * One failing video is logged and skipped so it cannot block the rest.
  * Returns how many videos were removed.
  */
-export async function purgeExpiredTrash(now: Date): Promise<number> {
+export async function purgeExpiredTrash(now: Date, retentionDays: number = TRASH_RETENTION_DAYS): Promise<number> {
+  // 0: a legal hold, nothing is deleted for good automatically.
+  if (retentionDays === 0) return 0;
   const expired = await db.query.videos.findMany({
-    where: and(isNotNull(videos.deletedAt), lt(videos.deletedAt, trashCutoff(now))),
+    where: and(isNotNull(videos.deletedAt), lt(videos.deletedAt, trashCutoff(now, retentionDays))),
     with: { assets: { columns: { storageKey: true } } },
   });
 
