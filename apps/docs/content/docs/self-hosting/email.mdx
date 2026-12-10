@@ -1,86 +1,214 @@
 ---
 title: Sending email
-description: Connect an SMTP server so Vidcastx can send address verification, password reset and organization invitation emails.
+description: Send address verification, password reset, invitation and security emails through an SMTP server or the HTTP API of Resend, Postmark, SendGrid or Mailgun.
 ---
 
-Vidcastx sends three emails, through any SMTP server you point it at. Email is optional: without an SMTP server everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
+Vidcastx sends its emails through an SMTP server or a provider's HTTP API. Email is optional: without it everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
 
 | Email                   | Subject                                              | Sent when                                                                               | Link valid for |
 | ----------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------- |
 | Address verification    | Verify your email for Vidcastx                       | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
 | Password reset          | Reset your Vidcastx password                         | Someone asks for a reset with **Forgot your password?** on the sign-in page             | 1 hour         |
 | Organization invitation | `<name>` invited you to `<organization>` on Vidcastx | An owner or admin invites a member                                                      | 48 hours       |
+| Test email              | Test email from Vidcastx                             | An owner asks for one (see [Check delivery](#check-delivery))                           | none           |
 
 Opening a verification link signs the person in. A password reset ends every session of that account. Invitation links point at your web app, at the first origin in `TRUSTED_ORIGINS` (`APP_URL` in the Compose install), so set `APP_URL` before you invite anyone.
 
+The templates also hold security notices (password changed, email address changed, account deletion scheduled, role changed). They are sent once the matching events call them; until then nothing is sent for those events.
+
+## Choose how mail leaves
+
+`EMAIL_PROVIDER` picks the transport:
+
+| `EMAIL_PROVIDER`  | Sends through                                         | Needs                                   |
+| ----------------- | ----------------------------------------------------- | --------------------------------------- |
+| empty (default)   | SMTP when `SMTP_HOST` is set, otherwise log mode      |                                         |
+| `smtp`            | Any SMTP server                                       | `SMTP_HOST` and the other `SMTP_*`      |
+| `resend`          | [Resend](https://resend.com)'s HTTP API               | `EMAIL_API_KEY`                         |
+| `postmark`        | [Postmark](https://postmarkapp.com)'s HTTP API        | `EMAIL_API_KEY` (a server token)        |
+| `sendgrid`        | [SendGrid](https://sendgrid.com)'s HTTP API           | `EMAIL_API_KEY`                         |
+| `mailgun`         | [Mailgun](https://www.mailgun.com)'s HTTP API         | `EMAIL_API_KEY` and `MAILGUN_DOMAIN`    |
+| `log`             | Nothing: each email is one line in the API log        |                                         |
+
+The HTTP APIs use HTTPS (port 443) only. Use one when your host blocks outgoing SMTP ports, as several VPS providers do for new accounts.
+
+Every transport needs `EMAIL_FROM`, an address on a domain you verified with the provider (its SPF and DKIM records), or receiving servers file the emails as spam or refuse them. The API refuses to start without one, with a value that is not an address, and in production with a placeholder domain such as `example.com` or `localhost`.
+
 ## Settings
 
-| Variable                      | Default                         | Notes                                                                                                                         |
-| ----------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `SMTP_HOST`                   | empty                           | The SMTP server. Empty means log mode: nothing is sent.                                                                       |
-| `SMTP_PORT`                   | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                                |
-| `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS when the server offers it.                            |
-| `SMTP_USER`                   | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                                         |
-| `SMTP_PASSWORD`               | empty                           | One of the two without the other stops the API at startup.                                                                    |
-| `EMAIL_FROM`                  | `Vidcastx <no-reply@localhost>` | The `From` header. Use an address your provider lets you send from. `prod.env.example` has `Vidcastx <no-reply@example.com>`. |
-| `EMAIL_VERIFICATION_REQUIRED` | empty                           | Whether email and password accounts must verify their address. See below.                                                     |
+| Variable                       | Default                         | Notes                                                                                                         |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_PROVIDER`               | empty                           | `smtp`, `resend`, `postmark`, `sendgrid`, `mailgun` or `log`. See above.                                      |
+| `EMAIL_FROM`                   | `Vidcastx <no-reply@localhost>` | The `From` header: `Name <address>` or an address. Required once mail is sent.                                |
+| `EMAIL_REPLY_TO`               | empty                           | Where replies go, such as a support mailbox. Empty: no `Reply-To` header.                                     |
+| `EMAIL_API_KEY`                | empty                           | The provider's API key (Postmark: the server token).                                                          |
+| `EMAIL_API_BASE_URL`           | the provider's                  | Another API origin: Mailgun's EU region `https://api.eu.mailgun.net`, SendGrid's EU `https://api.eu.sendgrid.com`. |
+| `MAILGUN_DOMAIN`               | empty                           | The Mailgun sending domain, such as `mg.videos.example.com`.                                                  |
+| `SMTP_HOST`                    | empty                           | The SMTP server.                                                                                              |
+| `SMTP_PORT`                    | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                |
+| `SMTP_SECURE`                  | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS.                                      |
+| `SMTP_USER`                    | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                         |
+| `SMTP_PASSWORD`                | empty                           | One of the two without the other stops the API at startup.                                                    |
+| `SMTP_REQUIRE_TLS`             | on with a login                 | Refuse to send unless the server upgrades with STARTTLS. See [TLS](#tls).                                     |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | `true`                          | `false` accepts a server certificate nobody vouches for. Only for a relay on your own network.                |
+| `SMTP_CA_FILE`                 | empty                           | A PEM file with the CA that signed the server's certificate, for a relay with a private CA.                   |
+| `EMAIL_PRODUCT_NAME`           | `Vidcastx`                      | The name in every subject, body and footer.                                                                   |
+| `EMAIL_LOGO_URL`               | empty                           | An `https` image shown above every email's heading, 32 pixels high.                                           |
+| `EMAIL_FOOTER_TEXT`            | empty                           | A line under every email: your company's postal address, a support contact.                                   |
+| `EMAIL_VERIFICATION_REQUIRED`  | empty                           | Whether email and password accounts must verify their address. See below.                                     |
 
 Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`, which recreates the API.
 
-## A provider
+## Provider recipes
 
-Take the SMTP settings from your provider (Amazon SES, Postmark, Mailgun, Resend, your own mail server). With TLS from the first byte:
+### Resend
 
 ```bash title="prod.env"
-SMTP_HOST=smtp.example.com
-SMTP_PORT=465
-SMTP_SECURE=true
-SMTP_USER=vidcastx
-SMTP_PASSWORD=your-smtp-password
-EMAIL_FROM="Vidcastx <no-reply@videos.example.com>"
+EMAIL_PROVIDER=resend
+EMAIL_API_KEY=re_your_key
+EMAIL_FROM="Videos <no-reply@videos.example.com>"
 ```
 
-With STARTTLS on port 587, set `SMTP_PORT=587` and `SMTP_SECURE=false`. Verify the sending domain with your provider (its SPF and DKIM records), or receiving servers will file the emails as spam or refuse them.
+Create a key with **Sending access** only. Resend offers no check of such a key without sending, so the startup check says so; send a test email.
 
-The API gives the server 15 seconds each to connect, to greet and to answer. Emails go out in the background: a slow or failing server never delays or fails the request that triggered them, and the response does not reveal whether an account exists.
+### Postmark
+
+```bash title="prod.env"
+EMAIL_PROVIDER=postmark
+EMAIL_API_KEY=your-server-token
+EMAIL_FROM="Videos <no-reply@videos.example.com>"
+```
+
+The key is the **Server API token** of a server, and the emails use its `outbound` (transactional) message stream.
+
+### SendGrid
+
+```bash title="prod.env"
+EMAIL_PROVIDER=sendgrid
+EMAIL_API_KEY=SG.your_key
+EMAIL_FROM="Videos <no-reply@videos.example.com>"
+```
+
+A restricted key with **Mail Send** access is enough.
+
+### Mailgun
+
+```bash title="prod.env"
+EMAIL_PROVIDER=mailgun
+EMAIL_API_KEY=your-sending-key
+MAILGUN_DOMAIN=mg.videos.example.com
+EMAIL_FROM="Videos <no-reply@mg.videos.example.com>"
+# A domain in the EU region:
+EMAIL_API_BASE_URL=https://api.eu.mailgun.net
+```
+
+### Amazon SES
+
+SES's HTTP API needs AWS request signing, so Vidcastx uses its SMTP interface. Create SMTP credentials in the SES console (**SMTP settings**; they differ from your AWS access keys) and use your region's endpoint:
+
+```bash title="prod.env"
+EMAIL_PROVIDER=smtp
+SMTP_HOST=email-smtp.eu-west-1.amazonaws.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-ses-smtp-username
+SMTP_PASSWORD=your-ses-smtp-password
+EMAIL_FROM="Videos <no-reply@videos.example.com>"
+```
+
+### Any SMTP server
+
+| Provider over SMTP | `SMTP_HOST`             | `SMTP_USER`      | `SMTP_PASSWORD` |
+| ------------------ | ----------------------- | ---------------- | --------------- |
+| Resend             | `smtp.resend.com`       | `resend`         | the API key     |
+| Postmark           | `smtp.postmarkapp.com`  | the server token | the server token |
+| SendGrid           | `smtp.sendgrid.net`     | `apikey`         | the API key     |
+| Mailgun            | `smtp.mailgun.org`      | the SMTP login   | its password    |
+
+With TLS from the first byte use `SMTP_PORT=465` and `SMTP_SECURE=true`; with STARTTLS, `SMTP_PORT=587` and `SMTP_SECURE=false`.
+
+## TLS
+
+With `SMTP_SECURE=false` the connection starts in plain text and upgrades with STARTTLS. When the server has a login (`SMTP_USER`), Vidcastx requires that upgrade by default (`SMTP_REQUIRE_TLS`): someone between the API and the server who removes the STARTTLS offer would otherwise read the password and the one-time links. A server without login (Mailpit, a local relay) may stay plain; set `SMTP_REQUIRE_TLS=true` to require TLS there too.
+
+For a relay whose certificate comes from your own CA, mount the CA's PEM file into the API container and point `SMTP_CA_FILE` at it. `SMTP_TLS_REJECT_UNAUTHORIZED=false` turns the certificate check off entirely; use it only on a network you control.
+
+## Delivery and retries
+
+Emails go through a queue (`email`, in Redis): the request that triggers one only stores it, so a slow provider never delays the request and the response does not reveal whether an account exists. If Redis cannot take the email, the request fails instead of reporting an email that will never come.
+
+The API delivers each email up to 6 times, waiting 15 seconds after the first failure and twice as long after each next one (about 8 minutes in all). A refusal that cannot change (an unverified sender domain, an address the provider marked inactive, an SMTP `5xx` reply) stops at once. Every failure is logged with the email's subject, never its recipient or body:
+
+```text
+[email] attempt 1 to send "Reset your Vidcastx password" failed; retrying
+[email] gave up on "Reset your Vidcastx password" after attempt 6 (job 12)
+```
+
+A failed email is kept in Redis for a day, then removed with the one-time link it holds. The SMTP server gets 15 seconds each to connect, to greet and to answer; an HTTP API 15 seconds to answer.
+
+### Bounces and complaints
+
+Vidcastx does not receive bounce or complaint webhooks. Resend, Postmark, SendGrid, Mailgun and SES each keep their own suppression list: after a hard bounce or a spam complaint they stop sending to that address. Postmark refuses such a send, and Vidcastx then gives up on it at once; the others accept it and drop it. Watch bounces in the provider's dashboard.
 
 ## Address verification
 
 `EMAIL_VERIFICATION_REQUIRED` decides whether someone who signs up with email and password must open the emailed link before they can sign in.
 
-| Value           | Verification required                                |
-| --------------- | ---------------------------------------------------- |
-| empty (default) | When `SMTP_HOST` is set. Off without an SMTP server. |
-| `true`          | Always.                                              |
-| `false`         | Never.                                               |
+| Value           | Verification required                                       |
+| --------------- | ----------------------------------------------------------- |
+| empty (default) | When email is sent (any `EMAIL_PROVIDER` but `log`). Off in log mode. |
+| `true`          | Always.                                                     |
+| `false`         | Never.                                                      |
 
-The default lets an install without SMTP sign people up. GitHub and Discord sign-in never need an emailed link.
+The default lets an install without email sign people up. GitHub and Discord sign-in never need an emailed link.
 
-<Callout type="warn" title="Do not require verification without SMTP">
-  With `EMAIL_VERIFICATION_REQUIRED=true` and no SMTP server, the verification link never leaves the API, and new users
-  cannot sign in.
+<Callout type="warn" title="Do not require verification in log mode">
+  With `EMAIL_VERIFICATION_REQUIRED=true` and no way to send email, the verification link never leaves the API, and new
+  users cannot sign in.
 </Callout>
 
 ## Log mode
 
-With `SMTP_HOST` empty, the API writes one line per email instead of sending it:
+With no provider and `SMTP_HOST` empty, the API writes one line per email instead of sending it:
 
 ```text
-[email] SMTP is not configured, so this email was not sent: "Reset your Vidcastx password"
+[email] Email is not configured, so this email was not sent: "Reset your Vidcastx password"
 ```
 
 Only with `NODE_ENV=development` does it also print the recipient and the body, which holds the one-time link. The Compose install runs with `NODE_ENV=production`, so its logs never contain those links.
 
 ## Check delivery
 
-Trigger an email and read the API log:
+At startup the API checks the transport without sending anything and logs what it found:
+
+```text
+[email] Sending through smtp: connection and credentials OK
+[email] Sending through smtp will fail: the check was refused  Error: Invalid login: 535 Authentication failed
+```
+
+SMTP is checked by connecting and logging in, Postmark, SendGrid and Mailgun by reading the key's account. A failed check does not stop the API.
+
+To see a real email arrive, an organization owner can send a test email to their own address:
+
+```bash
+curl -X POST https://api.videos.example.com/api/v1/system/test-email \
+  --cookie "better-auth.session_token=…"
+```
+
+The answer names the transport and the provider's message ID, or answers `502` with the provider's error text. Only owners signed in to the web app may call it; API keys are refused.
+
+To follow delivery, read the API log:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file prod.env logs -f api | grep '\[email\]'
 ```
 
-Use **Forgot your password?** on the sign-in page with your own address. A failed delivery logs `[email] failed to send "<subject>"` followed by the SMTP error: a refused login, a timeout, a certificate problem or a rejected sender address. No line at all with SMTP set means the email went out; check the recipient's spam folder and your provider's logs. More in [Troubleshooting](/docs/self-hosting/troubleshooting#emails-are-not-sent).
+No `[email]` line after a send means the provider accepted it; check the recipient's spam folder and the provider's logs. More in [Troubleshooting](/docs/self-hosting/troubleshooting#emails-are-not-sent).
+
+## Customize the emails
+
+`EMAIL_PRODUCT_NAME`, `EMAIL_LOGO_URL` and `EMAIL_FOOTER_TEXT` brand every email. Every email has a plain-text body next to the HTML one. The wording of all of them lives in one file, `packages/auth/src/email/templates.ts`: change it there and rebuild the API image.
 
 ## In development
 
-The development stack (`docker compose up -d` from the repository root) includes Mailpit, a mail catcher with a web inbox at `http://localhost:8025`. Point the API at it with `SMTP_HOST=localhost` and `SMTP_PORT=1025`, and leave the login and TLS settings empty. See [Local development](/docs/contributing/local-development).
+The development stack (`docker compose up -d` from the repository root) includes Mailpit, a mail catcher with a web inbox at `http://localhost:8025`. Point the API at it with `SMTP_HOST=localhost`, `SMTP_PORT=1025` and an `EMAIL_FROM`, and leave the login and TLS settings empty. See [Local development](/docs/contributing/local-development).

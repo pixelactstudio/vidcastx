@@ -149,15 +149,26 @@ To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting
 
 See [Email](/docs/self-hosting/email).
 
-| Variable                      | Required | Default                         | Description                                                                                             |
-| ----------------------------- | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `SMTP_HOST`                   | No       | none                            | The SMTP server. Unset, emails are only logged.                                                         |
-| `SMTP_PORT`                   | No       | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                          |
-| `SMTP_USER`                   | No       | none                            | Set together with `SMTP_PASSWORD`, or leave both unset. One without the other stops the API at startup. |
-| `SMTP_PASSWORD`               | No       | none                            | The SMTP password.                                                                                      |
-| `SMTP_SECURE`                 | No       | `false`                         | `true`: TLS from the first byte (port 465). `false`: STARTTLS when the server offers it.                |
-| `EMAIL_FROM`                  | No       | `Vidcastx <no-reply@localhost>` | The `From` header. At least 3 characters.                                                               |
-| `EMAIL_VERIFICATION_REQUIRED` | No       | on with `SMTP_HOST`, else off   | `true` or `false`: whether email and password accounts must verify their address before signing in.     |
+| Variable                       | Required | Default                         | Description                                                                                             |
+| ------------------------------ | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `EMAIL_PROVIDER`               | No       | `smtp` with `SMTP_HOST`, else `log` | `smtp`, `resend`, `postmark`, `sendgrid`, `mailgun` or `log` (nothing is sent).                     |
+| `EMAIL_API_KEY`                | No       | none                            | The API key of `resend`, `postmark` (server token), `sendgrid` or `mailgun`.                            |
+| `EMAIL_API_BASE_URL`           | No       | the provider's                  | Another API origin, such as Mailgun's EU region `https://api.eu.mailgun.net`.                           |
+| `MAILGUN_DOMAIN`               | No       | none                            | The Mailgun sending domain. Required with `EMAIL_PROVIDER=mailgun`.                                     |
+| `SMTP_HOST`                    | No       | none                            | The SMTP server. Unset and no `EMAIL_PROVIDER`, emails are only logged.                                 |
+| `SMTP_PORT`                    | No       | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                          |
+| `SMTP_USER`                    | No       | none                            | Set together with `SMTP_PASSWORD`, or leave both unset. One without the other stops the API at startup. |
+| `SMTP_PASSWORD`                | No       | none                            | The SMTP password.                                                                                      |
+| `SMTP_SECURE`                  | No       | `false`                         | `true`: TLS from the first byte (port 465). `false`: STARTTLS.                                          |
+| `SMTP_REQUIRE_TLS`             | No       | on with `SMTP_USER`             | `true`: refuse to send unless the server upgrades with STARTTLS.                                        |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | No       | `true`                          | `false` accepts any server certificate. Only for a relay on your own network.                           |
+| `SMTP_CA_FILE`                 | No       | none                            | Path to a PEM file with the CA of the SMTP server's certificate.                                        |
+| `EMAIL_FROM`                   | With email | `Vidcastx <no-reply@localhost>` | The `From` header, `Name <address>`. Required once mail is sent; no placeholder domain in production. |
+| `EMAIL_REPLY_TO`               | No       | none                            | The `Reply-To` header, such as a support mailbox.                                                       |
+| `EMAIL_PRODUCT_NAME`           | No       | `Vidcastx`                      | The product name in every email's subject, body and footer.                                             |
+| `EMAIL_LOGO_URL`               | No       | none                            | An `https` logo shown above every email's heading.                                                      |
+| `EMAIL_FOOTER_TEXT`            | No       | none                            | A line under every email, such as a postal address.                                                     |
+| `EMAIL_VERIFICATION_REQUIRED`  | No       | on when email is sent, else off | `true` or `false`: whether email and password accounts must verify their address before signing in.     |
 
 ### Playback and CDN
 

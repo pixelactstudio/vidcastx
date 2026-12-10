@@ -50,7 +50,7 @@ People sign in to the web app through Better Auth: email and password, plus GitH
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Cross-origin requests | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.   |
 | Password reset        | Revokes the user's sessions.                                                                                                           |
-| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when `SMTP_HOST` is set.                     |
+| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when email is sent (SMTP or a provider's API).                     |
 | Deleted account       | Every session is revoked at once, and new sessions are refused.                                                                        |
 | Organization          | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused. |
 
