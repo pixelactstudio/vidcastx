@@ -364,3 +364,14 @@ describe("the published images", () => {
     assert.match(await readRepositoryFile(".github/workflows/ci.yml"), /scripts\/ci-scan-images\.sh/);
   });
 });
+
+describe("the README", () => {
+  it("describes what ships: live streaming, the player, MCP and CDN delivery (OPS-22)", async () => {
+    const readme = await readRepositoryFile("README.md");
+    for (const feature of ["Live streaming", "@vidcastx/player", "MCP server", "CDN"]) {
+      assert.ok(readme.includes(feature), `README does not mention ${feature}`);
+    }
+    assert.doesNotMatch(readme, /does not do: live streaming/);
+    assert.doesNotMatch(await readRepositoryFile("IDEA.md"), /\*\*Live streaming\*\* \(RTMP ingest/);
+  });
+});
