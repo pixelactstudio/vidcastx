@@ -23,7 +23,6 @@ async function seed(options: { private?: boolean; transcript?: "completed" | "pr
   const video = await insertVideo(orgId, {
     status: "ready",
     visibility: options.private ? "private" : "public",
-    playbackPolicy: options.private ? "signed" : "public",
   });
   const state = options.transcript === undefined ? "completed" : options.transcript;
   if (state) {
