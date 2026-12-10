@@ -68,7 +68,9 @@ describe("Trash page", () => {
     await renderInApp(<TrashPage />);
 
     expect(await screen.findByText("Deleted in 6 days")).toBeVisible();
-    expect(screen.getByText(/deleted for good 7 days after they were trashed|deleted for good after 7 days/)).toBeVisible();
+    expect(
+      screen.getByText(/deleted for good 7 days after they were trashed|deleted for good after 7 days/),
+    ).toBeVisible();
   });
 
   test("restores one video from its row", async () => {
