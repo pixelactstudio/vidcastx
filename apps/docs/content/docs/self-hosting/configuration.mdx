@@ -355,7 +355,7 @@ An hourly job deletes rows past their window. `0` keeps them forever.
 | `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                                                                                                                         |
 | `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                                                                                                                    |
 | `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold).                                                                                             |
-| `EXPORT_RETENTION_DAYS`           | No       | `7`     | Data exports can be downloaded for this many days, then the file and its record are deleted. 1 to 7. |
+| `EXPORT_RETENTION_DAYS`           | No       | `7`     | Data exports can be downloaded for this many days, then the file and its record are deleted. 1 to 7.                                                                                             |
 | `SOURCE_RETENTION_DAYS`           | No       | none    | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
 
 #### Source retention
