@@ -40687,6 +40687,770 @@
         },
         "operationId": "getApiV1OrganizationAnalytics"
       }
+    },
+    "/api/v1/organization/usage": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's usage",
+        "description": "Per day (UTC): storage as measured each hour (the day keeps its last measurement), seconds of video transcoded, seconds played and views. `totals` adds up the period, storage in byte-days. This month so far by default.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The first day, `YYYY-MM-DD` (UTC). The first of the month by default.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The last day, included. Today by default. At most 366 days after `from`.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to",
+                    "storage",
+                    "totals",
+                    "daily"
+                  ],
+                  "properties": {
+                    "from": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "A day, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "to": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "A day, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "object",
+                      "required": [
+                        "bytes",
+                        "measuredOn"
+                      ],
+                      "properties": {
+                        "bytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Bytes in object storage at the latest measurement.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Bytes in object storage at the latest measurement.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "measuredOn": {
+                          "nullable": true,
+                          "description": "The day of that measurement, `YYYY-MM-DD`.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "encodedSeconds",
+                        "deliveredSeconds",
+                        "views",
+                        "storageByteDays",
+                        "peakStorageBytes"
+                      ],
+                      "properties": {
+                        "encodedSeconds": {
+                          "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "deliveredSeconds": {
+                          "description": "Seconds of video played, as the players reported it.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played, as the players reported it.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "storageByteDays": {
+                          "description": "Each measured day's storage added up: divide by 1e9 for gigabyte-days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Each measured day's storage added up: divide by 1e9 for gigabyte-days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "peakStorageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "The most storage measured in the period.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "The most storage measured in the period.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "storageBytes",
+                          "encodedSeconds",
+                          "deliveredSeconds",
+                          "views"
+                        ],
+                        "properties": {
+                          "day": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "description": "A day, `YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "storageBytes": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "description": "The day's last storage measurement; null when none ran.",
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "description": "The day's last storage measurement; null when none ran.",
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "encodedSeconds": {
+                            "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "deliveredSeconds": {
+                            "description": "Seconds of video played, as the players reported it.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of video played, as the players reported it.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1OrganizationUsage"
+      }
+    },
+    "/api/v1/admin/organizations/{id}/usage": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get an organization's usage",
+        "description": "Per day (UTC): storage as measured each hour (the day keeps its last measurement), seconds of video transcoded, seconds played and views. `totals` adds up the period, storage in byte-days. This month so far by default.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The first day, `YYYY-MM-DD` (UTC). The first of the month by default.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The last day, included. Today by default. At most 366 days after `from`.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to",
+                    "storage",
+                    "totals",
+                    "daily"
+                  ],
+                  "properties": {
+                    "from": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "A day, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "to": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "A day, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "object",
+                      "required": [
+                        "bytes",
+                        "measuredOn"
+                      ],
+                      "properties": {
+                        "bytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Bytes in object storage at the latest measurement.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Bytes in object storage at the latest measurement.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "measuredOn": {
+                          "nullable": true,
+                          "description": "The day of that measurement, `YYYY-MM-DD`.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "encodedSeconds",
+                        "deliveredSeconds",
+                        "views",
+                        "storageByteDays",
+                        "peakStorageBytes"
+                      ],
+                      "properties": {
+                        "encodedSeconds": {
+                          "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "deliveredSeconds": {
+                          "description": "Seconds of video played, as the players reported it.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played, as the players reported it.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "storageByteDays": {
+                          "description": "Each measured day's storage added up: divide by 1e9 for gigabyte-days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Each measured day's storage added up: divide by 1e9 for gigabyte-days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "peakStorageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "The most storage measured in the period.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "The most storage measured in the period.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "storageBytes",
+                          "encodedSeconds",
+                          "deliveredSeconds",
+                          "views"
+                        ],
+                        "properties": {
+                          "day": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "description": "A day, `YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "storageBytes": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "description": "The day's last storage measurement; null when none ran.",
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "description": "The day's last storage measurement; null when none ran.",
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "encodedSeconds": {
+                            "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of source video transcoded; a video transcoded again counts again.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "deliveredSeconds": {
+                            "description": "Seconds of video played, as the players reported it.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of video played, as the players reported it.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1AdminOrganizationsByIdUsage"
+      }
     }
   }
 }
