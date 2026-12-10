@@ -1,3 +1,10 @@
+/** The shape of a playback ID; anything else cannot exist, so the page says "not found" without asking the API. */
+export const PLAYBACK_ID_PATTERN = /^pb_[A-Za-z0-9]+$/;
+
+export function isPlaybackId(value: string): boolean {
+  return PLAYBACK_ID_PATTERN.test(value);
+}
+
 /** Why a public page has nothing to play. */
 export type PlaybackFailure = "not-found" | "needs-token" | "bad-token" | "unavailable";
 

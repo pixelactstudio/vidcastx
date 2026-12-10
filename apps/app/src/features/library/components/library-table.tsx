@@ -6,11 +6,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 import type { Selection } from "#app/features/library/hooks/use-selection";
 import type { FolderSummary, LibraryVideo } from "#app/features/library/types";
+import { LocalDate } from "#app/components/local-date";
 import { FolderActionsMenu } from "#app/features/library/components/folder-actions-menu";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { countLabel } from "#app/features/library/utils/browse";
 import { VideoStatusBadge, VideoThumbnail } from "#app/features/videos";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 interface LibraryTableProps {
   folders?: FolderSummary[];
@@ -89,7 +90,7 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
                 <VisibilityCell visibility={folder.visibility} />
               </TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {formatDate(folder.createdAt)}
+                <LocalDate value={folder.createdAt} />
               </TableCell>
               <TableCell>
                 <FolderActionsMenu folder={folder} />
@@ -137,7 +138,7 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
                   <VisibilityCell visibility={video.visibility} />
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(video.createdAt)}
+                  <LocalDate value={video.createdAt} />
                 </TableCell>
                 <TableCell>
                   <VideoActionsMenu video={video} alwaysVisible />

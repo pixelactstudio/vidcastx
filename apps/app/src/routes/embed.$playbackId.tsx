@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
 
-import { EmbedPage, loadPlayback, watchHead } from "#app/features/watch";
-import { parseStartTime } from "#app/lib/start-time";
+import {
+  appPlayerOptions,
+  EmbedPage,
+  EmbedSearchSchema,
+  loadPlaybackPage,
+  playerOptionsFromSearch,
+  watchHead,
+} from "#app/features/watch";
 
 export const Route = createFileRoute("/embed/$playbackId")({
-  validateSearch: z.object({
-    token: z.string().min(1).max(4096).optional().catch(undefined),
-    t: z
-      .unknown()
-      .transform((raw) => parseStartTime(raw))
-      .optional(),
-  }),
+  // `token` unlocks a signed video; the rest are player options (see the embed docs).
+  validateSearch: EmbedSearchSchema,
   loaderDeps: ({ search }) => ({ token: search.token }),
-  loader: ({ params, deps }) => loadPlayback({ data: { playbackId: params.playbackId, token: deps.token } }),
+  loader: ({ params, deps }) => loadPlaybackPage(params.playbackId, deps.token),
   head: ({ loaderData }) => {
     const { meta } = watchHead(loaderData);
     // Embeds are for other people's pages, not for search results.
@@ -26,6 +26,7 @@ export const Route = createFileRoute("/embed/$playbackId")({
 
 function EmbedRoute() {
   const load = Route.useLoaderData();
-  const { token, t } = Route.useSearch();
-  return <EmbedPage load={load} token={token} startAt={t} />;
+  const search = Route.useSearch();
+  const options = playerOptionsFromSearch(search);
+  return <EmbedPage load={load} token={search.token} startAt={options.startTime} options={appPlayerOptions(options)} />;
 }

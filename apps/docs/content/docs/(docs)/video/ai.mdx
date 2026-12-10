@@ -92,7 +92,7 @@ Each stage has its own `status` (`pending`, `processing`, `completed` or `failed
 }
 ```
 
-Times are in seconds. Any member can read insights and transcripts. The chapters also reach viewers through the [playback metadata](/docs/video/playback#playback-metadata), which the player uses for its Chapters menu and timeline. Request details: [Get a video's AI insights](/docs/api-reference/videos/get-a-video-s-ai-insights), [Get a video's transcript](/docs/api-reference/videos/get-a-video-s-transcript).
+Times are in seconds. Any member can read insights and transcripts. The chapters also reach viewers through the [playback metadata](/docs/video/playback#playback-metadata), which the player uses for its Chapters menu and timeline, and the transcript through `GET /api/v1/playback/{playbackId}/transcript`, which the watch page shows under the player. Both follow the video's playback policy. Request details: [Get a video's AI insights](/docs/api-reference/videos/get-a-video-s-ai-insights), [Get a video's transcript](/docs/api-reference/videos/get-a-video-s-transcript).
 
 ## Run it again
 

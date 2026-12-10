@@ -76,11 +76,32 @@ export interface SubtitleTrack {
   name: string;
   /** Absolute URL of the subtitle media playlist (token included for signed videos). */
   uri: string;
+  /** Shown without the viewer turning captions on (`DEFAULT=YES`). */
+  default?: boolean;
+  /** Forced narrative (`FORCED=YES`). */
+  forced?: boolean;
+  /** `captions` (SDH) adds the accessibility characteristics players use to offer it to deaf viewers. */
+  kind?: "subtitles" | "captions";
 }
+
+/** RFC 8216 characteristics of closed captions (SDH) carried as WebVTT. */
+const SDH_CHARACTERISTICS =
+  "public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound";
 
 function subtitleMedia(track: SubtitleTrack): string {
   const name = track.name.replaceAll('"', "'");
-  return `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="${SUBTITLES_GROUP}",NAME="${name}",LANGUAGE="${track.language}",DEFAULT=NO,AUTOSELECT=YES,URI="${track.uri}"`;
+  const attributes = [
+    "TYPE=SUBTITLES",
+    `GROUP-ID="${SUBTITLES_GROUP}"`,
+    `NAME="${name}"`,
+    `LANGUAGE="${track.language}"`,
+    `DEFAULT=${track.default === true ? "YES" : "NO"}`,
+    "AUTOSELECT=YES",
+    ...(track.forced === true ? ["FORCED=YES"] : []),
+    ...(track.kind === "captions" ? [`CHARACTERISTICS="${SDH_CHARACTERISTICS}"`] : []),
+    `URI="${track.uri}"`,
+  ];
+  return `#EXT-X-MEDIA:${attributes.join(",")}`;
 }
 
 /**

@@ -88,7 +88,7 @@ describe("Search page", () => {
       expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/vid_weekly.jpg");
     });
     expect(within(link).getByText("10:00")).toBeVisible();
-    expect(within(link).getByText("Uploaded Dec 1, 2026")).toBeVisible();
+    expect(link).toHaveTextContent("Uploaded Dec 1, 2026");
   });
 
   test("asks for more results when the first page is full, up to what the API returns", async () => {

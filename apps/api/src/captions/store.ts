@@ -1,4 +1,4 @@
-import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
+import type { CaptionKind, CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitCaptionsDeleted, emitCaptionsReady } from "@server/modules/v1/videos/events";
@@ -24,6 +24,9 @@ export interface CaptionTrack {
   language: string;
   label: string;
   source: CaptionSource;
+  kind: CaptionKind;
+  isDefault: boolean;
+  forced: boolean;
   /** Internal only: never put it in a response. */
   storageKey: string;
   createdAt: Date;
@@ -34,6 +37,9 @@ const TRACK_COLUMNS = {
   language: captionTracks.language,
   label: captionTracks.label,
   source: captionTracks.source,
+  kind: captionTracks.kind,
+  isDefault: captionTracks.isDefault,
+  forced: captionTracks.forced,
   storageKey: captionTracks.storageKey,
   createdAt: captionTracks.createdAt,
   updatedAt: captionTracks.updatedAt,
@@ -121,6 +127,41 @@ export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<Caption
 
   await forgetPlayback(input.videoId);
   await emitCaptionsReady(input.videoId, { language: track.language, label: track.label, source: track.source });
+  return track;
+}
+
+export interface CaptionTrackSettings {
+  label?: string;
+  kind?: CaptionKind;
+  isDefault?: boolean;
+  forced?: boolean;
+}
+
+/**
+ * Change how players treat a track (CFGO-05): its label, kind, and whether it is the default or forced.
+ * A video has at most one default track, so making one the default clears the flag on the others.
+ * Null when the video has no track in that language.
+ */
+export async function updateCaptionTrack(
+  videoId: string,
+  language: string,
+  settings: CaptionTrackSettings,
+): Promise<CaptionTrack | null> {
+  const track = await db.transaction(async (tx) => {
+    if (settings.isDefault === true) {
+      await tx
+        .update(captionTracks)
+        .set({ isDefault: false })
+        .where(and(eq(captionTracks.videoId, videoId), ne(captionTracks.language, language)));
+    }
+    const [updated] = await tx
+      .update(captionTracks)
+      .set({ ...settings, updatedAt: new Date() })
+      .where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)))
+      .returning(TRACK_COLUMNS);
+    return updated ?? null;
+  });
+  if (track) await forgetPlayback(videoId);
   return track;
 }
 

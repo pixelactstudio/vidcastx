@@ -1,6 +1,6 @@
 import { loadPlayback } from "#app/features/watch/api/playback.functions";
 import { embedSize } from "#app/features/watch/utils/embed-size";
-import { buildShareLinks } from "#app/lib/share-links";
+import { buildShareLinks, iframeHtml } from "#app/lib/share-links";
 
 const PROVIDER_NAME = "Vidcastx";
 // Only the watch and embed pages of a playback ID are links this endpoint answers for.
@@ -31,10 +31,6 @@ function playbackIdOf(link: string | null, appUrl: string): string | undefined {
 function limitOf(raw: string | null): number | undefined {
   const value = Number(raw);
   return raw && Number.isFinite(value) && value > 0 ? value : undefined;
-}
-
-function iframe(src: string, width: number, height: number): string {
-  return `<iframe src="${src}" width="${width}" height="${height}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
 }
 
 /**
@@ -69,7 +65,11 @@ export async function handleOembed(request: Request, { appUrl }: OembedOptions):
       ...(playback.posterUrl ? { thumbnail_url: playback.posterUrl } : {}),
       width,
       height,
-      html: iframe(embedUrl, width, height),
+      html: iframeHtml(
+        embedUrl,
+        playback.title,
+        `width="${String(width)}" height="${String(height)}" style="border:0"`,
+      ),
     },
     200,
     { "cache-control": "public, max-age=300" },

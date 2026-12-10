@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { browserViewerId, getViewerId, VIEWER_ID_KEY, VIEWER_ID_PATTERN } from "./viewer-id";
+import { browserViewerId, getViewerId, pageViewerId, VIEWER_ID_KEY, VIEWER_ID_PATTERN } from "./viewer-id";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -74,5 +74,14 @@ describe("browserViewerId", () => {
     expect(id).toMatch(VIEWER_ID_PATTERN);
     expect(warn).toHaveBeenCalledWith("localStorage is not available", denied);
     warn.mockRestore();
+  });
+});
+
+describe("pageViewerId (CFGO-06)", () => {
+  it("keeps one id for the page without touching storage", () => {
+    const first = pageViewerId(() => "page-viewer-1");
+    expect(first).toBe("page-viewer-1");
+    expect(pageViewerId(() => "page-viewer-2")).toBe(first);
+    expect(VIEWER_ID_PATTERN.test(first)).toBe(true);
   });
 });

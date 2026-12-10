@@ -1,5 +1,7 @@
+import type { CaptionKind } from "@vidcastx/database/schema/caption-schema";
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+import { videoTranscript } from "@server/ai/read";
 import { objectStorage } from "@server/lib/object-storage";
 import { liveSettings } from "@server/live/settings";
 
@@ -95,6 +97,9 @@ interface PlayableCaption {
   language: string;
   label: string;
   storageKey: string;
+  kind: CaptionKind;
+  isDefault: boolean;
+  forced: boolean;
 }
 
 /** What a playback ID names: a ready video or a live stream (with live streaming on). */
@@ -113,6 +118,10 @@ export interface PlaybackCaption {
   label: string;
   /** WebVTT file URL. */
   url: string;
+  /** Shown without the viewer turning captions on (CFGO-05). */
+  default: boolean;
+  forced: boolean;
+  kind: CaptionKind;
 }
 
 /** Everything a watch or embed page needs, and nothing else. */
@@ -197,7 +206,7 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     with: {
       assets: { columns: { type: true, storageKey: true, updatedAt: true } },
       captionTracks: {
-        columns: { language: true, label: true, storageKey: true },
+        columns: { language: true, label: true, storageKey: true, kind: true, isDefault: true, forced: true },
         orderBy: (track) => [asc(track.createdAt), asc(track.language)],
       },
       chapters: {
@@ -386,10 +395,13 @@ export const PlaybackService = {
       storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
-      captions: playable.captions.map(({ language, label }) => ({
-        language,
-        label,
-        url: captionsUrl(playbackId, language, token),
+      captions: playable.captions.map((track) => ({
+        language: track.language,
+        label: track.label,
+        url: captionsUrl(playbackId, track.language, token),
+        default: track.isDefault,
+        forced: track.forced,
+        kind: track.kind,
       })),
       live: false,
       liveStatus: null,
@@ -416,10 +428,13 @@ export const PlaybackService = {
     );
     return addSubtitleRenditions(
       rewritten,
-      playable.captions.map(({ language, label }) => ({
-        language,
-        name: label,
-        uri: subtitlePlaylistUrl(playable.playbackId, language, token),
+      playable.captions.map((track) => ({
+        language: track.language,
+        name: track.label,
+        uri: subtitlePlaylistUrl(playable.playbackId, track.language, token),
+        default: track.isDefault,
+        forced: track.forced,
+        kind: track.kind,
       })),
     );
   },
@@ -433,6 +448,19 @@ export const PlaybackService = {
     const track = playable.captions.find(({ language }) => file === `${language}.${extension}`);
     if (!track) return null;
     return objectStorage().signedGetUrl(track.storageKey, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
+  },
+
+  /**
+   * The video's transcript with timed segments, or null for a live stream or a video without one (WEB-16).
+   * Same audience as the captions: whoever may play the video may read what is said in it.
+   */
+  async transcript(playable: Playable) {
+    if (playable.kind === "live") return null;
+    const video = await db.query.videos.findFirst({
+      columns: { id: true },
+      where: and(eq(videos.playbackId, playable.playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
+    });
+    return video ? videoTranscript(video.id) : null;
   },
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */

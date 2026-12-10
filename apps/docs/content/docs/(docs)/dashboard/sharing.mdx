@@ -9,7 +9,7 @@ Every video has two public pages on the web app that need no sign-in: a watch pa
 
 ![The public watch page with the player, the title, the date and a share card with the link and embed code](/images/dashboard/watch-page.webp)
 
-The watch page lives at `/v/` followed by the playback ID, for example `https://videos.example.com/v/pb_…`. It shows the player, the title, the duration and upload date, the description, and the **Chapters** when the video has any; clicking a chapter jumps to it.
+The watch page lives at `/v/` followed by the playback ID, for example `https://videos.example.com/v/pb_…`. It shows the player, the title, the duration and upload date, the description, the **Chapters** when the video has any, and the **Transcript** when the AI pipeline made one; clicking a chapter or a transcript line jumps to it, and **Download** saves the transcript as a text file. Anyone who can play the video can read its transcript, as they can its captions.
 
 Below, a **Share** card lets viewers pass the video on: **Link** with a copy button, the **Embed code** with **Copy embed code**, and the **Web component** snippet with **Copy web component**. A watch page opened from a signed link has no share card, since the link only works with its token.
 

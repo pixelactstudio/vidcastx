@@ -1,10 +1,17 @@
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { VidcastxPlayerHandle, VidcastxPlayerOptions } from "@vidcastx/player/react";
 import type { Ref } from "react";
 
 import { VidcastxPlayer } from "@vidcastx/player/react";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import { env } from "#app/env";
+
+/** Player options a page can pass on (embed and watch URL parameters). */
+export interface AppPlayerOptions extends VidcastxPlayerOptions {
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+}
 
 interface AppPlayerProps {
   playbackId: string;
@@ -18,6 +25,7 @@ interface AppPlayerProps {
   onTimeUpdate?: (seconds: number) => void;
   /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
   fill?: boolean;
+  options?: AppPlayerOptions;
 }
 
 /**
@@ -26,9 +34,18 @@ interface AppPlayerProps {
  * hydration; until then the classes hold its 16:9 space (the player's own
  * styles take over once it loads).
  */
-export function AppPlayer({ playbackId, token, startAt, handle, onTimeUpdate, fill = false }: AppPlayerProps) {
+export function AppPlayer({
+  playbackId,
+  token,
+  startAt,
+  handle,
+  onTimeUpdate,
+  fill = false,
+  options = {},
+}: AppPlayerProps) {
   return (
     <VidcastxPlayer
+      {...options}
       ref={handle}
       playbackId={playbackId}
       apiUrl={env.VITE_API_URL}

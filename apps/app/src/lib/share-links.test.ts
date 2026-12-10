@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPlayerSnippet, buildShareLinks, PLAYER_SCRIPT_URL, withToken } from "./share-links";
+import { buildPlayerSnippet, buildShareLinks, cssRatio, PLAYER_SCRIPT_URL, withToken } from "./share-links";
 
 describe("buildShareLinks", () => {
   it("builds the watch link, embed link and iframe", () => {
@@ -8,8 +8,26 @@ describe("buildShareLinks", () => {
     expect(links.watchUrl).toBe("https://app.example.com/v/pb_abc123");
     expect(links.embedUrl).toBe("https://app.example.com/embed/pb_abc123");
     expect(links.iframe).toBe(
-      '<iframe src="https://app.example.com/embed/pb_abc123" width="640" height="360" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>',
+      '<iframe src="https://app.example.com/embed/pb_abc123" title="Video player" width="640" height="360" style="border:0" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>',
     );
+  });
+
+  it("names the frame after the video, escaped, and offers a responsive frame in its shape (WEB-15)", () => {
+    const links = buildShareLinks("https://app.example.com", "pb_abc123", {
+      title: 'Q3 "all hands" <live>',
+      aspectRatio: "9:16",
+    });
+    expect(links.iframe).toContain('title="Q3 &quot;all hands&quot; &lt;live&gt;"');
+    expect(links.iframe).not.toContain("frameborder");
+    expect(links.responsiveIframe).toContain('style="border:0;width:100%;height:auto;aspect-ratio:9 / 16"');
+    expect(links.responsiveIframe).toContain('loading="lazy"');
+  });
+
+  it("falls back to 16:9 for a missing or odd ratio", () => {
+    expect(cssRatio(null)).toBe("16 / 9");
+    expect(cssRatio("wide")).toBe("16 / 9");
+    expect(cssRatio("0:9")).toBe("16 / 9");
+    expect(cssRatio("4:3")).toBe("4 / 3");
   });
 
   it("ignores trailing slashes on the app URL", () => {

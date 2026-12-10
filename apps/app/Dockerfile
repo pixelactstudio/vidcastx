@@ -47,7 +47,7 @@ ENV NODE_ENV=production PORT=4000
 WORKDIR /repo
 COPY --from=deps --chown=node:node /repo /repo
 COPY --from=builder --chown=node:node /repo/apps/app/dist /repo/apps/app/dist
-COPY --from=builder --chown=node:node /repo/apps/app/src/node-server.ts /repo/apps/app/src/security-headers.ts /repo/apps/app/src/
+COPY --from=builder --chown=node:node /repo/apps/app/src/node-server.ts /repo/apps/app/src/static-assets.ts /repo/apps/app/src/security-headers.ts /repo/apps/app/src/
 WORKDIR /repo/apps/app
 USER node
 EXPOSE 4000

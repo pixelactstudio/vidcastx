@@ -53,6 +53,10 @@ export function playbackTokenQueryOptions(orgId: string, videoId: string, enable
     enabled,
     // Ask again well before the token expires; never reuse one across sessions.
     staleTime: (PLAYBACK_TOKEN_TTL_SECONDS * 1000) / 2,
+    // Renew on a timer, not on every return to the tab. The player keeps its place when the
+    // token changes, so a renewal never interrupts the video.
+    refetchInterval: (PLAYBACK_TOKEN_TTL_SECONDS * 1000) / 2,
+    refetchOnWindowFocus: false,
     gcTime: 0,
   });
 }

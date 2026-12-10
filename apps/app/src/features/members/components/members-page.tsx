@@ -13,6 +13,7 @@ import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { env } from "#app/env";
 import {
@@ -27,7 +28,6 @@ import { InviteMemberDialog } from "#app/features/members/components/invite-memb
 import { invitationLink, isInvitationExpired } from "#app/features/members/utils/invitation";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate } from "#app/lib/format";
 import { initialsOf } from "#app/lib/initials";
 import { assignableRoles, canManageMembers, canModifyMember, parseOrgRole } from "#app/lib/permissions";
 
@@ -115,7 +115,7 @@ function MembersTable({
                   <RoleCell member={member} actorRole={actorRole} editable={editable} />
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(member.createdAt)}
+                  <LocalDate value={member.createdAt} />
                 </TableCell>
                 <TableCell className="text-right">
                   {editable ? (
@@ -179,7 +179,7 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
                     <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden sm:table-cell">
-                    {expired ? <Badge variant="outline">Expired</Badge> : formatDate(invitation.expiresAt)}
+                    {expired ? <Badge variant="outline">Expired</Badge> : <LocalDate value={invitation.expiresAt} />}
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">

@@ -7,9 +7,12 @@ import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
+import type { EndScreen } from "../core/end-screen";
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
+import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
+import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
 import type { WhepSession } from "../core/whep";
 import type { VidcastxChaptersElement } from "./chapters-menu";
@@ -17,7 +20,8 @@ import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
-import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
+import { endScreen } from "../core/end-screen";
+import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
   liveHlsSource,
@@ -36,16 +40,31 @@ import {
   parsePlaybackMetadata,
   PlaybackMetadataError,
 } from "../core/metadata";
+import {
+  autoResolution,
+  crossedMilestones,
+  parseAccentColor,
+  parseCaptionsPreference,
+  parseMaxResolution,
+  parsePlaybackRate,
+  parsePreload,
+  pickCaptionTrack,
+  reachedEnd,
+} from "../core/options";
 import { playbackEndpoints } from "../core/playback-api";
+import { pickResume, sourceKey } from "../core/resume";
 import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
-import { browserViewerId } from "../core/viewer-id";
+import { browserViewerId, pageViewerId } from "../core/viewer-id";
 import { startWhep, supportsWebRtc, WhepError } from "../core/whep";
 import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxNextEvent,
+  VidcastxProgressEvent,
+  VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,
 } from "./events";
 import { liveEdgeStart, playerStore, seekableRanges } from "./player-store";
@@ -57,9 +76,37 @@ const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
 const SOURCE_ATTRIBUTES = new Set(["playback-id", "token", "api-url"]);
 /** Boolean attributes handed to the media element. */
 const MEDIA_FLAGS = ["autoplay", "muted", "loop"] as const;
+/** Presentation options, applied without loading the video again. */
+const OPTION_ATTRIBUTES = [
+  "default-captions",
+  "accent-color",
+  "no-controls",
+  "end-time",
+  "preload",
+  "max-resolution",
+  "playback-rate",
+] as const;
+/** Tracking options: read when a video loads. */
+const TRACKING_ATTRIBUTES = ["disable-tracking", "disable-viewer-id"] as const;
+/** Media events the element passes on as they are. */
+const FORWARDED_EVENTS = ["seeking", "seeked", "ratechange", "volumechange", "waiting", "playing"] as const;
+/** Hides the skin's controls (inside its shadow root) for `no-controls`. */
+const NO_CONTROLS_CSS = "media-controls, media-title { display: none !important; }";
+const NO_CONTROLS_STYLE_ID = "vidcastx-no-controls";
 
 /** The Video.js preset the element renders: the on-demand player, or the live one (live button, no timeline). */
 type PlayerKind = "video" | "live";
+
+/**
+ * Where to pick a video up again after it loads afresh (a new token, `reload()`, or expired
+ * segment URLs): the same source, the playhead, whether it was playing, and what carries over.
+ */
+interface ResumePoint extends ResumeState {
+  /** Kept when the reload is itself a recovery, so a broken source cannot reload forever. */
+  budget: RecoveryBudget | null;
+  /** The view already counted for this page. */
+  reportView: (() => Promise<boolean>) | null;
+}
 
 /** The answer to a metadata request. */
 type MetadataResult =
@@ -115,17 +162,26 @@ function isAbort(error: unknown): boolean {
  * viewer seeks back; `data-transport` (`webrtc` or `hls`) says which.
  *
  * Attributes: `playback-id`, `api-url`, `token` (signed videos),
- * `start-time` (`90`, `1:30`, `1m30s`), `autoplay`, `muted`, `loop`,
- * `poster` (overrides the video's poster).
+ * `start-time` (`90`, `1:30`, `1m30s`), `end-time` (pauses there), `autoplay`,
+ * `muted`, `loop`, `poster` (overrides the video's poster), `default-captions`
+ * (a language such as `en`, or `off`), `accent-color` (hex), `no-controls`,
+ * `preload` (`none`, `metadata`, `auto`), `max-resolution` (such as `720`),
+ * `playback-rate` (the speed to start at), `disable-tracking` (counts no view)
+ * and `disable-viewer-id` (counts the view without storing a viewer ID).
+ * `end-screen` shows Replay when the video ends; `next-playback-id` (with
+ * `next-title` and, for a signed video, `next-token`) adds "Up next", which
+ * fires a cancelable `next` event and then loads and plays that video.
  *
- * Events: `play`, `pause`, `ended`, `timeupdate`, `chapterchange`, `error`,
- * `livestatechange`.
+ * Events: `play`, `pause`, `ended`, `timeupdate`, `seeking`, `seeked`,
+ * `ratechange`, `volumechange`, `waiting` (buffering), `playing`,
+ * `qualitychange`, `milestone` (25, 50, 75 and 100 percent), `chapterchange`,
+ * `error`, `livestatechange`, `next`.
  */
 export class VidcastxPlayerElement extends HTMLElement {
   static readonly tagName = "vidcastx-player";
 
   static get observedAttributes(): string[] {
-    return [...SOURCE_ATTRIBUTES, "start-time", "poster", ...MEDIA_FLAGS];
+    return [...SOURCE_ATTRIBUTES, "start-time", "poster", ...MEDIA_FLAGS, ...OPTION_ATTRIBUTES, ...TRACKING_ATTRIBUTES];
   }
 
   #player: VideoPlayerElement | LiveVideoPlayerElement | null = null;
@@ -135,6 +191,10 @@ export class VidcastxPlayerElement extends HTMLElement {
   #menu: VidcastxChaptersElement | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
+  /** Replay and "Up next" after a video ends (`end-screen`, `next-playback-id`). */
+  #endScreen: HTMLElement | null = null;
+  /** Start playing as soon as the next video loads (the viewer picked it on the end screen). */
+  #playWhenLoaded = false;
   /** The DVR seek bar (live streams only). */
   #dvr: VidcastxDvrBarElement | null = null;
   /** Removes every listener and store subscription of the current build. */
@@ -149,10 +209,24 @@ export class VidcastxPlayerElement extends HTMLElement {
   #chapters: ChapterCue[] = [];
   #chapterIndex = -1;
   #reportView: (() => Promise<boolean>) | null = null;
-  #attempts = { network: 0, media: 0 };
+  #budget = new RecoveryBudget();
+  /** What the next load of the same source resumes from; set by a recovery or a failed reload. */
+  #resume: ResumePoint | null = null;
   /** Seconds to park the playhead at once the stream is known; null when there is nothing to do. */
   #pendingStart: number | null = null;
+  /** Progress milestones (percent) already reported for the video on show. */
+  #milestones = new Set<number>();
+  /** Whether playback already stopped at `end-time` (it does once, until the viewer seeks back before it). */
+  #stoppedAtEnd = false;
+  /** Whether `default-captions` was applied to the video on show. */
+  #captionsApplied = false;
+  /** The rendition height last reported by `qualitychange`. */
+  #renditionHeight = 0;
+  /** Track lists that already call `#applyCaptions` when a track arrives. */
+  #watchedTracks = new WeakSet<TextTrackList>();
 
+  /** `api-url|playback-id` of the video on show, for picking it up again after a reload. */
+  #loadedSource: string | null = null;
   /** The routes of the playback ID being shown, for polling a live stream. */
   #endpoints: PlaybackEndpoints | null = null;
   /** The live stream's state for the viewer; null for a video. */
@@ -200,7 +274,9 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#applyStartTime();
     } else if (name === "poster") {
       this.#syncPoster();
-    } else {
+    } else if (isOptionAttribute(name)) {
+      this.#syncOption(name);
+    } else if (isMediaFlag(name)) {
       this.#syncMediaFlag(name);
     }
   }
@@ -272,7 +348,48 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.toggleAttribute("loop", value);
   }
 
+  get defaultCaptions(): string | null {
+    return this.getAttribute("default-captions");
+  }
+
+  set defaultCaptions(value: string | null) {
+    this.#setOrRemove("default-captions", value);
+  }
+
+  get accentColor(): string | null {
+    return this.getAttribute("accent-color");
+  }
+
+  set accentColor(value: string | null) {
+    this.#setOrRemove("accent-color", value);
+  }
+
+  get endTime(): string | null {
+    return this.getAttribute("end-time");
+  }
+
+  set endTime(value: string | number | null) {
+    this.#setOrRemove("end-time", typeof value === "number" ? String(value) : value);
+  }
+
   // ─── Playback API ───────────────────────────────────────────────────
+
+  /** 0 to 1. */
+  get volume(): number {
+    return this.#media?.volume ?? 1;
+  }
+
+  set volume(value: number) {
+    if (this.#media) this.#media.volume = Math.min(1, Math.max(0, value));
+  }
+
+  get playbackRate(): number {
+    return this.#media?.playbackRate ?? 1;
+  }
+
+  set playbackRate(value: number) {
+    if (this.#media) this.#media.playbackRate = value;
+  }
 
   /**
    * The loaded video's playback metadata, or null before it loads or when it could not. For a
@@ -341,7 +458,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
   }
 
-  /** Loads the video again, for example after a new token was set without changing the attribute. */
+  /**
+   * Loads the video again, for example after a new token was set without changing the attribute.
+   * A video picks up where it was, playing if it was.
+   */
   reload(): void {
     this.#queueLoad();
   }
@@ -361,6 +481,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     // A live stream buffers in full from the start: with the default `metadata`, hls.js loads one
     // segment and then waits for `play()` (see `#playLive` for when the player calls it).
     if (kind === "live") media.setAttribute("preload", "auto");
+    else this.#syncPreload(media);
     const menu = document.createElement("vidcastx-chapters");
     // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
     const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
@@ -375,15 +496,20 @@ export class VidcastxPlayerElement extends HTMLElement {
     liveScreen.className = "vidcastx-live-screen";
     liveScreen.setAttribute("role", "status");
     liveScreen.hidden = true;
-    this.replaceChildren(player, message, liveScreen);
+    const endScreenElement = document.createElement("div");
+    endScreenElement.className = "vidcastx-end-screen";
+    endScreenElement.hidden = true;
+    this.replaceChildren(player, message, liveScreen, endScreenElement);
 
     this.#player = player;
     this.#media = media;
     this.#menu = menu;
     this.#message = message;
     this.#liveScreen = liveScreen;
+    this.#endScreen = endScreenElement;
     this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
+    this.#syncAccentColor();
 
     const on = (target: EventTarget, type: string, listener: (event: Event) => void) => {
       target.addEventListener(type, listener, { signal });
@@ -402,13 +528,43 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
     on(media, "ended", () => {
       this.dispatchEvent(new Event("ended"));
+      this.#showEndScreen();
+    });
+    on(media, "seeking", () => {
+      this.#hideEndScreen();
     });
     on(media, "timeupdate", () => {
       this.#onTimeUpdate();
       this.#syncDvr();
     });
     on(media, "loadedmetadata", () => {
+      this.#playNextIfPicked(media);
       this.#applyStartTime();
+      this.#applyPlaybackRate();
+      this.#applyCaptions();
+      this.#syncControls();
+    });
+    on(media, "seeked", () => {
+      const end = parseStartTime(this.endTime);
+      if (end === null || media.currentTime < end) this.#stoppedAtEnd = false;
+    });
+    on(media, "resize", () => {
+      this.#onResize(media);
+    });
+    for (const type of FORWARDED_EVENTS) {
+      on(media, type, () => {
+        this.dispatchEvent(new Event(type));
+      });
+    }
+    on(media, "loadstart", () => {
+      // hls.js adds the stream's subtitle tracks to the inner <video> as it parses the playlist.
+      const tracks = nativeVideo(media)?.textTracks;
+      if (tracks && !this.#watchedTracks.has(tracks)) {
+        this.#watchedTracks.add(tracks);
+        on(tracks, "addtrack", () => {
+          this.#applyCaptions();
+        });
+      }
     });
     on(media, "error", () => {
       this.#onMediaError();
@@ -484,6 +640,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = null;
     this.#message = null;
     this.#liveScreen = null;
+    this.#endScreen = null;
     this.#dvr = null;
   }
 
@@ -507,9 +664,9 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#loading?.abort();
     const loading = new AbortController();
     this.#loading = loading;
-    this.#clearVideo();
-
     const { playbackId, apiUrl } = this;
+    const resume = this.#resumePoint(sourceKey(apiUrl, playbackId));
+    this.#clearVideo();
     if (!playbackId || !apiUrl) return;
 
     let endpoints: PlaybackEndpoints;
@@ -525,12 +682,36 @@ export class VidcastxPlayerElement extends HTMLElement {
     const result = await this.#requestMetadata(endpoints.metadata, loading.signal);
     if (result.kind === "aborted" || loading.signal.aborted) return;
     if (result.kind === "failed") {
+      // Kept for the next load of this video: a renewed token picks up where the viewer was.
+      this.#resume = resume;
       this.#fail(result.failure);
       return;
     }
     this.#endpoints = endpoints;
     if (result.metadata.live) this.#showLive(result.metadata, endpoints.views);
-    else this.#show(result.metadata, endpoints.views);
+    else this.#show(result.metadata, endpoints.views, resume);
+  }
+
+  /**
+   * Where a load of `source` picks up: what a recovery or a failed load left for it, or else the
+   * video playing now when it is the same source (its token changed, or `reload()`). A live stream
+   * and a different video start fresh.
+   */
+  #resumePoint(source: string): ResumePoint | null {
+    const saved = this.#resume;
+    this.#resume = null;
+    const media = this.#media;
+    const current =
+      media && this.#loadedSource !== null && this.#liveState === null
+        ? {
+            source: this.#loadedSource,
+            time: media.currentTime,
+            playing: !media.paused,
+            budget: null,
+            reportView: this.#reportView,
+          }
+        : null;
+    return pickResume(saved, source, current);
   }
 
   /** Asks the API for playback metadata; a refusal or an unusable answer becomes the failure to show. */
@@ -560,7 +741,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#syncPoster();
   }
 
-  #show(metadata: PlaybackMetadata, viewsUrl: string): void {
+  #show(metadata: PlaybackMetadata, viewsUrl: string, resume: ResumePoint | null = null): void {
     this.#ensureBuilt("video");
     const media = this.#media;
     const menu = this.#menu;
@@ -583,10 +764,29 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#chapters = tracks.chapters;
     menu.setChapters(tracks.chapters);
 
-    this.#reportView = createViewBeacon({ url: viewsUrl, viewerId: () => browserViewerId() });
-    this.#pendingStart = parseStartTime(this.startTime);
+    this.#reportView = resume ? resume.reportView : this.#viewBeacon(viewsUrl);
+    if (resume?.budget) this.#budget = resume.budget;
+    this.#pendingStart = resume ? resume.time : parseStartTime(this.startTime);
+    this.#loadedSource = resume?.source ?? sourceKey(this.apiUrl, this.playbackId);
     this.#hideMessage();
-    media.source = { src: metadata.playbackUrl, type: HLS_MIME_TYPE };
+    const cap = autoResolution(parseMaxResolution(this.getAttribute("max-resolution")));
+    media.source = { src: metadata.playbackUrl, type: HLS_MIME_TYPE, ...(cap ? { maxAutoResolution: cap } : {}) };
+    if (resume?.playing) this.#playOnceLoaded(media);
+  }
+
+  /** Plays as soon as the new source has its metadata (and the playhead is back in place). */
+  #playOnceLoaded(media: HlsJsVideoElement): void {
+    const signal = this.#built?.signal;
+    media.addEventListener(
+      "loadedmetadata",
+      () => {
+        media.play().catch((error: unknown) => {
+          // The browser's autoplay policy: the viewer starts it again with the play button.
+          console.warn("vidcastx-player: could not resume playback", error);
+        });
+      },
+      { once: true, ...(signal ? { signal } : {}) },
+    );
   }
 
   // ─── Live streams ───────────────────────────────────────────────────
@@ -598,7 +798,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #showLive(metadata: PlaybackMetadata, viewsUrl: string): void {
     this.#ensureBuilt("live");
     this.#present(metadata);
-    this.#reportView = createViewBeacon({ url: viewsUrl, viewerId: () => browserViewerId() });
+    this.#reportView = this.#viewBeacon(viewsUrl);
     this.#hideMessage();
     this.#applyLive(liveView(metadata), false);
   }
@@ -926,6 +1126,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#liveView = null;
     this.#endpoints = endpoints;
     this.#show(result.metadata, endpoints.views);
+    // The recording is another playback ID: a reload of the element loads the stream again.
+    this.#loadedSource = null;
     this.#setLiveState("recording");
   }
 
@@ -986,8 +1188,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#chapters = [];
     this.#chapterIndex = -1;
     this.#reportView = null;
-    this.#attempts = { network: 0, media: 0 };
+    this.#budget = new RecoveryBudget();
+    this.#loadedSource = null;
     this.#pendingStart = null;
+    this.#milestones = new Set();
+    this.#stoppedAtEnd = false;
+    this.#captionsApplied = false;
+    this.#renditionHeight = 0;
     this.#endpoints = null;
     this.#reconnects = 0;
     this.#viewerWasPlaying = false;
@@ -996,11 +1203,83 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu?.setChapters([]);
     if (this.#media?.source) this.#media.source = null;
     this.#hideMessage();
+    this.#hideEndScreen();
+  }
+
+  // ─── End screen ─────────────────────────────────────────────────────
+
+  #showEndScreen(): void {
+    const screen = endScreen({
+      live: this.#isLive(),
+      loop: this.loop,
+      enabled: this.hasAttribute("end-screen"),
+      nextPlaybackId: this.getAttribute("next-playback-id"),
+      nextTitle: this.getAttribute("next-title"),
+    });
+    const container = this.#endScreen;
+    if (!screen || !container) return;
+    container.replaceChildren(...this.#endScreenButtons(screen));
+    container.hidden = false;
+  }
+
+  #endScreenButtons(screen: EndScreen): HTMLButtonElement[] {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "vidcastx-end-replay";
+    replay.textContent = "Replay";
+    replay.addEventListener("click", () => {
+      this.seekTo(0);
+    });
+    const next = screen.next;
+    if (!next) return [replay];
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "vidcastx-end-next";
+    const label = document.createElement("span");
+    label.textContent = "Up next";
+    const title = document.createElement("strong");
+    title.textContent = next.title;
+    up.append(label, title);
+    up.addEventListener("click", () => {
+      this.#playNext(next.playbackId);
+    });
+    return [replay, up];
+  }
+
+  /** Loads the next video and plays it, unless a `next` listener handles it (`preventDefault()`). */
+  #playNext(playbackId: string): void {
+    if (!this.dispatchEvent(new VidcastxNextEvent(playbackId))) return;
+    this.#hideEndScreen();
+    this.#playWhenLoaded = true;
+    const nextToken = this.getAttribute("next-token");
+    this.removeAttribute("next-playback-id");
+    this.removeAttribute("next-title");
+    this.removeAttribute("next-token");
+    if (nextToken) this.setAttribute("token", nextToken);
+    else this.removeAttribute("token");
+    this.removeAttribute("start-time");
+    this.setAttribute("playback-id", playbackId);
+  }
+
+  #playNextIfPicked(media: HlsJsVideoElement): void {
+    if (!this.#playWhenLoaded) return;
+    this.#playWhenLoaded = false;
+    media.play().catch((error: unknown) => {
+      console.warn("[vidcastx-player] could not start the next video", error);
+    });
+  }
+
+  #hideEndScreen(): void {
+    if (!this.#endScreen || this.#endScreen.hidden) return;
+    this.#endScreen.hidden = true;
+    this.#endScreen.replaceChildren();
   }
 
   // ─── Media events ───────────────────────────────────────────────────
 
   #onPlay(): void {
+    this.#hideEndScreen();
     this.#viewerWasPlaying = true;
     void this.#reportView?.();
     this.dispatchEvent(new Event("play"));
@@ -1009,7 +1288,14 @@ export class VidcastxPlayerElement extends HTMLElement {
   #onTimeUpdate(): void {
     const media = this.#media;
     if (!media) return;
+    this.#budget.progressed(media.currentTime);
     this.dispatchEvent(new VidcastxTimeUpdateEvent(media.currentTime, media.duration));
+    this.#checkEndTime(media);
+    if (!this.#isLive()) {
+      for (const percent of crossedMilestones(this.#milestones, media.currentTime, media.duration)) {
+        this.dispatchEvent(new VidcastxProgressEvent(percent, media.currentTime));
+      }
+    }
 
     const index = chapterIndexAt(this.#chapters, media.currentTime);
     if (index === this.#chapterIndex) return;
@@ -1039,21 +1325,152 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     const engine = media.engine;
-    const action = fatalErrorAction(hlsErrorType(media.error), this.#attempts);
+    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, hlsErrorStatus(media.error));
     if (engine && action === "retry-load") {
-      this.#attempts.network += 1;
+      this.#budget.recovered("network", media.currentTime);
       this.#store?.dismissError();
       engine.startLoad();
       return;
     }
     if (engine && action === "recover-media") {
-      this.#attempts.media += 1;
+      this.#budget.recovered("media", media.currentTime);
       this.#store?.dismissError();
       engine.recoverMediaError();
       return;
     }
+    if (action === "reload-source" && this.#loadedSource !== null) {
+      // The playlist's presigned segment URLs expired (or kept failing): ask the API for fresh ones
+      // and pick up at the same time.
+      this.#budget.recovered("reload", media.currentTime);
+      this.#store?.dismissError();
+      this.#resume = {
+        source: this.#loadedSource,
+        time: media.currentTime,
+        playing: this.#viewerWasPlaying,
+        budget: this.#budget,
+        reportView: this.#reportView,
+      };
+      this.#queueLoad();
+      return;
+    }
     console.error("vidcastx-player: the video could not be played", media.error);
     this.dispatchEvent(new VidcastxErrorEvent("playback", "The video could not be played."));
+  }
+
+  // ─── Options ────────────────────────────────────────────────────────
+
+  #syncOption(name: (typeof OPTION_ATTRIBUTES)[number]): void {
+    switch (name) {
+      case "default-captions": {
+        this.#captionsApplied = false;
+        this.#applyCaptions();
+        break;
+      }
+      case "accent-color": {
+        this.#syncAccentColor();
+        break;
+      }
+      case "no-controls": {
+        this.#syncControls();
+        break;
+      }
+      case "end-time": {
+        this.#stoppedAtEnd = false;
+        break;
+      }
+      case "preload": {
+        if (this.#media && this.#kind === "video") this.#syncPreload(this.#media);
+        break;
+      }
+      case "max-resolution": {
+        // Read when the video loads: the cap is part of the source.
+        break;
+      }
+      case "playback-rate": {
+        this.#applyPlaybackRate();
+        break;
+      }
+    }
+  }
+
+  /** The view beacon for a video or stream, unless tracking is off. */
+  #viewBeacon(viewsUrl: string): (() => Promise<boolean>) | null {
+    if (this.hasAttribute("disable-tracking")) return null;
+    const anonymous = this.hasAttribute("disable-viewer-id");
+    return createViewBeacon({ url: viewsUrl, viewerId: () => (anonymous ? pageViewerId() : browserViewerId()) });
+  }
+
+  #syncPreload(media: HlsJsVideoElement): void {
+    const preload = parsePreload(this.getAttribute("preload"));
+    if (preload) media.setAttribute("preload", preload);
+    else media.removeAttribute("preload");
+  }
+
+  #syncAccentColor(): void {
+    const color = parseAccentColor(this.accentColor);
+    if (color) this.style.setProperty("--media-accent-color", color);
+    else this.style.removeProperty("--media-accent-color");
+  }
+
+  /** Hides or shows the skin's controls for `no-controls`; the skin renders them in its own shadow root. */
+  #syncControls(): void {
+    const root = this.#player?.querySelector("video-skin, live-video-skin")?.shadowRoot;
+    if (!root) return;
+    const existing = root.querySelector(`#${NO_CONTROLS_STYLE_ID}`);
+    const hide = this.hasAttribute("no-controls");
+    if (hide && !existing) {
+      const style = document.createElement("style");
+      style.id = NO_CONTROLS_STYLE_ID;
+      style.textContent = NO_CONTROLS_CSS;
+      root.append(style);
+    } else if (!hide) {
+      existing?.remove();
+    }
+  }
+
+  #applyPlaybackRate(): void {
+    const media = this.#media;
+    const rate = parsePlaybackRate(this.getAttribute("playback-rate"));
+    if (!media || rate === null || this.#isLive()) return;
+    media.defaultPlaybackRate = rate;
+    media.playbackRate = rate;
+  }
+
+  /** Turns on the caption track `default-captions` asks for, once per video (the viewer can change it after). */
+  #applyCaptions(): void {
+    const media = this.#media;
+    const tracks = media ? nativeVideo(media)?.textTracks : undefined;
+    if (!tracks || this.#captionsApplied) return;
+    const preference: CaptionsPreference = parseCaptionsPreference(this.defaultCaptions);
+    const list = Array.from({ length: tracks.length }, (_, index) => tracks[index]).filter(
+      (track): track is TextTrack => track !== undefined,
+    );
+    const index = pickCaptionTrack(list, preference);
+    if (index === null) return;
+    // A language the stream has not announced yet may still arrive: wait for the next track.
+    if (index === -1 && preference.kind === "language") return;
+    for (const [position, track] of list.entries()) {
+      if (track.kind === "subtitles" || track.kind === "captions")
+        track.mode = position === index ? "showing" : "disabled";
+    }
+    this.#captionsApplied = true;
+  }
+
+  /** Pauses once at `end-time`. */
+  #checkEndTime(media: HlsJsVideoElement): void {
+    if (this.#stoppedAtEnd || this.#isLive()) return;
+    if (!reachedEnd(media.currentTime, parseStartTime(this.endTime))) return;
+    this.#stoppedAtEnd = true;
+    media.pause();
+  }
+
+  #onResize(media: HlsJsVideoElement): void {
+    const video = nativeVideo(media);
+    const width = video?.videoWidth ?? 0;
+    const height = video?.videoHeight ?? 0;
+    if (height === 0 || height === this.#renditionHeight) return;
+    this.#renditionHeight = height;
+    this.dispatchEvent(new VidcastxQualityChangeEvent(width, height));
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────
@@ -1098,6 +1515,14 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (typeof value === "string") element.setAttribute(name, value);
     else element.removeAttribute(name);
   }
+}
+
+function isOptionAttribute(name: string): name is (typeof OPTION_ATTRIBUTES)[number] {
+  return OPTION_ATTRIBUTES.some((option) => option === name);
+}
+
+function isMediaFlag(name: string): name is (typeof MEDIA_FLAGS)[number] {
+  return MEDIA_FLAGS.some((flag) => flag === name);
 }
 
 declare global {
