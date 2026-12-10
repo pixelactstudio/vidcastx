@@ -115,11 +115,11 @@ A source that FFmpeg cannot read fails the same way every time. Check it with `f
 
 The transcoder asks the API for a token with `TRANSCODER_SECRET`, the live worker with `LIVE_WORKER_SECRET` (or `TRANSCODER_SECRET` when the API has none). A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
 
-| Status                        | Cause and fix                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status                        | Cause and fix                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `401`                         | The worker's secret differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
-| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                             |
-| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                                         |
+| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                |
+| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                            |
 
 After a change of `JWT_SECRET`, restart every worker so it fetches a new token.
 
