@@ -132,14 +132,14 @@ describe("a job on the transcode queue", () => {
 });
 
 describe("retry policy of each queue", () => {
-  it("transcode: 3 attempts, exponential backoff from 1 second, failures kept", async () => {
+  it("transcode: 3 attempts, exponential backoff from 1 second, failures kept a week (10,000 at most)", async () => {
     const job = await transcodeQueue.add("transcode", JOB);
 
     expect(job.opts).toMatchObject({
       attempts: 3,
       backoff: { type: "exponential", delay: 1000 },
       removeOnComplete: true,
-      removeOnFail: false,
+      removeOnFail: { age: WEEK_IN_SECONDS, count: 10_000 },
     });
   });
 

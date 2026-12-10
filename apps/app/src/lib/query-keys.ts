@@ -14,6 +14,8 @@ export const queryKeys = {
   developers: (orgId: string) => ["org", orgId, "developers"] as const,
   /** Live streams: list, detail, sessions, health, playback token. */
   liveStreams: (orgId: string) => ["org", orgId, "live-streams"] as const,
+  /** The organization's settings (defaults for new videos and streams, AI, trash, branding). */
+  organizationSettings: (orgId: string) => ["org", orgId, "settings"] as const,
   /** Members and invitations. */
   members: (orgId: string) => ["org", orgId, "members"] as const,
   /** The signed-in user's own sessions and sign-in methods; not tied to an organization. */

@@ -77,20 +77,21 @@ Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when 
 
 These only matter with the `live` profile. See [Live streaming](/docs/self-hosting/live).
 
-| Variable                      | Required | Default            | Description                                                                                                              |
-| ----------------------------- | -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `LIVE_RTMP_PORT`              | No       | `1935`             | Host port for RTMP (TCP).                                                                                                |
-| `LIVE_RTMPS_PORT`             | No       | `1936`             | Host port for RTMPS (TCP).                                                                                               |
-| `LIVE_SRT_PORT`               | No       | `8890`             | Host port for SRT (UDP).                                                                                                 |
-| `LIVE_RTMP_ENCRYPTION`        | No       | `no`               | MediaMTX's RTMP encryption: `no`, `optional` (RTMP and RTMPS) or `strict` (RTMPS only). The last two need a certificate. |
-| `LIVE_CERTS_DIRECTORY`        | No       | `./mediamtx-certs` | Folder with `server.crt` and `server.key` for RTMPS, mounted into MediaMTX.                                              |
-| `LIVE_WEBRTC_UDP_PORT`        | No       | `8189`             | WebRTC media port (UDP), the same on the host and in the container, because MediaMTX announces it to browsers.           |
-| `LIVE_WEBRTC_HOSTS`           | No       | empty              | Public IP addresses or host names MediaMTX announces for WebRTC, comma-separated. Set it behind NAT.                     |
-| `LIVE_SHUTDOWN_GRACE_SECONDS` | No       | `10`               | Becomes the live worker's `SHUTDOWN_GRACE_SECONDS`.                                                                      |
-| `LIVE_TURN_PORT`              | No       | `3478`             | coturn's listening port (TCP and UDP). `turn` profile.                                                                   |
-| `LIVE_TURN_MIN_PORT`          | No       | `49160`            | Start of coturn's UDP relay range.                                                                                       |
-| `LIVE_TURN_MAX_PORT`          | No       | `49200`            | End of coturn's UDP relay range.                                                                                         |
-| `LIVE_TURN_REALM`             | No       | `vidcastx`         | coturn's realm.                                                                                                          |
+| Variable                      | Required | Default            | Description                                                                                                                         |
+| ----------------------------- | -------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_RTMP_PORT`              | No       | `1935`             | Host port for RTMP (TCP).                                                                                                           |
+| `LIVE_RTMPS_PORT`             | No       | `1936`             | Host port for RTMPS (TCP).                                                                                                          |
+| `LIVE_SRT_PORT`               | No       | `8890`             | Host port for SRT (UDP).                                                                                                            |
+| `LIVE_RTMP_ENCRYPTION`        | No       | `no`               | MediaMTX's RTMP encryption: `no`, `optional` (RTMP and RTMPS) or `strict` (RTMPS only). The last two need a certificate.            |
+| `LIVE_CERTS_DIRECTORY`        | No       | `./mediamtx-certs` | Folder with `server.crt` and `server.key` for RTMPS, mounted into MediaMTX.                                                         |
+| `LIVE_WEBRTC_UDP_PORT`        | No       | `8189`             | WebRTC media port (UDP), the same on the host and in the container, because MediaMTX announces it to browsers.                      |
+| `LIVE_WEBRTC_HOSTS`           | No       | empty              | Public IP addresses or host names MediaMTX announces for WebRTC, comma-separated. Set it behind NAT.                                |
+| `LIVE_SHUTDOWN_GRACE_SECONDS` | No       | `10`               | Becomes the live worker's `SHUTDOWN_GRACE_SECONDS`.                                                                                 |
+| `LIVE_HW_ENCODER`             | No       | `HW_ENCODER`       | Becomes the live worker's `HW_ENCODER`, so the live worker and the transcoder (`TRANSCODER_HW_ENCODER`) can use different encoders. |
+| `LIVE_TURN_PORT`              | No       | `3478`             | coturn's listening port (TCP and UDP). `turn` profile.                                                                              |
+| `LIVE_TURN_MIN_PORT`          | No       | `49160`            | Start of coturn's UDP relay range.                                                                                                  |
+| `LIVE_TURN_MAX_PORT`          | No       | `49200`            | End of coturn's UDP relay range.                                                                                                    |
+| `LIVE_TURN_REALM`             | No       | `vidcastx`         | coturn's realm.                                                                                                                     |
 
 ## API
 
@@ -270,16 +271,47 @@ The `worker` service (`vidcastx-transcoder` image).
 
 ### Transcoder settings
 
-| Variable                 | Required | Default       | Description                                                                                               |
-| ------------------------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------- |
-| `API_URL`                | Yes      | none          | The API's internal address, for status reports. Compose sets `http://api:4001`.                           |
-| `TRANSCODER_ID`          | Yes      | none          | Client ID for the API's internal endpoints. The API accepts only `worker-transcoder`, which Compose sets. |
-| `TRANSCODER_SECRET`      | Yes      | none          | Must equal the API's `TRANSCODER_SECRET`.                                                                 |
-| `HW_ENCODER`             | Yes      | none          | FFmpeg video encoder. Compose passes `HW_ENCODER` from `prod.env`, default `libx264`.                     |
-| `CONCURRENT_JOBS`        | No       | `2`           | Transcodes this worker runs at once. At least 1.                                                          |
-| `SHUTDOWN_GRACE_SECONDS` | No       | `30`          | How long a stopping worker waits for running transcodes. Compose gives the container 60 seconds to stop.  |
-| `HEALTH_PORT`            | No       | `4100`        | Port of `GET /health`. Compose sets `4100`.                                                               |
-| `NODE_ENV`               | No       | `development` | The image and Compose set `production`.                                                                   |
+| Variable                 | Required | Default             | Description                                                                                                                                                                              |
+| ------------------------ | -------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                | Yes      | none                | The API's internal address, for status reports. A URL. Compose sets `http://api:4001`.                                                                                                   |
+| `TRANSCODER_ID`          | No       | `worker-transcoder` | Client ID for the API's internal endpoints. The API accepts only `worker-transcoder`, so any other value stops the worker at start-up.                                                   |
+| `TRANSCODER_SECRET`      | Yes      | none                | Must equal the API's `TRANSCODER_SECRET`.                                                                                                                                                |
+| `HW_ENCODER`             | No       | `libx264`           | FFmpeg H.264 encoder: `libx264`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`. Compose passes `TRANSCODER_HW_ENCODER` from `prod.env`, else `HW_ENCODER`.   |
+| `CONCURRENT_JOBS`        | No       | `2`                 | Transcodes this worker runs at once. At least 1.                                                                                                                                         |
+| `SHUTDOWN_GRACE_SECONDS` | No       | `30`                | How long a stopping worker waits for running transcodes; FFmpeg runs still going after it are stopped. Compose gives the container 60 seconds to stop.                                   |
+| `HEALTH_PORT`            | No       | `4100`              | Port of `GET /health`: 503 when the worker stopped, Redis does not answer, FFmpeg does not run or the scratch directory has less than `TRANSCODE_MIN_FREE_MB` free. Compose sets `4100`. |
+| `LOG_LEVEL`              | No       | `info`              | `debug`, `info`, `warn` or `error`. The worker logs one JSON object per line.                                                                                                            |
+| `NODE_ENV`               | No       | `development`       | The image and Compose set `production`.                                                                                                                                                  |
+
+### Transcoder output
+
+What the worker makes from each upload. [Renditions and transcoding](/docs/video/transcoding) explains each one.
+
+| Variable                          | Required | Default                    | Description                                                                                                                |
+| --------------------------------- | -------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSCODE_MAX_HEIGHT`            | No       | `1080`                     | Top rung of the ladder: `240`, `360`, `480`, `720`, `1080`, `1440` or `2160`. Set `2160` to keep 4K.                       |
+| `TRANSCODE_LADDER`                | No       | the standard rungs to 360p | Your own rungs as `height:kbps` pairs, for example `2160:15000,1080:5000,720:2800,360:800`. Even heights from 144 to 4320. |
+| `TRANSCODE_PRESET`                | No       | `fast`                     | libx264 preset, `ultrafast` to `veryslow`. Slower makes smaller files for the same quality.                                |
+| `TRANSCODE_CRF`                   | No       | `23`                       | libx264 constant quality, 0 to 51; lower is better and larger. Each rung's bitrate still caps it.                          |
+| `TRANSCODE_AUDIO_BITRATE_KBPS`    | No       | `128`                      | AAC bitrate of every rendition, 32 to 512.                                                                                 |
+| `TRANSCODE_SEGMENT_SECONDS`       | No       | `6`                        | HLS segment length: an even number from 2 to 12 (keyframes come every 2 seconds).                                          |
+| `TRANSCODE_LOUDNORM`              | No       | `false`                    | `true` normalises every rendition's loudness to -16 LUFS (EBU R128).                                                       |
+| `TRANSCODE_OUTPUTS`               | No       | `preview,storyboard,audio` | The derived files to make, comma separated. The poster is always made; without `audio` there is no AI transcription.       |
+| `TRANSCODE_PREVIEW_SECONDS`       | No       | `6`                        | Length of the hover preview, 1 to 30.                                                                                      |
+| `TRANSCODE_STORYBOARD_MAX_FRAMES` | No       | `200`                      | Most storyboard tiles a video gets, 10 to 2000.                                                                            |
+| `TRANSCODE_POSTER_SECONDS`        | No       | none                       | Take the poster at this second. Unset: the most representative frame near the start.                                       |
+
+### Transcoder limits
+
+| Variable                          | Required | Default    | Description                                                                                                                   |
+| --------------------------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSCODE_STALL_TIMEOUT_SECONDS` | No       | `600`      | An FFmpeg run whose output has not moved for this long is stopped, and the attempt fails.                                     |
+| `TRANSCODE_TIMEOUT_FACTOR`        | No       | `10`       | An FFmpeg run is stopped after this many times the video's duration, plus 30 minutes. The video fails without a retry.        |
+| `TRANSCODE_MAX_DURATION_SECONDS`  | No       | `43200`    | Longer sources fail at once. `0` turns the limit off.                                                                         |
+| `TRANSCODE_MAX_SOURCE_BYTES`      | No       | `0` (off)  | Larger source files fail before they are downloaded.                                                                          |
+| `TRANSCODE_MAX_PIXELS`            | No       | `35389440` | Sources with more pixels per frame (8192 × 4320) fail at once. `0` turns the limit off.                                       |
+| `TRANSCODE_MAX_STREAMS`           | No       | `32`       | Sources with more streams fail at once. `0` turns the limit off.                                                              |
+| `TRANSCODE_MIN_FREE_MB`           | No       | `1024`     | A job needs 2.5 × its source plus this much free in the scratch directory, or it waits for a retry. `/health` fails below it. |
 
 ### Transcoder Redis
 
@@ -308,29 +340,29 @@ The `live-worker` service (`vidcastx-live-worker` image), with the `live` profil
 
 ### Live worker settings
 
-| Variable                      | Required | Default                                    | Description                                                                                                                       |
-| ----------------------------- | -------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                     | Yes      | none                                       | The API's internal address. Compose sets `http://api:4001`.                                                                       |
-| `LIVE_WORKER_ID`              | No       | `worker-live`                              | Client ID for the API's internal endpoints. The API accepts `worker-live`.                                                        |
-| `LIVE_WORKER_SECRET`          | Yes      | none                                       | Must equal the API's `TRANSCODER_SECRET`, which Compose passes.                                                                   |
-| `LIVE_READ_SECRET`            | Yes      | none                                       | Must equal the API's `LIVE_READ_SECRET`.                                                                                          |
-| `MEDIAMTX_HOST`               | Yes      | none                                       | Host of the MediaMTX on the same machine. Compose sets `mediamtx`.                                                                |
-| `MEDIAMTX_RTSP_PORT`          | No       | `8554`                                     | MediaMTX's RTSP port, where the worker reads streams. Not passed by Compose.                                                      |
-| `MEDIAMTX_HLS_PORT`           | No       | `8888`                                     | MediaMTX's Low-Latency HLS port. Not passed by Compose.                                                                           |
-| `LIVE_MAX_STREAMS_PER_WORKER` | No       | `4`                                        | Live sessions this worker runs at once, each an FFmpeg process.                                                                   |
-| `HW_ENCODER`                  | No       | `libx264`                                  | FFmpeg video encoder for `standard` streams. Compose passes `HW_ENCODER` from `prod.env`.                                         |
-| `LIVE_HTTP_PORT`              | No       | `4200`                                     | Port of `GET /health` and of the playlists and segments the API proxies. Compose sets `4200`.                                     |
-| `LIVE_INTERNAL_URL`           | No       | `http://<hostname>:<LIVE_HTTP_PORT>`       | Where the API reaches this worker, registered in Redis for each stream. Compose sets `http://live-worker:4200`.                   |
-| `LIVE_OUTPUT_DIR`             | No       | the image's `/var/lib/vidcastx-live`       | Where the live HLS windows are written (the `live_hls` volume).                                                                   |
-| `LIVE_RECORDINGS_DIR`         | No       | the image's `/var/lib/vidcastx-recordings` | Where MediaMTX records and joined recordings wait for upload (the `live_recordings` volume).                                      |
-| `LIVE_RECORDING_MIN_FREE_MB`  | No       | `2048`                                     | New live sessions are refused while the recordings volume has less free space than this.                                          |
-| `LIVE_INGEST_SERVER_ID`       | No       | `default`                                  | The ingest server whose recordings this worker saves. Lowercase letters, digits and dashes, up to 32.                             |
-| `LIVE_RECORDING_CONCURRENCY`  | No       | `2`                                        | Recordings this worker joins and uploads at once. Not passed by Compose.                                                          |
-| `AI_STT_BASE_URL`             | No       | `https://api.openai.com/v1`                | Speech-to-text for live captions, as on the API. On when this or the key is set.                                                  |
-| `AI_STT_API_KEY`              | No       | none                                       | Key for speech-to-text.                                                                                                           |
-| `AI_STT_MODEL`                | No       | `whisper-1`                                | Speech-to-text model.                                                                                                             |
-| `SHUTDOWN_GRACE_SECONDS`      | No       | `10`                                       | How long a stopping worker waits; its running sessions then move to another worker. Compose passes `LIVE_SHUTDOWN_GRACE_SECONDS`. |
-| `NODE_ENV`                    | No       | `development`                              | The image and Compose set `production`.                                                                                           |
+| Variable                      | Required | Default                                    | Description                                                                                                                                                                                             |
+| ----------------------------- | -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                     | Yes      | none                                       | The API's internal address. Compose sets `http://api:4001`.                                                                                                                                             |
+| `LIVE_WORKER_ID`              | No       | `worker-live`                              | Client ID for the API's internal endpoints. Only `worker-live` is accepted; any other value stops the worker at start-up.                                                                               |
+| `LIVE_WORKER_SECRET`          | Yes      | none                                       | Must equal the API's `TRANSCODER_SECRET`, which Compose passes.                                                                                                                                         |
+| `LIVE_READ_SECRET`            | Yes      | none                                       | Must equal the API's `LIVE_READ_SECRET`.                                                                                                                                                                |
+| `MEDIAMTX_HOST`               | Yes      | none                                       | Host of the MediaMTX on the same machine. Compose sets `mediamtx`.                                                                                                                                      |
+| `MEDIAMTX_RTSP_PORT`          | No       | `8554`                                     | MediaMTX's RTSP port, where the worker reads streams. Not passed by Compose.                                                                                                                            |
+| `MEDIAMTX_HLS_PORT`           | No       | `8888`                                     | MediaMTX's Low-Latency HLS port. Not passed by Compose.                                                                                                                                                 |
+| `LIVE_MAX_STREAMS_PER_WORKER` | No       | `4`                                        | Live sessions this worker runs at once, each an FFmpeg process.                                                                                                                                         |
+| `HW_ENCODER`                  | No       | `libx264`                                  | FFmpeg video encoder for `standard` streams: `libx264`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`. Compose passes `LIVE_HW_ENCODER` from `prod.env`, else `HW_ENCODER`. |
+| `LIVE_HTTP_PORT`              | No       | `4200`                                     | Port of `GET /health` and of the playlists and segments the API proxies. Compose sets `4200`.                                                                                                           |
+| `LIVE_INTERNAL_URL`           | No       | `http://<hostname>:<LIVE_HTTP_PORT>`       | Where the API reaches this worker, registered in Redis for each stream. Compose sets `http://live-worker:4200`.                                                                                         |
+| `LIVE_OUTPUT_DIR`             | No       | the image's `/var/lib/vidcastx-live`       | Where the live HLS windows are written (the `live_hls` volume).                                                                                                                                         |
+| `LIVE_RECORDINGS_DIR`         | No       | the image's `/var/lib/vidcastx-recordings` | Where MediaMTX records and joined recordings wait for upload (the `live_recordings` volume).                                                                                                            |
+| `LIVE_RECORDING_MIN_FREE_MB`  | No       | `2048`                                     | New live sessions are refused while the recordings volume has less free space than this.                                                                                                                |
+| `LIVE_INGEST_SERVER_ID`       | No       | `default`                                  | The ingest server whose recordings this worker saves. Lowercase letters, digits and dashes, up to 32.                                                                                                   |
+| `LIVE_RECORDING_CONCURRENCY`  | No       | `2`                                        | Recordings this worker joins and uploads at once. Not passed by Compose.                                                                                                                                |
+| `AI_STT_BASE_URL`             | No       | `https://api.openai.com/v1`                | Speech-to-text for live captions, as on the API. On when this or the key is set.                                                                                                                        |
+| `AI_STT_API_KEY`              | No       | none                                       | Key for speech-to-text.                                                                                                                                                                                 |
+| `AI_STT_MODEL`                | No       | `whisper-1`                                | Speech-to-text model.                                                                                                                                                                                   |
+| `SHUTDOWN_GRACE_SECONDS`      | No       | `10`                                       | How long a stopping worker waits; its running sessions then move to another worker. Compose passes `LIVE_SHUTDOWN_GRACE_SECONDS`.                                                                       |
+| `NODE_ENV`                    | No       | `development`                              | The image and Compose set `production`.                                                                                                                                                                 |
 
 ### Live worker Redis
 

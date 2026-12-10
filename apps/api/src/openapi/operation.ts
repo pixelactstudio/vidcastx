@@ -21,6 +21,10 @@ export const API_TAGS = [
     description: "Endpoints that receive signed video, upload and live stream events, and their delivery log.",
   },
   {
+    name: "Organization",
+    description: "The organization's settings: defaults for new videos and live streams, AI, trash and branding.",
+  },
+  {
     name: "System",
     description: "Checks of the instance's own setup for organization owners, such as email delivery.",
   },
