@@ -32,13 +32,14 @@ Folders arrange an organization's library as a tree, as deep as you like. A vide
 | `coverImageUrl`                     | An https image URL (at most 2048 characters) for the folder's card, or `null`. The dashboard does not show it yet. |
 | `description`                       | Up to 280 characters, or `null`.                   |
 | `pinned`                            | Shown first in its parent folder.                  |
-| `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet. |
+| `defaultVideoPrivate`               | Whether a video created in the folder without its own `visibility` starts private (`true`, the default) or public. |
+| `visibility`                        | Deprecated: stored and returned, with no effect. |
 
-Folders change only how the library is arranged. They do not affect who can play a video; that is each video's [visibility](/docs/video/playback#playback-policies).
+Folders change how the library is arranged, and the starting visibility of videos created in them (uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's). After that, who can play a video is the video's own [visibility](/docs/video/playback#playback-policies).
 
 | Request                       | Does                                                                                              | Who            |
 | ----------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
-| `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member     |
+| `POST /api/v1/folders`        | Creates a folder. Only `name` is required.                                                        | Any member     |
 | `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
 | `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes; an empty body is `400`. | Any member     |
 | `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                                                    | Owner or admin |
@@ -47,7 +48,7 @@ Folders change only how the library is arranged. They do not affect who can play
 curl -X POST https://videos.example.com/api/v1/folders \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Customer interviews","parentId":null,"visibility":"private","color":"#2563eb","pinned":false,"defaultVideoPrivate":true}'
+  -d '{"name":"Customer interviews","parentId":null,"color":"#2563eb","defaultVideoPrivate":true}'
 ```
 
 Moving a folder checks the tree. A folder cannot be its own parent (`400 Folder cannot be its own parent`), cannot move into one of its own subfolders (`400 Cannot move folder into its own descendant`), and its parent must be a folder of the same organization (`400 Parent folder not found`).

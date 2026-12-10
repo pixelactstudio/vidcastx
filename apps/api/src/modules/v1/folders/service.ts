@@ -280,12 +280,12 @@ export const FolderService = {
     input: {
       name: string;
       parentId?: string | null;
-      visibility: "private" | "public";
-      color: string;
+      visibility?: "private" | "public";
+      color?: string;
       coverImageUrl?: string | null;
       description?: string | null;
-      pinned: boolean;
-      defaultVideoPrivate: boolean;
+      pinned?: boolean;
+      defaultVideoPrivate?: boolean;
     },
   ): Promise<FolderResult> {
     if (input.parentId) {
@@ -299,6 +299,7 @@ export const FolderService = {
         createdById: userId,
         name: input.name,
         parentId: input.parentId ?? null,
+        // Left out, these take the column defaults: private, slate, unpinned, new videos private.
         visibility: input.visibility,
         color: input.color,
         coverImageUrl: input.coverImageUrl ?? null,

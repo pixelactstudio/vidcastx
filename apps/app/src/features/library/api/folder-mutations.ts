@@ -42,7 +42,6 @@ export function useRenameFolder(folderId: string) {
 export interface FolderPatch {
   name?: string;
   parentId?: string | null;
-  visibility?: "private" | "public";
   color?: string;
   description?: string | null;
   pinned?: boolean;

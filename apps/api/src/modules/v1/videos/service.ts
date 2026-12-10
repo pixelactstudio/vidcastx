@@ -85,6 +85,21 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
   return Boolean(row);
 }
 
+/**
+ * A new video's settings with its visibility decided: as asked, else the folder's default
+ * (`defaultVideoPrivate`), else private. Null when the folder is not one of the organization's.
+ */
+async function withFolderDefaults(orgId: string, settings: DraftSettings): Promise<DraftSettings | null> {
+  if (!settings.folderId) return settings;
+  const [folder] = await db
+    .select({ defaultVideoPrivate: folders.defaultVideoPrivate })
+    .from(folders)
+    .where(and(eq(folders.id, settings.folderId), eq(folders.orgId, orgId)))
+    .limit(1);
+  if (!folder) return null;
+  return { ...settings, visibility: settings.visibility ?? (folder.defaultVideoPrivate ? "private" : "public") };
+}
+
 /** What a new video's file comes from: an upload named `filename`, or a URL the API fetches. */
 interface DraftSource {
   filename?: string;
@@ -150,14 +165,13 @@ export const VideoService = {
   async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
-    if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
-      return { ok: false as const, error: "Folder not found" };
-    }
+    const settings = await withFolderDefaults(orgId, data);
+    if (!settings) return { ok: false as const, error: "Folder not found" };
 
     const values = VideoService.draftValues(
       userId,
       orgId,
-      { ...data, title: data.title ?? source.defaultTitle },
+      { ...settings, title: data.title ?? source.defaultTitle },
       source.extension,
     );
     const [video] = await db.insert(videos).values(values).returning();
@@ -190,6 +204,8 @@ export const VideoService = {
 
   /** Whether `folderId` is a folder of `orgId`. */
   folderBelongsToOrg,
+
+  withFolderDefaults,
 
   /**
    * List an organization's videos, newest first (the trash: most recently

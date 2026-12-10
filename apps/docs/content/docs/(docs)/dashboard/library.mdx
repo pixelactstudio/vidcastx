@@ -47,7 +47,7 @@ To pick a destination when moving, open folders in the dialog (the home button g
 
 ### Folder settings
 
-![The folder settings dialog with name, description, color, visibility, new-videos-private and pin options](/images/dashboard/folder-settings.webp)
+![The folder settings dialog with name, description, color, new-videos-private and pin options](/images/dashboard/folder-settings.webp)
 
 Inside a folder, **Folder settings** in the header opens the same dialog as **Settings** in the folder's menu:
 
@@ -56,8 +56,7 @@ Inside a folder, **Folder settings** in the header opens the same dialog as **Se
 | **Name**                     | The folder's name.                                                                                                                                                                       |
 | **Description**              | Up to 280 characters, shown under the folder's title.                                                                                                                                    |
 | **Color**                    | Slate, Red, Orange, Yellow, Green, Blue, Indigo or Pink. Colors the folder's icon.                                                                                                       |
-| **Folder visibility**        | **Private** or **Public**. It is stored with the folder; it does not change who can play the videos in it.                                                                               |
-| **New videos start private** | On by default. When you upload into this folder from the dashboard, **Visibility** starts at **Private (signed playback)**; with it off, it starts at **Public (anyone with the link)**. |
+| **New videos start private** | On by default. Videos created in this folder start private; with it off, they start public. In the dashboard, **Visibility** in the upload dialog starts there; through the API and MCP, a video without its own `visibility` takes it. |
 | **Pin to the top**           | Same as **Pin to the top** in the menu.                                                                                                                                                  |
 
 A video's own visibility decides who can play it. See [The video page](/docs/dashboard/video-page#details) and [Signed playback](/docs/video/signed-playback).

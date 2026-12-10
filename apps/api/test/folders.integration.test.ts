@@ -225,3 +225,47 @@ describe("updating a folder", () => {
     expect(data?.coverImageUrl).toBe("https://img.example/cover.jpg");
   });
 });
+
+describe("a folder's default for new videos (defaultVideoPrivate)", () => {
+  it("creates a folder from a name alone, with private videos by default", async () => {
+    const session = await createSession();
+
+    const { status, data } = await api.v1.folders.post({ name: "Clips" }, { headers: session.headers });
+
+    expect(status).toBe(200);
+    expect(data).toMatchObject({ name: "Clips", color: "#64748b", pinned: false, defaultVideoPrivate: true });
+  });
+
+  it("makes videos created in a public-by-default folder public, unless they ask otherwise", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId, { defaultVideoPrivate: false });
+    const create = (visibility?: "private" | "public") =>
+      api.v1.videos.post(
+        { filename: "clip.mp4", contentType: "video/mp4", folderId: folder.id, ...(visibility ? { visibility } : {}) },
+        { headers: session.headers },
+      );
+
+    expect((await create()).data?.data.visibility).toBe("public");
+    expect((await create("private")).data?.data.visibility).toBe("private");
+    const upload = await api.v1.uploads.post(
+      { corsOrigin: "https://customer.example", video: { folderId: folder.id } },
+      { headers: session.headers },
+    );
+    const { data: video } = await api.v1
+      .videos({ id: upload.data?.videoId ?? "" })
+      .get({ headers: session.headers });
+    expect(video?.visibility).toBe("public");
+  });
+
+  it("keeps videos private in a private-by-default folder and at the top level", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId, { defaultVideoPrivate: true });
+    for (const folderId of [folder.id, null]) {
+      const { data } = await api.v1.videos.post(
+        { filename: "clip.mp4", contentType: "video/mp4", folderId },
+        { headers: session.headers },
+      );
+      expect(data?.data.visibility).toBe("private");
+    }
+  });
+});

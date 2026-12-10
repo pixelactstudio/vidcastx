@@ -105,10 +105,8 @@ export const UploadService = {
   ) {
     const corsOrigin = parseCorsOrigin(body.corsOrigin);
     if (!corsOrigin) return { ok: false as const, error: "corsOrigin must be an http(s) origin, without a path" };
-    const settings = body.video ?? {};
-    if (settings.folderId && !(await VideoService.folderBelongsToOrg(settings.folderId, orgId))) {
-      return { ok: false as const, error: "Folder not found" };
-    }
+    const settings = await VideoService.withFolderDefaults(orgId, body.video ?? {});
+    if (!settings) return { ok: false as const, error: "Folder not found" };
 
     const { token, hash } = generateUploadToken();
     const timeoutSeconds = body.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
