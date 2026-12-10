@@ -6,9 +6,11 @@ import { Film, Globe, Lock, Pin } from "lucide-react";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import { LocalDate } from "#app/components/local-date";
+import { useReducedMotion } from "#app/lib/use-reduced-motion";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
-import { formatDate, formatDuration, formatViews } from "#app/lib/format";
+import { formatDuration, formatViews } from "#app/lib/format";
 
 /** What a video card needs; both the library listing and the trash listing provide it. */
 export interface VideoCardData {
@@ -36,7 +38,8 @@ interface VideoCardProps {
 
 export function VideoCard({ video, actions, linked = true, selection }: VideoCardProps) {
   const [hovered, setHovered] = useState(false);
-  const showPreview = hovered && video.status === "ready" && Boolean(video.previewUrl);
+  const reducedMotion = useReducedMotion();
+  const showPreview = hovered && !reducedMotion && video.status === "ready" && Boolean(video.previewUrl);
 
   const poster = (
     <div
@@ -56,7 +59,7 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
           src={video.thumbnailUrl}
           alt=""
           loading="lazy"
-          className="size-full object-cover transition-transform duration-300 group-hover/video:scale-[1.02]"
+          className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/video:scale-[1.02]"
         />
       ) : (
         <div className="text-muted-foreground flex size-full items-center justify-center">
@@ -106,7 +109,7 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
           )}
           <span>{formatViews(video.views)}</span>
           <span aria-hidden>·</span>
-          <span>{formatDate(video.createdAt)}</span>
+          <span><LocalDate value={video.createdAt} /></span>
         </p>
       </div>
       {selection ? (
