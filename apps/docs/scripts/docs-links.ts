@@ -14,9 +14,15 @@ export interface DocsPage {
   source: string;
 }
 
-/** `concepts/playback.mdx` is served at `/docs/concepts/playback`; an `index` file serves its folder. */
+/**
+ * `concepts/playback.mdx` is served at `/docs/concepts/playback`; an `index` file serves its folder, and a folder
+ * in parentheses, like `(docs)`, groups files without taking part in their URL.
+ */
 export function pageUrl(file: string): string {
-  const segments = file.replace(/\.mdx?$/, "").split("/");
+  const segments = file
+    .replace(/\.mdx?$/, "")
+    .split("/")
+    .filter((segment) => !/^\(.+\)$/.test(segment));
   if (segments.at(-1) === "index") segments.pop();
   return [DOCS_ROUTE, ...segments].join("/");
 }
@@ -87,10 +93,12 @@ const SITE = "https://docs.invalid";
  * The links that lead nowhere, each as `file: target (why)`: a page that does
  * not exist, or an `#anchor` that no heading of the target page has. Targets
  * resolve against the page's URL the way a browser does. Links to other sites
- * are not checked.
+ * are not checked. `generatedPages` are URLs of pages with no MDX source, the
+ * API reference's operations: a link to one is checked, its anchors are not.
  */
-export function brokenLinks(pages: readonly DocsPage[]): string[] {
+export function brokenLinks(pages: readonly DocsPage[], generatedPages: readonly string[] = []): string[] {
   const anchorsByUrl = new Map(pages.map((page) => [pageUrl(page.file), headingAnchors(page.source)]));
+  const generated = new Set(generatedPages);
   const broken: string[] = [];
   for (const page of pages) {
     const base = new URL(pageUrl(page.file), SITE);
@@ -102,6 +110,7 @@ export function brokenLinks(pages: readonly DocsPage[]): string[] {
       }
       if (url.origin !== SITE) continue;
       const path = url.pathname.replace(/\.mdx?$/, "").replace(/(?<=.)\/$/, "");
+      if (generated.has(path)) continue;
       const anchors = anchorsByUrl.get(path);
       const fragment = decodeURIComponent(url.hash.slice(1));
       if (anchors === undefined) broken.push(`${page.file}: ${target} (no such page)`);

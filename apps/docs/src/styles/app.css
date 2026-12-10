@@ -1,11 +1,27 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
-/* System font stacks only: the docs must render with the network off. */
+/* The fonts ship with the site, so it renders the same with no network. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The teal of the VidcastX dashboard. */
+  --color-fd-primary: oklch(0.511 0.096 186.391);
+  --color-fd-primary-foreground: oklch(0.984 0.014 180.72);
+  --color-fd-ring: oklch(0.511 0.096 186.391);
+  --color-brand-soft: oklch(0.953 0.051 180.801);
+}
+
+.dark {
+  --color-fd-primary: oklch(0.777 0.152 181.912);
+  --color-fd-primary-foreground: oklch(0.277 0.046 192.524);
+  --color-fd-ring: oklch(0.704 0.14 182.503);
+  --color-brand-soft: oklch(0.277 0.046 192.524);
 }
 
 html {
@@ -15,4 +31,11 @@ html {
 html > body[data-scroll-locked] {
   margin-right: 0 !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Mermaid draws its own SVG; keep it inside the column and centred. */
+.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
 }
