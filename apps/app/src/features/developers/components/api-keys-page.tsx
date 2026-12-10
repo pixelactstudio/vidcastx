@@ -14,21 +14,29 @@ import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
-import { useCreateApiKey, useRenameApiKey, useRevokeApiKey } from "#app/features/developers/api/api-key-mutations";
+import { useCreateApiKey, useRevokeApiKey, useUpdateApiKey } from "#app/features/developers/api/api-key-mutations";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
 import { CreateApiKeyDialog } from "#app/features/developers/components/create-api-key-dialog";
 import { DocsNote } from "#app/features/developers/components/docs-note";
 import { SecretDialog } from "#app/features/developers/components/secret-dialog";
 import { useActiveOrg } from "#app/features/organizations";
+import { describeScopes } from "#app/features/developers/utils/api-key-access";
 import { canManageDeveloperTools } from "#app/lib/permissions";
+
+/** When a key expires; a past date reads as expired. */
+function KeyExpiry({ expiresAt }: { expiresAt: ApiKeyItem["expiresAt"] }) {
+  if (expiresAt === null) return "Never";
+  if (new Date(expiresAt).getTime() <= Date.now()) return <Badge variant="outline">Expired</Badge>;
+  return <LocalDate value={expiresAt} />;
+}
 
 interface KeysTableProps {
   keys: ApiKeyItem[];
-  onRename: (key: ApiKeyItem) => void;
+  onEdit: (key: ApiKeyItem) => void;
   onRevoke: (key: ApiKeyItem) => void;
 }
 
-function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
+function KeysTable({ keys, onEdit, onRevoke }: KeysTableProps) {
   return (
     <div className="border">
       <Table>
@@ -36,9 +44,11 @@ function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Key</TableHead>
+            <TableHead className="hidden lg:table-cell">Access</TableHead>
             <TableHead className="hidden md:table-cell">Created by</TableHead>
             <TableHead className="hidden sm:table-cell">Created</TableHead>
             <TableHead className="hidden sm:table-cell">Last used</TableHead>
+            <TableHead className="hidden md:table-cell">Expires</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -58,6 +68,9 @@ function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
               <TableCell>
                 <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
               </TableCell>
+              <TableCell className="text-muted-foreground hidden max-w-64 truncate lg:table-cell">
+                <span title={describeScopes(key.scopes)}>{describeScopes(key.scopes)}</span>
+              </TableCell>
               <TableCell className="text-muted-foreground hidden md:table-cell">
                 {key.createdBy ? <span title={key.createdBy.email}>{key.createdBy.name}</span> : "A former member"}
               </TableCell>
@@ -67,18 +80,23 @@ function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
               <TableCell className="text-muted-foreground hidden sm:table-cell">
                 {key.lastUsedAt ? <LocalDate value={key.lastUsedAt} /> : "Never"}
               </TableCell>
+              <TableCell className="text-muted-foreground hidden md:table-cell">
+                <KeyExpiry expiresAt={key.expiresAt} />
+              </TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Rename ${key.name}`}
-                    onClick={() => {
-                      onRename(key);
-                    }}
-                  >
-                    Rename
-                  </Button>
+                  {key.revokedAt ? null : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit ${key.name}`}
+                      onClick={() => {
+                        onEdit(key);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
                   {key.revokedAt ? (
                     <Badge variant="outline">Revoked</Badge>
                   ) : (
@@ -107,9 +125,9 @@ function ApiKeysContent() {
   const keys = useQuery(apiKeysQueryOptions(orgId));
   const create = useCreateApiKey();
   const revoke = useRevokeApiKey();
-  const rename = useRenameApiKey();
+  const update = useUpdateApiKey();
   const [creating, setCreating] = useState(false);
-  const [renaming, setRenaming] = useState<ApiKeyItem | null>(null);
+  const [editing, setEditing] = useState<ApiKeyItem | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<ApiKeyItem | null>(null);
 
@@ -149,31 +167,31 @@ function ApiKeysContent() {
         />
       ) : null}
       {keys.data && keys.data.length > 0 ? (
-        <KeysTable keys={keys.data} onRename={setRenaming} onRevoke={setRevoking} />
+        <KeysTable keys={keys.data} onEdit={setEditing} onRevoke={setRevoking} />
       ) : null}
 
       <CreateApiKeyDialog
         open={creating}
         onOpenChange={setCreating}
-        onCreate={async (name) => {
-          const created = await create.mutateAsync(name);
+        onSubmit={async (input) => {
+          const created = await create.mutateAsync(input);
           setSecret(created.secret);
         }}
       />
       <CreateApiKeyDialog
-        open={renaming !== null}
+        open={editing !== null}
         onOpenChange={(open) => {
-          if (!open) setRenaming(null);
+          if (!open) setEditing(null);
         }}
-        renaming={renaming?.name ?? ""}
-        onCreate={async (name) => {
-          if (renaming) await rename.mutateAsync({ keyId: renaming.id, name });
+        editing={editing}
+        onSubmit={async ({ name, scopes }) => {
+          if (editing) await update.mutateAsync({ keyId: editing.id, name, scopes });
         }}
       />
       <SecretDialog
         secret={secret}
         title="Your new API key"
-        description="Use it as a Bearer token. Anyone with the key can act as an admin of this organization."
+        description="Use it as a Bearer token. Anyone with the key can do what its access allows."
         onClose={() => {
           setSecret(null);
         }}
