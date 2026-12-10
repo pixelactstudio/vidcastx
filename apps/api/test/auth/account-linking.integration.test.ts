@@ -45,7 +45,10 @@ describe("OAuth account linking", () => {
       const result = await oauthSignIn(providerId, false);
 
       expect(result).toMatchObject({ error: "account not linked", data: null });
-      const linked = await db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, victimId));
+      const linked = await db
+        .select({ providerId: account.providerId })
+        .from(account)
+        .where(eq(account.userId, victimId));
       expect(linked.map((row) => row.providerId)).toEqual(["credential"]);
     },
   );
