@@ -11,16 +11,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
+import { env } from "#app/env";
 import {
   useCancelInvitation,
   useChangeMemberRole,
   useInviteMember,
   useRemoveMember,
+  useResendInvitation,
 } from "#app/features/members/api/member-mutations";
 import { invitationsQueryOptions, membersQueryOptions } from "#app/features/members/api/member-queries";
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";
+import { invitationLink, isInvitationExpired } from "#app/features/members/utils/invitation";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDate } from "#app/lib/format";
@@ -139,6 +143,7 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
   const { id: orgId } = useActiveOrg();
   const invitations = useQuery({ ...invitationsQueryOptions(orgId), enabled: canManage });
   const cancel = useCancelInvitation();
+  const resend = useResendInvitation();
   if (!canManage || !invitations.data || invitations.data.length === 0) return null;
 
   return (
@@ -157,36 +162,55 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invitations.data.map((invitation) => (
-              <TableRow key={invitation.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-                      <Mail className="size-3.5" aria-hidden />
-                    </span>
-                    <span className="truncate">{invitation.email}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{ROLE_LABELS[parseOrgRole(invitation.role) ?? "member"]}</Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(invitation.expiresAt)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={cancel.isPending}
-                    onClick={() => {
-                      cancel.mutate(invitation.id);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {invitations.data.map((invitation) => {
+              const expired = isInvitationExpired(invitation.expiresAt);
+              const role = parseOrgRole(invitation.role) ?? "member";
+              return (
+                <TableRow key={invitation.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                        <Mail className="size-3.5" aria-hidden />
+                      </span>
+                      <span className="truncate">{invitation.email}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">
+                    {expired ? <Badge variant="outline">Expired</Badge> : formatDate(invitation.expiresAt)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      {expired ? null : (
+                        <CopyButton value={invitationLink(env.VITE_APP_URL, invitation.id)} label="Copy link" />
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={resend.isPending}
+                        onClick={() => {
+                          resend.mutate({ email: invitation.email, role });
+                        }}
+                      >
+                        {expired ? "Re-invite" : "Resend"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={cancel.isPending}
+                        onClick={() => {
+                          cancel.mutate(invitation.id);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -194,7 +218,14 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
   );
 }
 
-export function MembersPage({ currentUserId }: { currentUserId: string }) {
+export function MembersPage({
+  currentUserId,
+  emailDelivery,
+}: {
+  currentUserId: string;
+  /** `log`: the server has no SMTP, so invitation emails reach nobody. */
+  emailDelivery: "smtp" | "log";
+}) {
   const { role } = useActiveOrg();
   const members = useMembersData();
   const invite = useInviteMember();
@@ -239,6 +270,12 @@ export function MembersPage({ currentUserId }: { currentUserId: string }) {
       {members.data ? (
         <MembersTable members={members.data} actorRole={role} currentUserId={currentUserId} onRemove={setRemoving} />
       ) : null}
+      {canManage && emailDelivery === "log" ? (
+        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+          This server has no email set up, so invitations are not emailed. Copy each invitation&apos;s link and send it
+          yourself.
+        </p>
+      ) : null}
       <PendingInvitations canManage={canManage} />
 
       <InviteMemberDialog
@@ -246,6 +283,7 @@ export function MembersPage({ currentUserId }: { currentUserId: string }) {
         onOpenChange={setInviting}
         roles={assignableRoles(role)}
         onInvite={(input) => invite.mutateAsync(input)}
+        emailDelivery={emailDelivery}
       />
       <ConfirmDialog
         open={removing !== null}

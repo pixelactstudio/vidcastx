@@ -12,7 +12,7 @@ Vidcastx sends its emails through an SMTP server or a provider's HTTP API. Email
 | Organization invitation | `<name>` invited you to `<organization>` on Vidcastx | An owner or admin invites a member                                                      | 48 hours       |
 | Test email              | Test email from Vidcastx                             | An owner asks for one (see [Check delivery](#check-delivery))                           | none           |
 
-Opening a verification link signs the person in. A password reset ends every session of that account. Invitation links point at your web app, at the first origin in `TRUSTED_ORIGINS` (`APP_URL` in the Compose install), so set `APP_URL` before you invite anyone.
+Changing the email address under **Settings → Account** sends the address verification email to the new address. Opening a verification link signs the person in. A password reset ends every session of that account. Every link points at your web app: `APP_URL`, or the first origin in `TRUSTED_ORIGINS` when `APP_URL` is unset. Set `APP_URL` before you invite anyone.
 
 The templates also hold security notices (password changed, email address changed, account deletion scheduled, role changed). They are sent once the matching events call them; until then nothing is sent for those events.
 

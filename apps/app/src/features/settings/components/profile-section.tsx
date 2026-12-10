@@ -48,7 +48,7 @@ export function ProfileSection({ name, email }: { name: string; email: string })
       <Field>
         <FieldLabel htmlFor="account-email">Email</FieldLabel>
         <Input id="account-email" value={email} readOnly disabled />
-        <FieldDescription>The address you sign in with and receive invitations at.</FieldDescription>
+        <FieldDescription>The address you sign in with and receive invitations at. Change it below.</FieldDescription>
       </Field>
     </SettingsSection>
   );
