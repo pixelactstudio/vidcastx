@@ -218,6 +218,13 @@
       "when": 1796935929919,
       "tag": "0030_r2_viewer_access",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796938665322,
+      "tag": "0031_r2_accounts_permissions",
+      "breakpoints": true
     }
   ]
 }
