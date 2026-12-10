@@ -334,12 +334,28 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
   return cachedLivePlayable(playbackId, loadLivePlayable);
 }
 
+/**
+ * The audio muxed into the renditions, for a video transcoded before its
+ * source tracks were recorded: an uploaded track is offered next to it.
+ */
+const MUXED_AUDIO: PlayableAudioTrack = {
+  id: "",
+  name: "Original",
+  language: null,
+  role: "main",
+  source: "source",
+  playlistKey: null,
+  isDefault: false,
+};
+
 /** The audio renditions the master playlist offers: every ready track, uploaded ones on this API's route. */
 function audioRenditions(playable: VideoPlayable, token: string | undefined): AudioRendition[] {
   const base = playbackBaseUrl(playable.playbackId);
   const query = tokenQuery(token);
-  const anyDefault = playable.audioTracks.some((track) => track.isDefault);
-  return playable.audioTracks.map((track, index) => {
+  const hasSourceTrack = playable.audioTracks.some((track) => track.source === "source");
+  const tracks = hasSourceTrack ? playable.audioTracks : [MUXED_AUDIO, ...playable.audioTracks];
+  const anyDefault = tracks.some((track) => track.isDefault);
+  return tracks.map((track, index) => {
     let uri: string | null = null;
     if (track.playlistKey !== null) {
       uri =
