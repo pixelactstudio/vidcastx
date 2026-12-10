@@ -9,11 +9,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import type { DiscoveryMatch } from "#app/features/settings/api/retention";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
-import {
-  discoveryQueryOptions,
-  useExportMatches,
-  usePlaceHolds,
-} from "#app/features/settings/api/retention";
+import { discoveryQueryOptions, useExportMatches, usePlaceHolds } from "#app/features/settings/api/retention";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import { DiscoverySchema } from "#app/features/settings/validator/data-settings-schema";
 import { formatDate } from "#app/lib/format";
@@ -78,7 +74,9 @@ function Results({ orgId, query }: { orgId: string; query: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm">{count} match “{query}”.</p>
+        <p className="text-sm">
+          {count} match “{query}”.
+        </p>
         <div className="flex gap-2">
           <Button
             variant="outline"

@@ -20,7 +20,9 @@ interface Retention {
 function RetentionForm({ orgId, retention }: { orgId: string; retention: Retention }) {
   const update = useUpdateRetention(orgId);
   const form = useAppForm({
-    defaultValues: { videoRetentionDays: retention.videoRetentionDays === null ? "" : String(retention.videoRetentionDays) },
+    defaultValues: {
+      videoRetentionDays: retention.videoRetentionDays === null ? "" : String(retention.videoRetentionDays),
+    },
     validators: { onSubmit: VideoRetentionSchema },
     onSubmit: async ({ value, formApi }) => {
       const days = value.videoRetentionDays.trim();

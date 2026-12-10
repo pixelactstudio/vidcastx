@@ -37883,7 +37883,8 @@
                           "createdAt",
                           "deletedAt",
                           "inMetadata",
-                          "inTranscript"
+                          "inTranscript",
+                          "held"
                         ],
                         "properties": {
                           "id": {
@@ -37940,6 +37941,10 @@
                           },
                           "inTranscript": {
                             "description": "A transcript matched.",
+                            "type": "boolean"
+                          },
+                          "held": {
+                            "description": "The video has a legal hold of its own.",
                             "type": "boolean"
                           }
                         }
