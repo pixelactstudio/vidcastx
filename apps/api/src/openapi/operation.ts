@@ -22,7 +22,16 @@ export const API_TAGS = [
   },
   {
     name: "Organization",
-    description: "The organization's settings: defaults for new videos and live streams, AI, trash and branding.",
+    description:
+      "The organization's settings (defaults for new videos and live streams, AI, trash, branding), its email domains, folder access and child organizations.",
+  },
+  {
+    name: "Audit",
+    description: "The organization's audit log: who changed members, keys, settings, videos, webhooks and live streams.",
+  },
+  {
+    name: "Admin",
+    description: "Instance administration for the people `INSTANCE_ADMIN_EMAILS` names: users and organizations.",
   },
   {
     name: "System",
