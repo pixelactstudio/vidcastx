@@ -10,18 +10,19 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* The teal of the Vidcastx dashboard. */
-  --color-fd-primary: oklch(0.511 0.096 186.391);
-  --color-fd-primary-foreground: oklch(0.984 0.014 180.72);
-  --color-fd-ring: oklch(0.511 0.096 186.391);
-  --color-brand-soft: oklch(0.953 0.051 180.801);
+  /* The orange of the Vidcastx mark (#ff4d00), as the dashboard uses it. */
+  --color-brand: #ff4d00;
+  --color-fd-primary: oklch(0.567 0.187 37.59);
+  --color-fd-primary-foreground: oklch(1 0 0);
+  --color-fd-ring: oklch(0.567 0.187 37.59);
+  --color-brand-soft: oklch(0.955 0.03 48);
 }
 
 .dark {
-  --color-fd-primary: oklch(0.777 0.152 181.912);
-  --color-fd-primary-foreground: oklch(0.277 0.046 192.524);
-  --color-fd-ring: oklch(0.704 0.14 182.503);
-  --color-brand-soft: oklch(0.277 0.046 192.524);
+  --color-fd-primary: oklch(0.668 0.224 36.99);
+  --color-fd-primary-foreground: oklch(0.173 0.045 51.09);
+  --color-fd-ring: oklch(0.668 0.224 36.99);
+  --color-brand-soft: oklch(0.269 0.081 41.77);
 }
 
 html {
