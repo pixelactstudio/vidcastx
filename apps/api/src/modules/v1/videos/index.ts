@@ -14,6 +14,7 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { isUnderHold } from "../retention/service";
+import { videoAnalyticsController } from "./analytics";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
@@ -536,4 +537,7 @@ export const videoController = new Elysia({
   .use(shareLinksController)
 
   // Watermark chosen before transcoding: /:id/watermark
-  .use(videoWatermarkController);
+  .use(videoWatermarkController)
+
+  // Viewer analytics: /:id/analytics
+  .use(videoAnalyticsController);

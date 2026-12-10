@@ -104,6 +104,8 @@ export const env = createEnv({
       .optional(),
     // Rate limits, shared by every API process through Redis.
     RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    // A player reports watch time every 15 seconds: 4 a minute per viewer, many viewers behind one address.
+    RATE_LIMIT_WATCH_PER_MINUTE: z.coerce.number().int().min(1).default(240),
     RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
     RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: z.coerce.number().int().min(1).default(10),

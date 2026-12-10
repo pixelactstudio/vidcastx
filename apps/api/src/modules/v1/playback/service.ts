@@ -3,6 +3,7 @@ import type { CaptionKind } from "@vidcastx/database/schema/caption-schema";
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import { videoTranscript } from "@server/ai/read";
+import { recordViewAnalytics, recordWatchAnalytics } from "@server/analytics/collect";
 import { objectStorage } from "@server/lib/object-storage";
 import { liveSettings } from "@server/live/settings";
 
@@ -664,7 +665,12 @@ export const PlaybackService = {
    * `SET NX EX` makes each claim atomic, so concurrent requests count once.
    * Returns whether it was counted. Live streams have no view counts.
    */
-  async recordView(playable: Playable, viewerId: string, client: PlaybackClient): Promise<boolean> {
+  async recordView(
+    playable: Playable,
+    viewerId: string,
+    client: PlaybackClient,
+    referrer?: string,
+  ): Promise<boolean> {
     if (playable.kind === "live") return false;
     if ((await redis.exists(watchedKey(playable.playbackId, client))) === 0) return false;
     const window = playbackSettings.viewDedupeSeconds;
@@ -684,6 +690,22 @@ export const PlaybackService = {
       await redis.del(key, clientKey);
       throw error;
     }
+    await recordViewAnalytics(playable.videoPlaybackId, viewerId, { userAgent: client.userAgent, referrer });
     return true;
+  },
+
+  /** Adds a player's watch-time report to the video's analytics (MKT-01); live streams have none. */
+  async recordWatch(
+    playable: Playable,
+    report: { viewerId: string; seconds: number; ended?: boolean | undefined; referrer?: string | undefined },
+    client: PlaybackClient,
+  ): Promise<boolean> {
+    if (playable.kind === "live") return false;
+    return recordWatchAnalytics(
+      playable.videoPlaybackId,
+      report,
+      { userAgent: client.userAgent, referrer: report.referrer },
+      playbackSettings.viewDedupeSeconds,
+    );
   },
 };

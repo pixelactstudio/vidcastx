@@ -3,6 +3,7 @@ import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
 import { maintainSearchIndex } from "../../ai/maintenance";
+import { flushAnalytics } from "../../analytics/flush";
 import { env } from "../../env";
 import { purgeExpiredExports, runQueuedExports } from "../../exports/service";
 import { isReadOnly } from "../../lib/maintenance";
@@ -149,6 +150,15 @@ async function runExportsOnce(): Promise<void> {
   });
 }
 
+/** Add the buffered views and watch time to the daily analytics (MKT-01), guarded by a Redis lock. */
+async function flushAnalyticsOnce(): Promise<void> {
+  // Read-only: the counters wait in Redis until writes are allowed again.
+  if (isReadOnly()) return;
+  await runExclusive("analytics:lock", 60, async () => {
+    await flushAnalytics();
+  });
+}
+
 /**
  * Queue webhook deliveries recorded but never queued (AI-09), encrypt
  * signing secrets stored before DATA_ENCRYPTION_KEY was set (DATA-11), and
@@ -264,6 +274,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(runExportsOnce());
         if (err) console.error("[CRON ERROR] Failed to write data exports:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "analytics-flush",
+      pattern: "*/10 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(flushAnalyticsOnce());
+        if (err) console.error("[CRON ERROR] Failed to write the viewer analytics:", err);
       },
     }),
   )

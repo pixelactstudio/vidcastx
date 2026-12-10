@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 
 import { adminController } from "./admin";
 import { aiController } from "./ai";
+import { organizationAnalyticsController } from "./analytics";
 import { apiKeyController } from "./api-keys";
 import { auditEventController } from "./audit-events";
 import { accountExportController, organizationExportController } from "./exports";
@@ -60,6 +61,7 @@ const v1Router = new Elysia({
   .use(organizationExportController)
   .use(accountExportController)
   .use(retentionController)
-  .use(watermarkController);
+  .use(watermarkController)
+  .use(organizationAnalyticsController);
 
 export default v1Router;
