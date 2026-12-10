@@ -5,6 +5,7 @@ The video player of [Vidcastx](https://github.com/pixelactstudio/vidcastx), the 
 - A web component, `<vidcastx-player>`, and a React wrapper, `@vidcastx/player/react`
 - HLS through hls.js wherever Media Source Extensions work, the browser's own HLS elsewhere (iOS)
 - Chapters marked on the timeline and listed in a menu
+- An audio menu when the stream has more than one audio track (other languages, dubs, an audio description)
 - Storyboard thumbnails while scrubbing
 - Settings menu with captions (every track of the stream), quality and playback speed
 - Keyboard shortcuts, picture-in-picture, fullscreen
