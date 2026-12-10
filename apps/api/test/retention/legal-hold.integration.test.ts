@@ -11,6 +11,7 @@ import { db } from "@vidcastx/database/client";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { organization } from "@vidcastx/database/schema/auth-schema";
 import { dataExports } from "@vidcastx/database/schema/export-schema";
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { transcripts } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
@@ -88,7 +89,11 @@ describe("legal hold on the organization (MKT-18)", () => {
       .where(eq(organization.id, owner.orgId));
     expect(await purgeDeletedOrganizations(new Date())).toBe(0);
 
-    await api.v1.organization.retention.patch({ legalHold: false }, { headers: owner.headers });
+    // A deleted organization is out of reach of its owner, so the hold is lifted in the database.
+    await db
+      .update(organizationSettings)
+      .set({ legalHoldAt: null })
+      .where(eq(organizationSettings.orgId, owner.orgId));
     expect(await purgeDeletedOrganizations(new Date())).toBe(1);
   });
 
