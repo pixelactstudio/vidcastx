@@ -191,6 +191,7 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | `TRANSCODE_MAX_ATTEMPTS`       | No       | `3`     | Attempts of a transcode before the video is `failed`, from 1 to 20. A source FFmpeg cannot read is not retried.                                                                                                                                  |
 | `TRANSCODE_RETRY_BASE_SECONDS` | No       | `30`    | Seconds before the first retry; each next retry waits twice as long. From 0 to 3600. Keep it long enough to ride out a storage or API restart.                                                                                                   |
 | `DRAFT_RETENTION_HOURS`        | No       | `168`   | A `draft` whose upload never finished (an API or dashboard upload left half done) is deleted after this many hours, with any multipart upload session still open on it. An hourly job checks. Direct uploads keep their own timeout. At least 1. |
+| `MAX_UPLOAD_BYTES` | No | `53687091200` | Largest file a multipart or direct upload may finish with, in bytes (50 GiB by default). A larger one is deleted on `complete`, answers 413 and its video becomes `failed`. The dashboard checks 50 GiB before uploading. |
 
 ### Webhooks
 

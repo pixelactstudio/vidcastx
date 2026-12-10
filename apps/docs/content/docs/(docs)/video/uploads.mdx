@@ -22,7 +22,7 @@ A multipart upload sends the file in numbered parts, each to its own presigned U
 
 ### Create the video
 
-`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
+`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `dv`, `f4v`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `mxf`, `ogv`, `ts`, `vob`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The dashboard checks the same list before it uploads. A `contentType`, when you send one, must be a `video/*` type, `application/mxf` or `application/octet-stream`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
 
 </Step>
 <Step>
@@ -314,8 +314,8 @@ A failed fetch is not retried. The video becomes `failed` with `failureReason` `
 
 | Limit                         | Value                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| File types                    | The 14 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content. |
-| File size (multipart, direct) | None set by Vidcastx. Storage allows 10,000 parts, so choose a part size to fit the file.       |
+| File types                    | The 19 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content. |
+| File size (multipart, direct) | `MAX_UPLOAD_BYTES`, 50 GiB by default, checked on `complete`. Storage allows 10,000 parts, so choose a part size to fit the file. |
 | File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                          |
 | Part size                     | At least 5 MiB, except the last part.                                                           |
 | Part URL lifetime             | One hour.                                                                                       |
@@ -355,6 +355,7 @@ Errors come back as `{ "error": "…" }`.
 | 400    | `Unknown uploadId for this upload`                                           | A direct upload got an `uploadId` from another session.             |
 | 403    | `This origin may not use this upload`                                        | The browser's origin is not the upload's `corsOrigin`.              |
 | 404    | `Upload not found`                                                           | The direct upload `url` or ID does not exist.                       |
+| 413    | `The file is larger than … bytes`                                            | The finished file is over `MAX_UPLOAD_BYTES`. It is deleted and the video becomes `failed`. |
 | 409    | `Upload already completed or video not in draft`                             | The video is past `draft`.                                          |
 | 409    | `Start the upload before signing parts`                                      | `sign-part` was called before `init`.                               |
 | 409    | `This upload is already complete`, `This upload was aborted`                 | The direct upload is `completed` or `errored`.                      |

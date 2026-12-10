@@ -2,6 +2,7 @@ import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { env } from "@server/env";
 import { tryCatch } from "@server/utils/try-catch";
 
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
@@ -13,9 +14,9 @@ import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgre
 
 import type { ListCursor } from "./list-cursor";
 import { failVideo } from "./events";
-import { videoFileExtension } from "./file-extension";
+import { videoFileExtension } from "@vidcastx/media-formats";
 import { encodeListCursor } from "./list-cursor";
-import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { presentVideo, UPLOAD_ABORTED_REASON, UPLOAD_TOO_LARGE_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
@@ -383,7 +384,12 @@ export const VideoService = {
    * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
    * conditional updates, so a concurrent second `complete` cannot re-queue.
    */
-  async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
+  async completeMultipart(
+    video: Video,
+    uploadId: string,
+    parts: { ETag: string; PartNumber: number }[],
+    maxBytes: number = env.MAX_UPLOAD_BYTES,
+  ) {
     if (video.status !== "draft") {
       return notDraft();
     }
@@ -392,6 +398,13 @@ export const VideoService = {
     await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
     if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
+    }
+    // The browser checks the size first, but only the stored object is proof.
+    const stored = await objectStorage().stat(video.masterAccessUrl);
+    if (stored && stored.size > maxBytes) {
+      await objectStorage().deleteObject(video.masterAccessUrl);
+      await failVideo(video.id, UPLOAD_TOO_LARGE_REASON, eq(videos.status, "draft"));
+      return { ok: false as const, code: 413 as const, error: `The file is larger than ${String(maxBytes)} bytes` };
     }
 
     const [uploaded] = await db

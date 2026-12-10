@@ -339,10 +339,11 @@ const videoItemController = new Elysia({
         },
         {
           detail: operation("Videos", "Complete a multipart upload", {
-            description: "Stitches the uploaded parts together and queues the video for transcoding.",
+            description:
+              "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit (50 GiB by default) is deleted and the video failed, with 413.",
           }),
           body: MultipartCompleteBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },
         },
       )
 

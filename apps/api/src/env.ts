@@ -53,6 +53,9 @@ export const env = createEnv({
     // retry waits twice as long). Errors in the source itself are not retried.
     TRANSCODE_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(3),
     TRANSCODE_RETRY_BASE_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
+    // Largest upload in bytes (default 50 GiB, as the web app checks). A larger completed upload is deleted and its
+    // video failed.
+    MAX_UPLOAD_BYTES: z.coerce.number().int().min(1).default(53_687_091_200),
     // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
     // multipart sessions. Direct uploads keep their own timeout.
     DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),

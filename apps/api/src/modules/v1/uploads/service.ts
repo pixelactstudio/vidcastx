@@ -229,7 +229,14 @@ export const UploadService = {
     const refusal = unknownSession(upload, uploadId);
     if (refusal) return refusal;
     const result = await VideoService.completeMultipart(video, uploadId, parts);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // Too large: the file is gone and the video failed, so the upload is over.
+      if (result.code === 413) {
+        const errored = await transition(upload.id, { status: "errored", multipartUploadId: null });
+        if (errored) await emitUploadEvent("upload.errored", errored);
+      }
+      return result;
+    }
     const completed = await transition(upload.id, { status: "completed" });
     if (completed) await emitUploadEvent("upload.completed", completed);
     return { ok: true as const };
