@@ -1,62 +1,75 @@
 ---
 title: Serving video through a CDN
-description: Put a CDN in front of video segments with Cloudflare, Bunny or nginx, and keep signed videos private.
+description: Put a CDN in front of video segments with Cloudflare, Bunny or your own nginx, and keep signed videos private while they are cached.
 ---
 
-By default a player gets each video segment from your storage (`S3_PUBLIC_ENDPOINT`) through a presigned URL that is different for every viewer. That needs no setup, but no cache can share those URLs, so storage sends every byte of every view.
-
-With **CDN delivery**, rendition playlists point at **stable segment URLs on your CDN**. The CDN fetches each segment once from the API, which acts as its **origin**, and serves every later viewer from its cache.
+By default a player gets each video segment from the bucket (`S3_PUBLIC_ENDPOINT`) through a presigned URL that differs for every viewer. That needs no setup, but no cache can share those URLs, so the bucket sends every byte of every view. With CDN delivery, rendition playlists point at stable segment URLs on your CDN instead. The CDN fetches each segment once from the API, which acts as its origin, and serves every later viewer from its cache.
 
 ## How it works
 
-```
-player ──► API   /api/v1/playback/pb_…/master.m3u8, then 0_playlist.m3u8
-player ──► CDN   /api/v1/playback/pb_…/segments/public/<version>/0_segment000.ts
-           CDN ──► API (on a cache miss) ──► storage
-```
+<Mermaid chart={`
+sequenceDiagram
+  participant P as Player
+  participant A as API
+  participant C as CDN
+  participant S as Bucket
+  P->>A: GET /api/v1/playback/pb_.../master.m3u8
+  A-->>P: Playlists with segment URLs on the CDN
+  P->>C: GET /api/v1/playback/pb_.../segments/public/(version)/0_segment000.ts
+  C->>A: Same request, on a cache miss
+  A->>S: Read the segment
+  A-->>C: Segment, cacheable for a year
+  C-->>P: Segment
+`} />
 
-- Playlists and metadata still come from the API (`API_PUBLIC_URL`). Only segment URLs, and the sprite sheets of the [storyboard](/docs/concepts/playback) (version `sb-…`), point at `PLAYBACK_CDN_URL`. [Live streams](/docs/concepts/live-streams#playback) use the same URLs, with the session ID as the version; the origin streams those segments from the live worker.
-- The CDN forwards `/api/v1/playback/*` to the API **unchanged**: same path, same query. `PLAYBACK_CDN_URL` is therefore a scheme and host only, such as `https://cdn.example.com`.
-- `<version>` changes when the video is transcoded again, so a cached segment never outlives the file it came from. The origin answers `404` for any other version.
-- The origin streams the file from storage. It supports `Range` and `HEAD`, and serves only plain segment files (`.ts`, `.m4s`, `.mp4`, `.aac`, `.m4a`) of the video's own folder, and storyboard sheets (`.jpg`, `.png`, `.webp`) of its storyboard folder.
+Playlists and metadata still come from the API (`API_PUBLIC_URL`). Only segment URLs, and the sprite sheets of the storyboard (version `sb-...`), point at `PLAYBACK_CDN_URL`. [Live streams](/docs/live#playback) use the same URLs with the session ID as the version, and the origin streams those segments from the live worker.
+
+The CDN forwards `/api/v1/playback/*` to the API unchanged: same path, same query. `PLAYBACK_CDN_URL` is therefore a scheme and host only, such as `https://cdn.example.com`. The version in the path changes when a video is transcoded again, so a cached segment never outlives the file it came from; the origin answers `404` for any other version. The origin streams the file from the bucket, supports `Range` and `HEAD`, and serves only plain segment files (`.ts`, `.m4s`, `.mp4`, `.aac`, `.m4a`) from the video's own folder and storyboard sheets (`.jpg`, `.png`, `.webp`) from its storyboard folder. How playback works without a CDN is in [Playback](/docs/video/playback).
 
 ## Settings
 
 | Variable                       | Value                                                                              |
 | ------------------------------ | ---------------------------------------------------------------------------------- |
 | `PLAYBACK_DELIVERY`            | `cdn` (default `presigned`)                                                        |
-| `PLAYBACK_CDN_URL`             | The CDN's address, e.g. `https://cdn.example.com`                                  |
+| `PLAYBACK_CDN_URL`             | The CDN's address, such as `https://cdn.example.com`                               |
 | `PLAYBACK_CDN_EDGE_AUTH`       | How the CDN guards signed videos: `none` (default), `token` or `bunny`. See below. |
-| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` | Only with `bunny`: the pull zone's token authentication key.                       |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` | With `bunny` only: the pull zone's token authentication key.                       |
 
-The API refuses to start with `cdn` and no `PLAYBACK_CDN_URL`, with a URL that has a path, or with `bunny` and no key.
+The API refuses to start with `cdn` and no `PLAYBACK_CDN_URL`, with a URL that has a path, or with `bunny` and no key. Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`.
 
 ## What is cached, and for how long
 
-| Response                                  | Cache-Control                                                                                               | Who may cache it                                                   |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Public segment                            | `public, max-age=31536000, immutable`                                                                       | Everyone, for a year.                                              |
-| Signed segment (edge check configured)    | `private, max-age=<until the token expires>`, plus `CDN-Cache-Control: public, max-age=31536000, immutable` | The CDN, behind its token check. Browsers until the token expires. |
-| Public master and CDN rendition playlists | `public, max-age=60`                                                                                        | Anyone, for a minute.                                              |
-| Anything for a signed video's playlists   | `private, no-store`                                                                                         | Nobody (the URLs inside carry the viewer's token).                 |
+| Response                                         | Cache-Control                                                                                               | Who may cache it                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Public segment                                   | `public, max-age=31536000, immutable`                                                                       | Everyone, for a year.                                               |
+| Signed segment, with an edge check configured    | `private, max-age=<until the token expires>`, plus `CDN-Cache-Control: public, max-age=31536000, immutable` | The CDN, behind its token check. Browsers until the token expires.  |
+| Public master playlist, and CDN rendition playlists | `public, max-age=60`                                                                                     | Anyone, for a minute.                                               |
+| Public rendition playlist with presigned URLs    | `private, max-age=60`                                                                                       | The browser, for a minute.                                          |
+| Any playlist of a signed video                   | `private, no-store`                                                                                         | Nobody: the URLs inside carry the viewer's token.                   |
 
 ## Signed videos
 
-A [signed video](/docs/concepts/signed-playback) plays only with a valid token, and a segment URL must never work longer, or for more, than that token. In CDN mode this is how each setting keeps that promise:
+A [signed video](/docs/video/signed-playback) plays only with a valid token, and a segment URL must never work longer, or for more people, than that token. Each edge setting keeps that rule its own way:
 
-- **`none` (default).** The CDN cannot check tokens, so a cached signed segment would be served to anyone. Signed videos therefore keep **presigned segment URLs** and never reach the CDN. Only public videos are cached.
-- **`token`.** Segment URLs live under `/segments/signed/` and carry the playback token (`?token=…`). The CDN checks it on **every** request before serving from its cache: valid signature, not expired, minted for this playback ID. The origin checks it again on a cache miss. Use the Cloudflare Worker or the nginx configuration below.
-- **`bunny`.** The API signs each signed segment URL with [Bunny token authentication](https://docs.bunny.net/docs/cdn-token-authentication): the Bunny token covers only this video's `/segments/signed/` folder and **expires when the playback token does**. Bunny checks it at the edge, the origin checks it on a miss, and the playback token itself never reaches the CDN.
+| `PLAYBACK_CDN_EDGE_AUTH` | Signed videos                                                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none` (default)         | The CDN cannot check tokens, so a cached signed segment would be served to anyone. Signed videos keep presigned segment URLs and never reach the CDN. Only public videos are cached.                                                  |
+| `token`                  | Segment URLs live under `/segments/signed/` and carry the playback token (`?token=...`). The CDN checks it on every request before serving from its cache: a valid signature, not expired, minted for this playback ID. The origin checks it again on a cache miss. Use the Cloudflare Worker or the nginx configuration below. |
+| `bunny`                  | The API signs each signed segment URL with [Bunny token authentication](https://docs.bunny.net/docs/cdn-token-authentication). The Bunny token covers only this video's `/segments/signed/` folder and expires when the playback token does. Bunny checks it at the edge, the origin checks it on a miss, and the playback token never reaches the CDN. |
 
 In every mode the origin refuses a signed segment without a token (`401`) or with a bad, expired or foreign one (`403`), never serves a signed video under its public URLs, and tells browsers to keep a signed segment no longer than its token lives.
 
-One limit applies to every CDN: **making a public video private does not empty the CDN's cache.** The API stops serving the public segment URLs at once, but copies the CDN already holds stay reachable for anyone who has the URL. After making a public video private, purge `/api/v1/playback/<playbackId>/segments/` on your CDN.
+<Callout type="warn" title="Making a video private does not empty the CDN">
+  The API stops serving a video's public segment URLs as soon as it becomes private, but copies the CDN already holds
+  stay reachable for anyone who has the URL. After making a public video private, purge
+  `/api/v1/playback/<playbackId>/segments/` on your CDN.
+</Callout>
 
 ## Cloudflare (with R2)
 
-Store the bucket in R2 (it is S3-compatible: set `S3_ENDPOINT` to the R2 endpoint, `S3_REGION=auto`, `S3_FORCE_PATH_STYLE=true`). The API reads segments from R2 without egress fees, and Cloudflare serves them.
+Keep the bucket in R2 (see [Storage](/docs/self-hosting/storage#cloudflare-r2)). The API reads segments from R2 without egress fees, and Cloudflare serves them.
 
-1. Add a hostname for the CDN, e.g. `cdn.example.com`, proxied (orange cloud).
+1. Add a host name for the CDN, such as `cdn.example.com`, proxied through Cloudflare.
 2. Deploy the Worker below on the route `cdn.example.com/api/v1/playback/*`, with the variable `ORIGIN` set to your `API_PUBLIC_URL` and the secret `PLAYBACK_SIGNING_SECRET` set to the API's value (`wrangler secret put PLAYBACK_SIGNING_SECRET`).
 3. Set `PLAYBACK_DELIVERY=cdn`, `PLAYBACK_CDN_URL=https://cdn.example.com` and `PLAYBACK_CDN_EDGE_AUTH=token` on the API.
 
@@ -138,19 +151,23 @@ function text(value) {
 
 ## Bunny
 
-1. Create a pull zone whose origin is your `API_PUBLIC_URL`, and use its hostname (or a custom one) as `PLAYBACK_CDN_URL`.
-2. Under **Caching → General → Vary Cache**, leave **URL Query String** off, so every viewer of a segment shares one cached copy.
-3. For signed videos: under **Security**, turn on **Token Authentication** and copy the key into `PLAYBACK_CDN_BUNNY_TOKEN_KEY`. Then add three edge rules:
-   - **Disable Token Authentication** for `*/api/v1/playback/*/segments/public/*` (public segments carry no Bunny token).
-   - **Override Cache Time** to one year for `*/api/v1/playback/*/segments/signed/*` (the origin marks them private for browsers, and Bunny reads `Cache-Control` only).
-   - **Override Browser Cache Time** to `0` for the same path.
-4. Set `PLAYBACK_DELIVERY=cdn` and `PLAYBACK_CDN_EDGE_AUTH=bunny` on the API (or `none` to serve only public videos through Bunny).
+1. Create a pull zone whose origin is your `API_PUBLIC_URL`, and use its host name (or a custom one) as `PLAYBACK_CDN_URL`.
+2. Under **Caching**, **General**, **Vary Cache**, leave **URL Query String** off, so every viewer of a segment shares one cached copy.
+3. For signed videos, turn on **Token Authentication** under **Security** and copy the key into `PLAYBACK_CDN_BUNNY_TOKEN_KEY`. Then add three edge rules:
+
+   | Edge rule                         | Path                                     | Why                                                                                     |
+   | --------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+   | Disable Token Authentication      | `*/api/v1/playback/*/segments/public/*`  | Public segments carry no Bunny token.                                                   |
+   | Override Cache Time: one year     | `*/api/v1/playback/*/segments/signed/*`  | The origin marks signed segments private for browsers, and Bunny reads `Cache-Control` only. |
+   | Override Browser Cache Time: `0`  | `*/api/v1/playback/*/segments/signed/*`  | Browsers must not keep a signed segment past its token.                                 |
+
+4. Set `PLAYBACK_DELIVERY=cdn` and `PLAYBACK_CDN_EDGE_AUTH=bunny` on the API, or `none` to serve only public videos through Bunny.
 
 ## nginx
 
-A caching nginx in front of the API works as a small CDN of your own, for example on a VPS near your viewers. The configuration ships in the repository as [`deploy/cdn/nginx.conf.template`](https://github.com/pixelactstudio/vidcastx/blob/dev/deploy/cdn/nginx.conf.template). It caches segments for a year, checks the token of every signed-segment request with `auth_request` (asking the API for the video's metadata with that token, never cached), and leaves playlists to the API's own cache rules.
+A caching nginx in front of the API works as a small CDN of your own, for example on a server near your viewers. The configuration ships in the repository as [`deploy/cdn/nginx.conf.template`](https://github.com/pixelactstudio/vidcastx/blob/dev/deploy/cdn/nginx.conf.template). It caches segments for a year, checks the token of every signed-segment request with `auth_request` (asking the API for the video's metadata with that token, never cached), and leaves playlists to the API's own cache rules. The project's playback load test runs this configuration in front of the API to compare presigned and CDN delivery.
 
-With the official image:
+With the official image, next to the stack:
 
 ```yaml title="docker-compose.override.yml"
 services:
@@ -164,8 +181,12 @@ services:
       - "8080:80"
 ```
 
-Then set `PLAYBACK_DELIVERY=cdn`, `PLAYBACK_CDN_URL` to nginx's public address and `PLAYBACK_CDN_EDGE_AUTH=token`. The project's playback load job runs this exact configuration in front of the API and compares presigned and CDN delivery.
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
+```
+
+Put TLS in front of it, then set `PLAYBACK_DELIVERY=cdn`, `PLAYBACK_CDN_URL` to its public address and `PLAYBACK_CDN_EDGE_AUTH=token`. On another machine, set `VIDCASTX_API_UPSTREAM` to the API's address as that machine reaches it.
 
 ## Switching back
 
-Set `PLAYBACK_DELIVERY=presigned` and restart the API. New playlists use presigned URLs again; players that already loaded a CDN playlist get `404` for its segments and reload.
+Set `PLAYBACK_DELIVERY=presigned` and recreate the API. New playlists use presigned URLs again. Players that already loaded a CDN playlist get `404` for its segments and reload.

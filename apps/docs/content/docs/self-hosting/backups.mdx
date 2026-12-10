@@ -1,0 +1,134 @@
+---
+title: Backups and restores
+description: Back up the VidcastX database, the bucket and prod.env, restore them on the same machine or a new one, and test that a restore works.
+---
+
+An install keeps its state in three places: the Postgres database, the bucket that holds every video file, and `prod.env` with its secrets. A backup needs all three, taken around the same time. Run every command from the root of the checkout.
+
+## What to back up
+
+| What              | Where                                               | Why                                                                                                                       |
+| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The database      | The `postgres_data` volume                          | Accounts, organizations, videos, captions, transcripts, API keys, webhooks and live streams. Without it the files mean nothing. |
+| The bucket        | The `minio_data` volume, or your S3 provider        | Sources, renditions, posters, captions and recordings. Without it the videos cannot play.                                |
+| `prod.env`        | The root of the checkout                            | The secrets that sign sessions and tokens, and the passwords the data volumes were created with.                         |
+| `live-node.env`   | Each live node                                      | Only with [live nodes](/docs/self-hosting/live-servers). Its secrets are the main machine's.                              |
+
+Redis, `transcoder_tmp`, `live_hls` and `live_recordings` hold work in progress. [Redis](#redis) explains what a lost Redis costs.
+
+## Back up the database
+
+`pg_dump` reads a consistent snapshot while VidcastX keeps running:
+
+```bash
+mkdir -p backups
+docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' \
+  > "backups/vidcastx-$(date +%F).dump"
+```
+
+The dump holds webhook signing secrets in clear text, encrypted simulcast stream keys and hashes of API keys. Store it with the same care as `prod.env`, and copy it off the machine.
+
+### Every night
+
+A script and a cron entry keep fourteen days of dumps:
+
+```bash title="backup-db.sh"
+#!/bin/sh
+set -e
+cd /opt/vidcastx
+mkdir -p backups
+docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' \
+  > "backups/vidcastx-$(date +%F).dump"
+find backups -name 'vidcastx-*.dump' -mtime +14 -delete
+```
+
+```bash
+chmod 700 backup-db.sh
+(crontab -l 2>/dev/null; echo "0 3 * * * /opt/vidcastx/backup-db.sh") | crontab -
+```
+
+Change `/opt/vidcastx` to where the checkout lives, and add a step that copies `backups/` to another machine or bucket.
+
+## Restore the database
+
+Restoring replaces everything in the database. Stop the services that write to it, recreate the database and load the dump:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env stop api app worker
+docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
+  sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
+  sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' \
+  < backups/vidcastx-2026-12-10.dump
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+With the `live` profile, stop `live-worker` too and start the stack with `--profile live`. The migrate job runs on start and applies any migration the dump is missing, so restore a dump into the same release it came from or a newer one, never an older one.
+
+### On a new machine
+
+Install the same release as the old machine, with its `prod.env` copied over instead of a new one. Start only Postgres, restore the dump as above, bring the bucket back, then start the rest:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d postgres
+```
+
+Postgres and MinIO set their passwords when their volumes are first created. A volume created with the old `prod.env` keeps working with it; a new volume takes whatever `prod.env` holds on its first start.
+
+## The bucket
+
+The bucket is most of the data. How you copy it depends on where it lives.
+
+### Bundled MinIO to another bucket
+
+The `minio-init` service already knows the bundled MinIO as `vidcastx`. Run it once more with a second address, here an S3 bucket elsewhere, and mirror one into the other:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env run --rm --no-deps \
+  -e MC_HOST_backup="https://ACCESS_KEY:SECRET_KEY@s3.eu-west-1.amazonaws.com" \
+  minio-init mirror --overwrite vidcastx/vidcastx backup/vidcastx-backup
+```
+
+`vidcastx/vidcastx` is the bundled MinIO and the bucket named by `S3_BUCKET_NAME`. A second run copies only what changed. To restore, swap the two arguments.
+
+### A copy of the MinIO volume
+
+With MinIO stopped, the volume can be archived as files. Uploads and playback fail while it is stopped:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env stop minio
+docker run --rm -v vidcastx_minio_data:/data:ro -v "$PWD/backups:/backups" alpine \
+  tar czf "/backups/minio-data-$(date +%F).tar.gz" -C /data .
+docker compose -f docker-compose.prod.yml --env-file prod.env start minio
+```
+
+To restore, extract the archive into an empty `vidcastx_minio_data` volume the same way, with MinIO stopped.
+
+### Another S3 provider
+
+When the bucket is on AWS S3, R2, B2 or another provider, use what it offers: versioning, replication to a second bucket or region, or a sync with its own tools. [Storage](/docs/self-hosting/storage) covers the providers.
+
+## Redis
+
+Redis holds the job queues, a copy of the sessions and other short-lived state. It writes an append-only file to the `redis_data` volume, so it keeps its data across restarts. You do not need to back it up: sessions are also stored in Postgres. If Redis is lost, the jobs that were waiting in it are lost too. Videos queued for transcoding are picked up again by the dispatcher and the stale-job reaper.
+
+## Settings and secrets
+
+Keep a copy of `prod.env` with the backups, encrypted or in a password manager. Losing a secret costs this much:
+
+| Secret                     | When it is lost or changed                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                    |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Issue new ones.             |
+| `JWT_SECRET`               | Restart the workers so they fetch new tokens.                                                               |
+| `TRANSCODER_SECRET`        | Set the new value on every worker and live node.                                                            |
+| `SIMULCAST_ENCRYPTION_KEY` | The stored simulcast stream keys cannot be read any more. Enter every simulcast target's key again.         |
+| `POSTGRES_PASSWORD`        | The API cannot connect to the existing database. Postgres keeps the password it was created with.          |
+
+[Security](/docs/self-hosting/security#secrets) explains each secret.
+
+## Test a restore
+
+A backup you have not restored is a guess. Every few months, restore the latest dump and a copy of the bucket on a spare machine with the same release and `prod.env`, sign in, and play a few videos, including one uploaded the day before the backup.

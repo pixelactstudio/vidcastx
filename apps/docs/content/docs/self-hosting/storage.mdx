@@ -1,0 +1,278 @@
+---
+title: Object storage
+description: Run VidcastX on the bundled MinIO or on AWS S3, Cloudflare R2, Backblaze B2 or Wasabi, with the CORS and lifecycle rules uploads need.
+---
+
+VidcastX keeps every file in one S3 bucket: uploaded originals, HLS renditions, posters, previews, speech tracks, captions and storyboards. The bucket stays private. Browsers only reach it through presigned URLs the API creates for one object at a time: upload parts going in, and posters, captions, storyboards and (with the default delivery) video segments coming out. The Compose install ships MinIO and sets it up for you. Any S3-compatible service works in its place.
+
+## What the bucket holds
+
+| Prefix                                   | Contents                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| `raw/{orgId}/`                           | Uploaded originals and saved live recordings. Kept after transcoding. |
+| `processed/{orgId}/{videoId}/`           | HLS playlists and segments of every rendition.               |
+| `thumbnails/{orgId}/`                    | Posters.                                                     |
+| `previews/{orgId}/`                      | Short hover previews.                                        |
+| `audio/{orgId}/`                         | Speech tracks the AI pipeline transcribes.                   |
+| `captions/{orgId}/{videoId}/`            | Caption tracks (WebVTT).                                     |
+| `storyboards/{orgId}/{videoId}/`         | Scrubbing thumbnails.                                        |
+
+The database stores each object's key, never the endpoint or the bucket name, so the same keys work in any bucket. [Storage layout](/docs/architecture/storage-layout) describes the keys in full.
+
+## How browsers reach the bucket
+
+Two addresses point at the same bucket:
+
+| Variable             | Who uses it                     | Example with the bundled MinIO |
+| -------------------- | ------------------------------- | ------------------------------ |
+| `S3_ENDPOINT`        | The API and the workers         | `http://minio:9000`            |
+| `S3_PUBLIC_ENDPOINT` | Browsers, via presigned URLs    | `https://media.example.com`    |
+
+A presigned URL is signed for one host, and the bucket rejects it on any other. The API therefore signs browser URLs for `S3_PUBLIC_ENDPOINT`, the address a browser can reach, while it talks to the bucket over `S3_ENDPOINT`. When the two are the same (a hosted provider), set both to the same value. Presigned URLs for uploads and downloads last an hour, video segment URLs two hours.
+
+`S3_FORCE_PATH_STYLE` decides the URL shape:
+
+| Value            | URL                                          | Use it for                                    |
+| ---------------- | -------------------------------------------- | --------------------------------------------- |
+| `true` (default) | `https://s3.example.com/<bucket>/<key>`      | MinIO, Cloudflare R2, Backblaze B2, Wasabi    |
+| `false`          | `https://<bucket>.s3.example.com/<key>`      | AWS S3                                        |
+
+With `false`, the bucket name becomes part of the host name. Keep dots out of it, or the provider's TLS certificate will not match.
+
+## The bundled MinIO
+
+The Compose file runs MinIO with its data in the `minio_data` volume, and the `minio-init` job creates `S3_BUCKET_NAME` without any anonymous access. The API, the worker and the live worker reach it at `http://minio:9000` with `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. Nothing else needs configuring.
+
+Browsers need `S3_PUBLIC_ENDPOINT`. On a trial that is `http://localhost:9000` or `http://<server IP>:9000`. In production, give MinIO its own host name behind your reverse proxy, such as `https://media.example.com` proxied to port `9000`, and keep the proxy from rewriting the `Host` header. [Domains and TLS](/docs/self-hosting/domains-and-tls) has working configurations.
+
+The MinIO console listens on `127.0.0.1:9001` only. Reach it through an SSH tunnel and sign in with `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`:
+
+```bash
+ssh -L 9001:127.0.0.1:9001 you@your-server
+```
+
+Then open `http://localhost:9001`.
+
+MinIO answers cross-origin requests from any origin by default, so it needs no CORS rules. It also removes multipart uploads left unfinished for 24 hours by default.
+
+## Use another provider
+
+<Steps>
+<Step>
+
+### Create the bucket and a key
+
+Create a private bucket and an access key that can use only that bucket. VidcastX needs to read, write, delete and list objects, and to run multipart uploads. On AWS, this IAM policy covers it:
+
+```json title="vidcastx-bucket-policy.json"
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::vidcastx-media"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": "arn:aws:s3:::vidcastx-media/*"
+    }
+  ]
+}
+```
+
+</Step>
+<Step>
+
+### Add the CORS rules
+
+Browsers upload parts straight to the bucket and players load files from it, so the bucket must allow both. See [CORS rules](#cors-rules) below.
+
+</Step>
+<Step>
+
+### Point VidcastX at it
+
+Add the provider's settings to `prod.env` (examples per provider below), and bind the bundled MinIO, which keeps running unused, to the loopback interface:
+
+```bash title="prod.env"
+S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com
+S3_PUBLIC_ENDPOINT=https://s3.eu-central-1.amazonaws.com
+S3_REGION=eu-central-1
+S3_FORCE_PATH_STYLE=false
+S3_ACCESS_KEY_ID=AKIA...
+S3_SECRET_ACCESS_KEY=...
+S3_BUCKET_NAME=vidcastx-media
+MINIO_PORT=127.0.0.1:9000
+```
+
+`docker-compose.prod.yml` fixes the storage settings of the API and the workers to the bundled MinIO. Replace them with an override file next to it:
+
+```yaml title="docker-compose.override.yml"
+x-s3: &s3
+  S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT}
+  S3_REGION: ${S3_REGION:?set S3_REGION}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:?set S3_FORCE_PATH_STYLE}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+
+services:
+  api:
+    environment: *s3
+  worker:
+    environment: *s3
+  live-worker:
+    environment: *s3
+```
+
+`S3_BUCKET_NAME` and `S3_PUBLIC_ENDPOINT` already come from `prod.env`.
+
+</Step>
+<Step>
+
+### Restart with both files
+
+Compose only reads the override file when you name it next to the main one:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
+```
+
+Use both `-f` flags on every later command too. Upload a short video to check that uploads and playback work.
+
+</Step>
+</Steps>
+
+### AWS S3
+
+```bash title="prod.env"
+S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com
+S3_PUBLIC_ENDPOINT=https://s3.eu-central-1.amazonaws.com
+S3_REGION=eu-central-1
+S3_FORCE_PATH_STYLE=false
+```
+
+Use the bucket's own region in both places. Keep Block Public Access on: VidcastX never needs anonymous access.
+
+### Cloudflare R2
+
+```bash title="prod.env"
+S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+S3_PUBLIC_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+S3_REGION=auto
+S3_FORCE_PATH_STYLE=true
+```
+
+Create an R2 API token with Object Read & Write on the bucket, and use its access key ID and secret. Presigned URLs work only on the `r2.cloudflarestorage.com` endpoint, never on a custom domain or the public `r2.dev` address, so `S3_PUBLIC_ENDPOINT` is the same endpoint. Leave the bucket's public access off. To serve segments through Cloudflare's cache, use [CDN delivery](/docs/self-hosting/cdn#cloudflare-with-r2) instead.
+
+### Backblaze B2
+
+```bash title="prod.env"
+S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+S3_PUBLIC_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+S3_REGION=us-west-004
+S3_FORCE_PATH_STYLE=true
+```
+
+Take the endpoint from the bucket's details page; the region is the part after `s3.`. Create an application key restricted to the bucket, with read and write access. Keep the bucket private.
+
+### Wasabi
+
+```bash title="prod.env"
+S3_ENDPOINT=https://s3.eu-central-1.wasabisys.com
+S3_PUBLIC_ENDPOINT=https://s3.eu-central-1.wasabisys.com
+S3_REGION=eu-central-1
+S3_FORCE_PATH_STYLE=true
+```
+
+Use the endpoint of the bucket's region. Wasabi answers cross-origin requests from any origin unless you set your own CORS rules.
+
+### Other S3-compatible services
+
+Any service works that supports SigV4 presigned URLs, multipart uploads and CORS. Set its endpoint, its region (`us-east-1` when it has none) and the URL style it supports, as above.
+
+## CORS rules
+
+The dashboard uploads files in parts of at least 5 MiB, four at a time. Each part is a `PUT` to a presigned URL with a `Content-Type` header, and the browser must read the `ETag` of each response to finish the upload. Players load captions, storyboards and, with presigned delivery, video segments from the bucket, from any site that embeds them.
+
+| Rule     | Origins                                                     | Methods        | Headers allowed | Headers exposed |
+| -------- | ----------------------------------------------------------- | -------------- | --------------- | --------------- |
+| Uploads  | `APP_URL`, and every `corsOrigin` of your direct uploads    | `PUT`          | `Content-Type`  | `ETag`          |
+| Playback | `*`                                                         | `GET`, `HEAD`  | none            | none            |
+
+As an S3 CORS configuration (AWS, B2, Wasabi and others):
+
+```json title="cors.json"
+{
+  "CORSRules": [
+    {
+      "AllowedOrigins": ["https://videos.example.com"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["Content-Type"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 3600
+    },
+    {
+      "AllowedOrigins": ["*"],
+      "AllowedMethods": ["GET", "HEAD"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+}
+```
+
+```bash
+aws s3api put-bucket-cors --bucket vidcastx-media --cors-configuration file://cors.json
+```
+
+For a provider other than AWS, add its endpoint: `--endpoint-url https://s3.us-west-004.backblazeb2.com`. On Cloudflare R2, paste the array inside `CORSRules` into the bucket's CORS policy in the dashboard (Settings, CORS policy).
+
+Add the origin of every page that uses [direct uploads](/docs/video/uploads#direct-uploads-from-a-browser) to the upload rule. When the rule is missing or wrong, uploads stop at the first part and the browser console shows a CORS error or a message that the `ETag` header could not be read. See [Troubleshooting](/docs/self-hosting/troubleshooting#uploads-fail-with-a-cors-error).
+
+## Clean up unfinished uploads
+
+A multipart upload that is started and never completed or aborted leaves its parts in the bucket, invisible in object listings and billed by most providers. VidcastX aborts the multipart upload of a direct upload when it times out or is cancelled. A dashboard upload abandoned halfway, for example by closing the tab, stays open. Add a lifecycle rule that aborts them. Seven days matches the longest direct-upload timeout:
+
+```json title="lifecycle.json"
+{
+  "Rules": [
+    {
+      "ID": "abort-incomplete-multipart-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}
+```
+
+```bash
+aws s3api put-bucket-lifecycle-configuration --bucket vidcastx-media --lifecycle-configuration file://lifecycle.json
+```
+
+| Provider        | What to do                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Bundled MinIO   | Nothing. MinIO removes unfinished uploads after 24 hours.                                               |
+| AWS S3          | Apply the rule above.                                                                                   |
+| Cloudflare R2   | Nothing. New buckets have a rule that aborts unfinished uploads after 7 days.                           |
+| Backblaze B2    | Apply the rule above with `--endpoint-url`.                                                             |
+| Others          | Apply the rule above if the provider supports `AbortIncompleteMultipartUpload`.                         |
+
+## Keep the bucket private
+
+VidcastX never needs anonymous access to the bucket: every browser request carries a signature that expires. A public bucket would let anyone who learns a key download originals and the segments of `signed` videos without a playback token. Do not add a public-read policy, a public `r2.dev` address or a public website endpoint.
+
+## Move to another provider
+
+Object keys are the same in any bucket, so moving an install means copying every object and pointing VidcastX at the new bucket:
+
+1. Copy the bucket with `mc mirror` or `rclone sync` (see [Backups](/docs/self-hosting/backups#the-bucket)).
+2. Stop the stack, copy again to catch new objects, then switch the settings as above.
+3. Start the stack and play a few older videos to check.

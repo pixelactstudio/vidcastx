@@ -1,286 +1,98 @@
 ---
-title: Self-hosting
-description: Run VidcastX with Docker Compose, and what every environment variable does.
+title: Self-hosting overview
+description: What a VidcastX install runs, the ports it opens, the hardware it needs and what to have ready before you install it.
 ---
 
-`docker-compose.prod.yml` runs the whole stack from one file: the API, the web app, the transcoder worker, PostgreSQL with pgvector, Redis and MinIO. Its configuration lives in one env file, `prod.env`, which you create from `prod.env.example`. The VidcastX images are published for every release to the GitHub Container Registry (`ghcr.io/pixelactstudio/vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and, for live streaming, `vidcastx-live-worker`) for `amd64` and `arm64`, so nothing is built on your machine.
-
-## Requirements
-
-- Docker with Docker Compose v2 and `openssl` for generating secrets
-- A machine with an `amd64` or `arm64` (Apple silicon, Graviton, Raspberry Pi 5) processor
-- A machine with enough CPU for transcoding. The worker encodes on the CPU by default, and transcoding speed depends mostly on cores.
-- Disk for the `postgres_data`, `minio_data` and `transcoder_tmp` volumes. Videos and every rendition of them live in MinIO, and the worker writes scratch files to `transcoder_tmp`.
-
-## Start it in three steps
-
-<Steps>
-<Step>
-
-### Create the configuration
-
-```bash
-cp prod.env.example prod.env
-```
-
-`prod.env` is git-ignored. Keep it out of version control.
-
-</Step>
-<Step>
-
-### Fill in the secrets
-
-Every secret must be set, and each should be different. Generate them with `openssl`:
-
-```bash
-for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
-  echo "$name=$(openssl rand -hex 24)"
-done
-for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do
-  echo "$name=$(openssl rand -hex 32)"
-done
-```
-
-Paste the lines into `prod.env`. Use hex for the three passwords: they end up inside connection URLs, where characters such as `@` or `/` would break them. The compose file refuses to start while a required secret is empty.
-
-</Step>
-<Step>
-
-### Pull and start
-
-```bash
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d
-```
-
-With the defaults, the web app is at `http://localhost:4000` and the API at `http://localhost:4001`. Sign up, create an organization and upload a video.
-
-</Step>
-</Steps>
-
-The first start pulls the images, which takes a minute or two. The stack starts in this order: PostgreSQL and Redis become healthy, the `migrate` job and the bucket setup finish, the API becomes healthy, then the app and the worker start.
-
-## Public addresses and S3_PUBLIC_ENDPOINT
-
-Three addresses must be what a **browser** can reach:
-
-| Variable             | Default                 | What it is                                                                                             |
-| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `APP_URL`            | `http://localhost:4000` | The web app. Also the origin the API allows for CORS and invitations, and where MCP watch links point. |
-| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs handed to players point here.                                                   |
-| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | MinIO, as seen by browsers. Presigned upload and segment URLs use it.                                  |
-
-The bucket is private. Uploads and video segments move between the browser and MinIO through presigned URLs, and a presigned URL is signed for one specific host. Inside the Docker network the API reaches MinIO at `http://minio:9000`, but that address means nothing to a viewer, so `S3_PUBLIC_ENDPOINT` tells the API which host to sign for. If it is wrong, uploads and playback fail in the browser even though the API is healthy.
-
-For a trial on one machine the defaults work. For a real deployment put a reverse proxy with TLS in front, one hostname per service:
-
-```bash
-APP_URL=https://video.example.com
-API_PUBLIC_URL=https://api.video.example.com
-S3_PUBLIC_ENDPOINT=https://media.video.example.com   # proxies to the minio service, port 9000
-```
-
-The web app image has no address built in: it reads `APP_URL`, `API_PUBLIC_URL` and `DOCS_URL` when the container starts. After changing them, `up -d` recreates the app container and nothing needs rebuilding.
-
-Also set `TRUST_PROXY=true` when you run behind a proxy you control, so the rate limiter reads the client address from `X-Forwarded-For`.
-
-Sign-up is open: anyone who can reach the web app can create an account and an organization of their own. Organizations are isolated from each other. Restrict access at the network or proxy level if the instance should be private.
-
-## Environment variables
-
-Everything below is set in `prod.env`. Variables marked **required** have no default.
-
-### Public addresses and ports
-
-| Variable             | Default                 | Notes                                                                                             |
-| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | `http://localhost:4000` | **Required.** See above.                                                                          |
-| `API_PUBLIC_URL`     | `http://localhost:4001` | **Required.** See above.                                                                          |
-| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | **Required.** See above.                                                                          |
-| `DOCS_URL`           | empty                   | Address of the docs site. When set, the developer pages of the web app link to its API reference. |
-| `APP_PORT`           | `4000`                  | Host port of the web app.                                                                         |
-| `API_PORT`           | `4001`                  | Host port of the API.                                                                             |
-| `MINIO_PORT`         | `9000`                  | Host port of MinIO's S3 API.                                                                      |
-| `MINIO_CONSOLE_PORT` | `9001`                  | Host port of the MinIO console. It only listens on `127.0.0.1`.                                   |
-
-### Secrets
-
-| Variable                  | What it protects                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `POSTGRES_PASSWORD`       | The database user.                                                                                                                   |
-| `REDIS_PASSWORD`          | Redis. Redis is not published outside the compose network, but it still requires the password.                                       |
-| `MINIO_ROOT_PASSWORD`     | The MinIO root user, which the API and the worker use as their S3 credentials.                                                       |
-| `BETTER_AUTH_SECRET`      | Signs sessions and the links in verification emails. Changing it signs everyone out.                                                 |
-| `JWT_SECRET`              | Signs the short-lived tokens the worker uses to call the API.                                                                        |
-| `PLAYBACK_SIGNING_SECRET` | Signs [playback tokens](/docs/concepts/signed-playback). At least 32 characters. Changing it invalidates every token already issued. |
-| `TRANSCODER_SECRET`       | Shared between the API and the worker. The worker exchanges it for a token.                                                          |
-
-### Data stores
-
-| Variable          | Default    | Notes                                                                                            |
-| ----------------- | ---------- | ------------------------------------------------------------------------------------------------ |
-| `POSTGRES_USER`   | `vidcastx` |                                                                                                  |
-| `POSTGRES_DB`     | `vidcastx` |                                                                                                  |
-| `MINIO_ROOT_USER` | `vidcastx` |                                                                                                  |
-| `S3_BUCKET_NAME`  | `vidcastx` | Created by the `minio-init` job. It stays private: the API hands out short-lived presigned URLs. |
-
-### Transcoder worker
-
-| Variable                 | Default   | Notes                                                                                                                                                  |
-| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `HW_ENCODER`             | `libx264` | The FFmpeg video encoder. `libx264` is the CPU. `h264_nvenc` (NVIDIA) needs a GPU-enabled image and runtime, which this compose file does not provide. |
-| `CONCURRENT_JOBS`        | `2`       | Videos one worker transcodes in parallel. Each one runs a full FFmpeg ladder, so raise it only if the machine has cores to spare.                      |
-| `SHUTDOWN_GRACE_SECONDS` | `30`      | How long a stopping worker waits for in-flight transcodes before it exits.                                                                             |
-
-### Live worker (the `live` profile)
-
-The `live-worker` service runs only with the `live` compose profile (`--profile live`, or `COMPOSE_PROFILES=live` in `prod.env`). See [Live worker](/docs/architecture/live-worker).
-
-| Variable                      | Default   | Notes                                                                                                              |
-| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
-| `LIVE_READ_SECRET`            | empty     | Required with the profile on. The secret the live worker reads streams from MediaMTX with. `openssl rand -hex 24`. |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`       | Live streams one worker turns into HLS at once. Each one is an FFmpeg process encoding the ladder in real time.    |
-| `HW_ENCODER`                  | `libx264` | Shared with the transcoder: the encoder of standard-mode streams.                                                  |
-| `LIVE_SHUTDOWN_GRACE_SECONDS` | `10`      | How long a stopping live worker waits before it exits; its streams move to another live worker.                    |
-
-### API behavior
-
-| Variable                         | Default       | Notes                                                                                                                                                                                             |
-| -------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUST_PROXY`                    | `false`       | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                         |
-| `WEBHOOKS_ALLOW_PRIVATE_URLS`    | `false`       | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                   |
-| `INGEST_MAX_BYTES`               | `10737418240` | Largest file a [video created from a URL](/docs/concepts/videos#creating-a-video-from-a-url) may have (10 GiB), counted while it streams.                                                         |
-| `INGEST_CONNECT_TIMEOUT_SECONDS` | `30`          | Seconds to connect to a source URL and receive its response headers.                                                                                                                              |
-| `INGEST_TIMEOUT_SECONDS`         | `3600`        | Seconds for a whole download from a source URL.                                                                                                                                                   |
-| `INGEST_ALLOW_PRIVATE_URLS`      | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                      |
-| `MAX_TRANSCODES_PER_ORG`         | `2`           | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once).    |
-| `LIVE_ENABLED`                   | `false`       | Turn on [live streaming](/docs/configuration/live) (with the `live` compose profile). Off, `/api/v1/live-streams` answers 404 and encoders are refused.                                           |
-| `LIVE_MAX_STREAMS_PER_ORG`       | `10`          | Live streams one organization may have. Creating one more answers 409.                                                                                                                            |
-| `LIVE_READ_SECRET`               | empty         | Password the live worker reads streams with. See [Live streaming](/docs/configuration/live) for this and the other ingest settings, the `live` profile and the ports to open.                     |
-| `SIMULCAST_ENCRYPTION_KEY`       | empty         | 64 hex characters (`openssl rand -hex 32`) that encrypt the stream keys of [simulcast targets](/docs/concepts/live-streams#simulcast). Empty, simulcast is off. Keep it with your backups.        |
-| `SIMULCAST_ALLOW_PRIVATE_URLS`   | `false`       | Allow simulcast servers on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                |
-| `MEDIAMTX_WEBRTC_URL`            | empty         | `http://mediamtx:8889` turns on [WebRTC](/docs/configuration/live#webrtc): going live from the browser and WebRTC playback (open `8189/udp`, see `LIVE_WEBRTC_UDP_PORT` and `LIVE_WEBRTC_HOSTS`). |
-
-### Video delivery (optional)
-
-| Variable                       | Default     | Notes                                                                                                                                      |
-| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PLAYBACK_DELIVERY`            | `presigned` | `presigned`: players fetch segments from `S3_PUBLIC_ENDPOINT` with short-lived URLs. `cdn`: stable segment URLs on `PLAYBACK_CDN_URL`.     |
-| `PLAYBACK_CDN_URL`             |             | The CDN's scheme and host (no path). It forwards `/api/v1/playback/*` to `API_PUBLIC_URL`. Required with `cdn`.                            |
-| `PLAYBACK_CDN_EDGE_AUTH`       | `none`      | Signed videos in `cdn` mode: `none` keeps them presigned and uncached, `token` means the edge checks `?token=`, `bunny` uses Bunny tokens. |
-| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` |             | The Bunny pull zone's token authentication key. Required with `bunny`.                                                                     |
-
-See [Serving video through a CDN](/docs/configuration/cdn).
-
-### Email (optional)
-
-Leave `SMTP_HOST` empty and emails are only written to the API log. See [Email](/docs/configuration/email) for what each variable does.
-
-| Variable                      | Default                            |
-| ----------------------------- | ---------------------------------- |
-| `SMTP_HOST`                   | empty                              |
-| `SMTP_PORT`                   | `587`                              |
-| `SMTP_USER`, `SMTP_PASSWORD`  | empty (set both or neither)        |
-| `SMTP_SECURE`                 | `false`                            |
-| `EMAIL_FROM`                  | `VidcastX <no-reply@example.com>`  |
-| `EMAIL_VERIFICATION_REQUIRED` | empty (on when `SMTP_HOST` is set) |
-
-### Social sign-in (optional)
-
-Email and password always works. A provider is switched on only when both its ID and secret are set, and the sign-in pages only show the providers that are on.
-
-| Variable                                     | Notes                                                                                    |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`   | A GitHub OAuth app. Its callback URL is `{API_PUBLIC_URL}/api/auth/callback/github`.     |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | A Discord application. Its redirect URL is `{API_PUBLIC_URL}/api/auth/callback/discord`. |
-
-### AI (optional)
-
-Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai).
-
-| Variable                                                                                                          | Notes                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               | Speech-to-text, any OpenAI-compatible `/audio/transcriptions`.                           |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` | Chapters and summary, with Claude or an OpenAI-compatible server.                        |
-| `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          | Embeddings for semantic search, 1536 dimensions.                                         |
-| `AI_CAPTION_LANGUAGES`                                                                                            | Languages every transcript's captions are translated into, comma-separated (`es,fr,de`). |
-
-### Images
-
-| Variable            | Default                  | Notes                                                                                                                                                                                            |
-| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VIDCASTX_TAG`      | `latest`                 | The release to run: `1.2.3`, `1.2` (the newest `1.2.x`), `1` (the newest `1.x`) or `latest`. `local` runs images you built.                                                                      |
-| `VIDCASTX_REGISTRY` | `ghcr.io/pixelactstudio` | Where the `vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker` images come from. Point it at a mirror or a fork. Not in `prod.env.example`: add it when you need it. |
-
-### Job reaper and AI worker
-
-| Variable                    | Default | Notes                                                                                                                                                                    |
-| --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `STALE_JOB_TIMEOUT_MINUTES` | `180`   | A video idle in `dispatched` or `processing` this long is put back in the queue (the worker probably died). The worker reports in every minute, so keep it well above 1. |
-| `STALE_JOB_MAX_REQUEUES`    | `2`     | How many times that happens before the video is marked `failed`.                                                                                                         |
-| `AI_WORKER_ENABLED`         | `true`  | Run the AI worker inside the API process. Set `false` on API replicas that should only serve HTTP.                                                                       |
-
-## Health checks
-
-| Check                                                       | What it tells you                                                                            |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `GET /health` on the API                                    | Liveness: the process answers. No dependency is touched.                                     |
-| `GET /ready` on the API                                     | Readiness: PostgreSQL and Redis both answer. Returns `503` with the failing check otherwise. |
-| `GET /healthz` on the app                                   | The web app server is up.                                                                    |
-| `GET /health` on the worker (port 4100, inside the network) | `200` while the worker runs, `503` otherwise.                                                |
-| `GET /health` on the live worker (port 4200, internal)      | `200` while the live worker runs, `503` otherwise.                                           |
-
-The compose file uses these for its own container health checks. Point your load balancer or uptime monitor at `/ready`.
-
-## Upgrades and migrations
-
-Pin `VIDCASTX_TAG` to a release in `prod.env` (`VIDCASTX_TAG=1.2.3`) so an install only changes when you decide. To upgrade, read the [release notes](https://github.com/pixelactstudio/vidcastx/releases), [back up](#backups), set the new version and pull:
-
-```bash
-# in prod.env: VIDCASTX_TAG=1.3.0
-docker compose -f docker-compose.prod.yml --env-file prod.env pull
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d
-```
-
-With `VIDCASTX_TAG=latest`, `pull` fetches the newest release instead. Without it, `up -d` keeps the `latest` image already on the machine.
-
-The `migrate` job runs on every `up`, applies any pending database migrations and exits. The API starts only after it succeeds, so a new version never runs against an old schema. Migrations only move forward; take a [backup](#backups) before upgrading, and to go back to an older release, restore the backup taken before the upgrade.
-
-Compare `prod.env.example` with your `prod.env` after an upgrade: new releases can add variables.
-
-## Building the images yourself
-
-To run a change you made, or a commit that is not released, build the images from a checkout instead of pulling them:
-
-```bash
-# in prod.env: VIDCASTX_TAG=local
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
-```
-
-The tag keeps a local build from being mistaken for a release. Each image has a Dockerfile (`apps/api/Dockerfile`, `apps/app/Dockerfile`, `workers/transcoder/Dockerfile`) built from the repository root. None of them has your addresses built in: the web app reads `APP_URL` and `API_PUBLIC_URL` when it starts, so the same image serves every install.
-
-## Release images
-
-Every release publishes `vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker` for `linux/amd64` and `linux/arm64`, each with an SBOM and a provenance attestation. Inspect them with `docker buildx imagetools inspect ghcr.io/pixelactstudio/vidcastx-api:1.2.3`. After publishing, the workflow pulls the images on a clean machine of each architecture, without logging in, and runs the stack and the API system tests from them.
-
-## Backups
-
-State lives in three Docker volumes (prefixed with the compose project name, `vidcastx_`):
-
-| Volume          | Holds                                                         | Back it up?                                      |
-| --------------- | ------------------------------------------------------------- | ------------------------------------------------ |
-| `postgres_data` | Users, organizations, videos, API keys, webhooks, transcripts | Yes. This is the system of record.               |
-| `minio_data`    | The uploaded originals and every rendition                    | Yes. Without it the database points at nothing.  |
-| `redis_data`    | Queued jobs                                                   | Optional. Losing it drops queued work, not data. |
-
-A consistent database dump:
-
-```bash
-docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
-  sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > vidcastx-$(date +%F).sql
-```
-
-For MinIO, copy the bucket with `mc mirror` to another S3-compatible store, or snapshot the volume. Keep the database dump and the bucket copy from around the same time. Keep `prod.env` somewhere safe too: without `BETTER_AUTH_SECRET` and `PLAYBACK_SIGNING_SECRET` a restored instance signs everyone out and rejects old playback tokens.
-
-## Verifying an install
-
-The repository includes a system test that drives a running stack the way a user and a developer would: sign up, create an API key, upload a clip, wait for transcoding, play it, receive webhooks, search, trash and delete. See [Contributing](/docs/contributing/testing) for how to run it.
+VidcastX runs on your own machines. There is no hosted version: you install the stack from the repository's `docker-compose.prod.yml`, configure it with one env file (`prod.env`), and keep it running yourself. The images are published for every release to the GitHub Container Registry for `amd64` and `arm64`, so nothing is built on your server. This section covers installing, configuring and operating that stack.
+
+## What runs
+
+| Service       | Image                                           | Published ports                                     | What it does                                                                                                    |
+| ------------- | ----------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `postgres`    | `pgvector/pgvector:pg16`                        | none                                                | The database: users, organizations, videos, API keys, webhooks, transcripts and search vectors.                 |
+| `redis`       | `redis:7-alpine`                                | none                                                | Job queues (BullMQ), the session cache, cron locks and the auth rate-limit counters.                            |
+| `minio`       | `cgr.dev/chainguard/minio:latest`               | `9000` (S3 API), `127.0.0.1:9001` (console)         | The bucket: originals, renditions, posters, previews, captions and storyboards.                                 |
+| `minio-init`  | `cgr.dev/chainguard/minio-client:latest`        | none                                                | Creates the bucket, then exits.                                                                                 |
+| `migrate`     | `ghcr.io/pixelactstudio/vidcastx-api`           | none                                                | Applies pending database migrations, then exits. The API waits for it.                                          |
+| `api`         | `ghcr.io/pixelactstudio/vidcastx-api`           | `4001`                                              | The REST API, sign-in, playback, the MCP server, the scheduled jobs, and the webhook, URL-ingest and AI workers. |
+| `app`         | `ghcr.io/pixelactstudio/vidcastx-app`           | `4000`                                              | The web app: dashboard, public watch page and embed.                                                            |
+| `worker`      | `ghcr.io/pixelactstudio/vidcastx-transcoder`    | none                                                | Transcodes uploads with FFmpeg into HLS renditions.                                                             |
+| `mediamtx`    | `bluenviron/mediamtx:1.21.4-ffmpeg`             | `1935/tcp`, `1936/tcp`, `8890/udp`, `8189/udp`      | Live ingest (RTMP, RTMPS, SRT, WebRTC). Only with the `live` profile.                                           |
+| `live-worker` | `ghcr.io/pixelactstudio/vidcastx-live-worker`   | none                                                | Turns live streams into HLS, saves recordings and runs live captions. Only with the `live` profile.             |
+| `coturn`      | `coturn/coturn:4.19.2`                          | host network: `3478` and `49160-49200/udp`          | A TURN relay for browsers going live behind strict networks. Only with the `turn` profile.                      |
+
+The `live` and `turn` profiles are off unless you start them; see [Live streaming](/docs/self-hosting/live). Postgres, Redis, the workers and MediaMTX's internal listeners are reachable only inside the Compose network.
+
+<Mermaid chart={`
+flowchart LR
+  Browser --> Proxy[Reverse proxy]
+  Proxy --> App[app :4000]
+  Proxy --> API[api :4001]
+  Proxy --> MinIO[minio :9000]
+  App --> API
+  API --> Postgres[(postgres)]
+  API --> Redis[(redis)]
+  API --> MinIO
+  Worker[worker] --> Redis
+  Worker --> API
+  Worker --> MinIO
+`} />
+
+Browsers reach three things: the web app, the API and the bucket. The bucket stays private, and browsers only touch it through short-lived presigned URLs the API hands out, for upload parts and video segments. [Domains and TLS](/docs/self-hosting/domains-and-tls) shows how to put them behind one reverse proxy.
+
+## Hardware
+
+Transcoding decides how big the machine needs to be. Each transcode is one FFmpeg process that encodes every rendition of the video in a single pass with `libx264` (preset `fast`), then makes a poster, a hover preview, a speech track and a storyboard. FFmpeg uses every core it can get, and the worker runs `CONCURRENT_JOBS` transcodes at once (default `2`), so they share the CPU. More cores make each transcode finish sooner.
+
+The work per video depends on the source. A 1080p source gets three renditions (1080p, 720p, 480p). A source at 58 fps or more also gets 1080p60 and 720p60, and a source above 115 fps gets a third frame rate on top. Smaller sources get fewer renditions, and nothing is upscaled. The published transcoder image encodes on the CPU (`HW_ENCODER=libx264`).
+
+| Use                                                  | CPU                                                  | Memory      | Settings                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
+| Trying it out                                        | 2 vCPU                                               | 4 GB        | `CONCURRENT_JOBS=1`. Transcodes work, slowly.                                |
+| A team uploading through the day                     | 4 to 8 vCPU                                          | 8 GB        | The defaults.                                                                |
+| Many uploads, long or high-frame-rate videos, live   | 8 vCPU or more, or separate transcoder machines      | 16 GB       | See [Scaling](/docs/self-hosting/scaling).                                   |
+
+These are starting points, not measured limits. Upload a video that looks like what your users will send, note how long it takes from `queued` to `ready`, watch `docker stats` while it runs, and size from there.
+
+### Disk
+
+The bucket grows with your library. The three 30 fps renditions of a 1080p video have maximum bitrates that add up to about 9.6 Mbit/s with audio, so an hour of video produces at most about 4.3 GB of renditions. A 60 fps source adds about 12 Mbit/s for its two extra renditions, roughly 5.4 GB an hour. Constant-quality encoding often stays under these caps. The original upload is kept next to the renditions.
+
+The worker also needs scratch space in the `transcoder_tmp` volume: each running job holds its source and all of its outputs there until they are uploaded. Plan for `CONCURRENT_JOBS` times your largest source plus its renditions.
+
+### Live streams
+
+Each live stream in `standard` mode is an FFmpeg process that encodes the rendition ladder in real time (preset `veryfast`). A `passthrough` stream copies the encoder's video and uses far less CPU. One live worker runs at most `LIVE_MAX_STREAMS_PER_WORKER` sessions (default `4`). Recordings and DVR windows take disk on the live volumes; [Live streaming](/docs/self-hosting/live) has the numbers.
+
+## Before you start
+
+| You need                                                 | Required       | Notes                                                                                                                    |
+| -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A machine with Docker and the Compose v2 plugin          | Yes            | `amd64` or `arm64`. The commands use `docker compose`.                                                                   |
+| `git` and `openssl`                                      | Yes            | `git` to get the compose files, `openssl` to generate secrets.                                                           |
+| A domain name and a reverse proxy with TLS               | For production | One host name for the app and the API, and one for storage. A trial runs on `localhost` or a bare IP address without them. |
+| Object storage                                           | Yes            | The bundled MinIO works out of the box. AWS S3, Cloudflare R2, Backblaze B2, Wasabi or another S3-compatible service also work. |
+| An SMTP server                                           | No             | For address verification, password reset and invitation emails. Without one, emails are only logged.                    |
+| An AI provider                                           | No             | For transcripts, captions, chapters, summaries and semantic search. Hosted APIs or servers you run yourself.             |
+| A GitHub or Discord OAuth app                            | No             | For "Continue with GitHub" and "Continue with Discord". Email and password always work.                                  |
+
+## Pages in this section
+
+<Cards>
+  <Card title="Install" href="/docs/self-hosting/install" description="Start the stack with Docker Compose, sign in and check that it is healthy." />
+  <Card title="Configuration" href="/docs/self-hosting/configuration" description="Every environment variable of every service." />
+  <Card title="Storage" href="/docs/self-hosting/storage" description="The bundled MinIO or an S3-compatible bucket, CORS and lifecycle rules." />
+  <Card title="Domains and TLS" href="/docs/self-hosting/domains-and-tls" description="Public addresses and Caddy, nginx and Traefik configurations." />
+  <Card title="Email" href="/docs/self-hosting/email" description="SMTP for verification, password reset and invitations." />
+  <Card title="Sign-in providers" href="/docs/self-hosting/sign-in-providers" description="GitHub and Discord sign-in." />
+  <Card title="AI providers" href="/docs/self-hosting/ai" description="Speech-to-text, an LLM and embeddings, hosted or local." />
+  <Card title="CDN" href="/docs/self-hosting/cdn" description="Serve video segments through Cloudflare, Bunny or nginx." />
+  <Card title="Live streaming" href="/docs/self-hosting/live" description="MediaMTX, ingest ports, RTMPS, WebRTC and TURN." />
+  <Card title="Live on several servers" href="/docs/self-hosting/live-servers" description="More ingest servers and live workers." />
+  <Card title="Upgrading" href="/docs/self-hosting/upgrading" description="New releases, migrations, version pinning and rolling back." />
+  <Card title="Backups" href="/docs/self-hosting/backups" description="Back up and restore the database, the bucket and the secrets." />
+  <Card title="Scaling" href="/docs/self-hosting/scaling" description="More transcoders, fair dispatch, API replicas and live workers." />
+  <Card title="Monitoring" href="/docs/self-hosting/monitoring" description="Health checks, logs, queues and OpenTelemetry." />
+  <Card title="Security" href="/docs/self-hosting/security" description="A hardening checklist for a public instance." />
+  <Card title="Troubleshooting" href="/docs/self-hosting/troubleshooting" description="Symptoms, causes and fixes for common failures." />
+</Cards>

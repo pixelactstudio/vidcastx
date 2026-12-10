@@ -1,0 +1,226 @@
+---
+title: Domains and TLS
+description: Choose the public addresses of a VidcastX install and serve it over HTTPS behind Caddy, nginx or Traefik, with the headers and body sizes uploads need.
+---
+
+A production install answers on two host names: one for the web app and the API together, and one for the bucket when you use the bundled MinIO. A reverse proxy on the same machine terminates TLS and routes each request to the right container. This page explains the addresses and gives working configurations for Caddy, nginx and Traefik. The examples use `videos.example.com` for the app and the API, and `media.example.com` for storage.
+
+## The public addresses
+
+| Variable             | Example                      | What it is                                                                                         |
+| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `APP_URL`            | `https://videos.example.com` | The web app: dashboard, watch page, embed.                                                         |
+| `API_PUBLIC_URL`     | `https://videos.example.com` | The API. Every playback, caption and storyboard URL the API returns starts with it.                |
+| `S3_PUBLIC_ENDPOINT` | `https://media.example.com`  | The bucket, as browsers reach it. Presigned URLs are signed for this host.                         |
+
+The compose file derives the rest from these. The API's `TRUSTED_ORIGINS` (the origins allowed to call it with cookies) and the web app's `VITE_APP_URL` are set to `APP_URL`. `BETTER_AUTH_URL` (the base of the sign-in endpoints and OAuth callbacks) and the web app's `VITE_API_URL` are set to `API_PUBLIC_URL`. With a hosted bucket, `S3_PUBLIC_ENDPOINT` is the provider's endpoint and you need no storage host of your own; see [Storage](/docs/self-hosting/storage).
+
+```bash title="prod.env"
+APP_URL=https://videos.example.com
+API_PUBLIC_URL=https://videos.example.com
+S3_PUBLIC_ENDPOINT=https://media.example.com
+TRUST_PROXY=true
+```
+
+Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`. The web app reads its addresses when its container starts, so nothing is rebuilt.
+
+## One host name for the app and the API
+
+`APP_URL` and `API_PUBLIC_URL` must use the same host name. When you sign in, the API sets the session cookie on its own host. The web app checks the session on its server by forwarding the cookies of each page request to the API. A browser only sends a cookie to the host that set it, so with the API on `api.example.com` the web app never sees the session, and every page sends you back to **Sign in**. Ports do not matter to cookies, which is why the trial defaults `http://localhost:4000` and `http://localhost:4001` work.
+
+Route by path on the shared host. The two services use different paths:
+
+| Path                     | Container    |
+| ------------------------ | ------------ |
+| `/api/*`                 | `api:4001`   |
+| `/mcp`                   | `api:4001`   |
+| `/openapi`, `/openapi/*` | `api:4001`   |
+| everything else          | `app:4000`   |
+
+The API's `/health` and `/ready` are left out on purpose: check them on the server, or add them to the API's paths if an outside monitor needs them. The internal endpoints under `/api/internal/*` are only called by the workers and MediaMTX inside the Compose network, so you can block them at the proxy.
+
+The examples elsewhere in these docs use `https://videos.example.com` for the API, as in this layout. On your install, the API's base URL is your `API_PUBLIC_URL`. A server calling the API with an API key needs no cookie, so you can also give the API a host name of its own for those calls. Keep `API_PUBLIC_URL` on the shared host either way.
+
+## What the proxy must do
+
+| Requirement                                                     | Why                                                                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Pass the `Host` header unchanged to MinIO                       | A presigned URL's signature covers the host. A rewritten `Host` makes every upload and segment request fail with a signature error.  |
+| No body size limit on the storage host, and no request buffering | Upload parts are at least 5 MiB and go straight to the bucket.                                                                      |
+| A body limit of at least 10 MB on the API                       | Caption files, up to 1,000,000 bytes each, are uploaded through the API. Video files never are.                                     |
+| Set `X-Forwarded-For` to the client's address, one entry        | With `TRUST_PROXY=true` the API's rate limits read it. Sign-in rate limits only read the header when it holds a single address.      |
+| Set `X-Forwarded-Proto`                                         | The web app builds its own URLs from it.                                                                                             |
+| Add no `X-Frame-Options` or `frame-ancestors` header to `/embed/*` | The embed sets `frame-ancestors *` itself so other sites can frame it.                                                           |
+
+Caddy and Traefik do all of this with their defaults. nginx needs the settings shown below.
+
+## Caddy
+
+Caddy gets and renews certificates from Let's Encrypt by itself. Point both DNS names at the server, open ports `80` and `443`, and use:
+
+```text title="Caddyfile"
+videos.example.com {
+	@api path /api/* /mcp /openapi /openapi/*
+	handle @api {
+		reverse_proxy 127.0.0.1:4001
+	}
+	handle {
+		reverse_proxy 127.0.0.1:4000
+	}
+}
+
+media.example.com {
+	reverse_proxy 127.0.0.1:9000
+}
+```
+
+This runs Caddy on the host. Run it as a container on the Compose network instead, and the upstreams become `api:4001`, `app:4000` and `minio:9000`.
+
+## nginx
+
+```nginx title="/etc/nginx/conf.d/vidcastx.conf"
+# The web app and the API on one host name
+server {
+    listen 443 ssl;
+    server_name videos.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/videos.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/videos.example.com/privkey.pem;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location /api/ {
+        client_max_body_size 10m;
+        proxy_pass http://127.0.0.1:4001;
+    }
+
+    location = /mcp {
+        proxy_pass http://127.0.0.1:4001;
+    }
+
+    location /openapi {
+        proxy_pass http://127.0.0.1:4001;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:4000;
+    }
+}
+
+# The bucket (the bundled MinIO)
+server {
+    listen 443 ssl;
+    server_name media.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/media.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/media.example.com/privkey.pem;
+
+    client_max_body_size 0;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    chunked_transfer_encoding off;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://127.0.0.1:9000;
+    }
+}
+
+server {
+    listen 80;
+    server_name videos.example.com media.example.com;
+    return 301 https://$host$request_uri;
+}
+```
+
+nginx's default body limit is 1 MB, which breaks every upload part: keep `client_max_body_size 0` on the storage host. `X-Forwarded-For $remote_addr` replaces whatever the client sent with its real address. Get the certificates with certbot, for example `certbot certonly --nginx -d videos.example.com` and the same for `media.example.com`.
+
+## Traefik
+
+Traefik reads its routes from container labels. Add it and the labels in an override file:
+
+```yaml title="docker-compose.override.yml"
+services:
+  traefik:
+    image: traefik:v3.3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.email=you@example.com
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_letsencrypt:/letsencrypt
+    restart: unless-stopped
+
+  api:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.vidcastx-api.rule=Host(`videos.example.com`) && (PathPrefix(`/api`) || Path(`/mcp`) || PathPrefix(`/openapi`))
+      - traefik.http.routers.vidcastx-api.entrypoints=websecure
+      - traefik.http.routers.vidcastx-api.tls.certresolver=letsencrypt
+      - traefik.http.services.vidcastx-api.loadbalancer.server.port=4001
+
+  app:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.vidcastx-app.rule=Host(`videos.example.com`)
+      - traefik.http.routers.vidcastx-app.entrypoints=websecure
+      - traefik.http.routers.vidcastx-app.tls.certresolver=letsencrypt
+      - traefik.http.services.vidcastx-app.loadbalancer.server.port=4000
+
+  minio:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.vidcastx-media.rule=Host(`media.example.com`)
+      - traefik.http.routers.vidcastx-media.entrypoints=websecure
+      - traefik.http.routers.vidcastx-media.tls.certresolver=letsencrypt
+      - traefik.http.services.vidcastx-media.loadbalancer.server.port=9000
+
+volumes:
+  traefik_letsencrypt:
+```
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
+```
+
+Traefik tries the longer rule first, so API paths reach the API and everything else on the host reaches the app. It joins the Compose network as part of the project, so it reaches the containers directly.
+
+## Close the direct ports
+
+The compose file publishes the app, the API and MinIO on every interface (`4000`, `4001`, `9000`). Behind a proxy on the same machine, publish them on the loopback interface only:
+
+```bash title="prod.env"
+APP_PORT=127.0.0.1:4000
+API_PORT=127.0.0.1:4001
+MINIO_PORT=127.0.0.1:9000
+```
+
+Docker writes its own firewall rules for published ports, so a host firewall such as `ufw` does not block them. Binding to `127.0.0.1` does. With Traefik or Caddy in a container on the Compose network, nothing needs to be published at all.
+
+## TLS
+
+Serve all three addresses over HTTPS once the install is public. A page on `https://` cannot load `http://` segments or upload parts, and browsers only allow the camera for [going live from the browser](/docs/live/going-live-from-the-browser) on secure pages. With HTTPS, the API also marks its session cookie `Secure`.
+
+## Live ingest addresses
+
+Encoders do not go through the HTTP proxy. RTMP and SRT go straight to MediaMTX on `1935/tcp` and `8890/udp`, and the addresses shown to encoders default to the host name of `API_PUBLIC_URL` on those ports. If that name points at a proxy or CDN that only passes HTTP, give MediaMTX a name that reaches the machine directly and set `LIVE_RTMP_URL` and `LIVE_SRT_URL`. See [Live streaming](/docs/self-hosting/live).
+
+## Changing addresses later
+
+Change the variables in `prod.env` and run `up -d`. Links handed out before keep the old address: watch-page links, embed codes, playback URLs stored by your own servers and the callback URLs of your [GitHub and Discord apps](/docs/self-hosting/sign-in-providers). Keep the old names redirecting until nothing uses them.
