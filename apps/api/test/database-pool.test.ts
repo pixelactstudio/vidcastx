@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { logIdleClientErrors, poolConfig } from "@vidcastx/database/pool";
+import { logIdleClientErrors, migrationPoolConfig, poolConfig } from "@vidcastx/database/pool";
 
 const settings = {
   DATABASE_URL: "postgresql://u:p@db:5432/vidcastx",
@@ -40,5 +40,18 @@ describe("logIdleClientErrors (OPS-06)", () => {
 
     expect(errors).toHaveBeenCalledWith(expect.stringContaining("[db]"), expect.any(Error));
     errors.mockRestore();
+  });
+});
+
+describe("migrationPoolConfig (DATA-26)", () => {
+  it("gives the migrate job one connection with a lock timeout and no statement timeout", () => {
+    const config = migrationPoolConfig({ DATABASE_URL: settings.DATABASE_URL, MIGRATIONS_LOCK_TIMEOUT_MS: 10_000 });
+
+    expect(config).toMatchObject({ max: 1, lock_timeout: 10_000 });
+    expect(config.statement_timeout).toBeUndefined();
+  });
+
+  it("waits for locks without limit when the timeout is 0", () => {
+    expect(migrationPoolConfig({ DATABASE_URL: settings.DATABASE_URL, MIGRATIONS_LOCK_TIMEOUT_MS: 0 }).lock_timeout).toBeUndefined();
   });
 });

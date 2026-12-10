@@ -85,6 +85,8 @@ The migrate container shows `Exited (0)` and its log ends with `[migrate] databa
 
 The migrate job applies every pending migration in one transaction. When one fails, it logs `[migrate] failed` with the error and exits with code 1, nothing of that upgrade is applied, and the new API does not start. Fix the cause, usually shown in that log, and run `up -d` again.
 
+A migration waits at most `MIGRATIONS_LOCK_TIMEOUT_MS` (default 10 seconds) for a table lock. When a long query holds the lock, the job fails with `lock timeout` instead of stalling every query on that table; run `up -d` again once it is quiet.
+
 Running work is handed over:
 
 | Service           | On stop                                                                                                                                                                     |

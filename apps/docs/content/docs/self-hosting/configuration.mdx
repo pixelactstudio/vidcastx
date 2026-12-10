@@ -385,4 +385,5 @@ The `migrate` service runs `/app/migrate` from the API image, applies pending mi
 | ------------------- | -------- | -------------------------- | ------------------------------------------------------------------ |
 | `DATABASE_URL`      | Yes      | none                       | Postgres connection URL. Compose sets the same value as the API's. |
 | `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle` | Folder of migrations shipped with the image.                       |
+| `MIGRATIONS_LOCK_TIMEOUT_MS` | No | `10000` | How long a migration waits for a table lock before the job gives up, so it never queues every query on that table behind it. Nothing is applied then; run the job again. `0` waits forever. |
 | `NODE_ENV`          | No       | `development`              | Compose sets `production`.                                         |

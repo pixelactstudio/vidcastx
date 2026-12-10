@@ -12,6 +12,9 @@ export const env = createEnv({
     DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
     // A transaction left open and idle this long is ended by Postgres, so it cannot hold locks forever. 0: off.
     DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
+    // How long the migrate job waits for a table lock before it gives up (and can be retried), instead of
+    // queueing every query behind it. 0: wait forever.
+    MIGRATIONS_LOCK_TIMEOUT_MS: z.coerce.number().int().min(0).default(10_000),
   },
 
   shared: {
