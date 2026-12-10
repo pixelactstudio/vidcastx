@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
 import { EMAIL_PROVIDERS } from "./email/settings";
 
 /**
@@ -60,7 +62,7 @@ export function authEnv() {
     clientPrefix: "PUBLIC_",
     client: {},
 
-    runtimeEnv: process.env,
+    runtimeEnv: withFileSecrets(process.env),
     emptyStringAsUndefined: true,
     skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   });

@@ -1,6 +1,6 @@
 # Vidcastx: product statement
 
-Vidcastx is open-source (MIT), self-hostable video infrastructure. You upload a video, it is transcoded into adaptive HLS, and it plays back securely from your own S3-compatible storage through a public watch page, an embeddable player or your own player. A developer API, webhooks and optional AI features sit on top.
+Vidcastx is open-source (MIT), self-hostable video infrastructure. You upload a video or go live, it is transcoded into adaptive HLS, and it plays back securely from your own S3-compatible storage through a public watch page, an embed, the Vidcastx player or your own player. A developer API, webhooks and optional AI features sit on top.
 
 It is Mux-shaped: when a resource, endpoint or event needs a design, the Mux model (playback IDs, public or signed playback, signed webhooks) is the reference, and it deviates only for self-hosting or readability. It is also a finished showcase: a complete platform whose every stage is plain, readable code.
 
@@ -9,7 +9,8 @@ The plan and progress live in [`tasks/todo.md`](tasks/todo.md). How it works is 
 ## Audience
 
 1. Developers embedding video in a product (course platforms, SaaS onboarding and demo videos, internal tools) who want to run the infrastructure themselves.
-2. Engineers learning how video infrastructure works, who clone the repository to read a real upload, transcode, HLS and playback pipeline.
+2. Teams that must keep video on infrastructure they control: agencies, publishers, schools and regulated organizations, for cost, privacy or data-residency reasons.
+3. Engineers learning how video infrastructure works, who clone the repository to read a real upload, transcode, HLS, live and playback pipeline.
 
 ## Principles
 
@@ -33,15 +34,23 @@ The plan and progress live in [`tasks/todo.md`](tasks/todo.md). How it works is 
 - **Library.** Nested folders and a trash with 30-day retention.
 - **Self-hosting.** `docker-compose.prod.yml` with `prod.env.example`, migrations that run before the API starts, `/health` and `/ready`, and a system test (`pnpm test:system`) that drives the whole stack.
 
+### Added after v1 (approved by the owner)
+
+- **Live streaming.** RTMP, RTMPS, SRT and WebRTC (WHIP) ingest through MediaMTX, HLS, Low-Latency HLS and WebRTC (WHEP) playback, a DVR window, live captions, recordings saved as videos, simulcast, and several ingest servers and live workers.
+- **Player.** The `@vidcastx/player` web component and React wrapper, published to npm.
+- **Delivery.** Uploads from a URL, direct uploads, CDN delivery with the API as the origin, oEmbed.
+- **Agents.** An MCP server on the API.
+- **Operations.** Scheduled backups, managed Postgres and Redis, scoped service accounts, signed and scanned images.
+
 ### Out
 
 These are explicitly not part of Vidcastx v1:
 
-- **Live streaming** (RTMP ingest, live-to-VOD).
 - **Billing and usage metering.**
-- **Distribution:** cross-posting to other platforms, and a built-in CDN. Put your own CDN or proxy in front.
+- **Distribution:** cross-posting on-demand videos to other platforms, and a built-in CDN. Put your own CDN in front (live streams can be simulcast).
+- **DRM.** Signed playback restricts who gets a stream; segments are not encrypted.
 - **Advanced analytics:** watch time, engagement, quality-of-experience metrics. The only metric is a deduplicated view count per video.
-- Also left out: deployment kits (Terraform, Helm), local-model support for chapters and summaries, chunked parallel transcoding (`workers/transcoder/ROADMAP.md`), SDKs, and a hosted Vidcastx cloud.
+- Also left out: deployment kits (Terraform, Helm), local-model support for chapters and summaries, chunked parallel transcoding (`workers/transcoder/ROADMAP.md`), API client SDKs, and a hosted Vidcastx cloud.
 
 Anything outside the "In" list needs the owner's approval before it is built.
 

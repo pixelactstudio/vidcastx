@@ -8,6 +8,7 @@
     "configuration",
     "---Services---",
     "storage",
+    "external-data-stores",
     "domains-and-tls",
     "email",
     "sign-in-providers",
