@@ -12,7 +12,7 @@ function isOpenAPIDocument(value: unknown): value is Document {
 const SERVERS: Document["servers"] = [
   {
     url: "{origin}",
-    description: "Your VidcastX API",
+    description: "Your Vidcastx API",
     variables: {
       origin: { default: "http://localhost:4001", description: "The address your API answers on, its API_PUBLIC_URL." },
     },

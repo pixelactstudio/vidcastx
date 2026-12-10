@@ -1,9 +1,9 @@
 ---
 title: Quickstart
-description: Run VidcastX on one machine with Docker Compose, upload a video through the API, wait for it to transcode and play it back.
+description: Run Vidcastx on one machine with Docker Compose, upload a video through the API, wait for it to transcode and play it back.
 ---
 
-This page takes you from an empty machine to a video playing from your own VidcastX. It runs the production stack (`docker-compose.prod.yml`) with the default `localhost` addresses, so everything happens on the machine you type the commands on. To install on a server with a domain and TLS, follow [Install with Docker Compose](/docs/self-hosting/install) afterwards. To work on the VidcastX code itself, see [Local development](/docs/contributing/local-development).
+This page takes you from an empty machine to a video playing from your own Vidcastx. It runs the production stack (`docker-compose.prod.yml`) with the default `localhost` addresses, so everything happens on the machine you type the commands on. To install on a server with a domain and TLS, follow [Install with Docker Compose](/docs/self-hosting/install) afterwards. To work on the Vidcastx code itself, see [Local development](/docs/contributing/local-development).
 
 <Steps>
 <Step>
@@ -30,7 +30,7 @@ Transcoding runs on the CPU. A machine with more cores finishes sooner, and no G
 
 ### Clone the repository
 
-The repository holds the Compose file and the configuration template. The VidcastX images themselves are pulled from the GitHub Container Registry, so nothing is built.
+The repository holds the Compose file and the configuration template. The Vidcastx images themselves are pulled from the GitHub Container Registry, so nothing is built.
 
 ```bash
 git clone https://github.com/pixelactstudio/vidcastx.git
@@ -247,7 +247,7 @@ Open the watch page in a browser to see the player. The embed page is the same p
 ></iframe>
 ```
 
-The HLS URL is the video's `playbackUrl`. Give it to any HLS player: Safari, VLC, `ffplay`, hls.js, or the [VidcastX player](/docs/video/player).
+The HLS URL is the video's `playbackUrl`. Give it to any HLS player: Safari, VLC, `ffplay`, hls.js, or the [Vidcastx player](/docs/video/player).
 
 This video is `public`, so its playback ID is enough. Videos are `private` unless you ask otherwise, and a private video has the `signed` playback policy: every playback URL needs a token that your server creates with its API key.
 
@@ -287,4 +287,4 @@ docker compose -f docker-compose.prod.yml --env-file prod.env down
 docker compose -f docker-compose.prod.yml --env-file prod.env down -v
 ```
 
-To keep the install and put it on a real domain, continue with [Install with Docker Compose](/docs/self-hosting/install) and [Domains, reverse proxy and TLS](/docs/self-hosting/domains-and-tls). To learn what happened behind each step, read [How VidcastX works](/docs/how-it-works).
+To keep the install and put it on a real domain, continue with [Install with Docker Compose](/docs/self-hosting/install) and [Domains, reverse proxy and TLS](/docs/self-hosting/domains-and-tls). To learn what happened behind each step, read [How Vidcastx works](/docs/how-it-works).

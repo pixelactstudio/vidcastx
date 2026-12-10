@@ -2,7 +2,7 @@
  * A WebRTC playback client (WHEP, RFC 9725) on the browser's own `RTCPeerConnection` and `fetch`.
  *
  * The player offers to receive one video and one audio track, waits for its ICE candidates (the
- * VidcastX API does not take trickle ICE), posts the offer to the stream's `webrtcUrl`, applies the
+ * Vidcastx API does not take trickle ICE), posts the offer to the stream's `webrtcUrl`, applies the
  * answer and waits for the connection. Anything that goes wrong on the way rejects with a
  * `WhepError`, and the player falls back to HLS.
  */

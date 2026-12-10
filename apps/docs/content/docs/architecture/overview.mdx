@@ -1,9 +1,9 @@
 ---
 title: Architecture overview
-description: The services that make up VidcastX, how they talk over HTTP, Redis queues and internal endpoints, and where their code lives.
+description: The services that make up Vidcastx, how they talk over HTTP, Redis queues and internal endpoints, and where their code lives.
 ---
 
-VidcastX runs as an API, a web app and a transcoding worker on top of PostgreSQL, Redis and an S3-compatible bucket. Live streaming adds MediaMTX and a live worker. This page is for people who run or change VidcastX and want to know what each part does and how the parts reach each other. The [video pipeline](/docs/architecture/video-pipeline) and the [live worker](/docs/architecture/live-worker) follow one video and one live session through the same parts.
+Vidcastx runs as an API, a web app and a transcoding worker on top of PostgreSQL, Redis and an S3-compatible bucket. Live streaming adds MediaMTX and a live worker. This page is for people who run or change Vidcastx and want to know what each part does and how the parts reach each other. The [video pipeline](/docs/architecture/video-pipeline) and the [live worker](/docs/architecture/live-worker) follow one video and one live session through the same parts.
 
 ## Services
 
@@ -23,7 +23,7 @@ VidcastX runs as an API, a web app and a transcoding worker on top of PostgreSQL
 | `live-worker` | `vidcastx-live-worker`              | Live profile. Pulls each live session from MediaMTX, writes HLS, serves it to the API, forwards simulcast targets and saves recordings.                            |
 | `coturn`      | `coturn/coturn:4.19.2`              | TURN profile. Relays WebRTC media for browsers that go live from behind a strict NAT or a firewall that blocks UDP.                                                |
 
-The VidcastX images are published as `ghcr.io/pixelactstudio/vidcastx-{api,app,transcoder,live-worker}`. The documentation site (`apps/docs`) is a static build and is not part of the stack. See [Install with Docker Compose](/docs/self-hosting/install) to run it.
+The Vidcastx images are published as `ghcr.io/pixelactstudio/vidcastx-{api,app,transcoder,live-worker}`. The documentation site (`apps/docs`) is a static build and is not part of the stack. See [Install with Docker Compose](/docs/self-hosting/install) to run it.
 
 ## How the parts connect
 

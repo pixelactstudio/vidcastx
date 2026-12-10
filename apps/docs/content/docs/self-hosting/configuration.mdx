@@ -3,7 +3,7 @@ title: Configuration reference
 description: Every environment variable of the API, web app, transcoder, live worker and migrate job, with defaults and the values Compose sets.
 ---
 
-Each VidcastX service validates its environment when it starts and exits with an error naming the variable when a value is missing or malformed. This page lists every variable each service reads, grouped by service. In the Compose install you set them in `prod.env`, and `docker-compose.prod.yml` hands them to the services; the descriptions say where Compose sets a value for you.
+Each Vidcastx service validates its environment when it starts and exits with an error naming the variable when a value is missing or malformed. This page lists every variable each service reads, grouped by service. In the Compose install you set them in `prod.env`, and `docker-compose.prod.yml` hands them to the services; the descriptions say where Compose sets a value for you.
 
 In the tables, Required means the service does not start without it. Default is the value the service uses when the variable is unset or empty.
 
@@ -70,7 +70,7 @@ Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when 
 | Variable            | Required | Default                  | Description                                                                                                                                     |
 | ------------------- | -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout. See [Upgrading](/docs/self-hosting/upgrading). |
-| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four VidcastX images are pulled from: a mirror or a fork.                                                                             |
+| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                             |
 | `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                  |
 
 ### Live streaming ports and TURN
@@ -156,7 +156,7 @@ See [Email](/docs/self-hosting/email).
 | `SMTP_USER`                   | No       | none                            | Set together with `SMTP_PASSWORD`, or leave both unset. One without the other stops the API at startup. |
 | `SMTP_PASSWORD`               | No       | none                            | The SMTP password.                                                                                      |
 | `SMTP_SECURE`                 | No       | `false`                         | `true`: TLS from the first byte (port 465). `false`: STARTTLS when the server offers it.                |
-| `EMAIL_FROM`                  | No       | `VidcastX <no-reply@localhost>` | The `From` header. At least 3 characters.                                                               |
+| `EMAIL_FROM`                  | No       | `Vidcastx <no-reply@localhost>` | The `From` header. At least 3 characters.                                                               |
 | `EMAIL_VERIFICATION_REQUIRED` | No       | on with `SMTP_HOST`, else off   | `true` or `false`: whether email and password accounts must verify their address before signing in.     |
 
 ### Playback and CDN

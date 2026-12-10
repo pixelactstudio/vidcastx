@@ -29,7 +29,7 @@ function jsonRpcError(status: number, message: string, headers?: Record<string, 
 
 function refusal(reason: Refusal): Response {
   const { status, message } = REFUSALS[reason];
-  return jsonRpcError(status, message, status === 401 ? { "www-authenticate": 'Bearer realm="VidcastX"' } : undefined);
+  return jsonRpcError(status, message, status === 401 ? { "www-authenticate": 'Bearer realm="Vidcastx"' } : undefined);
 }
 
 /**

@@ -58,7 +58,7 @@ export function WebhookFormDialog({ open, onOpenChange, endpoint, onSubmit }: We
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{endpoint ? "Edit webhook" : "Add a webhook"}</DialogTitle>
-          <DialogDescription>VidcastX sends a signed JSON POST to this URL when something happens.</DialogDescription>
+          <DialogDescription>Vidcastx sends a signed JSON POST to this URL when something happens.</DialogDescription>
         </DialogHeader>
         <form
           className="flex flex-col gap-4"

@@ -9,7 +9,7 @@ A browser can publish to a live stream without OBS: it sends its camera, microph
 
 You need:
 
-- A VidcastX install with live streaming and WebRTC on. The operator sets `MEDIAMTX_WEBRTC_URL` (or `webrtcPort` per server in `LIVE_INGEST_SERVERS`), lists the public addresses in `LIVE_WEBRTC_HOSTS`, and opens UDP port `LIVE_WEBRTC_UDP_PORT` (8189 by default). See [Live streaming setup](/docs/self-hosting/live).
+- A Vidcastx install with live streaming and WebRTC on. The operator sets `MEDIAMTX_WEBRTC_URL` (or `webrtcPort` per server in `LIVE_INGEST_SERVERS`), lists the public addresses in `LIVE_WEBRTC_HOSTS`, and opens UDP port `LIVE_WEBRTC_UDP_PORT` (8189 by default). See [Live streaming setup](/docs/self-hosting/live).
 - A live stream in `standard` mode (the default). Passthrough streams cannot take WebRTC, because browsers send Opus audio that only the re-encoding ladder can turn into HLS. [Go live with OBS](/docs/guides/go-live-with-obs) shows how to create one.
 - An organization API key (`vcx_live_…`) on your server, and a Node 22 server. The example uses [Express](https://expressjs.com) 5: `npm install express`.
 - A page served over HTTPS (or from `localhost`): browsers only give camera and microphone access to secure pages.
@@ -61,7 +61,7 @@ app.post("/api/live/:streamId/publish-token", async (req, res) => {
   );
   const body = await response.json();
   if (!response.ok) {
-    console.error("VidcastX refused a publish token", body);
+    console.error("Vidcastx refused a publish token", body);
     res.status(response.status === 409 ? 409 : 502).json({ error: body.error });
     return;
   }

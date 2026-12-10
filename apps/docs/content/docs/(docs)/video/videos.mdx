@@ -71,7 +71,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `resolution`     | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p; see [Renditions and transcoding](/docs/video/transcoding). |
 | `aspectRatio`    | string or null  | Not filled in yet: always `null`.                                                                                                                                                |
 | `views`          | integer         | Counted plays. See [View counts](/docs/video/views).                                                                                                                             |
-| `scheduledAt`    | string or null  | A time you can store with `PATCH`. VidcastX keeps it and returns it, and does nothing else with it.                                                                              |
+| `scheduledAt`    | string or null  | A time you can store with `PATCH`. Vidcastx keeps it and returns it, and does nothing else with it.                                                                              |
 | `publishedAt`    | string or null  | Not used yet: `null`.                                                                                                                                                            |
 | `createdAt`      | string          | ISO 8601.                                                                                                                                                                        |
 | `updatedAt`      | string          | Changes on every edit and status change. A counted view does not change it.                                                                                                      |
@@ -113,7 +113,7 @@ Two optional fields link a video to a record in your app. Set them on create, or
 | Field         | Limit            | Use                                                                                                |
 | ------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
 | `externalId`  | 128 characters   | Your record's ID, such as a lesson or customer ID. It is not unique: several videos can share one. |
-| `passthrough` | 1,000 characters | Any text, often JSON. VidcastX stores it and returns it exactly as sent, and never reads it.       |
+| `passthrough` | 1,000 characters | Any text, often JSON. Vidcastx stores it and returns it exactly as sent, and never reads it.       |
 
 Both appear in every video response and every video webhook, so a webhook handler can find your record without a lookup.
 
@@ -235,7 +235,7 @@ export async function* allReadyVideos(): AsyncGenerator<Video> {
     const response = await fetch(`https://videos.example.com/api/v1/videos?${query}`, {
       headers: { Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}` },
     });
-    if (!response.ok) throw new Error(`VidcastX answered ${response.status}`);
+    if (!response.ok) throw new Error(`Vidcastx answered ${response.status}`);
     const page = (await response.json()) as VideoPage;
     yield* page.videos;
     cursor = page.nextCursor;

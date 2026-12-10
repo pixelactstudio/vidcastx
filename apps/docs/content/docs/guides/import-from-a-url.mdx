@@ -9,7 +9,7 @@ When the source file is already online (a bucket with a public or presigned link
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`).
+- A Vidcastx install and an organization API key (`vcx_live_…`).
 - A URL the API server can download with a plain `GET`, without cookies or extra headers. A presigned URL works, since the signature is in the query string.
 
 ```bash
@@ -86,7 +86,7 @@ The fetch runs in the API process, two at a time. For each request it checks:
 - The size. The file may be at most `INGEST_MAX_BYTES` (10 GiB by default), checked against `Content-Length` and counted again while the body streams in.
 - The time. Connecting and receiving the headers must take at most `INGEST_CONNECT_TIMEOUT_SECONDS` (30 by default), and the whole download at most `INGEST_TIMEOUT_SECONDS` (3,600 by default).
 
-The request carries the `User-Agent` header `VidcastX-Ingest/1`, in case the source server filters by it. Operators change the limits in `prod.env`; see [Configuration](/docs/self-hosting/configuration).
+The request carries the `User-Agent` header `Vidcastx-Ingest/1`, in case the source server filters by it. Operators change the limits in `prod.env`; see [Configuration](/docs/self-hosting/configuration).
 
 ## Import many files
 

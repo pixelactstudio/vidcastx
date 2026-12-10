@@ -1,15 +1,15 @@
 ---
 title: Simulcast to YouTube and Twitch
-description: Forward a VidcastX live stream to YouTube, Twitch or any RTMP server while it is live, from one encoder and without re-encoding.
+description: Forward a Vidcastx live stream to YouTube, Twitch or any RTMP server while it is live, from one encoder and without re-encoding.
 ---
 
-A simulcast target is another platform's RTMP or RTMPS server that VidcastX forwards a live stream to whenever the stream is live. Your encoder sends one stream to VidcastX; viewers watch it on your site, and the live worker passes the same stream on to YouTube, Twitch or any other RTMP service. This guide adds two targets, goes live, and checks that both platforms receive it.
+A simulcast target is another platform's RTMP or RTMPS server that Vidcastx forwards a live stream to whenever the stream is live. Your encoder sends one stream to Vidcastx; viewers watch it on your site, and the live worker passes the same stream on to YouTube, Twitch or any other RTMP service. This guide adds two targets, goes live, and checks that both platforms receive it.
 
 ## Before you start
 
 You need:
 
-- A VidcastX install with live streaming on, and simulcast enabled by the operator: `SIMULCAST_ENCRYPTION_KEY` set to 64 hex characters (`openssl rand -hex 32`). The API stores each target's stream key encrypted with it. Without it, adding a target answers `503`. See [Live streaming setup](/docs/self-hosting/live).
+- A Vidcastx install with live streaming on, and simulcast enabled by the operator: `SIMULCAST_ENCRYPTION_KEY` set to 64 hex characters (`openssl rand -hex 32`). The API stores each target's stream key encrypted with it. Without it, adding a target answers `503`. See [Live streaming setup](/docs/self-hosting/live).
 - A live stream, created as in [Go live with OBS](/docs/guides/go-live-with-obs), and an organization API key (`vcx_live_…`).
 - The server URL and stream key of each platform. YouTube Studio and Twitch both show them in their settings for streaming software. YouTube's RTMP server is `rtmp://a.rtmp.youtube.com/live2`.
 
@@ -114,7 +114,7 @@ Both targets show `live`, and the stream appears in YouTube Studio's live view a
 
 ## What the platforms receive
 
-The live worker copies your encoder's video and audio into the RTMP connection without re-encoding. Each platform gets exactly the resolution, bitrate, codecs and keyframe interval you send, also when your VidcastX stream runs in `standard` mode and re-encodes its own HLS ladder. Send what the platforms ask for: H.264 video, AAC audio and a keyframe every 2 seconds, as an encoder such as OBS does with the settings in [Going live with an encoder](/docs/live/going-live). A browser publishing over WebRTC sends Opus audio, and the copy passes that on unchanged.
+The live worker copies your encoder's video and audio into the RTMP connection without re-encoding. Each platform gets exactly the resolution, bitrate, codecs and keyframe interval you send, also when your Vidcastx stream runs in `standard` mode and re-encodes its own HLS ladder. Send what the platforms ask for: H.264 video, AAC audio and a keyframe every 2 seconds, as an encoder such as OBS does with the settings in [Going live with an encoder](/docs/live/going-live). A browser publishing over WebRTC sends Opus audio, and the copy passes that on unchanged.
 
 ## Retries
 

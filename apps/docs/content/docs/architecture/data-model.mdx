@@ -1,9 +1,9 @@
 ---
 title: Data model
-description: The main PostgreSQL tables of VidcastX and how they relate, with ID prefixes, statuses, soft delete and how migrations are made.
+description: The main PostgreSQL tables of Vidcastx and how they relate, with ID prefixes, statuses, soft delete and how migrations are made.
 ---
 
-VidcastX stores its state in PostgreSQL through Drizzle ORM. The schema lives in `packages/database/src/schema/`, one file per area, and the migrations in `packages/database/drizzle/`. This page describes the tables that matter when you read or change the code. Only the API writes to the database; the workers report through its internal endpoints (see [Architecture overview](/docs/architecture/overview)).
+Vidcastx stores its state in PostgreSQL through Drizzle ORM. The schema lives in `packages/database/src/schema/`, one file per area, and the migrations in `packages/database/drizzle/`. This page describes the tables that matter when you read or change the code. Only the API writes to the database; the workers report through its internal endpoints (see [Architecture overview](/docs/architecture/overview)).
 
 ## Core tables
 
@@ -79,7 +79,7 @@ erDiagram
 
 ## IDs
 
-Tables that VidcastX owns use `generateId(prefix)` from `packages/database/src/utils/id.ts`: the prefix, an underscore and 21 characters from `0-9A-Za-z`, for example `vid_V1StGXR8Z5jdHi6B4fNe2`.
+Tables that Vidcastx owns use `generateId(prefix)` from `packages/database/src/utils/id.ts`: the prefix, an underscore and 21 characters from `0-9A-Za-z`, for example `vid_V1StGXR8Z5jdHi6B4fNe2`.
 
 | Prefix | Table                                        | Prefix | Table                                          |
 | ------ | -------------------------------------------- | ------ | ---------------------------------------------- |

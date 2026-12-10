@@ -4,10 +4,10 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 
 import { callTool, MCP_TOOLS } from "./tools";
 
-export const MCP_SERVER_INFO = { name: "vidcastx", title: "VidcastX", version: "1.0.0" } as const;
+export const MCP_SERVER_INFO = { name: "vidcastx", title: "Vidcastx", version: "1.0.0" } as const;
 
 const INSTRUCTIONS =
-  "VidcastX is a video library. Use search_videos to find moments by what is said in them, " +
+  "Vidcastx is a video library. Use search_videos to find moments by what is said in them, " +
   "get_transcript and get_insights to read a video, and get_watch_link to link to an exact moment. " +
   "Every tool acts on the organization of the API key (or signed-in session) that connected.";
 

@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: VidcastX is open-source video infrastructure you run yourself, with uploads, HLS transcoding, secure playback, live streaming and an API.
+description: Vidcastx is open-source video infrastructure you run yourself, with uploads, HLS transcoding, secure playback, live streaming and an API.
 ---
 
-VidcastX is video infrastructure you install on your own machines. You upload a video, a worker transcodes it to adaptive HLS with FFmpeg, and it plays from your own S3-compatible storage through an API that keeps the bucket private. Live streams, an embeddable player, webhooks and optional AI features build on the same pieces. It is open source under the MIT license, and the code is on [GitHub](https://github.com/pixelactstudio/vidcastx).
+Vidcastx is video infrastructure you install on your own machines. You upload a video, a worker transcodes it to adaptive HLS with FFmpeg, and it plays from your own S3-compatible storage through an API that keeps the bucket private. Live streams, an embeddable player, webhooks and optional AI features build on the same pieces. It is open source under the MIT license, and the code is on [GitHub](https://github.com/pixelactstudio/vidcastx).
 
-The API follows Mux's model where it can: videos have playback IDs, playback is `public` or `signed`, and webhooks are signed. If you have used a hosted video API, the concepts carry over. The endpoints and field names are VidcastX's own.
+The API follows Mux's model where it can: videos have playback IDs, playback is `public` or `signed`, and webhooks are signed. If you have used a hosted video API, the concepts carry over. The endpoints and field names are Vidcastx's own.
 
 ## What it does
 
@@ -27,21 +27,21 @@ Live streaming and AI are off until you turn them on. With neither configured, u
 
 These are left out on purpose:
 
-- Billing and usage metering. VidcastX has no plans, quotas or invoices.
-- Publishing on-demand videos to other platforms. Live streams can be forwarded to YouTube, Twitch or any RTMP server with simulcast, but videos stay in VidcastX.
+- Billing and usage metering. Vidcastx has no plans, quotas or invoices.
+- Publishing on-demand videos to other platforms. Live streams can be forwarded to YouTube, Twitch or any RTMP server with simulcast, but videos stay in Vidcastx.
 - A built-in CDN. Segments come from your storage, or from a CDN you put in front of the API ([CDN delivery](/docs/self-hosting/cdn)).
 - Analytics beyond a view count per video: no watch time, engagement or quality-of-experience metrics.
 - DRM. A `signed` video needs a valid token to play, but its segments are not encrypted.
 - Client SDKs for the API. You call the REST API directly, with the [OpenAPI reference](/docs/api-reference). The player is the one published package.
 - Deployment kits such as Terraform modules or Helm charts. The supported install is Docker Compose.
 
-## There is no hosted VidcastX
+## There is no hosted Vidcastx
 
 The project offers no hosted service, and there is no account to sign up for here. This site is the documentation; the software runs on machines you control, with your own storage, database and keys. The project is built for that: every required dependency is open source and runs in the same Compose file, and it has no billing or metering, which a hosted service would need. To try it, follow the [quickstart](/docs/quickstart). It runs the production stack on one machine.
 
 ## How the pieces fit
 
-A VidcastX install is a handful of containers. The API (Elysia on Bun) holds the business logic and also runs the scheduler, the webhook sender and the AI pipeline. The web app (TanStack Start) is the dashboard and serves the public watch and embed pages. The transcoder worker runs FFmpeg on jobs it takes from Redis and reports back to the API. PostgreSQL with pgvector stores everything except files, Redis holds the queues and sessions, and an S3-compatible bucket (MinIO by default) holds the files. Live streaming adds MediaMTX for ingest and a live worker that turns each session into HLS. Uploads go from the client to the bucket, and the workers never write to the database: they report to the API. [How VidcastX works](/docs/how-it-works) follows a video and a live stream through these services.
+A Vidcastx install is a handful of containers. The API (Elysia on Bun) holds the business logic and also runs the scheduler, the webhook sender and the AI pipeline. The web app (TanStack Start) is the dashboard and serves the public watch and embed pages. The transcoder worker runs FFmpeg on jobs it takes from Redis and reports back to the API. PostgreSQL with pgvector stores everything except files, Redis holds the queues and sessions, and an S3-compatible bucket (MinIO by default) holds the files. Live streaming adds MediaMTX for ingest and a live worker that turns each session into HLS. Uploads go from the client to the bucket, and the workers never write to the database: they report to the API. [How Vidcastx works](/docs/how-it-works) follows a video and a live stream through these services.
 
 ## Where to go next
 

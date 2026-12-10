@@ -25,7 +25,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: "utf8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "VidcastX" },
+      { title: "Vidcastx" },
     ],
     links: [
       { rel: "stylesheet", href: geistCss },

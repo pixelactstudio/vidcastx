@@ -63,7 +63,7 @@ async function requestPinned(url: string, addresses: string[], signal: AbortSign
       return await fetch(target.url, {
         headers: {
           accept: "video/*, application/octet-stream;q=0.9, */*;q=0.1",
-          "user-agent": "VidcastX-Ingest/1",
+          "user-agent": "Vidcastx-Ingest/1",
           ...(target.host ? { host: target.host } : {}),
         },
         // Followed by hand below, so every hop goes through the guard.

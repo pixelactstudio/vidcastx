@@ -96,7 +96,7 @@ function isAbort(error: unknown): boolean {
 /**
  * `<vidcastx-player playback-id="pb_…" api-url="https://api.example.com" token="…">`
  *
- * Loads a video's playback metadata from a VidcastX API and plays its HLS
+ * Loads a video's playback metadata from a Vidcastx API and plays its HLS
  * stream in a Video.js v10 player: hls.js wherever Media Source Extensions
  * work, the browser's own HLS elsewhere (iOS). Chapters mark the timeline
  * and open from a menu, the storyboard previews frames while scrubbing, and

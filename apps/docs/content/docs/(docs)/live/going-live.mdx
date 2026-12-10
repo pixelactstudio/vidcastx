@@ -1,9 +1,9 @@
 ---
 title: Going live with an encoder
-description: Publish to a VidcastX live stream from OBS, FFmpeg or any RTMP, RTMPS or SRT encoder, with the settings that give viewers a smooth stream.
+description: Publish to a Vidcastx live stream from OBS, FFmpeg or any RTMP, RTMPS or SRT encoder, with the settings that give viewers a smooth stream.
 ---
 
-An encoder publishes to a live stream with the stream's ingest address and its stream key. VidcastX takes RTMP, RTMPS (when the server has a certificate) and SRT. Any software or hardware encoder that speaks one of them works; this page shows OBS and FFmpeg. To go live from a browser tab without an encoder, see [Going live from the browser](/docs/live/going-live-from-the-browser).
+An encoder publishes to a live stream with the stream's ingest address and its stream key. Vidcastx takes RTMP, RTMPS (when the server has a certificate) and SRT. Any software or hardware encoder that speaks one of them works; this page shows OBS and FFmpeg. To go live from a browser tab without an encoder, see [Going live from the browser](/docs/live/going-live-from-the-browser).
 
 You need a [live stream](/docs/live) and its stream key. The key is in the create response and in the response of a key reset, and nowhere else.
 
@@ -132,9 +132,9 @@ ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 \
 
 ## Encoder settings
 
-Send H.264 video and AAC audio with a keyframe every 2 seconds. VidcastX packages live video into 2-second HLS segments, and a segment can only start on a keyframe:
+Send H.264 video and AAC audio with a keyframe every 2 seconds. Vidcastx packages live video into 2-second HLS segments, and a segment can only start on a keyframe:
 
-- In `passthrough` mode, VidcastX copies your video as it is, so your keyframes decide where segments are cut. A longer interval makes longer segments, which adds delay and makes players stall more.
+- In `passthrough` mode, Vidcastx copies your video as it is, so your keyframes decide where segments are cut. A longer interval makes longer segments, which adds delay and makes players stall more.
 - In `standard` mode, the live worker re-encodes with its own keyframe every 2 seconds, so the output is regular whatever you send. [Simulcast targets](/docs/live/simulcast) still get your stream as you sent it, keyframes included.
 
 Use constant bitrate (CBR) and leave headroom in your upload speed. The bitrates in the OBS table are a starting point:

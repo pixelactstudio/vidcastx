@@ -1,6 +1,6 @@
 {
   "title": "Self-hosting",
-  "description": "Install, configure and run VidcastX",
+  "description": "Install, configure and run Vidcastx",
   "root": true,
   "pages": [
     "index",

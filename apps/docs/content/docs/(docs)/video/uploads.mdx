@@ -1,15 +1,15 @@
 ---
 title: Uploading videos
-description: Get a video file into VidcastX with presigned multipart uploads, browser direct uploads, or a fetch from a URL.
+description: Get a video file into Vidcastx with presigned multipart uploads, browser direct uploads, or a fetch from a URL.
 ---
 
-VidcastX takes a file in three ways. Each creates a `draft` video first, and each ends the same way: once the whole file is in storage, the video moves to `queued` and the transcoder picks it up.
+Vidcastx takes a file in three ways. Each creates a `draft` video first, and each ends the same way: once the whole file is in storage, the video moves to `queued` and the transcoder picks it up.
 
 | Way                                             | Who sends the bytes                 | Use it when                                                                   |
 | ----------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
 | [Multipart upload](#multipart-upload)           | Your server or app, with an API key | Your backend has the file, or your own signed-in app uploads it.              |
 | [Direct upload](#direct-uploads-from-a-browser) | Your users' browsers, without a key | People upload from your website and you do not want the bytes on your server. |
-| [Upload from a URL](#upload-from-a-url)         | The VidcastX API fetches it         | The file already sits at an http(s) URL, such as another storage service.     |
+| [Upload from a URL](#upload-from-a-url)         | The Vidcastx API fetches it         | The file already sits at an http(s) URL, such as another storage service.     |
 
 In the first two, the bytes go from the client straight to your bucket through presigned URLs. The API only creates the upload, signs each part and closes the upload. It never receives the file, so its own request size limits and timeouts do not apply to video files.
 
@@ -139,7 +139,7 @@ export async function uploadFile(path: string): Promise<string> {
 
 Parts already in storage stay there until you complete or abort the upload. To resume, keep the `videoId` and `uploadId`, then call `GET /api/v1/videos/{id}/multipart/list-parts?uploadId=…`. It returns the parts storage has, as `[{ "PartNumber": 1, "ETag": "…", "Size": 16777216 }]`. Sign and send only the missing parts, then complete with the full list. A part URL expires after an hour, so sign each part right before you send it rather than all at the start.
 
-Uppy's `@uppy/aws-s3` plugin does all of this for you: it signs, sends parts in parallel, retries and resumes. The VidcastX web app uploads with it, four parts at a time.
+Uppy's `@uppy/aws-s3` plugin does all of this for you: it signs, sends parts in parallel, retries and resumes. The Vidcastx web app uploads with it, four parts at a time.
 
 ### Aborting an upload
 
@@ -154,7 +154,7 @@ A direct upload lets a visitor of your website upload a video without an API key
 sequenceDiagram
   participant B as Browser
   participant S as Your server
-  participant A as VidcastX API
+  participant A as Vidcastx API
   participant O as Storage
   B->>S: I want to upload
   S->>A: POST /api/v1/uploads with the API key
@@ -203,7 +203,7 @@ curl -X POST https://videos.example.com/api/v1/uploads \
 | `timeoutSeconds` | no       | How long the `url` works: 60 seconds to 604,800 (one week). One hour by default.                                                                   |
 | `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`. Without a `title` it is called `Untitled video`. |
 
-The draft video exists as soon as this call returns. The `url` appears only in this response: VidcastX stores only a SHA-256 hash of its token, and `GET /api/v1/uploads/{id}` never returns it. Hand it to the one browser that uploads and keep it out of logs. Keep `videoId`, or set an `externalId`, to match the video to your record when its webhooks arrive.
+The draft video exists as soon as this call returns. The `url` appears only in this response: Vidcastx stores only a SHA-256 hash of its token, and `GET /api/v1/uploads/{id}` never returns it. Hand it to the one browser that uploads and keep it out of logs. Keep `videoId`, or set an `externalId`, to match the video to your record when its webhooks arrive.
 
 ### Upload from the page
 
@@ -306,16 +306,16 @@ The URL must be `http` or `https` and must not contain a user name or password. 
 | Time       | The server must answer within `INGEST_CONNECT_TIMEOUT_SECONDS` (30) and the whole download finish within `INGEST_TIMEOUT_SECONDS` (3,600).                          |
 | Redirects  | Up to 3, each checked like the first request.                                                                                                                       |
 | Addresses  | Loopback, private and link-local addresses are refused, and the connection is pinned to the address that was checked. `INGEST_ALLOW_PRIVATE_URLS=true` allows them. |
-| User agent | `VidcastX-Ingest/1`.                                                                                                                                                |
+| User agent | `Vidcastx-Ingest/1`.                                                                                                                                                |
 
-A failed fetch is not retried. The video becomes `failed` with `failureReason` `Could not fetch the source URL` and VidcastX sends `video.failed`; the cause is in the API's log. The URL must be reachable from the API container, without a login. A presigned URL from another storage service works, as long as it outlives the download. The settings are on [Configuration](/docs/self-hosting/configuration).
+A failed fetch is not retried. The video becomes `failed` with `failureReason` `Could not fetch the source URL` and Vidcastx sends `video.failed`; the cause is in the API's log. The URL must be reachable from the API container, without a login. A presigned URL from another storage service works, as long as it outlives the download. The settings are on [Configuration](/docs/self-hosting/configuration).
 
 ## Limits
 
 | Limit                         | Value                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | File types                    | The 14 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content. |
-| File size (multipart, direct) | None set by VidcastX. Storage allows 10,000 parts, so choose a part size to fit the file.       |
+| File size (multipart, direct) | None set by Vidcastx. Storage allows 10,000 parts, so choose a part size to fit the file.       |
 | File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                          |
 | Part size                     | At least 5 MiB, except the last part.                                                           |
 | Part URL lifetime             | One hour.                                                                                       |

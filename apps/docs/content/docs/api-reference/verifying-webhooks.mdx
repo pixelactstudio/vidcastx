@@ -1,21 +1,21 @@
 ---
 title: Verifying webhooks
-description: Check the VidcastX-Signature header on every webhook delivery, with examples in TypeScript, Python and Go and the raw-body traps to avoid.
+description: Check the Vidcastx-Signature header on every webhook delivery, with examples in TypeScript, Python and Go and the raw-body traps to avoid.
 ---
 
-VidcastX signs every [webhook](/docs/integrations/webhooks) delivery with the endpoint's signing secret. Anyone who learns your endpoint's URL can send it requests, so check the signature before you act on a request, and reject it when the check fails.
+Vidcastx signs every [webhook](/docs/integrations/webhooks) delivery with the endpoint's signing secret. Anyone who learns your endpoint's URL can send it requests, so check the signature before you act on a request, and reject it when the check fails.
 
 ## The signature header
 
-Each delivery carries a `VidcastX-Signature` header:
+Each delivery carries a `Vidcastx-Signature` header:
 
 ```text
-VidcastX-Signature: t=1796892903,v1=5f2b8c0e4d1a9f7c3b6e8d2a1f4c7b9e0d3a6c8f1b4e7d0a2c5f8b1e4d7a0c3f
+Vidcastx-Signature: t=1796892903,v1=5f2b8c0e4d1a9f7c3b6e8d2a1f4c7b9e0d3a6c8f1b4e7d0a2c5f8b1e4d7a0c3f
 ```
 
 | Part | Meaning                                                                                                                      |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `t`  | When VidcastX signed this attempt, in Unix seconds.                                                                          |
+| `t`  | When Vidcastx signed this attempt, in Unix seconds.                                                                          |
 | `v1` | Lowercase hex of `HMAC-SHA256(secret, "<t>.<raw body>")`: the timestamp, a literal `.`, then the request body byte for byte. |
 
 The key is the endpoint's whole signing secret, `whsec_` prefix included. You get it once when you [create the endpoint](/docs/api-reference/webhooks/create-a-webhook-endpoint) or [rotate its secret](/docs/api-reference/webhooks/rotate-the-signing-secret). It is not your API key, and each endpoint has its own.
@@ -40,7 +40,7 @@ The timestamp check stops someone who captured a request from sending it again l
 ```ts title="verify-vidcastx-signature.ts"
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function verifyVidcastXSignature(options: {
+export function verifyVidcastxSignature(options: {
   secret: string;
   body: string | Buffer;
   header: string | null | undefined;
@@ -69,7 +69,7 @@ export function verifyVidcastXSignature(options: {
 Call it with the body as it arrived:
 
 ```ts
-const valid = verifyVidcastXSignature({
+const valid = verifyVidcastxSignature({
   secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
   body: rawBody,
   header: signatureHeader,
@@ -123,7 +123,7 @@ import (
 
 const Tolerance = 5 * time.Minute
 
-// VerifySignature reports whether header is a valid VidcastX-Signature for body.
+// VerifySignature reports whether header is a valid Vidcastx-Signature for body.
 func VerifySignature(secret string, body []byte, header string, now time.Time) bool {
 	var timestamp int64
 	haveTimestamp := false
@@ -171,7 +171,7 @@ func VerifySignature(secret string, body []byte, header string, now time.Time) b
 
 ## Keep the raw body
 
-Most signature failures come from checking a body that is no longer the one VidcastX sent. A JSON parser that runs before your check, followed by `JSON.stringify` or `json.dumps`, changes whitespace, key order or number formatting, and the HMAC no longer matches. VidcastX stores payloads as PostgreSQL `jsonb`, so the key order you receive is not the order in the examples, and you cannot rebuild the body from the parsed object.
+Most signature failures come from checking a body that is no longer the one Vidcastx sent. A JSON parser that runs before your check, followed by `JSON.stringify` or `json.dumps`, changes whitespace, key order or number formatting, and the HMAC no longer matches. Vidcastx stores payloads as PostgreSQL `jsonb`, so the key order you receive is not the order in the examples, and you cannot rebuild the body from the parsed object.
 
 Get the bytes before anything parses them:
 
@@ -181,16 +181,16 @@ Get the bytes before anything parses them:
 ```ts title="app.ts"
 import express from "express";
 
-import { verifyVidcastXSignature } from "./verify-vidcastx-signature";
+import { verifyVidcastxSignature } from "./verify-vidcastx-signature";
 
 const app = express();
 
 // Register the webhook route before app.use(express.json()), or the JSON parser reads the body first.
 app.post("/webhooks/vidcastx", express.raw({ type: "application/json" }), (req, res) => {
-  const valid = verifyVidcastXSignature({
+  const valid = verifyVidcastxSignature({
     secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
     body: req.body, // a Buffer, thanks to express.raw
-    header: req.get("VidcastX-Signature"),
+    header: req.get("Vidcastx-Signature"),
   });
   if (!valid) {
     res.status(400).send("Invalid signature");
@@ -208,14 +208,14 @@ app.use(express.json());
 <Tab value="Next.js">
 
 ```ts title="app/webhooks/vidcastx/route.ts"
-import { verifyVidcastXSignature } from "@/lib/verify-vidcastx-signature";
+import { verifyVidcastxSignature } from "@/lib/verify-vidcastx-signature";
 
 export async function POST(request: Request): Promise<Response> {
   const body = await request.text();
-  const valid = verifyVidcastXSignature({
+  const valid = verifyVidcastxSignature({
     secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
     body,
-    header: request.headers.get("VidcastX-Signature"),
+    header: request.headers.get("Vidcastx-Signature"),
   });
   if (!valid) return new Response("Invalid signature", { status: 400 });
 
@@ -244,7 +244,7 @@ SECRET = os.environ["VIDCASTX_WEBHOOK_SECRET"]
 @app.post("/webhooks/vidcastx")
 def vidcastx_webhook():
     raw_body = request.get_data()
-    if not verify_vidcastx_signature(SECRET, raw_body, request.headers.get("VidcastX-Signature", "")):
+    if not verify_vidcastx_signature(SECRET, raw_body, request.headers.get("Vidcastx-Signature", "")):
         abort(400)
     event = request.get_json()
     # Handle the event.
@@ -307,7 +307,7 @@ func vidcastxWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	secret := os.Getenv("VIDCASTX_WEBHOOK_SECRET")
-	if !vidcastx.VerifySignature(secret, body, r.Header.Get("VidcastX-Signature"), time.Now()) {
+	if !vidcastx.VerifySignature(secret, body, r.Header.Get("Vidcastx-Signature"), time.Now()) {
 		http.Error(w, "invalid signature", http.StatusBadRequest)
 		return
 	}
@@ -338,9 +338,9 @@ Other things that break the check:
 
 ## Timestamp tolerance
 
-Reject requests whose `t` is more than 300 seconds (5 minutes) away from your clock, in either direction. VidcastX signs each attempt again when it sends it, so retries carry a fresh timestamp and pass this check even an hour after the event happened. The event's own time is the envelope's `createdAt`.
+Reject requests whose `t` is more than 300 seconds (5 minutes) away from your clock, in either direction. Vidcastx signs each attempt again when it sends it, so retries carry a fresh timestamp and pass this check even an hour after the event happened. The event's own time is the envelope's `createdAt`.
 
-The check relies on both clocks being right. Keep the clocks of your server and of the VidcastX API host synchronized with NTP. If you see valid deliveries rejected for their age, compare the two clocks first.
+The check relies on both clocks being right. Keep the clocks of your server and of the Vidcastx API host synchronized with NTP. If you see valid deliveries rejected for their age, compare the two clocks first.
 
 ## After a secret rotation
 
@@ -353,10 +353,10 @@ Send a `webhook.test` event with [Send a test event](/docs/api-reference/webhook
 ```bash
 curl -i https://www.example.com/webhooks/vidcastx \
   -H "Content-Type: application/json" \
-  -H "VidcastX-Signature: t=$(date +%s),v1=0000000000000000000000000000000000000000000000000000000000000000" \
+  -H "Vidcastx-Signature: t=$(date +%s),v1=0000000000000000000000000000000000000000000000000000000000000000" \
   -d '{"id":"evt_test","type":"webhook.test","createdAt":"2026-12-10T08:55:03.219Z","data":{}}'
 ```
 
 Your endpoint should answer 400 (or another non-2xx status) and do nothing with the body.
 
-The API's own implementation of the scheme is `verifyWebhookSignature` in `apps/api/src/webhooks/signature.ts` in the VidcastX repository, if you want to compare against it.
+The API's own implementation of the scheme is `verifyWebhookSignature` in `apps/api/src/webhooks/signature.ts` in the Vidcastx repository, if you want to compare against it.

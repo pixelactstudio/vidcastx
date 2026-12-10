@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
       .transform((raw) => parseStartTime(raw))
       .optional(),
   }),
-  head: () => ({ meta: [{ title: "Video · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Video · Vidcastx" }] }),
   component: VideoRoute,
 });
 

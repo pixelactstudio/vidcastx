@@ -1,6 +1,6 @@
 ---
 title: Authentication
-description: Call the VidcastX API with an organization API key or a signed-in session, and what each role and credential is allowed to do.
+description: Call the Vidcastx API with an organization API key or a signed-in session, and what each role and credential is allowed to do.
 ---
 
 Every call to `/api/v1` acts for one organization. The API works out which one from the credential: an API key belongs to a single organization, and a signed-in session acts for the organization its user has active. Your servers use API keys. The web app uses sessions. Playback, direct uploads and browser streaming have short-lived credentials of their own, listed at the end of this page.
@@ -25,7 +25,7 @@ const response = await fetch(`${process.env.VIDCASTX_URL}/api/v1/videos`, {
   headers: { Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}` },
 });
 if (!response.ok) {
-  throw new Error(`VidcastX answered ${response.status}: ${await response.text()}`);
+  throw new Error(`Vidcastx answered ${response.status}: ${await response.text()}`);
 }
 const { videos } = await response.json();
 ```
@@ -43,7 +43,7 @@ A key acts as an admin of its organization. It can call every `/api/v1` route an
 - It cannot manage the organization itself. Members, invitations, roles and organization settings live under `/api/auth` and need a person signed in.
 - It works in its own organization only. There is no header to pick another one.
 
-A key belongs to the organization, not to the person who created it, so it keeps working after that person leaves. VidcastX stores only a SHA-256 hash of the key and cannot show it again.
+A key belongs to the organization, not to the person who created it, so it keeps working after that person leaves. Vidcastx stores only a SHA-256 hash of the key and cannot show it again.
 
 Keep keys on your servers. Never put one in a web page, a mobile app or a repository. When a browser needs to do something, your server hands it a narrower credential instead: a [direct upload](/docs/video/uploads#direct-uploads-from-a-browser) URL, a [playback token](/docs/video/signed-playback) or a [publish token](/docs/live/going-live-from-the-browser).
 
@@ -133,7 +133,7 @@ These credentials each allow one narrow thing, so they can go where an API key m
 | Direct upload URL      | [`POST /api/v1/uploads`](/docs/api-reference/uploads/create-a-direct-upload)                                                   | One browser, to upload one file                                                            | 60 seconds to 7 days; 1 hour by default             |
 | Publish token          | [`POST /api/v1/live-streams/{id}/publish-token`](/docs/api-reference/live-streams/create-a-publish-token)                      | A browser or WHIP encoder, to go live over WebRTC                                          | 30 seconds to 1 hour to start; 5 minutes by default |
 | Stream key             | Created with the live stream, replaced by resetting it                                                                         | An encoder, over RTMP, RTMPS or SRT                                                        | Until it is reset                                   |
-| Webhook signing secret | Created with the webhook endpoint                                                                                              | You, to [verify](/docs/api-reference/verifying-webhooks) that a request came from VidcastX | Until it is rotated                                 |
+| Webhook signing secret | Created with the webhook endpoint                                                                                              | You, to [verify](/docs/api-reference/verifying-webhooks) that a request came from Vidcastx | Until it is rotated                                 |
 
 Playback itself needs no API key or session. A `public` video plays with its playback ID alone. See [Signed playback tokens](/docs/video/signed-playback).
 

@@ -5,7 +5,7 @@ description: Stream a camera or a screen from a web page over WebRTC (WHIP), wit
 
 A live stream can take its picture from a browser tab instead of an encoder. The dashboard does this on a stream's **Go live from the browser** page, and your own app can do it with a few dozen lines of the browser's WebRTC API, or with any [WHIP](https://www.rfc-editor.org/rfc/rfc9725) client. Viewers watch through the usual playback URL, like any other stream.
 
-The browser never sees the stream key. Your server asks VidcastX for a publish token, a signed token that lets one browser start a broadcast on one stream, over WebRTC only, for a few minutes. RTMP and SRT encoders keep using the [stream key](/docs/live/going-live).
+The browser never sees the stream key. Your server asks Vidcastx for a publish token, a signed token that lets one browser start a broadcast on one stream, over WebRTC only, for a few minutes. RTMP and SRT encoders keep using the [stream key](/docs/live/going-live).
 
 ## Requirements
 
@@ -21,7 +21,7 @@ The browser never sees the stream key. Your server asks VidcastX for a publish t
 sequenceDiagram
   participant B as Browser
   participant S as Your server
-  participant A as VidcastX API
+  participant A as Vidcastx API
   participant M as MediaMTX
   B->>S: I want to go live
   S->>A: POST /live-streams/ls_.../publish-token (API key)
@@ -100,7 +100,7 @@ The request answers `409` when the stream is disabled, when it is in `passthroug
 
 ## Publish with WHIP
 
-WHIP is one HTTP request. The browser creates an `RTCPeerConnection`, adds its tracks as send-only, waits for ICE gathering, and posts the SDP offer with every candidate in it. VidcastX does not support trickle ICE (`PATCH`).
+WHIP is one HTTP request. The browser creates an `RTCPeerConnection`, adds its tracks as send-only, waits for ICE gathering, and posts the SDP offer with every candidate in it. Vidcastx does not support trickle ICE (`PATCH`).
 
 ```http
 POST /api/v1/whip/ls_V1StGXR8Z5jdHi6BmyT2a HTTP/1.1

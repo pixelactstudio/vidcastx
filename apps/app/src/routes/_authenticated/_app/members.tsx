@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MembersPage } from "#app/features/members";
 
 export const Route = createFileRoute("/_authenticated/_app/members")({
-  head: () => ({ meta: [{ title: "Members · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Members · Vidcastx" }] }),
   component: MembersRoute,
 });
 

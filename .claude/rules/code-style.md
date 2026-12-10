@@ -1,5 +1,5 @@
 ---
-description: Code style and formatting conventions for VidcastX
+description: Code style and formatting conventions for Vidcastx
 ---
 
 # Code Style

@@ -64,7 +64,7 @@ The poster and the hover preview start at the same point: 3 seconds in, or a qua
 
 These four are best effort. If one fails, the worker logs it and the video still becomes `ready` without it: no storyboard means no scrub thumbnails, and no speech track means no AI run. The poster and the hover preview are made together, so a failure in either leaves the video with neither (`thumbnailUrl` and `previewUrl` stay `null`).
 
-Videos transcoded before VidcastX made storyboards have none. For such a video, an owner or admin can call `POST /api/v1/videos/{id}/storyboard`. It queues a storyboard-only job from the kept source file; the video stays `ready` and playable meanwhile, and the playback metadata gets a `storyboardUrl` when it is done. It answers `409` when the video is not ready, is in the trash, or no longer has its source, and `503` when the job cannot be queued. Request details: [Generate a storyboard](/docs/api-reference/videos/generate-a-storyboard).
+Videos transcoded before Vidcastx made storyboards have none. For such a video, an owner or admin can call `POST /api/v1/videos/{id}/storyboard`. It queues a storyboard-only job from the kept source file; the video stays `ready` and playable meanwhile, and the playback metadata gets a `storyboardUrl` when it is done. It answers `409` when the video is not ready, is in the trash, or no longer has its source, and `503` when the job cannot be queued. Request details: [Generate a storyboard](/docs/api-reference/videos/generate-a-storyboard).
 
 ## How long it takes
 
@@ -83,7 +83,7 @@ To transcode more at once, run more workers or raise `CONCURRENT_JOBS` on machin
 | The worker cannot download the source                               | The attempt fails.                                                                                                  |
 | The worker stops reporting (crash, out of memory, killed)           | After `STALE_JOB_TIMEOUT_MINUTES` the API re-queues the video, up to `STALE_JOB_MAX_REQUEUES` times, then fails it. |
 
-A failed attempt is retried: a job gets three attempts, with an exponential delay between them. Only after the last one does the video become `failed`, with `failureReason` `Processing failed`, and VidcastX sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
+A failed attempt is retried: a job gets three attempts, with an exponential delay between them. Only after the last one does the video become `failed`, with `failureReason` `Processing failed`, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
 
 ## Processing a video again
 

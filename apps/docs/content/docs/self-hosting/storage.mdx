@@ -1,9 +1,9 @@
 ---
 title: Object storage
-description: Run VidcastX on the bundled MinIO or on AWS S3, Cloudflare R2, Backblaze B2 or Wasabi, with the CORS and lifecycle rules uploads need.
+description: Run Vidcastx on the bundled MinIO or on AWS S3, Cloudflare R2, Backblaze B2 or Wasabi, with the CORS and lifecycle rules uploads need.
 ---
 
-VidcastX keeps every file in one S3 bucket: uploaded originals, HLS renditions, posters, previews, speech tracks, captions and storyboards. The bucket stays private. Browsers only reach it through presigned URLs the API creates for one object at a time: upload parts going in, and posters, captions, storyboards and (with the default delivery) video segments coming out. The Compose install ships MinIO and sets it up for you. Any S3-compatible service works in its place.
+Vidcastx keeps every file in one S3 bucket: uploaded originals, HLS renditions, posters, previews, speech tracks, captions and storyboards. The bucket stays private. Browsers only reach it through presigned URLs the API creates for one object at a time: upload parts going in, and posters, captions, storyboards and (with the default delivery) video segments coming out. The Compose install ships MinIO and sets it up for you. Any S3-compatible service works in its place.
 
 ## What the bucket holds
 
@@ -62,7 +62,7 @@ MinIO answers cross-origin requests from any origin by default, so it needs no C
 
 ### Create the bucket and a key
 
-Create a private bucket and an access key that can use only that bucket. VidcastX needs to read, write, delete and list objects, and to run multipart uploads. On AWS, this IAM policy covers it:
+Create a private bucket and an access key that can use only that bucket. Vidcastx needs to read, write, delete and list objects, and to run multipart uploads. On AWS, this IAM policy covers it:
 
 ```json title="vidcastx-bucket-policy.json"
 {
@@ -98,7 +98,7 @@ Browsers upload parts straight to the bucket and players load files from it, so 
 </Step>
 <Step>
 
-### Point VidcastX at it
+### Point Vidcastx at it
 
 Add the provider's settings to `prod.env` (examples per provider below), and bind the bundled MinIO, which keeps running unused, to the loopback interface:
 
@@ -159,7 +159,7 @@ S3_REGION=eu-central-1
 S3_FORCE_PATH_STYLE=false
 ```
 
-Use the bucket's own region in both places. Keep Block Public Access on: VidcastX never needs anonymous access.
+Use the bucket's own region in both places. Keep Block Public Access on: Vidcastx never needs anonymous access.
 
 ### Cloudflare R2
 
@@ -238,7 +238,7 @@ Add the origin of every page that uses [direct uploads](/docs/video/uploads#dire
 
 ## Clean up unfinished uploads
 
-A multipart upload that is started and never completed or aborted leaves its parts in the bucket, invisible in object listings and billed by most providers. VidcastX aborts the multipart upload of a direct upload when it times out or is cancelled. A dashboard upload abandoned halfway, for example by closing the tab, stays open. Add a lifecycle rule that aborts them. Seven days matches the longest direct-upload timeout:
+A multipart upload that is started and never completed or aborted leaves its parts in the bucket, invisible in object listings and billed by most providers. Vidcastx aborts the multipart upload of a direct upload when it times out or is cancelled. A dashboard upload abandoned halfway, for example by closing the tab, stays open. Add a lifecycle rule that aborts them. Seven days matches the longest direct-upload timeout:
 
 ```json title="lifecycle.json"
 {
@@ -267,11 +267,11 @@ aws s3api put-bucket-lifecycle-configuration --bucket vidcastx-media --lifecycle
 
 ## Keep the bucket private
 
-VidcastX never needs anonymous access to the bucket: every browser request carries a signature that expires. A public bucket would let anyone who learns a key download originals and the segments of `signed` videos without a playback token. Do not add a public-read policy, a public `r2.dev` address or a public website endpoint.
+Vidcastx never needs anonymous access to the bucket: every browser request carries a signature that expires. A public bucket would let anyone who learns a key download originals and the segments of `signed` videos without a playback token. Do not add a public-read policy, a public `r2.dev` address or a public website endpoint.
 
 ## Move to another provider
 
-Object keys are the same in any bucket, so moving an install means copying every object and pointing VidcastX at the new bucket:
+Object keys are the same in any bucket, so moving an install means copying every object and pointing Vidcastx at the new bucket:
 
 1. Copy the bucket with `mc mirror` or `rclone sync` (see [Backups](/docs/self-hosting/backups#the-bucket)).
 2. Stop the stack, copy again to catch new objects, then switch the settings as above.

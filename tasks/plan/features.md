@@ -1,4 +1,4 @@
-# VidcastX plan: decisions Q1–Q3 and batches B1–B14
+# Vidcastx plan: decisions Q1–Q3 and batches B1–B14
 
 The approved work (2026-12-08), written as issues. Linear's free plan refused new issues because the workspace is at its issue limit, so the specs live here until there is room. Each section is ready to become one issue: the title is the issue title, the milestone is named, and "Blocked by" gives the relations.
 
@@ -26,7 +26,7 @@ Labels to use: decisions get `wayfinder:grilling`. Batches get `Feature` or `Imp
 | B13 | Caption translation                                | 4         | B11, B12   |
 | B14 | MCP server                                         | 4         | Q3, B3     |
 
-**How every batch is built.** The test suite and CI batches (T1–T8, milestone 0) come first; see the document "VidcastX test suite and CI: decisions Q4–Q5, batches T1–T8". After that, every batch here is built test-first with the `tdd` skill, only at the seams the owner confirmed in Q5. A batch is done when, besides its own list, its unit, integration and system tests pass in CI on its pull request (not only locally), the type check, lint and format checks pass, and any schema change ships with its migration (`pnpm db:migrate`, never `db:push`). Where a "Done when" item below says "tests", read it as tests at those levels.
+**How every batch is built.** The test suite and CI batches (T1–T8, milestone 0) come first; see the document "Vidcastx test suite and CI: decisions Q4–Q5, batches T1–T8". After that, every batch here is built test-first with the `tdd` skill, only at the seams the owner confirmed in Q5. A batch is done when, besides its own list, its unit, integration and system tests pass in CI on its pull request (not only locally), the type check, lint and format checks pass, and any schema change ships with its migration (`pnpm db:migrate`, never `db:push`). Where a "Done when" item below says "tests", read it as tests at those levels.
 
 ---
 
@@ -72,7 +72,7 @@ The player package needs controls, menus, a timeline with chapters and storyboar
 
 **Milestone:** 4 · AI. **Assignee:** owner. **Unblocks:** B14.
 
-An MCP server lets AI agents (Claude Code, Claude Desktop, Cursor and others) search a VidcastX library, read transcripts and link to exact moments.
+An MCP server lets AI agents (Claude Code, Claude Desktop, Cursor and others) search a Vidcastx library, read transcripts and link to exact moments.
 
 **Options**
 
@@ -93,7 +93,7 @@ An MCP server lets AI agents (Claude Code, Claude Desktop, Cursor and others) se
 
 **Milestone:** 1 · Uploads and metadata. **Labels:** Feature, ready-for-agent.
 
-Developers need to link a VidcastX video to a record in their own app and find it again.
+Developers need to link a Vidcastx video to a record in their own app and find it again.
 
 **What to build**
 

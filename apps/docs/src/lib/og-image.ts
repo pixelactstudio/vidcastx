@@ -35,7 +35,7 @@ function brand() {
         h("path", { d: "M7 4.5v15l12.5-7.5z", fill: "#f0fdfa" }),
       ),
     ),
-    h("div", { style: { fontSize: 34, fontWeight: 600, color: "#f0fdfa" } }, "VidcastX"),
+    h("div", { style: { fontSize: 34, fontWeight: 600, color: "#f0fdfa" } }, "Vidcastx"),
     h("div", { style: { fontSize: 34, color: MUTED } }, "Docs"),
   );
 }

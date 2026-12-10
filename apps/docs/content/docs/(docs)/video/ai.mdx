@@ -5,7 +5,7 @@ description: What the optional AI run produces for a video, when it runs, how to
 
 When the server has AI providers configured, every new video with sound gets a transcript, captions, chapters, a summary and a search index, without any request from you. AI is optional: with no provider configured, uploads, playback and webhooks work the same, and the AI fields stay empty.
 
-VidcastX does not ship a model. It calls the providers you configure: any OpenAI-compatible speech-to-text API, Anthropic or any OpenAI-compatible chat API, and any OpenAI-compatible embeddings API. That includes servers on your own hardware. [AI providers](/docs/self-hosting/ai) covers the setup.
+Vidcastx does not ship a model. It calls the providers you configure: any OpenAI-compatible speech-to-text API, Anthropic or any OpenAI-compatible chat API, and any OpenAI-compatible embeddings API. That includes servers on your own hardware. [AI providers](/docs/self-hosting/ai) covers the setup.
 
 ## What a run produces
 
@@ -26,7 +26,7 @@ A run starts when a video becomes `ready`, if the transcoder made a speech track
 
 A failed run is retried up to three times in all, with an exponential delay starting at 30 seconds. A retry repeats only the stages that did not complete. When transcription fails, the later stages fail with `Skipped: transcription failed`, since they all work from the transcript.
 
-When every stage completes, VidcastX sends `video.ai.ready`, and `video.captions.ready` for each caption track the run added. A run that fails sends no webhook; its stages show the failure in the insights.
+When every stage completes, Vidcastx sends `video.ai.ready`, and `video.captions.ready` for each caption track the run added. A run that fails sends no webhook; its stages show the failure in the insights.
 
 ## Read the results
 
@@ -110,7 +110,7 @@ There is no endpoint to edit the transcript or the chapters. To replace the capt
 
 ## Costs and privacy
 
-Each run calls the providers you configured, and they bill you as their pricing says. VidcastX adds nothing on top and tracks no spend beyond the `tokensUsed` per stage. These calls leave your server:
+Each run calls the providers you configured, and they bill you as their pricing says. Vidcastx adds nothing on top and tracks no spend beyond the `tokensUsed` per stage. These calls leave your server:
 
 | Provider       | Receives                                                                                                            | Time limit per call |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------- |

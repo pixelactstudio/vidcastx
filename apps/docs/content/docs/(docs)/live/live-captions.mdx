@@ -3,7 +3,7 @@ title: Live captions
 description: Caption a live stream as it happens with your speech-to-text provider, as a WebVTT subtitles track a few seconds behind the picture.
 ---
 
-A live stream can carry live captions. While the stream is live, the live worker sends its audio to your speech-to-text provider in 6-second chunks and publishes the text as a WebVTT subtitles track in the stream's HLS output. The [VidcastX player](/docs/video/player) and other HLS players show the track in their captions menu as **Live captions**.
+A live stream can carry live captions. While the stream is live, the live worker sends its audio to your speech-to-text provider in 6-second chunks and publishes the text as a WebVTT subtitles track in the stream's HLS output. The [Vidcastx player](/docs/video/player) and other HLS players show the track in their captions menu as **Live captions**.
 
 Live captions are off by default, because the provider bills for every minute the stream is live.
 
@@ -43,7 +43,7 @@ In the dashboard, captions are under **Live captions** in the stream's settings:
 
 ## One language per stream
 
-Each stream has one caption language, `liveCaptionsLanguage`. The provider transcribes into that language; VidcastX does not translate. For a broadcast in another language, change the setting before the session starts.
+Each stream has one caption language, `liveCaptionsLanguage`. The provider transcribes into that language; Vidcastx does not translate. For a broadcast in another language, change the setting before the session starts.
 
 ## What viewers get
 
@@ -101,7 +101,7 @@ The live worker logs every chunk's delay, measured from the moment the chunk's l
 
 ## Cost
 
-Speech-to-text providers bill per minute of audio, and live captions send the whole stream: one minute live is one minute of audio, whether one viewer watches or a thousand. VidcastX adds no charge and computes no price; the provider's own dashboard shows the spend.
+Speech-to-text providers bill per minute of audio, and live captions send the whole stream: one minute live is one minute of audio, whether one viewer watches or a thousand. Vidcastx adds no charge and computes no price; the provider's own dashboard shows the spend.
 
 `AI_STT_BASE_URL` can point at any server with an OpenAI-compatible `/audio/transcriptions` endpoint, including one you run yourself, which costs hardware instead of a per-minute fee. It must answer each 6-second chunk faster than 6 seconds for every captioned stream at once, or captions fall behind and chunks are skipped. See [AI setup](/docs/self-hosting/ai).
 

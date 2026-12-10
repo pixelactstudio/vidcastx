@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# VidcastX web app (TanStack Start): SSR on Node, served by apps/app/src/node-server.ts.
+# Vidcastx web app (TanStack Start): SSR on Node, served by apps/app/src/node-server.ts.
 # Build from the repository root:
 #   docker build -f apps/app/Dockerfile -t vidcastx-app .
 #

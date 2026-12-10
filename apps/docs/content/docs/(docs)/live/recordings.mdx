@@ -3,7 +3,7 @@ title: Recordings
 description: Every live session is recorded and becomes a normal video in your library when it ends, with the stream's folder and visibility.
 ---
 
-VidcastX records every live session while it runs. When the session ends, the recording becomes a normal video in your library: it is transcoded like an upload, gets a poster, a hover preview and, with AI configured, a transcript, captions and chapters, and plays through its own playback ID. Recording is on by default; turn it off per stream with `recordingEnabled: false`.
+Vidcastx records every live session while it runs. When the session ends, the recording becomes a normal video in your library: it is transcoded like an upload, gets a poster, a hover preview and, with AI configured, a transcript, captions and chapters, and plays through its own playback ID. Recording is on by default; turn it off per stream with `recordingEnabled: false`.
 
 ## What gets recorded
 
@@ -106,7 +106,7 @@ Then read the video with [`GET /api/v1/videos/{id}`](/docs/api-reference/videos/
 
 ## Playing the recording after the broadcast
 
-The recording has its own playback ID, separate from the stream's. Once the session's video is `ready` and not in the trash, the stream's playback metadata names it in `recordingPlaybackId`. The [VidcastX player](/docs/video/player) and the watch page use this: when a broadcast ends, they say the stream has ended and switch to the recording as soon as it is ready, so a page that embedded the live stream turns into a replay on its own.
+The recording has its own playback ID, separate from the stream's. Once the session's video is `ready` and not in the trash, the stream's playback metadata names it in `recordingPlaybackId`. The [Vidcastx player](/docs/video/player) and the watch page use this: when a broadcast ends, they say the stream has ended and switch to the recording as soon as it is ready, so a page that embedded the live stream turns into a replay on its own.
 
 For a signed stream, the recording is a signed video, and a stream's playback token does not play it. When the metadata request carries a valid stream token, the API adds `recordingToken`, a playback token for the recording that expires no later than the stream token. Players pass it with `recordingPlaybackId`.
 

@@ -3,7 +3,7 @@ title: Player, watch page and embed
 description: Share a video with the watch page, embed it with an iframe or the player web component, and unfurl links with oEmbed.
 ---
 
-The VidcastX web app serves two public pages for every playback ID: a watch page to send people to, and a bare embed page for an `<iframe>`. Both play through `@vidcastx/player`, a web component with a React wrapper, which you can also put on your own pages. All three call the public [playback routes](/docs/video/playback), so they work for public videos as they are and for signed videos with a token.
+The Vidcastx web app serves two public pages for every playback ID: a watch page to send people to, and a bare embed page for an `<iframe>`. Both play through `@vidcastx/player`, a web component with a React wrapper, which you can also put on your own pages. All three call the public [playback routes](/docs/video/playback), so they work for public videos as they are and for signed videos with a token.
 
 | Page       | URL                                                         | Use                            |
 | ---------- | ----------------------------------------------------------- | ------------------------------ |
@@ -55,7 +55,7 @@ Both pages accept two query parameters, and no others:
 
 ## Link cards and oEmbed
 
-A public video's watch link unfurls as a card in chat apps and social networks. The watch page carries Open Graph tags (`og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. The description is the video's description, cut at 200 characters, or `Watch {title} on VidcastX`. Every URL in these tags is absolute and built from `VITE_APP_URL`. A link with a token gets the title and poster but no player card.
+A public video's watch link unfurls as a card in chat apps and social networks. The watch page carries Open Graph tags (`og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. The description is the video's description, cut at 200 characters, or `Watch {title} on Vidcastx`. Every URL in these tags is absolute and built from `VITE_APP_URL`. A link with a token gets the title and poster but no player card.
 
 `GET /oembed` on the web app returns the oEmbed description of a watch or embed link:
 
@@ -67,7 +67,7 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3L
 {
   "version": "1.0",
   "type": "video",
-  "provider_name": "VidcastX",
+  "provider_name": "Vidcastx",
   "provider_url": "https://videos.example.com",
   "title": "Quarterly all-hands",
   "thumbnail_url": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg",
@@ -85,7 +85,7 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3L
 
 Unknown links and `signed` videos answer `404`, and a failed lookup `502`. Responses are cached for five minutes (`Cache-Control: public, max-age=300`). Apps such as Discord play a video inline only from a direct MP4 file, so they show the card with its poster and title, without the player.
 
-## The VidcastX player
+## The Vidcastx player
 
 `@vidcastx/player` is the player the watch page, the embed and the dashboard use: a web component, `<vidcastx-player>`, and a React wrapper. Give it a playback ID and your API's URL. It loads the [playback metadata](/docs/video/playback#playback-metadata) and plays the HLS stream with:
 
@@ -123,7 +123,7 @@ For a `signed` video, set the `token` attribute. When the token expires, set a n
 | Attribute     | Description                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------- |
 | `playback-id` | The playback ID (`pb_…`). Required.                                                                |
-| `api-url`     | Your VidcastX API, such as `https://videos.example.com`. Required.                                 |
+| `api-url`     | Your Vidcastx API, such as `https://videos.example.com`. Required.                                 |
 | `token`       | The playback token of a `signed` video.                                                            |
 | `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                               |
 | `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted. |

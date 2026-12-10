@@ -10,7 +10,7 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* The teal of the VidcastX dashboard. */
+  /* The teal of the Vidcastx dashboard. */
   --color-fd-primary: oklch(0.511 0.096 186.391);
   --color-fd-primary-foreground: oklch(0.984 0.014 180.72);
   --color-fd-ring: oklch(0.511 0.096 186.391);

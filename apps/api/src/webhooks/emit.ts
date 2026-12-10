@@ -82,7 +82,7 @@ export async function emitEvent<T extends WebhookEventType>(
 
 /** Send a `webhook.test` event to one endpoint, whatever its filter or state. */
 export async function sendTestEvent(endpointId: string): Promise<string> {
-  const event = buildEvent("webhook.test", { message: "This is a test event from VidcastX." });
+  const event = buildEvent("webhook.test", { message: "This is a test event from Vidcastx." });
   const [id] = await queueDeliveries([endpointId], event);
   if (!id) throw new Error(`Test delivery for ${endpointId} was not created`);
   return id;

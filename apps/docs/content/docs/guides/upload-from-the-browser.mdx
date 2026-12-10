@@ -3,13 +3,13 @@ title: Upload from the browser
 description: Let your users upload videos from a web page with Uppy and S3 multipart, while the API key stays on your server.
 ---
 
-Your users pick a file in your web page and it goes in parts straight from their browser to the storage bucket. Your server holds the VidcastX API key and creates a direct upload: a one-off URL that works only from your page's origin and only for one video. The browser never sees the key, and the video bytes never pass through your server or the API.
+Your users pick a file in your web page and it goes in parts straight from their browser to the storage bucket. Your server holds the Vidcastx API key and creates a direct upload: a one-off URL that works only from your page's origin and only for one video. The browser never sees the key, and the video bytes never pass through your server or the API.
 
 ## Before you start
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`), kept on your server.
+- A Vidcastx install and an organization API key (`vcx_live_…`), kept on your server.
 - A web page served from a fixed origin, such as `https://app.example.com`.
 - A Node 22 server. The examples use [Express](https://expressjs.com) 5: `npm install express`.
 - A browser bundle with [Uppy](https://uppy.io) 5: `npm install @uppy/core @uppy/aws-s3`.
@@ -22,7 +22,7 @@ You need:
 sequenceDiagram
   participant P as Browser
   participant S as Your server
-  participant A as VidcastX API
+  participant A as Vidcastx API
   participant B as Storage bucket
   P->>S: I want to upload (your own route)
   S->>A: POST /api/v1/uploads (API key, corsOrigin)
@@ -75,7 +75,7 @@ app.post("/api/video-uploads", async (req, res) => {
   });
   const upload = await response.json();
   if (!response.ok) {
-    console.error("VidcastX refused the upload", upload);
+    console.error("Vidcastx refused the upload", upload);
     res.status(502).json({ error: "Could not start the upload" });
     return;
   }
@@ -265,7 +265,7 @@ async function vidcastx(method: string, path: string, body?: unknown) {
   });
 }
 
-/** Answer the browser with VidcastX's status and body. */
+/** Answer the browser with Vidcastx's status and body. */
 async function relay(res: Response, upstream: globalThis.Response) {
   res.status(upstream.status).json(await upstream.json());
 }

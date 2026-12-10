@@ -3,7 +3,7 @@ title: MCP server
 description: Let AI agents such as Claude Code, Cursor and VS Code search your library, read transcripts and link to exact moments through the API's MCP server.
 ---
 
-The VidcastX API includes a [Model Context Protocol](https://modelcontextprotocol.io) server. Connect an MCP client to it and an agent can search your videos by what is said in them, read transcripts, summaries and chapters, hand out links that start at the right second, add videos from a URL and change their title, description or visibility.
+The Vidcastx API includes a [Model Context Protocol](https://modelcontextprotocol.io) server. Connect an MCP client to it and an agent can search your videos by what is said in them, read transcripts, summaries and chapters, hand out links that start at the right second, add videos from a URL and change their title, description or visibility.
 
 The server is part of the API process, at `/mcp` on your API's address: `https://videos.example.com/mcp` if your `API_PUBLIC_URL` is `https://videos.example.com`. There is nothing to install or turn on. It speaks Streamable HTTP, so any client that supports remote MCP servers over HTTP can use it.
 
@@ -14,7 +14,7 @@ The MCP server accepts the same credentials as the REST API (see [Authentication
 - An API key, sent as `Authorization: Bearer vcx_live_…`. This is what you give an agent. Create one in the dashboard under **Developers**, then **API keys**, or with [Create an API key](/docs/api-reference/api-keys/create-an-api-key).
 - A signed-in session cookie, for a web page served from one of the API's `TRUSTED_ORIGINS`.
 
-VidcastX has no OAuth sign-in for MCP clients, so a client must be able to send the `Authorization` header.
+Vidcastx has no OAuth sign-in for MCP clients, so a client must be able to send the `Authorization` header.
 
 Every tool acts for the key's organization, with the same rights the key has on `/api/v1`. An agent sees only that organization's videos; a video of another organization is reported as not found. Treat the key like a password, and revoke it in the dashboard to cut the agent off.
 
@@ -115,14 +115,14 @@ Each client address may send 120 requests a minute. Above that the server answer
 
 ## Protocol details
 
-The server is stateless. Every message is a `POST` to `/mcp` and gets a JSON response. There is no session and no server-sent event stream, so `GET` and `DELETE` answer 405 with `Allow: POST`. The server offers tools only: no resources and no prompts. It identifies itself as `vidcastx` (title `VidcastX`), version `1.0.0`.
+The server is stateless. Every message is a `POST` to `/mcp` and gets a JSON response. There is no session and no server-sent event stream, so `GET` and `DELETE` answer 405 with `Allow: POST`. The server offers tools only: no resources and no prompts. It identifies itself as `vidcastx` (title `Vidcastx`), version `1.0.0`.
 
 Requests refused before they reach a tool get a JSON-RPC error with code `-32000`:
 
 | Status | Message                                                                   | Cause                                                                               |
 | ------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | 400    | `No active organization. Please select an organization first.`            | A session with no organization selected.                                            |
-| 401    | `` Unauthorized: send an API key as `Authorization: Bearer vcx_live_…` `` | No valid credentials. The response has `WWW-Authenticate: Bearer realm="VidcastX"`. |
+| 401    | `` Unauthorized: send an API key as `Authorization: Bearer vcx_live_…` `` | No valid credentials. The response has `WWW-Authenticate: Bearer realm="Vidcastx"`. |
 | 403    | `Origin not allowed`                                                      | A browser request from an origin outside `TRUSTED_ORIGINS`.                         |
 | 403    | `You are not a member of this organization`                               | The signed-in user is not a member of the session's organization.                   |
 | 403    | `This organization has been deleted`                                      | The organization was deleted.                                                       |

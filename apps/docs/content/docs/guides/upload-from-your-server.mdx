@@ -3,13 +3,13 @@ title: Upload from your server
 description: Upload a video file from a Node backend with the S3 multipart flow, sending parts in parallel with retries, progress and resume.
 ---
 
-This guide uploads a file that is already on your server (a Node process, a job worker, a script) into VidcastX. The file goes in parts straight from your server to the storage bucket: the API only creates the video and signs each part, so it never handles the bytes. For uploads that start in a user's browser, see [Upload from the browser](/docs/guides/upload-from-the-browser). For a file that already sits at a public URL, [Import from a URL](/docs/guides/import-from-a-url) is shorter.
+This guide uploads a file that is already on your server (a Node process, a job worker, a script) into Vidcastx. The file goes in parts straight from your server to the storage bucket: the API only creates the video and signs each part, so it never handles the bytes. For uploads that start in a user's browser, see [Upload from the browser](/docs/guides/upload-from-the-browser). For a file that already sits at a public URL, [Import from a URL](/docs/guides/import-from-a-url) is shorter.
 
 ## Before you start
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`). Any API key can do every step here.
+- A Vidcastx install and an organization API key (`vcx_live_…`). Any API key can do every step here.
 - Node 22 or later. The script uses only Node's built-in modules and `fetch`.
 - Network access from your server to the storage address in the part URLs. That is the install's `S3_PUBLIC_ENDPOINT` when it is set, otherwise `S3_ENDPOINT` (see [S3-compatible storage](/docs/self-hosting/storage)).
 
@@ -26,7 +26,7 @@ export VIDCASTX_API_KEY="vcx_live_..."
   chart={`
 sequenceDiagram
   participant S as Your server
-  participant A as VidcastX API
+  participant A as Vidcastx API
   participant B as Storage bucket
   S->>A: POST /api/v1/videos (filename)
   A-->>S: draft video (vid_...)
@@ -48,7 +48,7 @@ sequenceDiagram
 
 ### Create the draft video
 
-`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container VidcastX accepts: `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`.
+`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container Vidcastx accepts: `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`.
 
 ```bash
 curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \

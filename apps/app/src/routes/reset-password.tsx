@@ -9,7 +9,7 @@ export const Route = createFileRoute("/reset-password")({
     token: z.string().min(1).max(512).optional().catch(undefined),
     error: z.string().max(64).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "Reset password · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Reset password · Vidcastx" }] }),
   component: ResetPasswordRoute,
 });
 

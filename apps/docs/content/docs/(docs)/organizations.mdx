@@ -3,7 +3,7 @@ title: Organizations and members
 description: Organizations hold every video, live stream, key and webhook. Invite people by email, give them a role, switch organizations and remove members.
 ---
 
-An organization is where everything in VidcastX lives: videos, live streams, API keys and webhooks all belong to exactly one. A person has one account and can belong to several organizations, with a different role in each. The web app and every API call work inside one organization at a time.
+An organization is where everything in Vidcastx lives: videos, live streams, API keys and webhooks all belong to exactly one. A person has one account and can belong to several organizations, with a different role in each. The web app and every API call work inside one organization at a time.
 
 ## Create an organization
 
@@ -49,10 +49,10 @@ Owners and admins invite people from **Settings → Members → Invite**: enter 
 
 ![The Members page: one owner, and a pending invitation with its role, expiry date and a Cancel button](/images/dashboard/members.webp)
 
-VidcastX emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
+Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
 
 <Callout type="warn" title="Invitations need SMTP">
-  The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), VidcastX does not send the email, and
+  The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), Vidcastx does not send the email, and
   the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
 </Callout>
 

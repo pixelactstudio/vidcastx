@@ -20,7 +20,7 @@ import {
 import { homeOptions } from "#docs/lib/layout";
 import { absoluteUrl, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "#docs/lib/shared";
 
-const TITLE = "VidcastX: open-source video infrastructure you host yourself";
+const TITLE = "Vidcastx: open-source video infrastructure you host yourself";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
-          name: "VidcastX",
+          name: "Vidcastx",
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Linux, macOS, Windows (Docker)",
           license: "https://opensource.org/license/mit",
@@ -170,7 +170,7 @@ function Hero() {
             Video infrastructure you run on your own servers
           </h1>
           <p className="text-fd-muted-foreground max-w-xl text-lg text-pretty">
-            VidcastX uploads, transcodes and streams video from your own storage. It covers what a hosted video API
+            Vidcastx uploads, transcodes and streams video from your own storage. It covers what a hosted video API
             does, from resumable uploads to live streaming, and you deploy it with Docker Compose.
           </p>
           <div className="flex flex-wrap gap-3">
@@ -222,9 +222,9 @@ function NoHostedApp() {
   return (
     <section className="border-b">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-6 py-8 md:flex-row md:items-center md:gap-6">
-        <p className="text-sm font-medium whitespace-nowrap">There is no hosted VidcastX.</p>
+        <p className="text-sm font-medium whitespace-nowrap">There is no hosted Vidcastx.</p>
         <p className="text-fd-muted-foreground text-sm">
-          This site documents the software. We do not run a hosted service, on purpose: you install VidcastX on your own
+          This site documents the software. We do not run a hosted service, on purpose: you install Vidcastx on your own
           machines and keep your videos in your own bucket, so there is no account to create here and nothing to pay
           for.
         </p>
@@ -301,7 +301,7 @@ function Footer() {
     <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-6 py-10 text-sm sm:flex-row sm:items-center sm:justify-between">
       <p className="text-fd-muted-foreground flex items-center gap-2">
         <PlayIcon className="size-4" />
-        {SITE_NAME}. VidcastX is released under the MIT license.
+        {SITE_NAME}. Vidcastx is released under the MIT license.
       </p>
       <a href={GITHUB_URL} className="text-fd-muted-foreground hover:text-fd-foreground transition-colors">
         Source on GitHub

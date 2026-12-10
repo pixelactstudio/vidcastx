@@ -1,10 +1,10 @@
 import { createGetUrl } from "fumadocs-core/source";
 
-export const SITE_NAME = "VidcastX Docs";
+export const SITE_NAME = "Vidcastx Docs";
 /** Where the documentation is published. Canonical URLs, the sitemap and social images use it. */
 export const SITE_URL = "https://vidcastx.damnlabs.com";
 export const SITE_DESCRIPTION =
-  "Documentation for VidcastX, open-source video infrastructure you host yourself: uploads, HLS transcoding, secure playback, live streaming, AI captions and search, webhooks and a REST API.";
+  "Documentation for Vidcastx, open-source video infrastructure you host yourself: uploads, HLS transcoding, secure playback, live streaming, AI captions and search, webhooks and a REST API.";
 export const GITHUB_URL = "https://github.com/pixelactstudio/vidcastx";
 export const DOCS_ROUTE = "/docs";
 export const OG_IMAGE_ROUTE = "/og/docs";

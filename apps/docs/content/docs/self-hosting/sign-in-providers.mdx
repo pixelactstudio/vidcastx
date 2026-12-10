@@ -1,6 +1,6 @@
 ---
 title: Sign-in providers
-description: Let people sign in to your VidcastX install with GitHub or Discord, by creating an OAuth app and setting its client ID and secret.
+description: Let people sign in to your Vidcastx install with GitHub or Discord, by creating an OAuth app and setting its client ID and secret.
 ---
 
 Email and password sign-in is always on. GitHub and Discord sign-in are optional, and each turns on when both its client ID and its client secret are set on the API. There is nothing else to switch: the sign-in and sign-up pages ask the API which providers are on (`GET /api/auth-providers`) and show a button for each.
@@ -55,9 +55,9 @@ Compose recreates the API with the new settings. Reload the sign-in page: the ne
 
 ![The sign-in page with Continue with GitHub and Continue with Discord above the email and password form](/images/dashboard/sign-in.webp)
 
-The **Sign in** and **Sign up** pages show **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves VidcastX on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. Someone without an organization then creates one, or accepts an invitation.
+The **Sign in** and **Sign up** pages show **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves Vidcastx on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. Someone without an organization then creates one, or accepts an invitation.
 
-Accounts are matched by email address. Someone who signs up with email and password and later uses GitHub with the same address signs in to the same account, and the same goes for Discord. A provider account with a different address becomes a separate VidcastX account.
+Accounts are matched by email address. Someone who signs up with email and password and later uses GitHub with the same address signs in to the same account, and the same goes for Discord. A provider account with a different address becomes a separate Vidcastx account.
 
 ## When it fails
 

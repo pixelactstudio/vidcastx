@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/_app/videos/")({
     externalId: z.string().trim().min(1).max(128).optional().catch(undefined),
     view: z.enum(LIBRARY_VIEWS).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "All videos · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "All videos · Vidcastx" }] }),
   component: AllVideosRoute,
 });
 

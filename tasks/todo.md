@@ -1,6 +1,6 @@
-# VidcastX — closing plan (v1.0)
+# Vidcastx — closing plan (v1.0)
 
-**Goal:** finish VidcastX as a complete, self-hostable video platform. Upload → transcode → secure playback → share/embed → AI insights, driven by a clean REST API and runnable anywhere with `docker compose up`.
+**Goal:** finish Vidcastx as a complete, self-hostable video platform. Upload → transcode → secure playback → share/embed → AI insights, driven by a clean REST API and runnable anywhere with `docker compose up`.
 
 **Priority:** the API, the workers and the packages first, fully wired and tested. The UI is a basic, functional layer on top, to be redesigned later in Figma.
 
@@ -194,7 +194,7 @@ Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged in
 
 # Documentation site (2026-12-10)
 
-The owner asked for documentation that covers everything VidcastX does, looks good and ranks in search. It is the only thing hosted: a static site at `vidcastx.damnlabs.com`, which says plainly that there is no hosted app. VidcastX stays open source (MIT). One pull request into `dev` (`feat/docs`); nested pull requests merge into it. The prose follows the [humanizer](https://github.com/blader/humanizer) skill, used for this work only, not installed.
+The owner asked for documentation that covers everything Vidcastx does, looks good and ranks in search. It is the only thing hosted: a static site at `vidcastx.damnlabs.com`, which says plainly that there is no hosted app. Vidcastx stays open source (MIT). One pull request into `dev` (`feat/docs`); nested pull requests merge into it. The prose follows the [humanizer](https://github.com/blader/humanizer) skill, used for this work only, not installed.
 
 - [x] Foundation: Fumadocs 16.20, a static build (search index and page data written at build time), SEO (canonical URLs, sitemap, robots, Open Graph and Twitter tags, an image per page, structured data), Geist and the brand colours, a landing page, sidebar tabs (#169). No redirects from the old URLs: the site was never published, so nothing links to them.
 - [x] API reference with `fumadocs-openapi`: a page per operation (81), code samples, the playground; CI keeps `openapi.json` current (#169)

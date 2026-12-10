@@ -25,7 +25,7 @@ export interface VidcastxPlayerHandle {
 export interface VidcastxPlayerProps {
   /** The video's playback ID (`pb_…`). */
   playbackId: string;
-  /** Your VidcastX API, such as `https://api.example.com`. */
+  /** Your Vidcastx API, such as `https://api.example.com`. */
   apiUrl: string;
   /** The playback token of a signed (private) video. */
   token?: string | null;
@@ -119,7 +119,7 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
 }
 
 /**
- * The VidcastX player for React: renders `<vidcastx-player>` and registers
+ * The Vidcastx player for React: renders `<vidcastx-player>` and registers
  * it on the client (the player code loads after hydration, so the component
  * is safe to server-render).
  */
@@ -146,7 +146,7 @@ export function VidcastxPlayer({
 
   useEffect(() => {
     import("./index").catch((error: unknown) => {
-      console.error("could not load the VidcastX player", error);
+      console.error("could not load the Vidcastx player", error);
     });
     const element = elementRef.current;
     return element ? listen(element, handlersRef) : undefined;

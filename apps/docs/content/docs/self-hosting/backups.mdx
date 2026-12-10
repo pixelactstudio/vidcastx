@@ -1,6 +1,6 @@
 ---
 title: Backups and restores
-description: Back up the VidcastX database, the bucket and prod.env, restore them on the same machine or a new one, and test that a restore works.
+description: Back up the Vidcastx database, the bucket and prod.env, restore them on the same machine or a new one, and test that a restore works.
 ---
 
 An install keeps its state in three places: the Postgres database, the bucket that holds every video file, and `prod.env` with its secrets. A backup needs all three, taken around the same time. Run every command from the root of the checkout.
@@ -18,7 +18,7 @@ Redis, `transcoder_tmp`, `live_hls` and `live_recordings` hold work in progress.
 
 ## Back up the database
 
-`pg_dump` reads a consistent snapshot while VidcastX keeps running:
+`pg_dump` reads a consistent snapshot while Vidcastx keeps running:
 
 ```bash
 mkdir -p backups

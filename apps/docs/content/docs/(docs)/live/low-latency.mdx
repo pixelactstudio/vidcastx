@@ -34,7 +34,7 @@ A stream cannot have both `latency: low` and [live captions](/docs/live/live-cap
 
 Nothing changes in the URLs. `playbackUrl` is the same `master.m3u8`, and the [playback metadata](/docs/live#playback-metadata) says `liveLatency: "low"` while a low-latency session plays.
 
-The [VidcastX player](/docs/video/player) reads `liveLatency` and tunes hls.js for it:
+The [Vidcastx player](/docs/video/player) reads `liveLatency` and tunes hls.js for it:
 
 - At `low` it runs hls.js in low-latency mode: it loads parts, uses blocking playlist reloads and starts at the playlist's `PART-HOLD-BACK`, which MediaMTX sets to 2.5 parts, about half a second. When it falls further behind after a stall or a slow start, it plays at up to 1.25 times speed until it has caught up, and it keeps only 4 seconds of video behind the playhead.
 - At `standard` it uses hls.js's defaults: three 2-second segments behind the live edge, and no catching up.
@@ -95,7 +95,7 @@ MediaMTX keeps only the last 7 segments of each stream in memory. For a low-late
 
 A stream with `webrtcPlayback: true` also plays over WebRTC ([WHEP](https://www.rfc-editor.org/rfc/rfc9725)) while it is live, under a second behind. The server's owner must have set up WebRTC ([Live streaming setup](/docs/self-hosting/live)). The setting applies from the next viewer.
 
-While the stream plays, the playback metadata's `webrtcUrl` is the WHEP endpoint, `/api/v1/playback/{playbackId}/whep`, with the token of a signed stream already in it. The [VidcastX player](/docs/video/player) plays over WebRTC when `webrtcUrl` is set and falls back to HLS when WebRTC cannot connect. A viewer who seeks back into the DVR window also moves to HLS, since WebRTC only carries the newest video.
+While the stream plays, the playback metadata's `webrtcUrl` is the WHEP endpoint, `/api/v1/playback/{playbackId}/whep`, with the token of a signed stream already in it. The [Vidcastx player](/docs/video/player) plays over WebRTC when `webrtcUrl` is set and falls back to HLS when WebRTC cannot connect. A viewer who seeks back into the DVR window also moves to HLS, since WebRTC only carries the newest video.
 
 To play it with your own client, post an SDP offer with its ICE candidates gathered to `webrtcUrl` ([Start WebRTC playback](/docs/api-reference/playback/start-webrtc-playback-whep)):
 

@@ -1,6 +1,6 @@
 {
   "info": {
-    "title": "VidcastX API",
+    "title": "Vidcastx API",
     "description": "Video infrastructure: upload, transcode, play back and share video. Authenticate with an API key (`Authorization: Bearer vcx_live_…`) or a signed-in session.",
     "version": "1.0.0",
     "license": {

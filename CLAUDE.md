@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-VidcastX is open-source (MIT), self-hostable, Mux-shaped video infrastructure built as a Turbo monorepo using pnpm workspaces: resumable uploads, FFmpeg transcoding to HLS, secure playback through the API, a public watch page and embed, optional AI (transcripts, captions, chapters, summary, semantic search), API keys, signed webhooks, organizations and SMTP email. Live streaming, billing, distribution and advanced analytics are out of scope.
+Vidcastx is open-source (MIT), self-hostable, Mux-shaped video infrastructure built as a Turbo monorepo using pnpm workspaces: resumable uploads, FFmpeg transcoding to HLS, secure playback through the API, a public watch page and embed, optional AI (transcripts, captions, chapters, summary, semantic search), API keys, signed webhooks, organizations and SMTP email. Live streaming, billing, distribution and advanced analytics are out of scope.
 
 `IDEA.md` defines the product and the V1 scope; check it before building a feature, and treat anything outside V1 as needing the owner's approval. The plan and progress live in `tasks/todo.md`.
 

@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   hostPage = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/html" });
     response.end(`<!doctype html><title>Partner blog</title><h1>Partner blog</h1>
-      <iframe title="VidcastX player" src="${urls.app}/embed/${playbackId}" width="640" height="360"></iframe>`);
+      <iframe title="Vidcastx player" src="${urls.app}/embed/${playbackId}" width="640" height="360"></iframe>`);
   });
   await new Promise<void>((resolve) => hostPage.listen(0, "127.0.0.1", resolve));
   const address = hostPage.address();
@@ -70,7 +70,7 @@ test("a link with ?t= starts the video part way in", async ({ page }) => {
 test("the embed plays inside a page on another origin", async ({ page }) => {
   await page.goto(hostPageUrl);
   await expect(page.getByRole("heading", { name: "Partner blog" })).toBeVisible();
-  const video = playerVideo(page.frameLocator("iframe[title='VidcastX player']"));
+  const video = playerVideo(page.frameLocator("iframe[title='Vidcastx player']"));
 
   await play(video);
   await expectPlaying(video);

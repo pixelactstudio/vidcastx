@@ -1,15 +1,15 @@
 ---
 title: Sending email
-description: Connect an SMTP server so VidcastX can send address verification, password reset and organization invitation emails.
+description: Connect an SMTP server so Vidcastx can send address verification, password reset and organization invitation emails.
 ---
 
-VidcastX sends three emails, through any SMTP server you point it at. Email is optional: without an SMTP server everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
+Vidcastx sends three emails, through any SMTP server you point it at. Email is optional: without an SMTP server everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
 
 | Email                   | Subject                                              | Sent when                                                                               | Link valid for |
 | ----------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------- |
-| Address verification    | Verify your email for VidcastX                       | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
-| Password reset          | Reset your VidcastX password                         | Someone asks for a reset with **Forgot your password?** on the sign-in page             | 1 hour         |
-| Organization invitation | `<name>` invited you to `<organization>` on VidcastX | An owner or admin invites a member                                                      | 48 hours       |
+| Address verification    | Verify your email for Vidcastx                       | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
+| Password reset          | Reset your Vidcastx password                         | Someone asks for a reset with **Forgot your password?** on the sign-in page             | 1 hour         |
+| Organization invitation | `<name>` invited you to `<organization>` on Vidcastx | An owner or admin invites a member                                                      | 48 hours       |
 
 Opening a verification link signs the person in. A password reset ends every session of that account. Invitation links point at your web app, at the first origin in `TRUSTED_ORIGINS` (`APP_URL` in the Compose install), so set `APP_URL` before you invite anyone.
 
@@ -22,7 +22,7 @@ Opening a verification link signs the person in. A password reset ends every ses
 | `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS when the server offers it.                            |
 | `SMTP_USER`                   | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                                         |
 | `SMTP_PASSWORD`               | empty                           | One of the two without the other stops the API at startup.                                                                    |
-| `EMAIL_FROM`                  | `VidcastX <no-reply@localhost>` | The `From` header. Use an address your provider lets you send from. `prod.env.example` has `VidcastX <no-reply@example.com>`. |
+| `EMAIL_FROM`                  | `Vidcastx <no-reply@localhost>` | The `From` header. Use an address your provider lets you send from. `prod.env.example` has `Vidcastx <no-reply@example.com>`. |
 | `EMAIL_VERIFICATION_REQUIRED` | empty                           | Whether email and password accounts must verify their address. See below.                                                     |
 
 Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`, which recreates the API.
@@ -37,7 +37,7 @@ SMTP_PORT=465
 SMTP_SECURE=true
 SMTP_USER=vidcastx
 SMTP_PASSWORD=your-smtp-password
-EMAIL_FROM="VidcastX <no-reply@videos.example.com>"
+EMAIL_FROM="Vidcastx <no-reply@videos.example.com>"
 ```
 
 With STARTTLS on port 587, set `SMTP_PORT=587` and `SMTP_SECURE=false`. Verify the sending domain with your provider (its SPF and DKIM records), or receiving servers will file the emails as spam or refuse them.
@@ -66,7 +66,7 @@ The default lets an install without SMTP sign people up. GitHub and Discord sign
 With `SMTP_HOST` empty, the API writes one line per email instead of sending it:
 
 ```text
-[email] SMTP is not configured, so this email was not sent: "Reset your VidcastX password"
+[email] SMTP is not configured, so this email was not sent: "Reset your Vidcastx password"
 ```
 
 Only with `NODE_ENV=development` does it also print the recipient and the body, which holds the one-time link. The Compose install runs with `NODE_ENV=production`, so its logs never contain those links.

@@ -57,7 +57,7 @@ describe("handleOembed", () => {
     expect(await response.json()).toEqual({
       version: "1.0",
       type: "video",
-      provider_name: "VidcastX",
+      provider_name: "Vidcastx",
       provider_url: "https://vidcast.example.com",
       title: "Launch keynote",
       thumbnail_url: "https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg",

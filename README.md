@@ -1,4 +1,4 @@
-# VidcastX
+# Vidcastx
 
 **Self-hostable video infrastructure.** Upload a video, get adaptive HLS streaming, a public watch page and embed, signed webhooks and an API, all running on your own servers and your own S3-compatible storage.
 

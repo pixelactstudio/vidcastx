@@ -3,7 +3,7 @@ title: API keys and webhooks
 description: Create and revoke API keys for your servers, add webhook endpoints, pick their events, rotate signing secrets and inspect every delivery.
 ---
 
-The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with VidcastX. Both pages are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
+The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with Vidcastx. Both pages are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
 
 ## API keys
 
@@ -29,7 +29,7 @@ If you lose a key, revoke it and create a new one.
 
 ![The webhooks page with one endpoint subscribed to video.ready and video.failed](/images/dashboard/webhooks.webp)
 
-A webhook endpoint is a URL on your server that VidcastX sends a signed JSON `POST` to when something happens, such as a video becoming ready. Each endpoint shows its URL, its description, **Enabled** or **Disabled**, and the events it receives (or **All events**). See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
+A webhook endpoint is a URL on your server that Vidcastx sends a signed JSON `POST` to when something happens, such as a video becoming ready. Each endpoint shows its URL, its description, **Enabled** or **Disabled**, and the events it receives (or **All events**). See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
 
 ### Adding an endpoint
 
@@ -40,7 +40,7 @@ Choose **Add webhook**:
 | **Endpoint URL**              | A full `https://` (or `http://`) URL, up to 2,048 characters.                                                                                               |
 | **Description (optional)**    | A note for your team, such as "Production", up to 500 characters.                                                                                           |
 | **Enabled**                   | On by default. Off, events are not sent to the endpoint.                                                                                                    |
-| **Only send selected events** | Off by default, which sends every event, including ones added to VidcastX later. On, it shows a checklist of events with a line on each; tick at least one. |
+| **Only send selected events** | Off by default, which sends every event, including ones added to Vidcastx later. On, it shows a checklist of events with a line on each; tick at least one. |
 
 The events cover videos (`video.ready`, `video.failed` and others), direct uploads, live streams, live sessions and simulcast targets. [Webhook events](/docs/integrations/webhook-events) lists them all with their payloads.
 
@@ -66,7 +66,7 @@ The **…** menu on an endpoint has:
 | ------------ | ------------------------------------------------------------------------------------- |
 | **Event**    | The event type.                                                                       |
 | **Status**   | **Pending** (not delivered yet, or waiting for a retry), **Delivered** or **Failed**. |
-| **Attempts** | How many times VidcastX has tried.                                                    |
+| **Attempts** | How many times Vidcastx has tried.                                                    |
 | **Response** | The HTTP status of the last attempt, and the error when there was one.                |
 | **When**     | When the delivery was created.                                                        |
 
@@ -74,10 +74,10 @@ The log shows the latest 50 deliveries; **Show older deliveries** shows up to 10
 
 ![A delivery row opened to show its event ID, next attempt and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
 
-Open a row with the arrow at its left to see the **Event ID** (`evt_…`), when it was **Delivered** (or **Not yet**), the **Next attempt** when a retry is due, and the exact **Payload** VidcastX sent, with **Copy payload**.
+Open a row with the arrow at its left to see the **Event ID** (`evt_…`), when it was **Delivered** (or **Not yet**), the **Next attempt** when a retry is due, and the exact **Payload** Vidcastx sent, with **Copy payload**.
 
 ### Sending a test event
 
 **Send test event** at the top of the log queues a `webhook.test` event for this endpoint, whatever its event filter and whether it is enabled. It appears in the log like any other delivery, so you can check that your server answers and verifies the signature.
 
-The dashboard has no button to send an old delivery again. VidcastX retries a failed attempt on its own, and **Next attempt** in the delivery's details says when.
+The dashboard has no button to send an old delivery again. Vidcastx retries a failed attempt on its own, and **Next attempt** in the delivery's details says when.

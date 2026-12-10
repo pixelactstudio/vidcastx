@@ -9,7 +9,7 @@ description: Add search over what is said in your videos to your own app, with r
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`), on your server. Search covers every video of the organization, private ones included, so it never runs in the browser.
+- A Vidcastx install and an organization API key (`vcx_live_…`), on your server. Search covers every video of the organization, private ones included, so it never runs in the browser.
 - AI configured by the operator: speech-to-text (`AI_STT_*`) for transcripts and an embeddings endpoint (`AI_EMBEDDINGS_*`, 1536 dimensions) for semantic search. See [AI providers](/docs/self-hosting/ai). Without embeddings, search still works, as a plain text match on titles and transcripts.
 - A Node 22 server. The example uses [Express](https://expressjs.com) 5: `npm install express`.
 
@@ -102,7 +102,7 @@ interface Lesson {
   isPublic: boolean;
 }
 
-// Your own records, keyed by the VidcastX video ID you stored when you created each video.
+// Your own records, keyed by the Vidcastx video ID you stored when you created each video.
 const lessonsByVideo = new Map<string, Lesson>([
   ["vid_V1StGXR8Z5jdHi6BmyT2a", { videoId: "vid_V1StGXR8Z5jdHi6BmyT2a", courseId: "support-101", isPublic: false }],
 ]);
@@ -122,7 +122,7 @@ async function vidcastx<T>(method: string, path: string, body?: unknown): Promis
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(`VidcastX ${method} ${path}: ${response.status} ${payload.error}`);
+  if (!response.ok) throw new Error(`Vidcastx ${method} ${path}: ${response.status} ${payload.error}`);
   return payload as T;
 }
 

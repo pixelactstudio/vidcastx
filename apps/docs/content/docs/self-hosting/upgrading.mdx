@@ -1,6 +1,6 @@
 ---
 title: Upgrading to a new release
-description: Move an install to a new VidcastX release, see what runs while it starts, pick an image tag and roll back from a backup when you need to.
+description: Move an install to a new Vidcastx release, see what runs while it starts, pick an image tag and roll back from a backup when you need to.
 ---
 
 An upgrade swaps the images for a newer release and runs that release's database migrations. Each release is a `vX.Y.Z` tag in the repository with images of the same version on `ghcr.io/pixelactstudio`. Upgrade on purpose, one release at a time or straight to the newest, with a fresh backup in hand.
@@ -102,7 +102,7 @@ Running work is handed over:
 
 A pre-release, such as `1.3.0-rc.1`, gets only its own tag and never moves `1.2`, `1` or `latest`.
 
-The VidcastX services use `pull_policy: missing`: Compose pulls an image only when it is not on the machine yet. A floating tag such as `latest` stays at the release you first pulled until you run `pull`. Pin an exact version, so an install changes only when you change `VIDCASTX_TAG`, and keep the checkout on the matching tag.
+The Vidcastx services use `pull_policy: missing`: Compose pulls an image only when it is not on the machine yet. A floating tag such as `latest` stays at the release you first pulled until you run `pull`. Pin an exact version, so an install changes only when you change `VIDCASTX_TAG`, and keep the checkout on the matching tag.
 
 `VIDCASTX_REGISTRY` replaces `ghcr.io/pixelactstudio` when you pull from a mirror or a fork. The image names (`vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker`) and tags stay the same.
 

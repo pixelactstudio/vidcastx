@@ -1,9 +1,9 @@
 ---
 title: Securing an install
-description: The secrets a VidcastX install depends on, how to rotate them, which ports to expose, and the guards and limits that protect a public install.
+description: The secrets a Vidcastx install depends on, how to rotate them, which ports to expose, and the guards and limits that protect a public install.
 ---
 
-A VidcastX install holds its users' videos and the keys their servers use. This page covers what protects them: the secrets in `prod.env`, the ports the machine exposes, the private bucket, accounts and API keys, and the guards on requests. [Security model](/docs/architecture/security-model) explains how the pieces fit together in the code.
+A Vidcastx install holds its users' videos and the keys their servers use. This page covers what protects them: the secrets in `prod.env`, the ports the machine exposes, the private bucket, accounts and API keys, and the guards on requests. [Security model](/docs/architecture/security-model) explains how the pieces fit together in the code.
 
 ## Secrets
 
@@ -78,9 +78,9 @@ Roles inside an organization are Owner, Admin and Member. [Organizations](/docs/
 
 ## API keys and webhook secrets
 
-API keys belong to an organization and act with the admin role, but they cannot create or revoke keys. VidcastX stores only a SHA-256 hash of each key and shows the key once, when it is created. Keep keys on your servers, never in a browser or an app.
+API keys belong to an organization and act with the admin role, but they cannot create or revoke keys. Vidcastx stores only a SHA-256 hash of each key and shows the key once, when it is created. Keep keys on your servers, never in a browser or an app.
 
-Webhook signing secrets are stored in clear, because VidcastX needs them to sign each delivery. They are shown when an endpoint is created or its secret is rotated. Anyone with a database dump can read them, so protect your [backups](/docs/self-hosting/backups) like `prod.env`.
+Webhook signing secrets are stored in clear, because Vidcastx needs them to sign each delivery. They are shown when an endpoint is created or its secret is rotated. Anyone with a database dump can read them, so protect your [backups](/docs/self-hosting/backups) like `prod.env`.
 
 ## Allowed origins
 

@@ -9,7 +9,7 @@ This guide takes a live stream from nothing to a finished recording: you create 
 
 You need:
 
-- A VidcastX install with live streaming on: `LIVE_ENABLED=true` and the `live` Compose profile, which runs MediaMTX and the live worker. See [Live streaming setup](/docs/self-hosting/live). Without it, every live stream route answers `404`.
+- A Vidcastx install with live streaming on: `LIVE_ENABLED=true` and the `live` Compose profile, which runs MediaMTX and the live worker. See [Live streaming setup](/docs/self-hosting/live). Without it, every live stream route answers `404`.
 - An organization API key (`vcx_live_…`), or the web app's **Live streams** page, which does every step below with buttons.
 - [OBS Studio](https://obsproject.com), and a network that lets OBS reach the ingest server on port 1935 (TCP).
 
@@ -128,7 +128,7 @@ This answers `409` when the stream is not live.
 
 ### Find the recording
 
-When the session ends, VidcastX creates a video for its recording, titled after the stream and the session's start, such as `Friday town hall · 2026-12-12 16:00 UTC`, in the stream's folder and with its visibility. The live worker joins the recorded segments without re-encoding and the video goes through transcoding like an upload. The sessions list links each session to its video:
+When the session ends, Vidcastx creates a video for its recording, titled after the stream and the session's start, such as `Friday town hall · 2026-12-12 16:00 UTC`, in the stream's folder and with its visibility. The live worker joins the recorded segments without re-encoding and the video goes through transcoding like an upload. The sessions list links each session to its video:
 
 ```bash
 curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions" \

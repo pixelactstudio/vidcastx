@@ -3,13 +3,13 @@ title: Protect videos with signed playback
 description: Keep a video private and let only your signed-in users watch it, with short-lived playback tokens your server mints per video.
 ---
 
-A private video plays only with a playback token: a short-lived JWT for one video, passed as `?token=` on its playback URLs. Your server checks that the user may watch, asks VidcastX for a token with its API key, and hands the token to the player. Without a token, every playback URL of the video answers `401`.
+A private video plays only with a playback token: a short-lived JWT for one video, passed as `?token=` on its playback URLs. Your server checks that the user may watch, asks Vidcastx for a token with its API key, and hands the token to the player. Without a token, every playback URL of the video answers `401`.
 
 ## Before you start
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`) on your server.
+- A Vidcastx install and an organization API key (`vcx_live_…`) on your server.
 - Your own sign-in, so your server knows who is asking.
 - A Node 22 server. The example uses [Express](https://expressjs.com) 5: `npm install express`.
 
@@ -106,7 +106,7 @@ async function playbackToken(videoId: string, ttlSeconds: number): Promise<{ tok
   });
   const body = await response.json();
   if (!response.ok)
-    throw new Error(`VidcastX refused a playback token for ${videoId}: ${response.status} ${body.error}`);
+    throw new Error(`Vidcastx refused a playback token for ${videoId}: ${response.status} ${body.error}`);
 
   const minted = { token: body.token, expiresAt: Date.parse(body.expiresAt) };
   tokens.set(videoId, minted);

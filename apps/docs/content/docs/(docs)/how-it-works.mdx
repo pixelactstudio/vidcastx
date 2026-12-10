@@ -1,9 +1,9 @@
 ---
-title: How VidcastX works
-description: The services a VidcastX install runs, and the path a video, a live stream, an AI run and a webhook take through them.
+title: How Vidcastx works
+description: The services a Vidcastx install runs, and the path a video, a live stream, an AI run and a webhook take through them.
 ---
 
-A VidcastX install is a few containers on one Docker network. Your code and the web app talk to the API, and the API is the only service that writes to the database. Workers do the media work and report back to the API. This page follows a video, a live stream, an AI run and a webhook through them. The [architecture pages](/docs/architecture/overview) go deeper into each part.
+A Vidcastx install is a few containers on one Docker network. Your code and the web app talk to the API, and the API is the only service that writes to the database. Workers do the media work and report back to the API. This page follows a video, a live stream, an AI run and a webhook through them. The [architecture pages](/docs/architecture/overview) go deeper into each part.
 
 ## The services
 
@@ -131,7 +131,7 @@ flowchart LR
 
 1. When something changes, such as a video turning `ready`, the API builds one event (`evt_…`) with its `type`, `createdAt` and `data`.
 2. It finds the organization's enabled endpoints that subscribe to that event type (an endpoint with no event filter gets every event), records one delivery per endpoint and queues it on `webhook-delivery`.
-3. The webhook worker in the API sends the event as a `POST` with a `VidcastX-Signature` header, an HMAC-SHA256 of the timestamp and the body made with the endpoint's secret.
+3. The webhook worker in the API sends the event as a `POST` with a `Vidcastx-Signature` header, an HMAC-SHA256 of the timestamp and the body made with the endpoint's secret.
 4. Any 2xx response is a success. Anything else, a timeout after 10 seconds or a network error is a failed attempt. A delivery gets 8 attempts, starting 30 seconds apart and doubling each time. Redirects are not followed.
 5. Before every attempt the worker checks that the endpoint's address is not private, unless `WEBHOOKS_ALLOW_PRIVATE_URLS` is on.
 

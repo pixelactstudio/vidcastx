@@ -3,7 +3,7 @@ title: Signed playback
 description: Play private videos only for the viewers you choose, with short-lived playback tokens that your server creates.
 ---
 
-A `private` video has the `signed` playback policy: every playback request must carry a playback token in `?token=`. A token is a short-lived JWT for one video. Your server asks VidcastX for it after your own access check (a login, a purchase, an invite) and hands it to the viewer's page. The API key never leaves your server, and the viewer gets something that plays one video until a set time.
+A `private` video has the `signed` playback policy: every playback request must carry a playback token in `?token=`. A token is a short-lived JWT for one video. Your server asks Vidcastx for it after your own access check (a login, a purchase, an invite) and hands it to the viewer's page. The API key never leaves your server, and the viewer gets something that plays one video until a set time.
 
 ## Create a token
 
@@ -56,7 +56,7 @@ async function createPlaybackToken(videoId: string, ttlSeconds = 3600): Promise<
     },
     body: JSON.stringify({ ttlSeconds }),
   });
-  if (!response.ok) throw new Error(`VidcastX answered ${response.status}`);
+  if (!response.ok) throw new Error(`Vidcastx answered ${response.status}`);
   return (await response.json()) as PlaybackToken;
 }
 
@@ -78,13 +78,13 @@ A token is a JWT signed with HS256 and the server's `PLAYBACK_SIGNING_SECRET`:
 | `iat` | When it was created.                                |
 | `exp` | When it stops working. Required.                    |
 
-VidcastX accepts a token only when the algorithm is HS256, the signature checks out with the secret, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
+Vidcastx accepts a token only when the algorithm is HS256, the signature checks out with the secret, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
 
 A token is not tied to a viewer, an IP address or a number of uses. Anyone who has it can play that video until `exp`. It also cannot be revoked on its own: making the video public and private again does not cancel it. Keep lifetimes short, and create tokens only behind your own access check.
 
 ### Signing tokens yourself
 
-Because VidcastX checks only the claims above, whoever runs the server can sign tokens without calling the API, for example in a backend that shares the configuration:
+Because Vidcastx checks only the claims above, whoever runs the server can sign tokens without calling the API, for example in a backend that shares the configuration:
 
 ```ts title="sign-token.ts"
 import { SignJWT } from "jose";

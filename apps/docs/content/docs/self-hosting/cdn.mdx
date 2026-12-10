@@ -78,7 +78,7 @@ Keep the bucket in R2 (see [Storage](/docs/self-hosting/storage#cloudflare-r2)).
 The Worker holds the signing secret, so treat its secrets like the API's: anyone with the secret can mint playback tokens. If you only serve public videos, leave `PLAYBACK_CDN_EDGE_AUTH=none` and skip the secret: the Worker then never sees a signed URL.
 
 ```js title="cloudflare-worker.js"
-// VidcastX segments through Cloudflare. Public segments are cached as the origin says (a year).
+// Vidcastx segments through Cloudflare. Public segments are cached as the origin says (a year).
 // Signed segments are cached once for every viewer, but each request's token is checked first.
 const SIGNED = /^\/api\/v1\/playback\/(pb_[A-Za-z0-9]+)\/segments\/signed\//;
 const PUBLIC = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/segments\/public\//;

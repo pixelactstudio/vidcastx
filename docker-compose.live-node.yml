@@ -1,4 +1,4 @@
-# One more live node for a VidcastX install: an ingest server (MediaMTX) and a live worker on a
+# One more live node for a Vidcastx install: an ingest server (MediaMTX) and a live worker on a
 # machine of its own. The main machine runs docker-compose.prod.yml with the `live` profile; every
 # extra machine runs this file:
 #

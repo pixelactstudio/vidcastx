@@ -1,6 +1,6 @@
 ---
 title: Domains and TLS
-description: Choose the public addresses of a VidcastX install and serve it over HTTPS behind Caddy, nginx or Traefik, with the headers and body sizes uploads need.
+description: Choose the public addresses of a Vidcastx install and serve it over HTTPS behind Caddy, nginx or Traefik, with the headers and body sizes uploads need.
 ---
 
 A production install answers on two host names: one for the web app and the API together, and one for the bucket when you use the bundled MinIO. A reverse proxy on the same machine terminates TLS and routes each request to the right container. This page explains the addresses and gives working configurations for Caddy, nginx and Traefik. The examples use `videos.example.com` for the app and the API, and `media.example.com` for storage.

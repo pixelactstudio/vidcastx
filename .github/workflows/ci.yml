@@ -1,4 +1,4 @@
-# ─── VidcastX CI ──────────────────────────────────────
+# ─── Vidcastx CI ──────────────────────────────────────
 # Every pull request to dev or main, and every push to them, goes through:
 #
 #   autofix     pull requests only: updates the lockfile, generates the migration, regenerates the API reference and

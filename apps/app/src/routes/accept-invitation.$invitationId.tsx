@@ -9,7 +9,7 @@ import { getSession } from "#app/lib/auth.functions";
  */
 export const Route = createFileRoute("/accept-invitation/$invitationId")({
   beforeLoad: async () => ({ session: await getSession() }),
-  head: () => ({ meta: [{ title: "Invitation · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Invitation · Vidcastx" }] }),
   component: AcceptInvitationRoute,
 });
 

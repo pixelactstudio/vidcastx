@@ -171,7 +171,7 @@ ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0
 
 Both parts are letters and digits only, so the key needs no escaping in an RTMP URL, an SRT stream ID or a query string. Encoders send it as the connection's password, apart from the path, so it stays out of the ingest server's path names, logs and file names.
 
-VidcastX stores only a SHA-256 hash of the secret. No response or webhook contains the key after the create response, so store it where your encoder can read it. If you lose it, reset it:
+Vidcastx stores only a SHA-256 hash of the secret. No response or webhook contains the key after the create response, so store it where your encoder can read it. If you lose it, reset it:
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/reset-stream-key \
@@ -291,7 +291,7 @@ curl https://videos.example.com/api/v1/live-streams/limits \
 
 ## Playback
 
-A live stream plays like a video. Its `playbackUrl` is `/api/v1/playback/{playbackId}/master.m3u8`, so any HLS player plays it, and the [VidcastX player](/docs/video/player), the watch page and the embed take the stream's playback ID as they take a video's.
+A live stream plays like a video. Its `playbackUrl` is `/api/v1/playback/{playbackId}/master.m3u8`, so any HLS player plays it, and the [Vidcastx player](/docs/video/player), the watch page and the embed take the stream's playback ID as they take a video's.
 
 ### Signed streams
 
@@ -321,7 +321,7 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
 | `recordingToken`      | A playback token for that recording when it is signed and the request carried a valid stream token; else `null`.   |
 | `webrtcUrl`           | The [WHEP](/docs/live/low-latency#webrtc-playback) endpoint while the stream plays and offers WebRTC; else `null`. |
 
-`playbackUrl` is set while the stream is `active` or `disconnected` (the encoder may come back within the window), and `null` otherwise. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one; the VidcastX player switches to the recording once `recordingPlaybackId` is set.
+`playbackUrl` is set while the stream is `active` or `disconnected` (the encoder may come back within the window), and `null` otherwise. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one; the Vidcastx player switches to the recording once `recordingPlaybackId` is set.
 
 ### Playlists and segments
 
@@ -342,7 +342,7 @@ Live streams have no view counts: `POST /api/v1/playback/{playbackId}/views` ans
 
 ## DVR
 
-With `dvrWindowSeconds` set, viewers can pause, seek back and return to live while the stream runs. The live playlists then list the last `dvrWindowSeconds` of the stream instead of the last 12 seconds. They are still ordinary sliding live playlists, so any HLS player can seek in them, and the VidcastX player shows a seek bar over the window with a button back to live.
+With `dvrWindowSeconds` set, viewers can pause, seek back and return to live while the stream runs. The live playlists then list the last `dvrWindowSeconds` of the stream instead of the last 12 seconds. They are still ordinary sliding live playlists, so any HLS player can seek in them, and the Vidcastx player shows a seek bar over the window with a button back to live.
 
 ```bash
 curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \

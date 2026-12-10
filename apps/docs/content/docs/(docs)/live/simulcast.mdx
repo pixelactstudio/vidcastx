@@ -1,9 +1,9 @@
 ---
 title: Simulcast
-description: Forward a live stream, without re-encoding, to YouTube, Twitch or any RTMP or RTMPS server while it plays through VidcastX.
+description: Forward a live stream, without re-encoding, to YouTube, Twitch or any RTMP or RTMPS server while it plays through Vidcastx.
 ---
 
-Simulcast forwards a live stream to other platforms while it is live. You add a target with the platform's RTMP or RTMPS server and stream key, and while the stream is live the live worker sends it there too, at the same time as viewers watch it through VidcastX. Your encoder keeps one upload; VidcastX does the fan-out.
+Simulcast forwards a live stream to other platforms while it is live. You add a target with the platform's RTMP or RTMPS server and stream key, and while the stream is live the live worker sends it there too, at the same time as viewers watch it through Vidcastx. Your encoder keeps one upload; Vidcastx does the fan-out.
 
 Each stream can have up to 5 targets. They persist across sessions: add them once, and every broadcast goes to all enabled targets.
 
@@ -67,7 +67,7 @@ In the dashboard, the **Simulcast** card on a stream's page lists the targets wi
 
 ## Destinations
 
-Any RTMP or RTMPS server works. VidcastX has no list of platforms: you give it the server URL and key the platform shows you, for example YouTube's `rtmp://a.rtmp.youtube.com/live2` with your YouTube stream key. VidcastX publishes to the server URL followed by `/` and the key, which is how platforms that give you a server and a key expect them to be joined.
+Any RTMP or RTMPS server works. Vidcastx has no list of platforms: you give it the server URL and key the platform shows you, for example YouTube's `rtmp://a.rtmp.youtube.com/live2` with your YouTube stream key. Vidcastx publishes to the server URL followed by `/` and the key, which is how platforms that give you a server and a key expect them to be joined.
 
 The URL is checked when you save it. It must:
 
@@ -85,7 +85,7 @@ The last rule keeps a target from being used to reach services on the server's o
 
 ## What is forwarded
 
-The live worker reads the encoder's original stream from the ingest server and copies its first video track and first audio track (if any) to each target over RTMP, without re-encoding. That holds in both modes: a `standard` stream's quality ladder is for VidcastX viewers only. Each target gets exactly what the encoder sends, so its resolution, bitrate and keyframe interval must suit the platform.
+The live worker reads the encoder's original stream from the ingest server and copies its first video track and first audio track (if any) to each target over RTMP, without re-encoding. That holds in both modes: a `standard` stream's quality ladder is for Vidcastx viewers only. Each target gets exactly what the encoder sends, so its resolution, bitrate and keyframe interval must suit the platform.
 
 Forwarding does not encode, so it adds little CPU work on the live worker, but each target takes the stream's full bitrate in upload bandwidth from the server. Each target has its own FFmpeg process.
 

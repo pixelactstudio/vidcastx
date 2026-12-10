@@ -1,16 +1,16 @@
 ---
 title: FAQ
-description: Answers to common questions about running VidcastX, uploading and playing video, live streaming, AI features and accounts.
+description: Answers to common questions about running Vidcastx, uploading and playing video, live streaming, AI features and accounts.
 ---
 
 Short answers, each with a link to the page that has the details.
 
-## Running VidcastX
+## Running Vidcastx
 
 <Accordions type="single">
-<Accordion title="Is there a hosted version of VidcastX?">
+<Accordion title="Is there a hosted version of Vidcastx?">
 
-No. VidcastX is software you run on your own server, and the project offers no hosted service, sign-up page or paid plan. The [Quickstart](/docs/quickstart) runs it on one machine with Docker Compose.
+No. Vidcastx is software you run on your own server, and the project offers no hosted service, sign-up page or paid plan. The [Quickstart](/docs/quickstart) runs it on one machine with Docker Compose.
 
 </Accordion>
 <Accordion title="What does it cost?">
@@ -33,7 +33,7 @@ No. The transcoder and the live worker encode with `libx264` on the CPU. `HW_ENC
 Yes, any S3-compatible store. `docker-compose.prod.yml` points the API, the transcoder and the live worker at its own MinIO container, so you change those settings to use another store. See [S3-compatible storage](/docs/self-hosting/storage).
 
 </Accordion>
-<Accordion title="Does VidcastX contact outside services?">
+<Accordion title="Does Vidcastx contact outside services?">
 
 Only the ones you configure: AI providers, an SMTP server, GitHub or Discord sign-in, your webhook endpoints, simulcast targets and a CDN. The images come from `ghcr.io/pixelactstudio`. The embed snippets the web app gives you for other websites load the player script from jsDelivr.
 
@@ -55,15 +55,15 @@ Files ending in `.3gp`, `.avi`, `.flv`, `.m2ts`, `.m4v`, `.mkv`, `.mov`, `.mp4`,
 </Accordion>
 <Accordion title="How large can a video be?">
 
-VidcastX sets no limit on multipart and direct uploads; the bucket allows 10,000 parts, so pick a part size that fits the file. The web app accepts files up to 50 GB. Uploads from a URL stop at `INGEST_MAX_BYTES`, 10 GiB by default. See [Uploads](/docs/video/uploads#limits).
+Vidcastx sets no limit on multipart and direct uploads; the bucket allows 10,000 parts, so pick a part size that fits the file. The web app accepts files up to 50 GB. Uploads from a URL stop at `INGEST_MAX_BYTES`, 10 GiB by default. See [Uploads](/docs/video/uploads#limits).
 
 </Accordion>
-<Accordion title="What does VidcastX make from my video?">
+<Accordion title="What does Vidcastx make from my video?">
 
 HLS with H.264 video and AAC stereo audio, in renditions of 1080p, 720p and 480p that never go above the source's height, with 60 fps renditions for 60 fps sources. A 4K source plays at up to 1080p. It also makes a poster, a six-second hover preview and a storyboard for scrub previews. There is no MP4 download. See [Transcoding](/docs/architecture/transcoding).
 
 </Accordion>
-<Accordion title="Does VidcastX support DRM?">
+<Accordion title="Does Vidcastx support DRM?">
 
 No. Segments are not encrypted. A private video plays only with a [signed playback token](/docs/video/signed-playback), and the segment URLs the API hands out expire after two hours, but a viewer who can play a video can also save it.
 
@@ -73,7 +73,7 @@ No. Segments are not encrypted. A private video plays only with a [signed playba
 Yes. Any HLS player plays `/api/v1/playback/{playbackId}/master.m3u8`, with `?token=` for a private video. There is also the `@vidcastx/player` web component and its React wrapper. See [Player](/docs/video/player) and [Playback IDs and policies](/docs/video/playback).
 
 </Accordion>
-<Accordion title="Is VidcastX compatible with the Mux API?">
+<Accordion title="Is Vidcastx compatible with the Mux API?">
 
 No. It follows the same model: you upload a video, get a playback ID, sign playback for private videos, upload straight from browsers and get webhooks. The endpoints, fields and webhook payloads are its own, so code written for Mux needs changes. See [Migrate from Mux](/docs/guides/migrate-from-mux).
 
@@ -83,7 +83,7 @@ No. It follows the same model: you upload a video, get a playback ID, sign playb
 Deleting moves it to the trash, where it stops playing and can be restored. After 30 days in the trash it is deleted for good, with its files. Owners and admins can also delete a video permanently right away. See [Folders and trash](/docs/video/folders-and-trash).
 
 </Accordion>
-<Accordion title="Does VidcastX have analytics?">
+<Accordion title="Does Vidcastx have analytics?">
 
 It counts views: each video has a view count, which counts a viewer at most once every 30 minutes. There is no other analytics. See [View counts](/docs/video/views).
 

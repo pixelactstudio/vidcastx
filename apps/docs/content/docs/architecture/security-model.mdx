@@ -1,9 +1,9 @@
 ---
 title: Security model
-description: The trust boundaries of a VidcastX install, who may cross each one and with which credential, and what the API checks before it acts.
+description: The trust boundaries of a Vidcastx install, who may cross each one and with which credential, and what the API checks before it acts.
 ---
 
-This page describes where VidcastX draws its trust boundaries and how each one is enforced in the code. It is for people who review, change or harden an install. For the operator's checklist, see [Security hardening](/docs/self-hosting/security); for API keys and roles from the caller's side, see [Authentication](/docs/authentication).
+This page describes where Vidcastx draws its trust boundaries and how each one is enforced in the code. It is for people who review, change or harden an install. For the operator's checklist, see [Security hardening](/docs/self-hosting/security); for API keys and roles from the caller's side, see [Authentication](/docs/authentication).
 
 ## Network boundaries
 
@@ -146,7 +146,7 @@ Three features make the API or a worker connect to an address a user chose:
 | Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                          |
 | Simulcast stream keys   | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Changing the key makes the stored ones unreadable. |
 
-Webhook deliveries carry `VidcastX-Signature: t=<unix time>,v1=<hex>`, an HMAC-SHA256 of `<t>.<raw body>` with the endpoint's secret. Receivers should reject a timestamp more than 300 seconds old; see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
+Webhook deliveries carry `Vidcastx-Signature: t=<unix time>,v1=<hex>`, an HMAC-SHA256 of `<t>.<raw body>` with the endpoint's secret. Receivers should reject a timestamp more than 300 seconds old; see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
 
 ## What leaves the API
 

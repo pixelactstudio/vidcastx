@@ -26,7 +26,7 @@ export function authEnv() {
       SMTP_PASSWORD: z.string().min(1).optional(),
       // true = TLS from the first byte (typically port 465); false = STARTTLS when offered (587, 25).
       SMTP_SECURE: z.stringbool().default(false),
-      // The From header, e.g. `VidcastX <no-reply@example.com>`.
+      // The From header, e.g. `Vidcastx <no-reply@example.com>`.
       EMAIL_FROM: z.string().min(3).optional(),
       // Whether email/password users must verify their address before signing in.
       // Unset: required when SMTP_HOST is set, off otherwise, so a self-host

@@ -3,7 +3,7 @@ title: AI providers
 description: Configure speech-to-text, an LLM and embeddings for transcripts, captions, chapters, summaries, translation and semantic search, hosted or local.
 ---
 
-AI is optional. VidcastX ships no models: it calls hosted APIs such as OpenAI and Anthropic, or servers you run yourself, such as Ollama or vLLM, and the whole pipeline can run without leaving your network. With no provider configured, uploads, transcoding, playback, webhooks and search by title work the same, and the video page shows the AI status as disabled. What the features do for your users is in [AI](/docs/video/ai); this page is about switching them on.
+AI is optional. Vidcastx ships no models: it calls hosted APIs such as OpenAI and Anthropic, or servers you run yourself, such as Ollama or vLLM, and the whole pipeline can run without leaving your network. With no provider configured, uploads, transcoding, playback, webhooks and search by title work the same, and the video page shows the AI status as disabled. What the features do for your users is in [AI](/docs/video/ai); this page is about switching them on.
 
 ## What each provider enables
 
@@ -64,7 +64,7 @@ Apply it with `docker compose -f docker-compose.prod.yml --env-file prod.env up 
 
 ### Choosing the LLM
 
-Chapters, summaries and caption translation use one LLM. `AI_LLM_PROVIDER` names it. When it is empty, VidcastX picks the first match:
+Chapters, summaries and caption translation use one LLM. `AI_LLM_PROVIDER` names it. When it is empty, Vidcastx picks the first match:
 
 1. `AI_LLM_BASE_URL` is set: the OpenAI-compatible server at that URL.
 2. `ANTHROPIC_API_KEY` is set: Claude.
@@ -75,7 +75,7 @@ The two base URLs do different jobs. Setting `AI_LLM_BASE_URL` selects an OpenAI
 
 The API refuses to start, with a message naming the problem, when the chosen provider is missing what it needs: `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`, an OpenAI-compatible server without `AI_LLM_MODEL`, or a tag in `AI_CAPTION_LANGUAGES` that is not a language tag.
 
-Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), with the schema in the prompt. VidcastX validates every reply. An invalid one is sent back to the model with the error, once; a second invalid reply fails the stage with an error naming the model, and the job's retries apply. The AI job records which provider ran it.
+Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), with the schema in the prompt. Vidcastx validates every reply. An invalid one is sent back to the model with the error, once; a second invalid reply fails the stage with an error naming the model, and the job's retries apply. The AI job records which provider ran it.
 
 ## Caption translation
 
@@ -124,7 +124,7 @@ volumes:
   ollama:
 ```
 
-Pull a model once, then point VidcastX at it:
+Pull a model once, then point Vidcastx at it:
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env exec ollama ollama pull qwen3:8b
@@ -139,7 +139,7 @@ Ollama's default context window is small and silently cuts long prompts, which l
 
 ### vLLM
 
-[vLLM](https://docs.vllm.ai) serves Hugging Face models behind an OpenAI-compatible API and needs a GPU. `--api-key` is optional; when you set it, give VidcastX the same value.
+[vLLM](https://docs.vllm.ai) serves Hugging Face models behind an OpenAI-compatible API and needs a GPU. `--api-key` is optional; when you set it, give Vidcastx the same value.
 
 ```yaml title="docker-compose.override.yml"
 services:
@@ -224,12 +224,12 @@ Check these when you choose models:
 | Requirement                       | Why                                                                                                                                                                                                      |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Embeddings have 1536 dimensions   | The search index stores 1536. `gte-Qwen2-1.5B-instruct` returns 1536; many small models do not (`nomic-embed-text` returns 768, `bge-m3` 1024), and the embed stage then fails with a message saying so. |
-| Speech-to-text returns segments   | VidcastX asks for `verbose_json` with segment timestamps, which Speaches and the OpenAI API both return.                                                                                                 |
+| Speech-to-text returns segments   | Vidcastx asks for `verbose_json` with segment timestamps, which Speaches and the OpenAI API both return.                                                                                                 |
 | The LLM follows JSON instructions | Replies are validated against a schema, as described in [Choosing the LLM](#choosing-the-llm).                                                                                                           |
 
 ## Costs
 
-Hosted providers bill you directly; VidcastX computes no price. Local servers cost only their hardware.
+Hosted providers bill you directly; Vidcastx computes no price. Local servers cost only their hardware.
 
 | Job                  | Billed by the provider per                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -238,4 +238,4 @@ Hosted providers bill you directly; VidcastX computes no price. Local servers co
 | Caption translation  | Token, once per language: every cue goes out and comes back translated.                                                                          |
 | Embeddings           | Token of transcript.                                                                                                                             |
 
-VidcastX records the tokens each chapters, translation and embeddings stage used on its job, including the tokens of a translation that failed. Check spend on your provider's side. To limit it, leave out the providers you do not need. Because a retry repeats only unfinished stages, a failed stage does not bill the ones that succeeded again.
+Vidcastx records the tokens each chapters, translation and embeddings stage used on its job, including the tokens of a translation that failed. Check spend on your provider's side. To limit it, leave out the providers you do not need. Because a retry repeats only unfinished stages, a failed stage does not bill the ones that succeeded again.

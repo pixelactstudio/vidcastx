@@ -4,7 +4,7 @@ description: Strict TypeScript — no any, no unknown, no type escape hatches
 
 # Type Safety
 
-VidcastX aims for **100% type safety**. We chose TanStack Start specifically to get end-to-end typed routing, loaders, and server functions — don't undermine that with escape hatches.
+Vidcastx aims for **100% type safety**. We chose TanStack Start specifically to get end-to-end typed routing, loaders, and server functions — don't undermine that with escape hatches.
 
 ## The rules
 

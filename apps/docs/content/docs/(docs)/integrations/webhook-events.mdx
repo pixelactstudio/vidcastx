@@ -1,9 +1,9 @@
 ---
 title: Webhook event reference
-description: Every webhook event VidcastX sends, what triggers it, the exact fields in its data object, and an example payload for each one.
+description: Every webhook event Vidcastx sends, what triggers it, the exact fields in its data object, and an example payload for each one.
 ---
 
-This page lists every event a [webhook endpoint](/docs/integrations/webhooks) can receive, grouped by what it is about: videos, direct uploads, live streams, simulcast targets, and the test event. For each event it says what triggers it and what `data` holds, with a complete example body. To check that a request really came from your VidcastX install, see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
+This page lists every event a [webhook endpoint](/docs/integrations/webhooks) can receive, grouped by what it is about: videos, direct uploads, live streams, simulcast targets, and the test event. For each event it says what triggers it and what `data` holds, with a complete example body. To check that a request really came from your Vidcastx install, see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
 
 ## The event envelope
 
@@ -13,7 +13,7 @@ Every delivery is a JSON object with four fields:
 | ----------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`        | string | The event's ID, `evt_` followed by 21 letters and digits. It is the same for every endpoint the event goes to, and the same on every retry. |
 | `type`      | string | The event type, such as `video.ready`.                                                                                                      |
-| `createdAt` | string | When VidcastX created the event, in ISO 8601 UTC with milliseconds.                                                                         |
+| `createdAt` | string | When Vidcastx created the event, in ISO 8601 UTC with milliseconds.                                                                         |
 | `data`      | object | The object the event is about, in the shape described below for each group.                                                                 |
 
 ```json
@@ -29,7 +29,7 @@ Every delivery is a JSON object with four fields:
 
 `data` is a snapshot taken when the event was created, so a retry an hour later still carries the old state. Fetch the object from the API when you need its current state.
 
-VidcastX stores each payload in PostgreSQL as `jsonb`, which reorders object keys. The body you receive has the same fields and values as the examples on this page, in a different key order. Parse it as JSON and verify the signature over the raw bytes; never compare it as text.
+Vidcastx stores each payload in PostgreSQL as `jsonb`, which reorders object keys. The body you receive has the same fields and values as the examples on this page, in a different key order. Parse it as JSON and verify the signature over the raw bytes; never compare it as text.
 
 ## Video events
 
@@ -67,7 +67,7 @@ Every video event except `video.captions.ready` has the video as `data`. It is t
 | `resolution`     | string or null  | Height of the source, such as `1080p`, once transcoded.                                                                                                        |
 | `aspectRatio`    | string or null  | The transcoder does not set it, so it is null.                                                                                                                 |
 | `views`          | integer         | [Counted views](/docs/video/views).                                                                                                                            |
-| `scheduledAt`    | string or null  | A date you set with `PATCH`. VidcastX stores it and does nothing else with it.                                                                                 |
+| `scheduledAt`    | string or null  | A date you set with `PATCH`. Vidcastx stores it and does nothing else with it.                                                                                 |
 | `publishedAt`    | string or null  | Nothing sets it yet, so it is null.                                                                                                                            |
 | `createdAt`      | string          | When the video was created.                                                                                                                                    |
 | `updatedAt`      | string          | When the video row last changed.                                                                                                                               |
@@ -86,7 +86,7 @@ Times are ISO 8601 strings in UTC. `video.deleted` is sent after the files are g
 | `label`    | string | The name players show, such as `English`.     |
 | `source`   | string | `generated`, `translated` or `uploaded`.      |
 
-A video holds one track per language, so a new track in a language replaces the old one and sends the event again. A generated or translated track never replaces an uploaded one: VidcastX keeps the uploaded track and sends nothing.
+A video holds one track per language, so a new track in a language replaces the old one and sends the event again. A generated or translated track never replaces an uploaded one: Vidcastx keeps the uploaded track and sends nothing.
 
 ### Video event examples
 
@@ -1272,14 +1272,14 @@ The session ended after the target had failed, so the target is `idle` and still
   "type": "webhook.test",
   "createdAt": "2026-12-10T08:55:03.219Z",
   "data": {
-    "message": "This is a test event from VidcastX."
+    "message": "This is a test event from Vidcastx."
   }
 }
 ```
 
 ## Event order in common flows
 
-The table lists the events each flow emits, in the order VidcastX emits them. Deliveries run in parallel and failed ones are retried, so they can reach you in another order.
+The table lists the events each flow emits, in the order Vidcastx emits them. Deliveries run in parallel and failed ones are retried, so they can reach you in another order.
 
 | Flow                               | Events                                                                                                                                                                                                                                                                                   |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

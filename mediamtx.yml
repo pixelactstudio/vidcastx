@@ -1,4 +1,4 @@
-# MediaMTX (https://github.com/bluenviron/mediamtx, MIT): live ingest for VidcastX.
+# MediaMTX (https://github.com/bluenviron/mediamtx, MIT): live ingest for Vidcastx.
 #
 # Runs as the `mediamtx` service of the `live` compose profile. Settings left out keep MediaMTX's
 # defaults; any setting can be overridden with an MTX_<NAME> environment variable (the compose

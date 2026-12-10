@@ -1,6 +1,6 @@
-# VidcastX plan after v1.0
+# Vidcastx plan after v1.0
 
-Approved by the owner on 2026-12-08. The Linear project P-DAMN-6 ("VidcastX") mirrors these files; the files are what agents work from.
+Approved by the owner on 2026-12-08. The Linear project P-DAMN-6 ("Vidcastx") mirrors these files; the files are what agents work from.
 
 | File                   | Contents                                                   |
 | ---------------------- | ---------------------------------------------------------- |

@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/_app/library")({
   }),
   // Opening another folder keeps the chosen view and order.
   search: { middlewares: [retainSearchParams(["view", "sort"])] },
-  head: () => ({ meta: [{ title: "Library · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Library · Vidcastx" }] }),
   component: LibraryRoute,
 });
 

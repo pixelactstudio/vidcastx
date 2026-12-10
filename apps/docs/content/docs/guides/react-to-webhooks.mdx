@@ -1,16 +1,16 @@
 ---
 title: React to webhooks
-description: Build a webhook receiver that verifies VidcastX signatures, handles each event once, and updates your database when a video is ready or fails.
+description: Build a webhook receiver that verifies Vidcastx signatures, handles each event once, and updates your database when a video is ready or fails.
 ---
 
-Instead of polling the API, let VidcastX tell your server when something happens. This guide builds a receiver with Express and PostgreSQL that marks a lesson in your own database as playable when its video sends `video.ready`, and as broken on `video.failed`. It verifies every request, handles each event once, and ignores events that arrive late.
+Instead of polling the API, let Vidcastx tell your server when something happens. This guide builds a receiver with Express and PostgreSQL that marks a lesson in your own database as playable when its video sends `video.ready`, and as broken on `video.failed`. It verifies every request, handles each event once, and ignores events that arrive late.
 
 ## Before you start
 
 You need:
 
-- A VidcastX install and an organization API key (`vcx_live_…`) with which to create the endpoint, or an owner or admin account in the web app.
-- A Node 22 server reachable from the VidcastX API over the internet. Webhook URLs must be public; for local development, use a tunnel, or set `WEBHOOKS_ALLOW_PRIVATE_URLS=true` on a self-hosted test install.
+- A Vidcastx install and an organization API key (`vcx_live_…`) with which to create the endpoint, or an owner or admin account in the web app.
+- A Node 22 server reachable from the Vidcastx API over the internet. Webhook URLs must be public; for local development, use a tunnel, or set `WEBHOOKS_ALLOW_PRIVATE_URLS=true` on a self-hosted test install.
 - PostgreSQL, and two packages: `npm install express pg`.
 - Videos created with your record's ID in `externalId`, so an event can be matched to your row. See [Upload from your server](/docs/guides/upload-from-your-server).
 
@@ -146,7 +146,7 @@ const app = express();
 
 app.post("/webhooks/vidcastx", express.raw({ type: "application/json" }), async (req, res) => {
   const rawBody = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
-  if (!verifySignature(rawBody, req.get("VidcastX-Signature") ?? "")) {
+  if (!verifySignature(rawBody, req.get("Vidcastx-Signature") ?? "")) {
     res.status(400).json({ error: "Invalid signature" });
     return;
   }
@@ -164,7 +164,7 @@ app.post("/webhooks/vidcastx", express.raw({ type: "application/json" }), async 
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");
-    throw error; // Express answers 500 and VidcastX retries later.
+    throw error; // Express answers 500 and Vidcastx retries later.
   } finally {
     client.release();
   }
@@ -176,9 +176,9 @@ app.listen(3000);
 
 The receiver does four things in order:
 
-1. Reads the body as raw bytes. The signature covers the exact bytes VidcastX sent, so it must be checked before any JSON parsing.
-2. Checks `VidcastX-Signature`: `t` is the signing time in Unix seconds and `v1` the hex HMAC-SHA256 of `t`, a dot and the body, keyed with your secret. A wrong signature, or a `t` more than 5 minutes off, gets a `400`.
-3. Stores the event's `id` and does the work in one transaction. VidcastX retries a delivery with the same `id` and payload, so a retry after a timeout finds the `id` and changes nothing.
+1. Reads the body as raw bytes. The signature covers the exact bytes Vidcastx sent, so it must be checked before any JSON parsing.
+2. Checks `Vidcastx-Signature`: `t` is the signing time in Unix seconds and `v1` the hex HMAC-SHA256 of `t`, a dot and the body, keyed with your secret. A wrong signature, or a `t` more than 5 minutes off, gets a `400`.
+3. Stores the event's `id` and does the work in one transaction. Vidcastx retries a delivery with the same `id` and payload, so a retry after a timeout finds the `id` and changes nothing.
 4. Compares the event's `createdAt` with the lesson's `video_event_at`, so an older event that arrives late does not overwrite a newer one.
 
 Answer within 10 seconds. For slow work (sending email, rebuilding a page), store the event and do the work in a job of your own.
@@ -234,7 +234,7 @@ Each delivery shows its `status` (`pending`, `succeeded` or `failed`), `attemptC
 
 ## Retries and missed events
 
-A delivery that gets no `2xx` within 10 seconds (an error status, a timeout, a refused connection or a redirect) is tried again, 8 attempts in total, waiting 30 seconds and doubling each time. After the last attempt, about an hour after the first, the delivery is `failed` and VidcastX stops trying.
+A delivery that gets no `2xx` within 10 seconds (an error status, a timeout, a refused connection or a redirect) is tried again, 8 attempts in total, waiting 30 seconds and doubling each time. After the last attempt, about an hour after the first, the delivery is `failed` and Vidcastx stops trying.
 
 If your receiver was down longer than that, catch up from the API: `GET /api/v1/videos?status=ready` and `GET /api/v1/videos?status=failed` list the videos in each state (page through with the `cursor` from `nextCursor`), and `GET /api/v1/videos?externalId=intro` finds the video of one record. A nightly job that compares these with your rows keeps your data right even when an event never arrives.
 

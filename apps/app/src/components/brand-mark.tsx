@@ -1,6 +1,6 @@
 import { cn } from "@vidcastx/ui/lib/utils";
 
-/** The VidcastX mark: a play glyph in a square, with the name beside it unless `iconOnly`. */
+/** The Vidcastx mark: a play glyph in a square, with the name beside it unless `iconOnly`. */
 export function BrandMark({ className, iconOnly = false }: { className?: string; iconOnly?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
@@ -10,9 +10,9 @@ export function BrandMark({ className, iconOnly = false }: { className?: string;
         </svg>
       </span>
       {iconOnly ? (
-        <span className="sr-only">VidcastX</span>
+        <span className="sr-only">Vidcastx</span>
       ) : (
-        <span className="text-sm font-semibold tracking-tight">VidcastX</span>
+        <span className="text-sm font-semibold tracking-tight">Vidcastx</span>
       )}
     </span>
   );
