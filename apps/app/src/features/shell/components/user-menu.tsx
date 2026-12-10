@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Building2, ChevronsUpDown, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Building2, ChevronsUpDown, LogOut, Monitor, Moon, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
@@ -19,6 +19,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@vidcastx/ui/co
 
 import type { ThemeMode } from "#app/lib/use-theme";
 import { signOut } from "#app/features/auth";
+import { useActiveOrg } from "#app/features/organizations";
 import { initialsOf } from "#app/lib/initials";
 import { useTheme } from "#app/lib/use-theme";
 
@@ -41,6 +42,7 @@ export function UserMenu({ name, email }: UserMenuProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { mode, setTheme } = useTheme();
+  const { instanceAdmin } = useActiveOrg();
 
   async function handleSignOut() {
     const result = await signOut();
@@ -81,6 +83,12 @@ export function UserMenu({ name, email }: UserMenuProps) {
                 <Building2 />
                 Organization settings
               </DropdownMenuItem>
+              {instanceAdmin ? (
+                <DropdownMenuItem render={<Link to="/admin" />}>
+                  <ShieldCheck />
+                  Instance administration
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

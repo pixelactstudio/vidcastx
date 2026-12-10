@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import { z } from "zod";
+
+import { SubOrganizationsPage } from "#app/features/organizations/components/sub-organizations-page";
+import { installFakeApi, reply } from "#app/test/fake-api";
+import { renderInApp } from "#app/test/render";
+
+const CHILDREN = "/api/v1/organization/children";
+
+const europe = {
+  id: "org_europe",
+  name: "Acme Europe",
+  slug: "acme-europe",
+  logo: null,
+  suspended: false,
+  memberCount: 3,
+  videoCount: 12,
+  createdAt: "2026-12-09T10:00:00.000Z",
+};
+
+describe("Child organizations page", () => {
+  test("lists the children and creates one with a slug made from its name", async () => {
+    const api = installFakeApi()
+      .on("GET", CHILDREN, reply({ organizations: [europe] }))
+      .on("POST", CHILDREN, ({ body }) => {
+        const input = z.object({ name: z.string(), slug: z.string() }).parse(body);
+        return reply({ ...europe, id: "org_asia", ...input, memberCount: 1, videoCount: 0 });
+      });
+    const { user } = await renderInApp(<SubOrganizationsPage />, { role: "owner" });
+
+    const row = within(await screen.findByRole("row", { name: /Acme Europe/ }));
+    expect(row.getByText("12")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "New organization" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("Name"), "Acme Asia");
+    await user.click(dialog.getByRole("button", { name: "Create organization" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", CHILDREN)).toHaveLength(1);
+    });
+    const body = z.object({ name: z.string(), slug: z.string() }).parse(api.requestsTo("POST", CHILDREN)[0]?.body);
+    expect(body.name).toBe("Acme Asia");
+    expect(body.slug).toMatch(/^acme-asia-[a-z0-9]{4}$/);
+  });
+
+  test("opens a child organization and goes to its home", async () => {
+    const api = installFakeApi()
+      .on("GET", CHILDREN, reply({ organizations: [europe] }))
+      .on("PUT", "/api/v1/me/active-organization", reply({ organizationId: europe.id }));
+    const { user, router } = await renderInApp(<SubOrganizationsPage />, { role: "admin", paths: ["/home"] });
+
+    await user.click(
+      within(await screen.findByRole("row", { name: /Acme Europe/ })).getByRole("button", { name: "Open" }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/home");
+    });
+    expect(api.requestsTo("PUT", "/api/v1/me/active-organization").map((request) => request.body)).toEqual([
+      { organizationId: europe.id },
+    ]);
+  });
+
+  test("tells a member it is for owners and admins, without asking the API", async () => {
+    const api = installFakeApi();
+    await renderInApp(<SubOrganizationsPage />, { role: "member" });
+
+    expect(screen.getByText("Owners and admins only")).toBeVisible();
+    expect(api.requests).toHaveLength(0);
+  });
+});
