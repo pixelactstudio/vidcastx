@@ -32,7 +32,10 @@ async function staticFiles(): Promise<string[]> {
   const entries = await readdir(publicDirectory, { recursive: true, withFileTypes: true });
   return entries
     .filter((entry) => entry.isFile())
-    .map((entry) => `/${path.relative(publicDirectory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")}`);
+    .map(
+      (entry) =>
+        `/${path.relative(publicDirectory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")}`,
+    );
 }
 
 /** A sidebar entry that names no file: a separator, the rest marker, a link, or an exclusion. */
