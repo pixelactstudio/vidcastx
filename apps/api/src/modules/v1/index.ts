@@ -1,17 +1,24 @@
 import { Elysia } from "elysia";
 
+import { adminController } from "./admin";
 import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
+import { auditEventController } from "./audit-events";
+import { folderAccessController } from "./folder-access";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
 import { adminOrganizationLimitsController, organizationLimitsController } from "./organization-limits";
+import { meController } from "./me";
+import { organizationDomainController } from "./organization-domains";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { searchController } from "./search";
 import { signingKeyController } from "./signing-keys";
+import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
+import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
 import { webhookController } from "./webhooks";
 import { whipController } from "./whip";
 
@@ -29,15 +36,23 @@ const v1Router = new Elysia({
   .use(directUploadController)
   .use(folderController)
   .use(playbackController)
+  .use(memberPlaybackController)
+  .use(videoViewerSettingsController)
   .use(searchController)
   .use(aiController)
   .use(liveStreamController)
   .use(apiKeyController)
+  .use(auditEventController)
   .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
   .use(organizationLimitsController)
   .use(adminOrganizationLimitsController)
+  .use(organizationDomainController)
+  .use(subOrganizationController)
+  .use(folderAccessController)
+  .use(meController)
+  .use(adminController)
   .use(whipController)
   .use(systemController);
 

@@ -11,6 +11,7 @@ const SETTINGS = "/api/v1/organization/settings";
 const stored = {
   defaultVisibility: "private",
   defaultFolderId: null,
+  requireTwoFactor: false,
   aiEnabled: true,
   aiCaptions: true,
   aiChapters: true,
@@ -33,6 +34,12 @@ const stored = {
   brandName: null,
   brandAccentColor: null,
   brandLogoUrl: null,
+  brandPlayerColor: null,
+  watchPageEnabled: true,
+  embedEnabled: true,
+  embedDomains: null,
+  ipAllowList: null,
+  ipDenyList: null,
   updatedAt: "2026-12-10T00:00:00.000Z",
   instanceDefaults: {
     captionLanguages: ["es"],
@@ -132,6 +139,61 @@ describe("Defaults page", () => {
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
         expect.objectContaining({ defaultMp4Support: null, maxResolution: null }),
+      ]);
+    });
+  });
+
+  test("turns the watch page off and locks the embed to two sites (CFGO-12, MKT-03)", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.click(await screen.findByRole("switch", { name: "Public watch page" }));
+    await user.type(screen.getByLabelText("Allowed embed domains"), "example.com{Enter}*.acme.io");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        { watchPageEnabled: false, embedEnabled: true, embedDomains: ["example.com", "*.acme.io"] },
+      ]);
+    });
+  });
+
+  test("refuses a URL in the embed domains before saving", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.type(await screen.findByLabelText("Allowed embed domains"), "https://example.com/page");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
+
+    expect(await screen.findByText(/is not a host name/)).toBeVisible();
+    expect(api.requestsTo("PATCH", SETTINGS)).toHaveLength(0);
+  });
+
+  test("saves the networks that may and may not play (MKT-06)", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    await user.type(await screen.findByLabelText("Allowed addresses"), "10.0.0.0/8");
+    await user.type(screen.getByLabelText("Blocked addresses"), "10.0.0.7");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[7] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        { ipAllowList: ["10.0.0.0/8"], ipDenyList: ["10.0.0.7"] },
+      ]);
+    });
+  });
+
+  test("saves the player colour with the branding (WEB-27)", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    await user.type(await screen.findByLabelText("Player colour"), "#ff5500");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[5] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ brandPlayerColor: "#ff5500" }),
       ]);
     });
   });

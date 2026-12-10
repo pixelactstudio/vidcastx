@@ -28,3 +28,9 @@ export const imageRateLimiter: Limiter = new RedisRateLimiter("images", {
   limit: env.RATE_LIMIT_IMAGES_PER_MINUTE,
   windowMs: 60_000,
 });
+
+/**
+ * `POST /v1/playback/:playbackId/unlock`: 10 password tries per minute per client address, so a
+ * video's password cannot be guessed by brute force.
+ */
+export const unlockRateLimiter: Limiter = new RedisRateLimiter("unlock", { limit: 10, windowMs: 60_000 });

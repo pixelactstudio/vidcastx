@@ -1,3 +1,4 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -14,6 +15,11 @@ import {
 } from "./model";
 import { ApiKeyService } from "./service";
 
+/** An audit entry about an API key: its name and visible prefix, never the secret (MKT-15). */
+function keyChange(orgId: string, key: { id: string; name: string; prefix: string }, action: string) {
+  return { orgId, action, targetType: "api_key", targetId: key.id, targetLabel: `${key.name} (${key.prefix}…)` };
+}
+
 /**
  * Org API keys. Owners and admins manage them from a signed-in session;
  * an API key itself can never create, list or revoke keys.
@@ -27,16 +33,18 @@ export const apiKeyController = new Elysia({
 
   .post(
     "/",
-    async function createApiKey({ body, principal, status }) {
+    async function createApiKey({ body, principal, request, status }) {
       const expiresAt = body.expiresAt === undefined ? undefined : new Date(body.expiresAt);
       if (expiresAt && !(expiresAt.getTime() > Date.now())) {
         return status(400, { error: "expiresAt must be in the future" });
       }
-      return ApiKeyService.create(principal.orgId, principal.userId, {
+      const created = await ApiKeyService.create(principal.orgId, principal.userId, {
         name: body.name,
         scopes: body.scopes,
         expiresAt,
       });
+      await recordAudit(principal, request, keyChange(principal.orgId, created, "api_key.created"));
+      return created;
     },
     {
       requireManager: true,
@@ -74,12 +82,13 @@ export const apiKeyController = new Elysia({
 
   .patch(
     "/:id",
-    async function updateApiKey({ params, body, principal, status }) {
+    async function updateApiKey({ params, body, principal, request, status }) {
       if (body.name === undefined && body.scopes === undefined) {
         return status(400, { error: "Send a name, scopes or both" });
       }
       const key = await ApiKeyService.update(principal.orgId, params.id, body);
       if (!key) return status(404, { error: "API key not found" });
+      await recordAudit(principal, request, keyChange(principal.orgId, key, "api_key.updated"));
       return key;
     },
     {
@@ -98,9 +107,15 @@ export const apiKeyController = new Elysia({
 
   .delete(
     "/:id",
-    async function revokeApiKey({ params, principal, status }) {
+    async function revokeApiKey({ params, principal, request, status }) {
       const revoked = await ApiKeyService.revoke(principal.orgId, params.id);
       if (!revoked) return status(404, { error: "API key not found" });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "api_key.revoked",
+        targetType: "api_key",
+        targetId: params.id,
+      });
       return { status: "revoked" as const, id: params.id };
     },
     {

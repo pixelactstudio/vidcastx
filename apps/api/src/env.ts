@@ -124,8 +124,9 @@ export const env = createEnv({
     // Days a ready video's original upload is kept, after which it is deleted (the HLS renditions stay).
     // Unset keeps every original for good. Organizations can set their own, and a video can be marked to keep it.
     SOURCE_RETENTION_DAYS: z.coerce.number().int().min(1).max(36_500).optional(),
-    // Email addresses of the instance administrators, comma-separated: signed in, they can change any
-    // organization's media limits (`/v1/admin/organizations/:orgId/limits`). Unset: nobody can.
+    // Email addresses of the instance administrators, comma-separated, counted once verified: signed in, they
+    // open /admin (`/v1/admin`: users, organizations, domains) and change any organization's media limits
+    // (`/v1/admin/organizations/:orgId/limits`). Unset: nobody can.
     INSTANCE_ADMIN_EMAILS: z
       .string()
       .optional()
@@ -349,6 +350,8 @@ export const env = createEnv({
     RETENTION_LIVE_SESSION_DAYS: z.coerce.number().int().min(0).default(365),
     // AI job rows of videos that no longer exist.
     RETENTION_AI_JOB_DAYS: z.coerce.number().int().min(0).default(30),
+    // Audit log entries (who changed members, keys, settings, videos, webhooks and live streams).
+    RETENTION_AUDIT_EVENT_DAYS: z.coerce.number().int().min(0).default(365),
     // Trashed videos are deleted for good after this many days (0: never, a legal hold).
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
     // Comma-separated browser origins allowed to call the API with

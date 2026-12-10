@@ -1,6 +1,7 @@
 import { and, inArray, isNotNull, isNull, lt, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
+import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { invitation, session, verification } from "@vidcastx/database/schema/auth-schema";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
@@ -22,6 +23,8 @@ export interface RetentionPolicy {
   liveSessionDays: number;
   /** AI job rows whose video was deleted. */
   aiJobDays: number;
+  /** Audit log entries, from when they were recorded. */
+  auditEventDays: number;
 }
 
 export const DEFAULT_RETENTION: RetentionPolicy = {
@@ -31,6 +34,7 @@ export const DEFAULT_RETENTION: RetentionPolicy = {
   uploadDays: 30,
   liveSessionDays: 365,
   aiJobDays: 30,
+  auditEventDays: 365,
 };
 
 /** The policy from the environment (`RETENTION_*`). */
@@ -42,6 +46,7 @@ export function retentionFromEnv(): RetentionPolicy {
     uploadDays: env.RETENTION_UPLOAD_DAYS,
     liveSessionDays: env.RETENTION_LIVE_SESSION_DAYS,
     aiJobDays: env.RETENTION_AI_JOB_DAYS,
+    auditEventDays: env.RETENTION_AUDIT_EVENT_DAYS,
   };
 }
 
@@ -53,6 +58,7 @@ export interface RetentionReport {
   uploads: number;
   liveSessions: number;
   aiJobs: number;
+  auditEvents: number;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,6 +122,9 @@ export async function applyRetention(
         .delete(aiJobs)
         .where(and(isNull(aiJobs.videoId), lt(aiJobs.updatedAt, before)))
         .returning({ id: aiJobs.id }),
+    ),
+    auditEvents: await prune(policy.auditEventDays, now, async (before) =>
+      db.delete(auditEvents).where(lt(auditEvents.createdAt, before)).returning({ id: auditEvents.id }),
     ),
   };
 }

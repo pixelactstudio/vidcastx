@@ -13,11 +13,12 @@ import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
-import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { AudioTracksCard } from "#app/features/videos/components/audio-tracks-card";
+import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { ClipCard } from "#app/features/videos/components/clip-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
@@ -32,6 +33,7 @@ import { VideoDetailsForm } from "#app/features/videos/components/video-details-
 import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
+import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 
@@ -111,6 +113,7 @@ interface VideoPageProps {
 export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
+  const canEdit = useCanEdit();
   const router = useRouter();
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -153,7 +156,7 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
         <PageHeader
           title={data.title}
           actions={
-            data.deletedAt ? null : (
+            data.deletedAt || !canEdit ? null : (
               <>
                 <PinButton video={data} />
                 {moveAction?.(data)}
@@ -191,7 +194,13 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               <CardTitle>Details</CardTitle>
             </CardHeader>
             <CardContent>
-              <VideoDetailsForm key={data.id} video={data} />
+              {canEdit ? (
+                <VideoDetailsForm key={data.id} video={data} />
+              ) : (
+                <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                  {data.description ?? "No description."}
+                </p>
+              )}
             </CardContent>
           </Card>
           {data.deletedAt ? null : <MediaCard video={data} canManage={canManage} />}
@@ -238,7 +247,18 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
             />
           )}
           <ShareCard video={data} />
-          {data.deletedAt ? null : <PlaybackIdsCard videoId={data.id} canManage={canManage} />}
+          {data.deletedAt ? null : (
+            <>
+              <PlaybackIdsCard videoId={data.id} canManage={canManage} />
+              <ViewerAccessCard
+                orgId={orgId}
+                videoId={data.id}
+                isPrivate={data.visibility !== "public"}
+                canManage={canManage}
+              />
+              <CallsToActionCard orgId={orgId} videoId={data.id} canManage={canManage} />
+            </>
+          )}
           <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>

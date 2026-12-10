@@ -7,7 +7,9 @@ import {
   House,
   KeyRound,
   Library,
+  Network,
   Radio,
+  ScrollText,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -25,6 +27,8 @@ export interface NavItem {
   to: NavTarget;
   /** Other paths that count as this entry, e.g. `/live` for a live stream's own page. */
   matches?: readonly string[];
+  /** Shown to owners and admins only; the page and the API refuse everyone else. */
+  managersOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -65,7 +69,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Organization", icon: Building2, to: "/settings/organization" },
       { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
       { label: "Members", icon: Users, to: "/members" },
+      { label: "Child organizations", icon: Network, to: "/settings/sub-organizations", managersOnly: true },
+      { label: "Audit log", icon: ScrollText, to: "/settings/audit-log", managersOnly: true },
       { label: "Account", icon: UserRound, to: "/settings/account" },
     ],
   },
 ];
+
+/** The navigation for a role: entries for owners and admins left out for everyone else. */
+export function navGroupsFor(canManage: boolean): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canManage || item.managersOnly !== true),
+  }));
+}

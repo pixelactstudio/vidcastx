@@ -19,6 +19,9 @@ import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_a
 import { Route as GuestForgotPasswordRouteImport } from './routes/_guest/forgot-password'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as GuestTwoFactorRouteImport } from './routes/_guest/two-factor'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedTwoFactorSetupRouteImport } from './routes/_authenticated/two-factor-setup'
 import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation.$invitationId'
 import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
 import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
@@ -34,8 +37,10 @@ import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
+import { Route as AuthenticatedAppSettingsAuditLogRouteImport } from './routes/_authenticated/_app/settings/audit-log'
 import { Route as AuthenticatedAppSettingsDefaultsRouteImport } from './routes/_authenticated/_app/settings/defaults'
 import { Route as AuthenticatedAppSettingsOrganizationRouteImport } from './routes/_authenticated/_app/settings/organization'
+import { Route as AuthenticatedAppSettingsSubOrganizationsRouteImport } from './routes/_authenticated/_app/settings/sub-organizations'
 import { Route as AuthenticatedAppVideosIndexRouteImport } from './routes/_authenticated/_app/videos/index'
 import { Route as AuthenticatedAppVideosVideoIdRouteImport } from './routes/_authenticated/_app/videos/$videoId'
 import { Route as AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport } from './routes/_authenticated/_app/live/$liveStreamId_.broadcast'
@@ -88,6 +93,22 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
 } as any)
+const GuestTwoFactorRoute = GuestTwoFactorRouteImport.update({
+  id: '/two-factor',
+  path: '/two-factor',
+  getParentRoute: () => GuestRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedTwoFactorSetupRoute =
+  AuthenticatedTwoFactorSetupRouteImport.update({
+    id: '/two-factor-setup',
+    path: '/two-factor-setup',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AcceptInvitationInvitationIdRoute =
   AcceptInvitationInvitationIdRouteImport.update({
     id: '/accept-invitation/$invitationId',
@@ -171,6 +192,18 @@ const AuthenticatedAppSettingsAccountRoute =
     path: '/settings/account',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppSettingsAuditLogRoute =
+  AuthenticatedAppSettingsAuditLogRouteImport.update({
+    id: '/settings/audit-log',
+    path: '/settings/audit-log',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsSubOrganizationsRoute =
+  AuthenticatedAppSettingsSubOrganizationsRouteImport.update({
+    id: '/settings/sub-organizations',
+    path: '/settings/sub-organizations',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppSettingsDefaultsRoute =
   AuthenticatedAppSettingsDefaultsRouteImport.update({
     id: '/settings/defaults',
@@ -210,6 +243,9 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof GuestForgotPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/two-factor': typeof GuestTwoFactorRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/two-factor-setup': typeof AuthenticatedTwoFactorSetupRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
@@ -225,7 +261,9 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
+  '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
   '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
   '/videos/': typeof AuthenticatedAppVideosIndexRoute
@@ -239,6 +277,9 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof GuestForgotPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/two-factor': typeof GuestTwoFactorRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/two-factor-setup': typeof AuthenticatedTwoFactorSetupRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
@@ -254,7 +295,9 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
+  '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
   '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
   '/videos': typeof AuthenticatedAppVideosIndexRoute
@@ -272,6 +315,9 @@ export interface FileRoutesById {
   '/_guest/forgot-password': typeof GuestForgotPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
+  '/_guest/two-factor': typeof GuestTwoFactorRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/two-factor-setup': typeof AuthenticatedTwoFactorSetupRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
@@ -287,7 +333,9 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/_authenticated/_app/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/_authenticated/_app/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
+  '/_authenticated/_app/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
   '/_authenticated/_app/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
   '/_authenticated/_app/videos/': typeof AuthenticatedAppVideosIndexRoute
@@ -303,6 +351,9 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
+    | '/two-factor'
+    | '/admin'
+    | '/two-factor-setup'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
@@ -318,7 +369,9 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/audit-log'
     | '/settings/defaults'
+    | '/settings/sub-organizations'
     | '/settings/organization'
     | '/videos/$videoId'
     | '/videos/'
@@ -332,6 +385,9 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
+    | '/two-factor'
+    | '/admin'
+    | '/two-factor-setup'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
@@ -347,7 +403,9 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/audit-log'
     | '/settings/defaults'
+    | '/settings/sub-organizations'
     | '/settings/organization'
     | '/videos/$videoId'
     | '/videos'
@@ -364,6 +422,9 @@ export interface FileRouteTypes {
     | '/_guest/forgot-password'
     | '/_guest/sign-in'
     | '/_guest/sign-up'
+    | '/_guest/two-factor'
+    | '/_authenticated/admin'
+    | '/_authenticated/two-factor-setup'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
@@ -379,7 +440,9 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/settings/account'
+    | '/_authenticated/_app/settings/audit-log'
     | '/_authenticated/_app/settings/defaults'
+    | '/_authenticated/_app/settings/sub-organizations'
     | '/_authenticated/_app/settings/organization'
     | '/_authenticated/_app/videos/$videoId'
     | '/_authenticated/_app/videos/'
@@ -468,6 +531,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
+    }
+    '/_guest/two-factor': {
+      id: '/_guest/two-factor'
+      path: '/two-factor'
+      fullPath: '/two-factor'
+      preLoaderRoute: typeof GuestTwoFactorRouteImport
+      parentRoute: typeof GuestRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/two-factor-setup': {
+      id: '/_authenticated/two-factor-setup'
+      path: '/two-factor-setup'
+      fullPath: '/two-factor-setup'
+      preLoaderRoute: typeof AuthenticatedTwoFactorSetupRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/accept-invitation/$invitationId': {
       id: '/accept-invitation/$invitationId'
@@ -574,6 +658,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/settings/audit-log': {
+      id: '/_authenticated/_app/settings/audit-log'
+      path: '/settings/audit-log'
+      fullPath: '/settings/audit-log'
+      preLoaderRoute: typeof AuthenticatedAppSettingsAuditLogRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/settings/sub-organizations': {
+      id: '/_authenticated/_app/settings/sub-organizations'
+      path: '/settings/sub-organizations'
+      fullPath: '/settings/sub-organizations'
+      preLoaderRoute: typeof AuthenticatedAppSettingsSubOrganizationsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/settings/defaults': {
       id: '/_authenticated/_app/settings/defaults'
       path: '/settings/defaults'
@@ -625,7 +723,9 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
+  AuthenticatedAppSettingsAuditLogRoute: typeof AuthenticatedAppSettingsAuditLogRoute
   AuthenticatedAppSettingsDefaultsRoute: typeof AuthenticatedAppSettingsDefaultsRoute
+  AuthenticatedAppSettingsSubOrganizationsRoute: typeof AuthenticatedAppSettingsSubOrganizationsRoute
   AuthenticatedAppSettingsOrganizationRoute: typeof AuthenticatedAppSettingsOrganizationRoute
   AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
   AuthenticatedAppVideosIndexRoute: typeof AuthenticatedAppVideosIndexRoute
@@ -649,7 +749,10 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
+  AuthenticatedAppSettingsAuditLogRoute: AuthenticatedAppSettingsAuditLogRoute,
   AuthenticatedAppSettingsDefaultsRoute: AuthenticatedAppSettingsDefaultsRoute,
+  AuthenticatedAppSettingsSubOrganizationsRoute:
+    AuthenticatedAppSettingsSubOrganizationsRoute,
   AuthenticatedAppSettingsOrganizationRoute:
     AuthenticatedAppSettingsOrganizationRoute,
   AuthenticatedAppVideosVideoIdRoute: AuthenticatedAppVideosVideoIdRoute,
@@ -664,11 +767,15 @@ const AuthenticatedAppRouteWithChildren =
 interface AuthenticatedRouteChildren {
   AuthenticatedAppRoute: typeof AuthenticatedAppRouteWithChildren
   AuthenticatedCreateOrganizationRoute: typeof AuthenticatedCreateOrganizationRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedTwoFactorSetupRoute: typeof AuthenticatedTwoFactorSetupRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAppRoute: AuthenticatedAppRouteWithChildren,
   AuthenticatedCreateOrganizationRoute: AuthenticatedCreateOrganizationRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedTwoFactorSetupRoute: AuthenticatedTwoFactorSetupRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -679,12 +786,14 @@ interface GuestRouteChildren {
   GuestForgotPasswordRoute: typeof GuestForgotPasswordRoute
   GuestSignInRoute: typeof GuestSignInRoute
   GuestSignUpRoute: typeof GuestSignUpRoute
+  GuestTwoFactorRoute: typeof GuestTwoFactorRoute
 }
 
 const GuestRouteChildren: GuestRouteChildren = {
   GuestForgotPasswordRoute: GuestForgotPasswordRoute,
   GuestSignInRoute: GuestSignInRoute,
   GuestSignUpRoute: GuestSignUpRoute,
+  GuestTwoFactorRoute: GuestTwoFactorRoute,
 }
 
 const GuestRouteWithChildren = GuestRoute._addFileChildren(GuestRouteChildren)

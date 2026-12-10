@@ -16,7 +16,7 @@
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { captcha, customSession, haveIBeenPwned, openAPI, organization } from "better-auth/plugins";
+import { admin, captcha, customSession, haveIBeenPwned, openAPI, organization, twoFactor } from "better-auth/plugins";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -28,11 +28,17 @@ import {
 import { requestRedis } from "@vidcastx/redis";
 
 import type { EmailBranding, MailSender } from "./email";
+import type { SignInPolicy } from "./sign-in-policy";
 import type { SignUpMode } from "./sign-up-policy";
+import { personLabel, recordAuditEvent } from "./audit";
+import { auditPlugin, rememberPreviousRole } from "./audit-hooks";
+import { joinOrganizationsByDomain } from "./auto-join";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
+import { organizationAccess } from "./roles";
 import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
-import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
+import { emailDomainAllowed } from "./sign-in-policy";
+import { hasLiveInvitation, mayCreateOrganization, maySignUp } from "./sign-up-policy";
 import { isPastGracePeriod, purgeDate, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
@@ -138,6 +144,12 @@ export interface InitAuthOptions {
    */
   signUpMode?: SignUpMode | undefined;
   /**
+   * Password sign-in on or off, and the email domains new accounts may use
+   * (`PASSWORD_SIGN_IN_ENABLED`, `SIGN_UP_ALLOWED_DOMAINS`). Default:
+   * password sign-in on, any domain.
+   */
+  signInPolicy?: SignInPolicy | undefined;
+  /**
    * Runs once an organization is scheduled for deletion, after the database
    * change: the consumer drops what it caches about the organization's content.
    */
@@ -206,6 +218,7 @@ export function socialProviders(
 export function initAuth(options: InitAuthOptions) {
   const appName = "Vidcastx";
   const signUpMode = options.signUpMode ?? "open";
+  const signInPolicy: SignInPolicy = options.signInPolicy ?? { passwordEnabled: true, allowedDomains: [] };
   const emails = createAuthEmails({
     mailer: options.email.mailer,
     appUrl: options.email.appUrl,
@@ -274,7 +287,8 @@ export function initAuth(options: InitAuthOptions) {
     // decided by the deployment (`EMAIL_VERIFICATION_REQUIRED`): self-hosters
     // without SMTP cannot receive the link, so it defaults to off for them.
     emailAndPassword: {
-      enabled: true,
+      // Off (`PASSWORD_SIGN_IN_ENABLED=false`): only the OAuth providers sign in.
+      enabled: signInPolicy.passwordEnabled,
       requireEmailVerification: options.email.verificationRequired,
       minPasswordLength: 8,
       // NIST SP 800-63B: accept at least 64 characters, so passphrases and
@@ -420,12 +434,29 @@ export function initAuth(options: InitAuthOptions) {
                 message: "Sign-up on this server is by invitation only. Use the link in your invitation email.",
               });
             }
+            // An invitation lets an address outside the allowed domains in: someone chose to invite it.
+            if (
+              !emailDomainAllowed(signInPolicy, newUser.email) &&
+              !(await hasLiveInvitation(newUser.email, new Date()))
+            ) {
+              throw new APIError("FORBIDDEN", {
+                code: "SIGN_UP_DOMAIN_NOT_ALLOWED",
+                message:
+                  "Sign-up on this server is limited to some email domains. Use your work address or ask for an invitation.",
+              });
+            }
             return { data: newUser };
+          },
+          /** An address a provider already verified joins the organizations that claimed its domain. */
+          after: async (created) => {
+            await joinOrganizationsByDomain(created);
           },
         },
         update: {
           /** Every way of changing the address ends here; the previous one hears about it. */
           after: async (updated, context) => {
+            // Opening the verification link proves the address: join the organizations that claimed its domain.
+            if (context?.path === "/verify-email") await joinOrganizationsByDomain(updated);
             const previous = previousEmail(updated, {
               path: context?.path,
               query: context?.query,
@@ -676,6 +707,25 @@ export function initAuth(options: InitAuthOptions) {
 
       // New passwords found in Have I Been Pwned are refused when asked for.
       // Always listed, switched by `enabled`, to keep the list a fixed tuple.
+      // TOTP two-factor sign-in with backup codes (DATA-09). People who sign in
+      // only with OAuth have no password, so they may turn it on without one.
+      twoFactor({
+        issuer: options.email.branding?.productName ?? appName,
+        allowPasswordless: true,
+      }),
+
+      // Bans (a banned account cannot sign in) and the instance role column.
+      // Nobody holds Better Auth's `admin` role: instance administrators are
+      // named by INSTANCE_ADMIN_EMAILS and act through the API's /v1/admin.
+      admin({
+        defaultRole: "user",
+        adminRoles: ["admin"],
+        bannedUserMessage: "This account is suspended. Contact the server's administrator.",
+      }),
+
+      // Who changed members, invitations and the organization (MKT-15).
+      auditPlugin(options.clientIpHeader),
+
       haveIBeenPwned({
         enabled: options.passwordBreachCheck ?? false,
         customPasswordCompromisedMessage: "This password appears in a data breach. Choose another.",
@@ -686,6 +736,8 @@ export function initAuth(options: InitAuthOptions) {
       //   - `beforeDeleteOrganization` hook wired into the soft-delete pattern
       organization({
         allowUserToCreateOrganization: async (user) => mayCreateOrganization(signUpMode, user.id),
+        // owner, admin, member and viewer (MKT-16).
+        ...organizationAccess,
         invitationExpiresIn: EMAIL_LINK_TTL_SECONDS.invitation,
         // With verification on, only a verified owner of the address may
         // accept or decline. With it off (no SMTP), the invitation ID in the
@@ -717,6 +769,7 @@ export function initAuth(options: InitAuthOptions) {
             await assertOrganizationLive(org.id);
           },
           afterUpdateMemberRole: async ({ member: updated, previousRole, user, organization: org }) => {
+            rememberPreviousRole(updated.id, previousRole);
             if (updated.role === previousRole) return;
             await sendNotice(
               "role changed",
@@ -733,8 +786,16 @@ export function initAuth(options: InitAuthOptions) {
            * hook above will refuse to switch *into* a deleted org, which is
            * the only behavior change users should observe.
            */
-          beforeDeleteOrganization: async ({ organization: org }) => {
+          beforeDeleteOrganization: async ({ organization: org, user }) => {
             await db.update(organizationTable).set({ deletedAt: new Date() }).where(eq(organizationTable.id, org.id));
+            await recordAuditEvent({
+              orgId: org.id,
+              actor: { type: "user", userId: user.id, label: personLabel(user) },
+              action: "organization.deleted",
+              targetType: "organization",
+              targetId: org.id,
+              targetLabel: org.name,
+            });
             await options.onOrganizationDeleted?.(org.id);
 
             throw new APIError("OK", {
@@ -813,6 +874,12 @@ export function initAuth(options: InitAuthOptions) {
 
 export { softDeletePurgeCutoff } from "./soft-delete";
 export type { SignUpMode } from "./sign-up-policy";
+export type { SignInPolicy } from "./sign-in-policy";
+export { emailDomain, normalizeDomains } from "./sign-in-policy";
+export type { OrganizationRole } from "./roles";
+export { ORGANIZATION_ROLES } from "./roles";
+export { joinOrganizationsByDomain } from "./auto-join";
+export { organizationsOnlyOwnedBy } from "./sole-owner";
 export { SIGN_UP_MODES } from "./sign-up-policy";
 //
 // Derived from the factory return type so they always reflect the real

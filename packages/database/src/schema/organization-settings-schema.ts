@@ -8,8 +8,8 @@ import { MP4_SUPPORT_VALUES, visibilityEnum } from "./video-schema";
 
 /**
  * One organization's defaults for what it creates: new videos and live
- * streams, its AI runs, the trash and playback tokens, plus branding kept
- * for later use. One row per organization, created with the column defaults
+ * streams, its AI runs, the trash and playback tokens, its viewer pages,
+ * playback restrictions and branding. One row per organization, created with the column defaults
  * the first time it is read. A null column falls back to the instance's
  * default (an env var or the API's constant), so changing that default
  * still reaches every organization that never set its own.
@@ -65,10 +65,29 @@ export const organizationSettings = pgTable("organization_settings", {
   /** Visibility of the video a session's recording becomes. Null: the stream's own. */
   liveRecordingVisibility: visibilityEnum("live_recording_visibility"),
 
-  /** Branding, stored now for the player and watch page to use later. */
+  /**
+   * Members must turn on two-factor authentication before they can use the
+   * organization from a browser. API keys are not affected.
+   */
+  requireTwoFactor: boolean("require_two_factor").notNull().default(false),
+
+  /** Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer, unless a video says otherwise. */
+  watchPageEnabled: boolean("watch_page_enabled").notNull().default(true),
+  /** Whether videos get an embed (`/embed/:playbackId`), unless a video says otherwise. */
+  embedEnabled: boolean("embed_enabled").notNull().default(true),
+  /** Host names that may embed and play this organization's videos and streams (`*.example.com`). Null or empty: any site. */
+  embedDomains: text("embed_domains").array(),
+  /** Addresses and CIDR ranges that may play. Null or empty: any address. */
+  ipAllowList: text("ip_allow_list").array(),
+  /** Addresses and CIDR ranges that may not play. */
+  ipDenyList: text("ip_deny_list").array(),
+
+  /** Branding of the watch page, the embed, oEmbed and the player. */
   brandName: text("brand_name"),
   brandAccentColor: text("brand_accent_color"),
   brandLogoUrl: text("brand_logo_url"),
+  /** The player's controls colour (`#rrggbb`). Null: the accent colour, else the player's own. */
+  brandPlayerColor: text("brand_player_color"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")

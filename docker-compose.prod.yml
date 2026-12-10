@@ -244,6 +244,7 @@ services:
       RETENTION_UPLOAD_DAYS: ${RETENTION_UPLOAD_DAYS:-}
       RETENTION_LIVE_SESSION_DAYS: ${RETENTION_LIVE_SESSION_DAYS:-}
       RETENTION_AI_JOB_DAYS: ${RETENTION_AI_JOB_DAYS:-}
+      RETENTION_AUDIT_EVENT_DAYS: ${RETENTION_AUDIT_EVENT_DAYS:-}
       TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-}
       # Days a ready video's original upload is kept (empty: for good)
       SOURCE_RETENTION_DAYS: ${SOURCE_RETENTION_DAYS:-}
@@ -259,8 +260,6 @@ services:
       STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
       # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
       MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
-      # Instance administrators (comma-separated emails) may set one organization's own media limits
-      INSTANCE_ADMIN_EMAILS: ${INSTANCE_ADMIN_EMAILS:-}
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
@@ -317,6 +316,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Sign-up and captcha (optional)
       SIGN_UP_MODE: ${SIGN_UP_MODE:-open}
+      PASSWORD_SIGN_IN_ENABLED: ${PASSWORD_SIGN_IN_ENABLED:-true}
+      SIGN_UP_ALLOWED_DOMAINS: ${SIGN_UP_ALLOWED_DOMAINS:-}
+      INSTANCE_ADMIN_EMAILS: ${INSTANCE_ADMIN_EMAILS:-}
       PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-false}
       SESSION_MAX_AGE_DAYS: ${SESSION_MAX_AGE_DAYS:-7}
       SESSION_UPDATE_AGE_HOURS: ${SESSION_UPDATE_AGE_HOURS:-24}
@@ -409,6 +411,7 @@ services:
       VITE_APP_URL: ${APP_URL:?set APP_URL}
       VITE_API_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
       VITE_DOCS_URL: ${DOCS_URL:-}
+      VITE_PRODUCT_NAME: ${PRODUCT_NAME:-Vidcastx}
       # Server-side rendering calls the API on the internal address.
       API_URL: http://api:4001
     depends_on:

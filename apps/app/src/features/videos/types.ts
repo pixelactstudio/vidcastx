@@ -18,3 +18,9 @@ export type PlaybackIdItem = Treaty.Data<VideoItem["playback-ids"]["get"]>["play
 export type AudioTrack = Treaty.Data<VideoItem["audio-tracks"]["get"]>["audioTracks"][number];
 /** One download of a video, as its detail lists it. */
 export type StaticRendition = VideoDetail["staticRenditions"][number];
+/** Who may watch a video and where, as `GET /v1/videos/:id/viewer-settings` returns it. */
+export type VideoViewerSettings = Treaty.Data<VideoItem["viewer-settings"]["get"]>;
+/** What `PATCH /v1/videos/:id/viewer-settings` takes. */
+export type VideoViewerSettingsPatch = NonNullable<Parameters<VideoItem["viewer-settings"]["patch"]>[0]>;
+/** One call to action of a video. */
+export type VideoCallToAction = VideoViewerSettings["callsToAction"][number];

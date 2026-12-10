@@ -181,6 +181,33 @@ export const FolderService = {
   },
 
   async listChildFolders(orgId: string, parentId: string | null): Promise<FolderSummaryRow[]> {
+    return FolderService.listFoldersWhere(
+      orgId,
+      parentId === null ? isNull(folders.parentId) : eq(folders.parentId, parentId),
+    );
+  },
+
+  /**
+   * What someone limited to some folders sees at the top of the library:
+   * the folders of their scope whose parent is outside it, and no videos.
+   */
+  async browseScopeRoot(orgId: string, scope: readonly string[]) {
+    const all = scope.length > 0 ? await FolderService.listFoldersWhere(orgId, inArray(folders.id, [...scope])) : [];
+    const tops = all.filter((folder) => folder.parentId === null || !scope.includes(folder.parentId));
+    return {
+      folder: null,
+      ancestors: [],
+      folders: tops.filter((f) => !f.pinned),
+      videos: [],
+      pinnedFolders: tops.filter((f) => f.pinned),
+      pinnedVideos: [],
+      nextCursor: null,
+      videoCount: 0,
+    };
+  },
+
+  /** Folders of the organization matching `where`, with their counts, most recently changed first. */
+  async listFoldersWhere(orgId: string, where: SQL | undefined): Promise<FolderSummaryRow[]> {
     const rows = await db
       .select({
         ...folderSummaryCols,
@@ -190,9 +217,7 @@ export const FolderService = {
         subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = "folder"."id" AND c.org_id = ${orgId})`,
       })
       .from(folders)
-      .where(
-        and(eq(folders.orgId, orgId), parentId === null ? isNull(folders.parentId) : eq(folders.parentId, parentId)),
-      )
+      .where(and(eq(folders.orgId, orgId), where))
       .orderBy(desc(folders.updatedAt));
     return rows;
   },

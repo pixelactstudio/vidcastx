@@ -3,6 +3,8 @@
 The video player of [Vidcastx](https://github.com/pixelactstudio/vidcastx), the self-hostable video platform. Give it a playback ID and your API's URL; it loads the video's playback metadata and plays the HLS stream.
 
 - A web component, `<vidcastx-player>`, and a React wrapper, `@vidcastx/player/react`
+- Calls to action over the video and on the end screen, from the video's settings
+- `@vidcastx/player/embed`, a typed helper for driving an `<iframe>` embed through its postMessage API
 - HLS through hls.js wherever Media Source Extensions work, the browser's own HLS elsewhere (iOS)
 - Chapters marked on the timeline and listed in a menu
 - An audio menu when the stream has more than one audio track (other languages, dubs, an audio description)
@@ -94,9 +96,27 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `next`                       | The viewer picked "Up next": `event.playbackId`. Cancelable: `preventDefault()` to navigate yourself instead of loading it in place.                                                          |
 | `chapterchange`              | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange`            | A live stream changed state: `event.state`.                                                                                                                                                   |
+| `calltoaction`               | The viewer clicked a call to action's button: `event.id`, `event.placement` (`overlay` or `end`), `event.url`. The link opens in a new tab.                                                   |
 | `error`                      | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
-The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent` and `VidcastxErrorEvent`, all exported.
+The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent`, `VidcastxCallToActionEvent` and `VidcastxErrorEvent`, all exported.
+
+## Embeds
+
+`@vidcastx/player/embed` controls an `<iframe>` of the web app's `/embed/` page from the page that frames it:
+
+```ts
+import { VidcastxEmbed } from "@vidcastx/player/embed";
+
+const frame = document.querySelector("iframe");
+if (frame) {
+  const embed = new VidcastxEmbed(frame);
+  embed.on("ended", () => showNextLesson());
+  embed.seek(30);
+}
+```
+
+It checks each message's origin and frame, and holds commands until the embed is ready. See the [embed guide](https://vidcastx.damnlabs.com/docs/guides/embed-the-player#or-use-the-helper).
 
 ## Recovery and renewed tokens
 

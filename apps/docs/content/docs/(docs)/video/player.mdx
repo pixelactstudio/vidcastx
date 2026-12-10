@@ -14,16 +14,21 @@ The Vidcastx web app serves two public pages for every playback ID: a watch page
 
 ## Watch page
 
-`/v/{playbackId}` shows the player with the title, duration, upload date and description underneath. When AI made chapters, it lists them, and a click jumps to one. For a public video, a share card offers the link, an `<iframe>` snippet (640 × 360) and a web component snippet. A link that carries a `?token=` gets no share card, since the token would travel with anything copied from it.
+`/v/{playbackId}` shows the player with the title, duration, upload date and description underneath, under the organization's logo and name ([branding](/docs/dashboard/defaults#branding)), else the install's product name (`PRODUCT_NAME`). Its buttons take the organization's accent colour and the player its player colour. When AI made chapters, it lists them, and a click jumps to one. For a public video, a share card offers the link, an `<iframe>` snippet (640 × 360) and a web component snippet. A link that carries a `?token=` gets no share card, since the token would travel with anything copied from it.
 
 When there is nothing to play, the page says why:
 
-| Message                    | Cause                                                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `Video not found`          | Unknown playback ID, a video still processing, or one in the trash (the API answers `404` for all three). |
-| `This video is private`    | A `signed` video opened without a token.                                                                  |
-| `This link has expired`    | The token is expired or invalid.                                                                          |
-| `Could not load the video` | The API could not be reached or answered with an error.                                                   |
+| Message                          | Cause                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Video not found`                | Unknown playback ID, a video still processing, or one in the trash (the API answers `404` for all three).  |
+| `This video is private`          | A `signed` video opened without a token.                                                                   |
+| `This link has expired`          | The token is expired or invalid.                                                                           |
+| `This video is protected`        | A password-protected video: the page shows the password form ([Viewer access](/docs/video/viewer-access)). |
+| `Sign in to watch`               | A members-only video opened by someone signed out: the page offers **Sign in**.                            |
+| `This video is for members only` | A members-only video opened by someone signed in to another organization.                                  |
+| `Could not load the video`       | The API could not be reached or answered with an error.                                                    |
+
+A video or organization can turn the watch page off; it then answers "not found" ([Turn pages off](/docs/video/viewer-access#turn-pages-off)).
 
 These pages carry `noindex`. A page that plays is not marked `noindex`.
 
@@ -40,7 +45,7 @@ These pages carry `noindex`. A page that plays is not marked `noindex`.
 ></iframe>
 ```
 
-The embed page is only the player, filling the frame. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, and it is marked `noindex` so search engines index the watch page instead.
+The embed page is only the player, filling the frame. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, unless the video or its organization lists [allowed embed domains](/docs/video/viewer-access#allowed-embed-domains): then only those sites. It is marked `noindex` so search engines index the watch page instead. A password-protected video shows its password form inside the frame.
 
 Both pages accept `token` (a [playback token](/docs/video/signed-playback) for a `signed` video, up to 4,096 characters) and the player options `start` (or `t`), `end`, `autoplay`, `muted`, `loop`, `controls`, `captions`, `color`, `preload`, `quality`, `speed` and `dnt`. [Embed the player](/docs/guides/embed-the-player#set-the-options) describes each one, and the embed's postMessage API for controlling it from the framing page.
 
@@ -78,7 +83,7 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3L
 | `maxwidth`, `maxheight` | Scale the 640 × 360 frame down to fit, keeping its 16:9 ratio. They never make it larger. |
 | `format`                | `json`, the default. Any other value answers `501`.                                       |
 
-Unknown links and `signed` videos answer `404`, and a failed lookup `502`. Responses are cached for five minutes (`Cache-Control: public, max-age=300`). Apps such as Discord play a video inline only from a direct MP4 file, so they show the card with its poster and title, without the player.
+`provider_name` is the organization's brand name, else the product name. Unknown links, `signed` videos and videos whose watch page or embed is off answer `404`, and a failed lookup `502`. Responses are cached for five minutes (`Cache-Control: public, max-age=300`). Apps such as Discord play a video inline only from a direct MP4 file, so they show the card with its poster and title, without the player.
 
 ## The Vidcastx player
 
@@ -154,20 +159,21 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `e
 | `reload()`                  | Load the video again, keeping its place.                                                |
 | `liveState`, `transport`    | Where a live stream stands and whether it plays over WebRTC or HLS; `null` for a video. |
 
-| Event                        | Fired when                                                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `play`, `pause`              | Playback starts or pauses.                                                                                      |
-| `ended`                      | Playback reaches the end.                                                                                       |
-| `timeupdate`                 | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                                  |
-| `seeking`, `seeked`          | A jump to another time starts and ends.                                                                         |
-| `waiting`, `playing`         | Playback stops to buffer, and runs again.                                                                       |
-| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                  |
-| `qualitychange`              | The picture switched rendition. `event.width` and `event.height` are its size in pixels.                        |
-| `milestone`                  | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`. |
-| `next`                       | The viewer picked **Up next**. `event.playbackId`; call `preventDefault()` to navigate yourself instead.        |
-| `chapterchange`              | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                |
-| `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                       |
-| `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                      |
+| Event                        | Fired when                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `play`, `pause`              | Playback starts or pauses.                                                                                             |
+| `ended`                      | Playback reaches the end.                                                                                              |
+| `timeupdate`                 | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                                         |
+| `seeking`, `seeked`          | A jump to another time starts and ends.                                                                                |
+| `waiting`, `playing`         | Playback stops to buffer, and runs again.                                                                              |
+| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                         |
+| `qualitychange`              | The picture switched rendition. `event.width` and `event.height` are its size in pixels.                               |
+| `milestone`                  | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`.        |
+| `next`                       | The viewer picked **Up next**. `event.playbackId`; call `preventDefault()` to navigate yourself instead.               |
+| `chapterchange`              | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                       |
+| `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                              |
+| `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                             |
+| `calltoaction`               | The viewer clicked a call to action's button. `event.id`, `event.placement`, `event.url`; the link opens in a new tab. |
 
 The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
 
@@ -205,7 +211,7 @@ export function Lesson({ token }: { token?: string }) {
 }
 ```
 
-The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)`, `onQualityChange({ width, height })` and `onNext({ playbackId, preventDefault })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
+The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)`, `onQualityChange({ width, height })`, `onNext({ playbackId, preventDefault })` and `onCallToAction({ id, placement, url })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
 
 ### Theme it
 
@@ -253,6 +259,17 @@ In the Chapters menu, the arrow keys, Home and End move between chapters, Enter 
 ### Chapters, captions and thumbnails
 
 Chapters come from the video's [AI](/docs/video/ai) run; the timeline splits at each one and shows its title while you scrub. Captions are the subtitle tracks of the HLS stream, so the settings menu lists every track the video has. When the stream has more than one [audio track](/docs/video/audio), an Audio button in the corner lists them; Safari's own HLS switches audio in its system controls instead. Thumbnails appear while scrubbing when the metadata has a `storyboardUrl`; without one the player shows the time only.
+
+### Calls to action
+
+A video's calls to action come with its playback metadata (`callsToAction`); set them on the [video page](/docs/dashboard/video-page) or with `PATCH /api/v1/videos/{id}/viewer-settings`. Each has a message, a button label and an `http(s)` link that opens in a new tab.
+
+| `placement` | Where it shows                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `overlay`   | Over the video from `startSeconds` to `endSeconds` (`null`: to the end). The viewer can close it with ×. |
+| `end`       | On the end screen, above **Replay**, even without the `end-screen` attribute. A video has at most one.   |
+
+A video has up to 10. The player fires `calltoaction` when one is clicked. Live streams have none.
 
 ### Live streams
 

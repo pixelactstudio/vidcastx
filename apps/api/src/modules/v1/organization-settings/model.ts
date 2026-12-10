@@ -1,4 +1,5 @@
 import { LANGUAGE_PATTERN } from "@server/captions/webvtt";
+import { DOMAIN_PATTERN, MAX_EMBED_DOMAINS, MAX_IP_RULES } from "@server/modules/v1/viewer-access/rules";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
@@ -101,17 +102,57 @@ const fields = {
   liveRecordingVisibility: t.Union([t.Literal("private"), t.Literal("public"), t.Null()], {
     description: "Visibility of the video a session's recording becomes. `null`: the stream's own.",
   }),
+  requireTwoFactor: t.Boolean({
+    description:
+      "Members must turn on two-factor authentication before they can use the organization from a browser; until then every request answers 403. API keys are not affected. The person turning it on must have it on already.",
+  }),
+  watchPageEnabled: t.Boolean({
+    description:
+      "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
+  }),
+  embedEnabled: t.Boolean({
+    description: "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
+  }),
+  embedDomains: t.Nullable(
+    t.Array(t.String({ pattern: DOMAIN_PATTERN, maxLength: 253 }), {
+      maxItems: MAX_EMBED_DOMAINS,
+      description:
+        "Host names that may embed and play the organization's videos and live streams (`example.com`, or `*.example.com` for its subdomains). `null` or empty: any site. A video can set its own list.",
+    }),
+  ),
+  ipAllowList: t.Nullable(
+    t.Array(t.String({ minLength: 2, maxLength: 64 }), {
+      maxItems: MAX_IP_RULES,
+      description: "Addresses and CIDR ranges that may play. `null` or empty: any address. A video can set its own.",
+    }),
+  ),
+  ipDenyList: t.Nullable(
+    t.Array(t.String({ minLength: 2, maxLength: 64 }), {
+      maxItems: MAX_IP_RULES,
+      description: "Addresses and CIDR ranges that may not play. Wins over the allow list.",
+    }),
+  ),
   brandName: t.Nullable(
-    t.String({ minLength: 1, maxLength: 100, description: "Display name for branded pages. Stored for later use." }),
+    t.String({
+      minLength: 1,
+      maxLength: 100,
+      description: "Name shown on the watch page, in page titles and as the oEmbed provider instead of the product's.",
+    }),
   ),
   brandAccentColor: t.Nullable(
-    t.String({ pattern: "^#[0-9A-Fa-f]{6}$", description: "Accent colour as `#rrggbb`. Stored for later use." }),
+    t.String({ pattern: "^#[0-9A-Fa-f]{6}$", description: "Accent colour of the watch page, as `#rrggbb`." }),
   ),
   brandLogoUrl: t.Nullable(
     t.String({
       pattern: String.raw`^https://[^\s]+$`,
       maxLength: 2048,
-      description: "HTTPS URL of a logo. Stored for later use.",
+      description: "HTTPS URL of a logo for the watch page.",
+    }),
+  ),
+  brandPlayerColor: t.Nullable(
+    t.String({
+      pattern: "^#[0-9A-Fa-f]{6}$",
+      description: "Colour of the player's controls on the watch page and embed. `null`: the accent colour.",
     }),
   ),
 };
@@ -141,14 +182,21 @@ export const OrganizationSettingsResponse = t.Composite([
     "liveRecordingEnabled",
     "liveReconnectWindowSeconds",
     "liveRecordingVisibility",
+    "requireTwoFactor",
+    "watchPageEnabled",
+    "embedEnabled",
     "brandName",
     "brandAccentColor",
     "brandLogoUrl",
+    "brandPlayerColor",
     "updatedAt",
   ]),
   t.Object({
     captionLanguages: t.Nullable(t.Array(t.String())),
     maxResolution: t.Nullable(t.Integer({ description: "720, 1080, 1440 or 2160; `null`: the transcoder's own." })),
+    embedDomains: t.Nullable(t.Array(t.String())),
+    ipAllowList: t.Nullable(t.Array(t.String())),
+    ipDenyList: t.Nullable(t.Array(t.String())),
     instanceDefaults: t.Object(
       {
         captionLanguages: t.Array(t.String()),

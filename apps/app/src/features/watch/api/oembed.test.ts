@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import type { PlaybackInfo } from "#app/features/watch/api/playback.functions";
+import type { PlaybackInfo, PlaybackPageSettings } from "#app/features/watch/api/playback.functions";
 import { handleOembed } from "#app/features/watch/api/oembed";
-import { loadPlayback } from "#app/features/watch/api/playback.functions";
+import { loadPlayback, loadPlaybackSettings } from "#app/features/watch/api/playback.functions";
 
-vi.mock("#app/features/watch/api/playback.functions", () => ({ loadPlayback: vi.fn() }));
+vi.mock("#app/features/watch/api/playback.functions", () => ({ loadPlayback: vi.fn(), loadPlaybackSettings: vi.fn() }));
 
 const APP = "https://vidcast.example.com";
 const WATCH = `${APP}/v/pb_abc`;
@@ -35,6 +35,14 @@ const PLAYBACK: PlaybackInfo = {
   downloads: [],
 };
 
+const SETTINGS: PlaybackPageSettings = {
+  access: "public",
+  watchPage: true,
+  embed: true,
+  embedDomains: [],
+  branding: { name: null, logoUrl: null, accentColor: null, playerColor: null },
+};
+
 async function bodyOf(response: Response): Promise<Record<string, unknown>> {
   return z.record(z.string(), z.unknown()).parse(await response.json());
 }
@@ -42,12 +50,14 @@ async function bodyOf(response: Response): Promise<Record<string, unknown>> {
 function get(query: Record<string, string>): Promise<Response> {
   const url = new URL(`${APP}/oembed`);
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  return handleOembed(new Request(url), { appUrl: APP });
+  return handleOembed(new Request(url), { appUrl: APP, productName: "Vidcastx" });
 }
 
 beforeEach(() => {
   vi.mocked(loadPlayback).mockReset();
   vi.mocked(loadPlayback).mockResolvedValue({ ok: true, playback: PLAYBACK });
+  vi.mocked(loadPlaybackSettings).mockReset();
+  vi.mocked(loadPlaybackSettings).mockResolvedValue(SETTINGS);
 });
 
 describe("handleOembed", () => {
@@ -134,6 +144,32 @@ describe("handleOembed", () => {
 
   it("answers 501 for a format other than json", async () => {
     expect((await get({ url: WATCH, format: "xml" })).status).toBe(501);
+  });
+
+  it("names the organization's brand as the provider", async () => {
+    vi.mocked(loadPlaybackSettings).mockResolvedValue({
+      ...SETTINGS,
+      branding: { ...SETTINGS.branding, name: "Acme" },
+    });
+    expect(await bodyOf(await get({ url: WATCH }))).toMatchObject({ provider_name: "Acme" });
+  });
+
+  it.each([
+    ["watch page", { watchPage: false }],
+    ["embed", { embed: false }],
+  ])("answers 404 when the video's %s is turned off", async (_name, change) => {
+    vi.mocked(loadPlaybackSettings).mockResolvedValue({ ...SETTINGS, ...change });
+    expect((await get({ url: WATCH })).status).toBe(404);
+  });
+
+  it("answers 404 when the page settings say there is no such video", async () => {
+    vi.mocked(loadPlaybackSettings).mockResolvedValue("missing");
+    expect((await get({ url: WATCH })).status).toBe(404);
+  });
+
+  it("still describes the video when its page settings cannot be read", async () => {
+    vi.mocked(loadPlaybackSettings).mockResolvedValue(null);
+    expect((await get({ url: WATCH })).status).toBe(200);
   });
 
   it("answers 502 when the API cannot be reached", async () => {

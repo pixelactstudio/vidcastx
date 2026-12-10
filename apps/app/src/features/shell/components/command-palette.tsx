@@ -14,8 +14,9 @@ import {
 } from "@vidcastx/ui/components/command";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
+import { useCanManage } from "#app/features/organizations";
 import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";
-import { NAV_GROUPS } from "#app/features/shell/constants/nav-items";
+import { navGroupsFor } from "#app/features/shell/constants/nav-items";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -40,6 +41,7 @@ function filterCommands(value: string, search: string, keywords?: string[]): num
 /** ⌘K: jump to any page, start something new, or search the videos' transcripts. */
 export function CommandPalette({ open, onOpenChange, actions }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const canManage = useCanManage();
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
 
@@ -86,7 +88,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
             ))}
           </CommandGroup>
           <CommandSeparator />
-          {NAV_GROUPS.map((group) => (
+          {navGroupsFor(canManage).map((group) => (
             <CommandGroup key={group.label ?? "general"} heading={group.label ?? "Go to"}>
               {group.items.map((item) => (
                 <CommandItem

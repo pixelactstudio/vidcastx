@@ -339,6 +339,14 @@ async function loadPlaybackAlias(playbackId: string): Promise<PlaybackAlias | nu
 }
 
 /**
+ * What an extra playback ID (MKT-30) plays, its video's own playback ID and its policy (cached), or
+ * null for any other ID, a revoked one included.
+ */
+export function findPlaybackAlias(playbackId: string): Promise<PlaybackAlias | null> {
+  return cachedPlaybackAlias(playbackId, loadPlaybackAlias);
+}
+
+/**
  * The video or live stream behind `playbackId`, cached in Redis (see
  * `cache.ts`). Live streams only resolve while live streaming is on; a cached
  * live lookup is checked first so a live viewer never queries the videos.
@@ -350,7 +358,7 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     const live = await peekLivePlayable(playbackId);
     if (live) return live;
   }
-  const alias = await cachedPlaybackAlias(playbackId, loadPlaybackAlias);
+  const alias = await findPlaybackAlias(playbackId);
   if (alias) {
     const base = await cachedPlayable(alias.videoPlaybackId, loadPlayable);
     return base ? { ...base, playbackId, policy: alias.policy } : null;

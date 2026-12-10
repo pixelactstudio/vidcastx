@@ -1,3 +1,4 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { FEATURE_OFF, features } from "@server/lib/features";
 import { operation } from "@server/openapi/operation";
@@ -26,6 +27,16 @@ import {
 import { WebhookService } from "./service";
 
 const errors = { 401: ErrorResponse, 403: ErrorResponse };
+
+/** An audit entry about a webhook endpoint (MKT-15). */
+function webhookChange(
+  orgId: string,
+  endpoint: { id: string; url: string },
+  action: string,
+  details?: Record<string, string | number | boolean | null>,
+) {
+  return { orgId, action, targetType: "webhook", targetId: endpoint.id, targetLabel: endpoint.url, details };
+}
 
 /**
  * Operations on one endpoint (/webhooks/:id/*). The endpoint is resolved
@@ -61,10 +72,17 @@ const webhookItemController = new Elysia({
 
   .patch(
     "/",
-    async function updateWebhook({ endpoint, body, principal, status }) {
+    async function updateWebhook({ endpoint, body, principal, request, status }) {
       const result = await WebhookService.update(principal.orgId, endpoint.id, body);
       if (!result) return status(404, { error: "Webhook not found" });
       if (!result.ok) return status(400, { error: result.error });
+      await recordAudit(
+        principal,
+        request,
+        webhookChange(principal.orgId, result.endpoint, "webhook.updated", {
+          changed: Object.keys(body).toSorted().join(","),
+        }),
+      );
 
       return result.endpoint;
     },
@@ -78,8 +96,9 @@ const webhookItemController = new Elysia({
 
   .delete(
     "/",
-    async function deleteWebhook({ endpoint, principal }) {
+    async function deleteWebhook({ endpoint, principal, request }) {
       await WebhookService.remove(principal.orgId, endpoint.id);
+      await recordAudit(principal, request, webhookChange(principal.orgId, endpoint, "webhook.deleted"));
       return { status: "deleted" as const, id: endpoint.id };
     },
     {
@@ -91,9 +110,16 @@ const webhookItemController = new Elysia({
 
   .post(
     "/rotate-secret",
-    async function rotateWebhookSecret({ endpoint, principal, body, status }) {
+    async function rotateWebhookSecret({ endpoint, principal, body, request, status }) {
       const secret = await WebhookService.rotateSecret(principal.orgId, endpoint.id, body?.expiresInSeconds ?? 0);
       if (!secret) return status(404, { error: "Webhook not found" });
+      await recordAudit(
+        principal,
+        request,
+        webhookChange(principal.orgId, endpoint, "webhook.secret_rotated", {
+          overlapSeconds: body?.expiresInSeconds ?? 0,
+        }),
+      );
       return { secret };
     },
     {
@@ -204,9 +230,10 @@ export const webhookController = new Elysia({
 
   .post(
     "/",
-    async function createWebhook({ body, principal, status }) {
+    async function createWebhook({ body, principal, request, status }) {
       const result = await WebhookService.create(principal.orgId, body);
       if (!result.ok) return status(result.code, { error: result.error });
+      await recordAudit(principal, request, webhookChange(principal.orgId, result.endpoint, "webhook.created"));
       return result.endpoint;
     },
     {

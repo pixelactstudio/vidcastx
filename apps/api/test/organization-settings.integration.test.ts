@@ -88,6 +88,35 @@ describe("PATCH /api/v1/organization/settings", () => {
     expect(dvr.status).toBe(400);
   });
 
+  it("stores the viewer page switches, embed domains and address lists, normalized (CFGO-12, MKT-03, MKT-06)", async () => {
+    const session = await createSession();
+
+    const { data, status } = await settingsApi.patch(
+      {
+        watchPageEnabled: false,
+        embedDomains: ["Example.COM", "example.com", "*.acme.io"],
+        ipAllowList: ["10.0.0.0/8", " 10.0.0.0/8 "],
+        ipDenyList: ["2001:db8::/32"],
+        brandPlayerColor: "#ff5500",
+      },
+      { headers: session.headers },
+    );
+
+    expect(status).toBe(200);
+    expect(data).toMatchObject({
+      watchPageEnabled: false,
+      embedEnabled: true,
+      embedDomains: ["example.com", "*.acme.io"],
+      ipAllowList: ["10.0.0.0/8"],
+      ipDenyList: ["2001:db8::/32"],
+      brandPlayerColor: "#ff5500",
+    });
+    const domain = await settingsApi.patch({ embedDomains: ["https://example.com"] }, { headers: session.headers });
+    expect(domain.status).toBe(400);
+    const address = await settingsApi.patch({ ipDenyList: ["office"] }, { headers: session.headers });
+    expect(address.status).toBe(400);
+  });
+
   it("keeps each organization's settings to itself", async () => {
     const one = await createSession();
     const two = await createSession();

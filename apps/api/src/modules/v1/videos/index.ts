@@ -1,6 +1,10 @@
+import type { AuditChange } from "@server/audit/record";
+import type { Principal } from "@server/auth/principal";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
+import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
@@ -73,6 +77,42 @@ const STORYBOARD_REFUSALS = {
   source_deleted: SOURCE_DELETED_MESSAGE,
 } as const;
 
+interface AuditedVideo {
+  id: string;
+  orgId: string;
+  title: string;
+  visibility: string;
+  folderId: string | null;
+}
+
+/** An audit entry about `video` (MKT-15). */
+function videoChange(video: AuditedVideo, action: string, details?: Record<string, string | null>): AuditChange {
+  return { orgId: video.orgId, action, targetType: "video", targetId: video.id, targetLabel: video.title, details };
+}
+
+/** Records the changes of a video update the audit log keeps: who may watch it, and where it lives. */
+async function recordVideoChanges(
+  principal: Principal,
+  video: AuditedVideo,
+  body: { visibility?: string; folderId?: string | null },
+  request: Request,
+): Promise<void> {
+  if (body.visibility !== undefined && body.visibility !== video.visibility) {
+    await recordAudit(
+      principal,
+      request,
+      videoChange(video, "video.visibility_changed", { from: video.visibility, to: body.visibility }),
+    );
+  }
+  if (body.folderId !== undefined && body.folderId !== video.folderId) {
+    await recordAudit(
+      principal,
+      request,
+      videoChange(video, "video.moved", { from: video.folderId, to: body.folderId }),
+    );
+  }
+}
+
 /** An upload its uploader started and never finished (they may discard it without a manager role). */
 function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
   return video.status === "draft" && userId !== null && video.uploaderId === userId;
@@ -92,7 +132,7 @@ const videoItemController = new Elysia({
   .guard({ principal: true, params: VideoIdParam })
   // Video ownership middleware at the top level — injects video into context
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -223,12 +263,16 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, principal, status }) => {
+    async ({ video, body, principal, request, status }) => {
+      if (body.folderId !== undefined && !inFolderScope(principal.folderIds, body.folderId)) {
+        return status(400, { error: OUTSIDE_FOLDER_SCOPE });
+      }
       const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
       // Downloads follow the new setting on a ready video: missing ones are queued, unwanted ones deleted.
       if (body.mp4Support !== undefined) await MediaService.applyMp4Support(video, body.mp4Support);
       await emitVideoEvent("video.updated", video.id);
+      await recordVideoChanges(principal, video, body, request);
       return { status: "updated", videoId: video.id };
     },
     {
@@ -273,9 +317,10 @@ const videoItemController = new Elysia({
   // Move to trash (soft delete). Restorable until the purge job runs.
   .delete(
     "/",
-    async ({ video, principal }) => {
+    async ({ video, principal, request }) => {
       if (await VideoService.moveToTrash(video.id, principal.orgId)) {
         await emitVideoEvent("video.trashed", video.id);
+        await recordAudit(principal, request, videoChange(video, "video.trashed"));
       }
       return { status: "deleted", videoId: video.id };
     },
@@ -292,9 +337,10 @@ const videoItemController = new Elysia({
   // Restore from trash
   .post(
     "/restore",
-    async ({ video, principal }) => {
+    async ({ video, principal, request }) => {
       if (await VideoService.restoreFromTrash(video.id, principal.orgId)) {
         await emitVideoEvent("video.restored", video.id);
+        await recordAudit(principal, request, videoChange(video, "video.restored"));
       }
       return { status: "restored", videoId: video.id };
     },
@@ -311,8 +357,9 @@ const videoItemController = new Elysia({
   // Permanently delete: removes the row and every stored object
   .delete(
     "/permanent",
-    async ({ video }) => {
+    async ({ video, principal, request }) => {
       await deleteVideoPermanently(video);
+      await recordAudit(principal, request, videoChange(video, "video.deleted"));
       return { status: "deleted_permanently", videoId: video.id };
     },
     {
@@ -447,6 +494,7 @@ export const videoController = new Elysia({
         trashed: query.trashed ?? false,
         status: query.status,
         folderId: query.folderId,
+        folderIds: principal.folderIds,
         externalId: query.externalId,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
@@ -470,12 +518,22 @@ export const videoController = new Elysia({
       const { input, ...settings } = body;
       if (input && "videoId" in input) {
         if (body.filename !== undefined) return status(400, { error: "Send either filename or input, not both" });
-        const clip = await MediaService.createClip(principal.userId, principal.orgId, { ...settings, input });
+        const clip = await MediaService.createClip(
+          principal.userId,
+          principal.orgId,
+          { ...settings, input },
+          principal.folderIds,
+        );
         if (!clip.ok) return status(clip.code, { error: clip.error });
         await emitVideoEvent("video.created", clip.video.id);
         return { status: "created", data: clip.video };
       }
-      const result = await VideoService.createDraft(principal.userId, principal.orgId, { ...settings, input });
+      const result = await VideoService.createDraft(
+        principal.userId,
+        principal.orgId,
+        { ...settings, input },
+        principal.folderIds,
+      );
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
       if (input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: input.url });

@@ -1,4 +1,6 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
+import { invalidateOrganizationViewerSettings } from "@server/modules/v1/viewer-access/settings";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -32,9 +34,16 @@ function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnT
     liveRecordingEnabled: row.liveRecordingEnabled,
     liveReconnectWindowSeconds: row.liveReconnectWindowSeconds,
     liveRecordingVisibility: row.liveRecordingVisibility,
+    requireTwoFactor: row.requireTwoFactor,
+    watchPageEnabled: row.watchPageEnabled,
+    embedEnabled: row.embedEnabled,
+    embedDomains: row.embedDomains,
+    ipAllowList: row.ipAllowList,
+    ipDenyList: row.ipDenyList,
     brandName: row.brandName,
     brandAccentColor: row.brandAccentColor,
     brandLogoUrl: row.brandLogoUrl,
+    brandPlayerColor: row.brandPlayerColor,
     updatedAt: row.updatedAt,
     instanceDefaults: defaults,
   };
@@ -61,7 +70,7 @@ export const organizationSettingsController = new Elysia({
     {
       detail: operation("Organization", "Get the organization's settings", {
         description:
-          "Defaults for new videos and live streams, AI, trash retention, playback tokens and branding. A `null` setting uses the server's default, listed in `instanceDefaults`. Any member can read them.",
+          "Defaults for new videos and live streams, AI, trash retention, playback tokens, the watch page and embed, playback restrictions and branding. A `null` setting uses the server's default, listed in `instanceDefaults`. Any member can read them.",
       }),
       response: { 200: OrganizationSettingsResponse, ...errors },
     },
@@ -69,16 +78,25 @@ export const organizationSettingsController = new Elysia({
 
   .patch(
     "/",
-    async function updateOrganizationSettings({ body, principal, status }) {
-      const result = await OrganizationSettingsService.update(principal.orgId, body);
+    async function updateOrganizationSettings({ body, principal, request, status }) {
+      const result = await OrganizationSettingsService.update(principal.orgId, body, principal);
       if (!result.ok) return status(400, { error: result.error });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "organization.settings_changed",
+        targetType: "organization",
+        targetId: principal.orgId,
+        details: { changed: Object.keys(body).toSorted().join(",") },
+      });
+      // Watch pages, embeds and playback read the pages, restrictions and branding through a cache.
+      await invalidateOrganizationViewerSettings(principal.orgId);
       return presentSettings(result.settings, await orgInstanceDefaults(principal.orgId));
     },
     {
       requireManager: true,
       detail: operation("Organization", "Update the organization's settings", {
         description:
-          "Send only what changes; `null` returns a setting to the server's default. Applies to videos and live streams created from now on, and to the next trash purge. Needs an owner or admin role (API keys qualify).",
+          "Send only what changes; `null` returns a setting to the server's default. Defaults apply to videos and live streams created from now on, retention to the next trash purge; pages, playback restrictions and branding reach viewers within a minute. Needs an owner or admin role (API keys qualify).",
       }),
       body: UpdateOrganizationSettingsBody,
       response: { 200: OrganizationSettingsResponse, 400: ErrorResponse, ...errors },

@@ -1,6 +1,6 @@
 import type { SQL } from "@vidcastx/database";
 
-import { and, cosineDistance, desc, eq, gt, ilike, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
+import { and, cosineDistance, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { transcriptEmbeddings, transcripts } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -42,6 +42,8 @@ export interface SearchResult {
 export interface SearchOptions {
   limit: number;
   folderId?: string;
+  /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
+  folderIds?: readonly string[] | null;
   createdAfter?: Date;
   createdBefore?: Date;
   /** `video`: the best match of each video only. Default `passage`: every match. */
@@ -91,6 +93,9 @@ function videoFilters(orgId: string, options: SearchOptions): SQL[] {
     // A file replacement (MKT-44) is part of the video it replaces.
     isNull(videos.replacesVideoId),
     ...(options.folderId ? [eq(videos.folderId, options.folderId)] : []),
+    ...(options.folderIds
+      ? [options.folderIds.length > 0 ? inArray(videos.folderId, [...options.folderIds]) : sql`false`]
+      : []),
     ...(options.createdAfter ? [gt(videos.createdAt, options.createdAfter)] : []),
     ...(options.createdBefore ? [lt(videos.createdAt, options.createdBefore)] : []),
   ];

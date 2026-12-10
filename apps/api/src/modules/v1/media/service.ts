@@ -1,5 +1,6 @@
 import type { AudioTrackRole } from "@vidcastx/database/schema/media-schema";
 import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { tryCatch } from "@server/utils/try-catch";
@@ -87,7 +88,12 @@ export const MediaService = {
    * video's kept source, then transcoded like an upload. It is queued at
    * once; its own source is the cut, so it outlives its parent.
    */
-  async createClip(userId: string | null, orgId: string, data: DraftSettings & { input: ClipInput }) {
+  async createClip(
+    userId: string | null,
+    orgId: string,
+    data: DraftSettings & { input: ClipInput },
+    folderScope: readonly string[] | null = null,
+  ) {
     const parent = await db.query.videos.findFirst({
       where: and(
         eq(videos.id, data.input.videoId),
@@ -96,7 +102,8 @@ export const MediaService = {
         isNull(videos.replacesVideoId),
       ),
     });
-    if (!parent) return refuse(404, "The video to clip was not found");
+    // Someone limited to some folders clips only the videos they can see (MKT-16).
+    if (!parent || !inFolderScope(folderScope, parent.folderId)) return refuse(404, "The video to clip was not found");
     if (parent.status !== "ready") return refuse(409, "The video to clip is not ready");
     if (!(await sourceIsStored(parent))) return refuse(409, "The source file of the video to clip is no longer stored");
     const range = clipRange(data.input, parent.duration);
@@ -111,6 +118,7 @@ export const MediaService = {
       "mp4",
       (await resolveOrgDefaults(orgId)).video,
     );
+    if (!inFolderScope(folderScope, values.folderId)) return refuse(400, OUTSIDE_FOLDER_SCOPE);
     const [video] = await db
       .insert(videos)
       .values({ ...values, status: "queued", clipOfId: parent.id, clipStart: range.start, clipEnd: range.end })
