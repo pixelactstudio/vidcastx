@@ -8,7 +8,17 @@ import { embedMessage, parseEmbedCommand, TimeThrottle } from "#app/features/wat
 /** How often `timeupdate` reaches the framing page (ms). */
 const TIME_UPDATE_INTERVAL_MS = 250;
 /** Media events posted with the player's state and nothing else. */
-const STATE_EVENTS = ["play", "pause", "ended", "seeking", "seeked", "volumechange", "ratechange", "waiting", "playing"] as const;
+const STATE_EVENTS = [
+  "play",
+  "pause",
+  "ended",
+  "seeking",
+  "seeked",
+  "volumechange",
+  "ratechange",
+  "waiting",
+  "playing",
+] as const;
 
 /** Player events posted with their details, under the protocol's name for them. */
 const DETAIL_EVENTS = [

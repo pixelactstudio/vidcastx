@@ -98,7 +98,9 @@ export function UploadsTray() {
                 </Link>
               ) : null}
             </div>
-            {isActive(upload) ? <Progress value={upload.progress} aria-label={`Upload progress of ${upload.title}`} /> : null}
+            {isActive(upload) ? (
+              <Progress value={upload.progress} aria-label={`Upload progress of ${upload.title}`} />
+            ) : null}
           </li>
         ))}
       </ul>

@@ -33,7 +33,6 @@ function limitOf(raw: string | null): number | undefined {
   return raw && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-
 /**
  * `GET /oembed?url=…&maxwidth=…&maxheight=…&format=json`: the oEmbed
  * description of a public video's watch link. The lookup carries no token,
@@ -66,7 +65,11 @@ export async function handleOembed(request: Request, { appUrl }: OembedOptions):
       ...(playback.posterUrl ? { thumbnail_url: playback.posterUrl } : {}),
       width,
       height,
-      html: iframeHtml(embedUrl, playback.title, `width="${String(width)}" height="${String(height)}" style="border:0"`),
+      html: iframeHtml(
+        embedUrl,
+        playback.title,
+        `width="${String(width)}" height="${String(height)}" style="border:0"`,
+      ),
     },
     200,
     { "cache-control": "public, max-age=300" },

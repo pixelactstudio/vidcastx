@@ -68,7 +68,16 @@ describe("appPlayerOptions", () => {
   it("maps the link's options onto the player's", () => {
     expect(
       appPlayerOptions(
-        options({ autoplay: "1", muted: "1", loop: "1", controls: "0", captions: "en", color: "f06", end: "30", dnt: "1" }),
+        options({
+          autoplay: "1",
+          muted: "1",
+          loop: "1",
+          controls: "0",
+          captions: "en",
+          color: "f06",
+          end: "30",
+          dnt: "1",
+        }),
       ),
     ).toEqual({
       autoplay: true,

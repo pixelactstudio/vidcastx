@@ -56,21 +56,21 @@ For a video that is not 16:9, take the ratio from the `aspectRatio` field of the
 
 The embed URL (and the watch page, `/v/{playbackId}`) takes these query parameters. Every one is optional, and a value the page cannot read is ignored, so a mangled link still plays the video.
 
-| Parameter  | Example                        | Description                                                                                                                                     |
-| ---------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `token`    | `?token=eyJhbGciOi...`         | The playback token of a private video.                                                                                                          |
-| `start`    | `?start=90`, `?start=1m30s`    | Start at this time. Seconds, a clock time (`1:30`) or a duration, up to 24 hours. `t` is the same (`?t=90`); `start` wins when both are there. |
-| `end`      | `?end=120`                     | Pause at this time. Ignored when it is not after the start.                                                                                     |
-| `autoplay` | `?autoplay=1`                  | Start playing on load. Browsers allow it only for muted videos, so add `muted=1`.                                                               |
-| `muted`    | `?muted=1`                     | Start muted.                                                                                                                                    |
-| `loop`     | `?loop=1`                      | Play again from the start at the end.                                                                                                           |
-| `controls` | `?controls=0`                  | Hide the controls: with `autoplay=1&muted=1&loop=1`, a background video.                                                                        |
+| Parameter  | Example                         | Description                                                                                                                                    |
+| ---------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`    | `?token=eyJhbGciOi...`          | The playback token of a private video.                                                                                                         |
+| `start`    | `?start=90`, `?start=1m30s`     | Start at this time. Seconds, a clock time (`1:30`) or a duration, up to 24 hours. `t` is the same (`?t=90`); `start` wins when both are there. |
+| `end`      | `?end=120`                      | Pause at this time. Ignored when it is not after the start.                                                                                    |
+| `autoplay` | `?autoplay=1`                   | Start playing on load. Browsers allow it only for muted videos, so add `muted=1`.                                                              |
+| `muted`    | `?muted=1`                      | Start muted.                                                                                                                                   |
+| `loop`     | `?loop=1`                       | Play again from the start at the end.                                                                                                          |
+| `controls` | `?controls=0`                   | Hide the controls: with `autoplay=1&muted=1&loop=1`, a background video.                                                                       |
 | `captions` | `?captions=en`, `?captions=off` | Turn on the captions in this language (`pt-br` also finds `pt`), or start with none. Without it, the video's default caption track decides.    |
-| `color`    | `?color=ff0066`                | Accent colour of the controls, as hex (3 or 6 digits, with or without `#`).                                                                    |
-| `preload`  | `?preload=none`                | What loads before play: `none`, `metadata` or `auto`. `none` saves data on pages with many embeds.                                              |
-| `quality`  | `?quality=720`                 | The highest rendition automatic quality picks (`720` or `720p`). The viewer can still choose a higher one in the menu.                           |
-| `speed`    | `?speed=1.5`                   | The speed to start at, from 0.25 to 4.                                                                                                          |
-| `dnt`      | `?dnt=1`                       | Do not track: the embed counts no view and stores no viewer ID.                                                                                 |
+| `color`    | `?color=ff0066`                 | Accent colour of the controls, as hex (3 or 6 digits, with or without `#`).                                                                    |
+| `preload`  | `?preload=none`                 | What loads before play: `none`, `metadata` or `auto`. `none` saves data on pages with many embeds.                                             |
+| `quality`  | `?quality=720`                  | The highest rendition automatic quality picks (`720` or `720p`). The viewer can still choose a higher one in the menu.                         |
+| `speed`    | `?speed=1.5`                    | The speed to start at, from 0.25 to 4.                                                                                                         |
+| `dnt`      | `?dnt=1`                        | Do not track: the embed counts no view and stores no viewer ID.                                                                                |
 
 Separate them with `&`: `https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR?autoplay=1&muted=1&loop=1&controls=0`.
 
@@ -82,26 +82,31 @@ Separate them with `&`: `https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8N
 The embed speaks a small postMessage API, so the page that frames it can drive it and follow it without loading any script from Vidcastx. Every message the embed sends looks like this:
 
 ```json
-{ "source": "vidcastx", "version": 1, "event": "timeupdate", "data": { "currentTime": 12.5, "duration": 300, "paused": false, "muted": false, "volume": 1, "playbackRate": 1 } }
+{
+  "source": "vidcastx",
+  "version": 1,
+  "event": "timeupdate",
+  "data": { "currentTime": 12.5, "duration": 300, "paused": false, "muted": false, "volume": 1, "playbackRate": 1 }
+}
 ```
 
 `data` always carries the player's state (`currentTime`, `duration`, `paused`, `muted`, `volume`, `playbackRate`); some events add more.
 
-| Event           | When                                                                     | Extra `data`                 |
-| --------------- | ------------------------------------------------------------------------ | ---------------------------- |
-| `ready`         | The player is ready for commands.                                        |                              |
-| `play`, `pause` | Playback started or paused.                                              |                              |
-| `playing`       | Playback is running (after a start, a seek or buffering).                |                              |
-| `waiting`       | Playback stopped to buffer.                                              |                              |
-| `timeupdate`    | The playhead moved, at most four times a second.                         |                              |
-| `seeking`, `seeked` | The viewer (or a command) jumped to another time.                    |                              |
-| `ended`         | The video reached its end.                                               |                              |
-| `progress`      | Playback passed 25, 50, 75 or 100 percent, once each per page load.      | `percent`                    |
-| `volumechange`, `ratechange` | Volume, mute or speed changed.                              |                              |
-| `qualitychange` | The picture switched to another rendition.                               | `width`, `height`            |
-| `chapterchange` | Playback entered another chapter.                                        | `chapter` (its title, or null) |
-| `error`         | Nothing can be played.                                                   | `code`, `message`            |
-| `state`         | The answer to `getState`.                                                |                              |
+| Event                        | When                                                                | Extra `data`                   |
+| ---------------------------- | ------------------------------------------------------------------- | ------------------------------ |
+| `ready`                      | The player is ready for commands.                                   |                                |
+| `play`, `pause`              | Playback started or paused.                                         |                                |
+| `playing`                    | Playback is running (after a start, a seek or buffering).           |                                |
+| `waiting`                    | Playback stopped to buffer.                                         |                                |
+| `timeupdate`                 | The playhead moved, at most four times a second.                    |                                |
+| `seeking`, `seeked`          | The viewer (or a command) jumped to another time.                   |                                |
+| `ended`                      | The video reached its end.                                          |                                |
+| `progress`                   | Playback passed 25, 50, 75 or 100 percent, once each per page load. | `percent`                      |
+| `volumechange`, `ratechange` | Volume, mute or speed changed.                                      |                                |
+| `qualitychange`              | The picture switched to another rendition.                          | `width`, `height`              |
+| `chapterchange`              | Playback entered another chapter.                                   | `chapter` (its title, or null) |
+| `error`                      | Nothing can be played.                                              | `code`, `message`              |
+| `state`                      | The answer to `getState`.                                           |                                |
 
 Send commands to the iframe's window with the same `source`:
 
@@ -118,14 +123,14 @@ window.addEventListener("message", (event) => {
 send("seek", 90);
 ```
 
-| Command           | `value`          | Does                                             |
-| ----------------- | ---------------- | ------------------------------------------------ |
-| `play`, `pause`   |                  | Starts or pauses. Browsers may refuse an unmuted start. |
-| `seek`            | seconds          | Jumps there, and keeps playing if it was.        |
-| `setVolume`       | 0 to 1           | Sets the volume.                                 |
-| `mute`, `unmute`  |                  | Mutes or unmutes.                                |
-| `setPlaybackRate` | 0.25 to 4        | Sets the speed.                                  |
-| `getState`        |                  | Answers with a `state` event.                    |
+| Command           | `value`   | Does                                                    |
+| ----------------- | --------- | ------------------------------------------------------- |
+| `play`, `pause`   |           | Starts or pauses. Browsers may refuse an unmuted start. |
+| `seek`            | seconds   | Jumps there, and keeps playing if it was.               |
+| `setVolume`       | 0 to 1    | Sets the volume.                                        |
+| `mute`, `unmute`  |           | Mutes or unmutes.                                       |
+| `setPlaybackRate` | 0.25 to 4 | Sets the speed.                                         |
+| `getState`        |           | Answers with a `state` event.                           |
 
 The embed only takes commands from the window that frames it, ignores anything without `"source": "vidcastx"`, and accepts the message as an object or as a JSON string. The protocol's `version` changes only for a breaking change.
 

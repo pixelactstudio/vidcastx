@@ -9,6 +9,7 @@ import type { VideoPlayerElement } from "@videojs/html/video";
 
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
+import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
@@ -37,8 +38,6 @@ import {
   parsePlaybackMetadata,
   PlaybackMetadataError,
 } from "../core/metadata";
-import { playbackEndpoints } from "../core/playback-api";
-import type { CaptionsPreference } from "../core/options";
 import {
   autoResolution,
   crossedMilestones,
@@ -50,6 +49,7 @@ import {
   pickCaptionTrack,
   reachedEnd,
 } from "../core/options";
+import { playbackEndpoints } from "../core/playback-api";
 import { pickResume, sourceKey } from "../core/resume";
 import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
@@ -1358,7 +1358,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     // A language the stream has not announced yet may still arrive: wait for the next track.
     if (index === -1 && preference.kind === "language") return;
     for (const [position, track] of list.entries()) {
-      if (track.kind === "subtitles" || track.kind === "captions") track.mode = position === index ? "showing" : "disabled";
+      if (track.kind === "subtitles" || track.kind === "captions")
+        track.mode = position === index ? "showing" : "disabled";
     }
     this.#captionsApplied = true;
   }

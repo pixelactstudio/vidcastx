@@ -14,7 +14,9 @@ export function useInterruptedUploads(): ResumableUpload[] {
     resumableStore.getServerSnapshot,
   );
   const uploads = useUploads();
-  const busy = new Set(uploads.flatMap((upload) => (upload.videoId && upload.status !== "cancelled" ? [upload.videoId] : [])));
+  const busy = new Set(
+    uploads.flatMap((upload) => (upload.videoId && upload.status !== "cancelled" ? [upload.videoId] : [])),
+  );
   return interruptedUploads(remembered, busy);
 }
 

@@ -38,10 +38,7 @@ function isCaptionKind(kind: string): boolean {
  * the same base language (`pt` for `pt-br`, and the other way round). -1 shows none; null leaves
  * the tracks as the stream set them.
  */
-export function pickCaptionTrack(
-  tracks: readonly CaptionTrackInfo[],
-  preference: CaptionsPreference,
-): number | null {
+export function pickCaptionTrack(tracks: readonly CaptionTrackInfo[], preference: CaptionsPreference): number | null {
   if (preference.kind === "default") return null;
   if (preference.kind === "off") return -1;
   const wanted = preference.language;

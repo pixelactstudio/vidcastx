@@ -56,7 +56,11 @@ export function isoDuration(seconds: number): string {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
-  const parts = [hours > 0 ? `${String(hours)}H` : "", minutes > 0 ? `${String(minutes)}M` : "", secs > 0 || total === 0 ? `${String(secs)}S` : ""];
+  const parts = [
+    hours > 0 ? `${String(hours)}H` : "",
+    minutes > 0 ? `${String(minutes)}M` : "",
+    secs > 0 || total === 0 ? `${String(secs)}S` : "",
+  ];
   return `PT${parts.join("")}`;
 }
 

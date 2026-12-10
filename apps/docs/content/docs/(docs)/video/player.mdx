@@ -115,25 +115,25 @@ Without a bundler, load the script-tag bundle (`dist/cdn/vidcastx-player.js`) fr
 
 For a `signed` video, set the `token` attribute. When the token expires, the player reports `error` with the code `bad-token`; set a new one (attribute or property) and the player loads the video again and picks up where the viewer was, playing if it was. A token renewed before it expires does the same, without a break.
 
-| Attribute     | Description                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `playback-id` | The playback ID (`pb_…`). Required.                                                                |
-| `api-url`     | Your Vidcastx API, such as `https://videos.example.com`. Required.                                 |
-| `token`       | The playback token of a `signed` video.                                                            |
-| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                               |
-| `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted. |
-| `muted`       | Start muted.                                                                                       |
-| `loop`        | Start again at the end.                                                                            |
-| `poster`      | An image URL that replaces the video's poster.                                                     |
-| `end-time`    | Where to pause, in the same forms as `start-time`. Pauses once; seeking back before it arms it again. |
-| `default-captions` | A caption language to turn on when the video loads (`en`; `pt-br` also finds `pt`), or `off`. Without it, the stream's default track decides. |
-| `accent-color` | The controls' accent colour, as hex (`#ff0066`). The same as setting `--media-accent-color`.      |
-| `no-controls` | Hide the controls (background loops, decorative video).                                            |
-| `preload`     | What a video loads before play: `none`, `metadata` or `auto`. Live streams always load in full.    |
-| `max-resolution` | The highest rendition automatic quality picks, such as `720`. The viewer can still choose a higher one. |
-| `playback-rate` | The speed to start at, from `0.25` to `4`.                                                       |
-| `disable-tracking` | Count no view.                                                                                |
-| `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).         |
+| Attribute           | Description                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playback-id`       | The playback ID (`pb_…`). Required.                                                                                                           |
+| `api-url`           | Your Vidcastx API, such as `https://videos.example.com`. Required.                                                                            |
+| `token`             | The playback token of a `signed` video.                                                                                                       |
+| `start-time`        | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                                                          |
+| `autoplay`          | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted.                                            |
+| `muted`             | Start muted.                                                                                                                                  |
+| `loop`              | Start again at the end.                                                                                                                       |
+| `poster`            | An image URL that replaces the video's poster.                                                                                                |
+| `end-time`          | Where to pause, in the same forms as `start-time`. Pauses once; seeking back before it arms it again.                                         |
+| `default-captions`  | A caption language to turn on when the video loads (`en`; `pt-br` also finds `pt`), or `off`. Without it, the stream's default track decides. |
+| `accent-color`      | The controls' accent colour, as hex (`#ff0066`). The same as setting `--media-accent-color`.                                                  |
+| `no-controls`       | Hide the controls (background loops, decorative video).                                                                                       |
+| `preload`           | What a video loads before play: `none`, `metadata` or `auto`. Live streams always load in full.                                               |
+| `max-resolution`    | The highest rendition automatic quality picks, such as `720`. The viewer can still choose a higher one.                                       |
+| `playback-rate`     | The speed to start at, from `0.25` to `4`.                                                                                                    |
+| `disable-tracking`  | Count no view.                                                                                                                                |
+| `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).                                                          |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions` and `accentColor`; the others are read from the attribute.
 
@@ -152,19 +152,19 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `e
 | `reload()`                  | Load the video again, keeping its place.                                                |
 | `liveState`, `transport`    | Where a live stream stands and whether it plays over WebRTC or HLS; `null` for a video. |
 
-| Event             | Fired when                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| `play`, `pause`   | Playback starts or pauses.                                                                       |
-| `ended`           | Playback reaches the end.                                                                        |
-| `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
-| `seeking`, `seeked` | A jump to another time starts and ends.                                                        |
-| `waiting`, `playing` | Playback stops to buffer, and runs again.                                                     |
-| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                        |
-| `qualitychange`   | The picture switched rendition. `event.width` and `event.height` are its size in pixels.         |
-| `milestone`       | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`. |
-| `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
-| `error`           | Nothing can play. `event.code` says why and `event.message` is the text the player shows.        |
-| `livestatechange` | A live stream changed state. `event.state` is the new one.                                       |
+| Event                        | Fired when                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `play`, `pause`              | Playback starts or pauses.                                                                                      |
+| `ended`                      | Playback reaches the end.                                                                                       |
+| `timeupdate`                 | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                                  |
+| `seeking`, `seeked`          | A jump to another time starts and ends.                                                                         |
+| `waiting`, `playing`         | Playback stops to buffer, and runs again.                                                                       |
+| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                  |
+| `qualitychange`              | The picture switched rendition. `event.width` and `event.height` are its size in pixels.                        |
+| `milestone`                  | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`. |
+| `chapterchange`              | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                |
+| `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                       |
+| `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                      |
 
 The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
 

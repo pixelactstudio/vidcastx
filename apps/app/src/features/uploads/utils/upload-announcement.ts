@@ -14,7 +14,9 @@ export function uploadAnnouncement(
     if (before === upload.status) return [];
     switch (upload.status) {
       case "uploading": {
-        return before === undefined || before === "queued" || before === "creating" ? [`Uploading ${upload.title}.`] : [];
+        return before === undefined || before === "queued" || before === "creating"
+          ? [`Uploading ${upload.title}.`]
+          : [];
       }
       case "complete": {
         return [`${upload.title} uploaded. Processing has started.`];

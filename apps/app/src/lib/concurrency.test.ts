@@ -60,7 +60,13 @@ describe("mapSettled", () => {
     });
     expect(peak).toBeLessThanOrEqual(3);
     expect(results.map((result) => (result.status === "fulfilled" ? result.value : "failed"))).toEqual([
-      2, 4, 6, "failed", 10, 12, 14,
+      2,
+      4,
+      6,
+      "failed",
+      10,
+      12,
+      14,
     ]);
   });
 });

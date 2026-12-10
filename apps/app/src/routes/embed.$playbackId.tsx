@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { appPlayerOptions, EmbedPage, EmbedSearchSchema, loadPlaybackPage, playerOptionsFromSearch, watchHead } from "#app/features/watch";
+import {
+  appPlayerOptions,
+  EmbedPage,
+  EmbedSearchSchema,
+  loadPlaybackPage,
+  playerOptionsFromSearch,
+  watchHead,
+} from "#app/features/watch";
 
 export const Route = createFileRoute("/embed/$playbackId")({
   // `token` unlocks a signed video; the rest are player options (see the embed docs).
@@ -21,7 +28,5 @@ function EmbedRoute() {
   const load = Route.useLoaderData();
   const search = Route.useSearch();
   const options = playerOptionsFromSearch(search);
-  return (
-    <EmbedPage load={load} token={search.token} startAt={options.startTime} options={appPlayerOptions(options)} />
-  );
+  return <EmbedPage load={load} token={search.token} startAt={options.startTime} options={appPlayerOptions(options)} />;
 }
