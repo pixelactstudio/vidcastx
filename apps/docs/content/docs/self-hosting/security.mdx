@@ -98,10 +98,13 @@ The API's rate limits key on the client's address. By default it is the address 
 | MCP requests                           | 120 per minute per client address     |
 | Worker tokens (`/api/internal/token`)  | 10 per minute per client address      |
 | Refused stream keys                    | 10 per minute per encoder address     |
+| Refused stream keys, any encoder       | 120 per minute per caller (MediaMTX)  |
+| Ingest events (`/api/internal/live/events`) | 600 per minute per caller        |
+| WebRTC playback offers                 | 10 per minute per client address      |
 | Upload part signing                    | 100 per 5 seconds per upload          |
 | Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |
 
-The first five are counted in each API process's memory. Better Auth counts in Redis. Other API routes have no rate limit: put one in your proxy if you need it.
+The first eight are counted in each API process's memory. Better Auth counts in Redis. Other API routes have no rate limit: put one in your proxy if you need it.
 
 ## Outgoing requests
 

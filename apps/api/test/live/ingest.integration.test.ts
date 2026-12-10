@@ -7,7 +7,11 @@ import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
-import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
+import {
+  liveAuthCallerRateLimiter,
+  liveAuthRateLimiter,
+  liveEventsRateLimiter,
+} from "@server/modules/internal/rate-limiter";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -55,6 +59,8 @@ beforeEach(async () => {
   mediaMtx = new FakeMediaMtx();
   setMediaMtxClient(mediaMtx);
   liveAuthRateLimiter.clear();
+  liveAuthCallerRateLimiter.clear();
+  liveEventsRateLimiter.clear();
   liveSettings.readSecret = READ_SECRET;
   endedMessages.length = 0;
   await liveQueue.obliterate({ force: true });
@@ -385,6 +391,30 @@ describe("POST /internal/live/auth: rate limit", () => {
       expect((await auth({ action: "read", path, user: "live-worker", password: READ_SECRET })).status).toBe(200);
     }
     expect((await auth({ action: "publish", path, password: streamKey })).status).toBe(200);
+  });
+
+  it("limits a caller that reports a new encoder address on every attempt (LIVE-24)", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const path = `live/${stream.id}`;
+    const wrong = `${stream.id}_${"x".repeat(32)}`;
+
+    for (let index = 0; index < 120; index++) {
+      const ip = `198.51.100.${String(index % 250)}-${String(index)}`;
+      expect((await auth({ action: "publish", path, password: wrong, ip })).status).toBe(401);
+    }
+
+    expect((await auth({ action: "publish", path, password: wrong, ip: "192.0.2.1" })).status).toBe(429);
+  });
+});
+
+describe("POST /internal/live/events: rate limit (LIVE-24)", () => {
+  it("answers 429 after 600 calls a minute from one caller", async () => {
+    // Test requests have no socket address: the route keys them as "unknown".
+    for (let index = 0; index < 599; index++) liveEventsRateLimiter.isAllowed("unknown");
+    const { stream } = await streamWithKey(await createOrganization());
+
+    expect((await event(`live/${stream.id}`, "offline")).status).toBe(200);
+    expect((await event(`live/${stream.id}`, "offline")).status).toBe(429);
   });
 });
 
