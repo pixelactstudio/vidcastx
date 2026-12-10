@@ -129,7 +129,7 @@ export const ReportService = {
     return row?.n ?? 0;
   },
 
-  async find(id: string, orgId: string) {
+  async inOrg(id: string, orgId: string) {
     return db.query.abuseReports.findFirst({
       where: and(eq(abuseReports.id, id), eq(abuseReports.orgId, orgId)),
       with: { video: { columns: REPORT_VIDEO_COLUMNS } },
@@ -159,7 +159,7 @@ export const ReportService = {
     if (input.status === "actioned" && input.takeDown) {
       await takeDown(principal, report.videoId, input.resolution ?? `Abuse report: ${report.reason}`);
     }
-    const updated = await ReportService.find(report.id, report.orgId);
+    const updated = await ReportService.inOrg(report.id, report.orgId);
     if (!updated) throw new Error(`abuse report ${report.id} vanished`);
     const { video, ...row } = updated;
     return presentReport(row, video);

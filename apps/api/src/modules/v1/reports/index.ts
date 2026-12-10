@@ -15,7 +15,8 @@ import { ReportService } from "./service";
 /** Abuse reports from public pages (MKT-36): owners, admins and API keys review them. */
 export const reportController = new Elysia({ prefix: "/reports", name: "report-controller" })
   .use(accessControl)
-  .guard({ requireManager: true })
+  // `requireManager` on each route, after the guard resolved the principal.
+  .guard({ principal: true })
 
   .get(
     "/",
@@ -31,6 +32,7 @@ export const reportController = new Elysia({ prefix: "/reports", name: "report-c
         description:
           "Reports viewers filed from watch pages and embeds, newest first. Needs an owner or admin role (API keys qualify).",
       }),
+      requireManager: true,
       query: ReportListQuery,
       response: { 200: ReportListResponse, 403: ErrorResponse },
     },
@@ -39,12 +41,13 @@ export const reportController = new Elysia({ prefix: "/reports", name: "report-c
   .patch(
     "/:id",
     async function resolveReport({ principal, params, body, status }) {
-      const found = await ReportService.find(params.id, principal.orgId);
+      const found = await ReportService.inOrg(params.id, principal.orgId);
       if (!found) return status(404, { error: "Report not found" });
       const { video: _video, ...report } = found;
       return ReportService.resolve(principal, report, body);
     },
     {
+      requireManager: true,
       params: ReportIdParam,
       detail: operation("Abuse Reports", "Resolve an abuse report", {
         description:

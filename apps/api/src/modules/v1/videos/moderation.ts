@@ -10,7 +10,7 @@ import { VideoService } from "./service";
 /** `/videos/:id/takedown` and `/reinstate` (MKT-36): owners, admins and API keys only. */
 export const moderationController = new Elysia({ prefix: "/:id", name: "video-moderation-controller" })
   .use(accessControl)
-  .guard({ requireManager: true, params: VideoIdParam })
+  .guard({ principal: true, params: VideoIdParam })
   .resolve(async ({ params, principal, status }) => {
     const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
     if (!video) return status(404, { error: "Video not found" });
@@ -30,6 +30,7 @@ export const moderationController = new Elysia({ prefix: "/:id", name: "video-mo
         description:
           "The video stops playing everywhere (watch page, embed, playlists, HLS) and its open abuse reports become `actioned`. It stays in the library; `POST /v1/videos/:id/reinstate` lets it play again. Sends `video.taken_down`. Needs an owner or admin role (API keys qualify).",
       }),
+      requireManager: true,
       body: TakedownBody,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
@@ -46,6 +47,7 @@ export const moderationController = new Elysia({ prefix: "/:id", name: "video-mo
         description:
           "The video plays again. Sends `video.reinstated`. Needs an owner or admin role (API keys qualify).",
       }),
+      requireManager: true,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   );
