@@ -54,6 +54,25 @@ export type PlaybackPolicy = (typeof PLAYBACK_POLICIES)[number];
 
 export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 
+/**
+ * Where a video stands in its organization's review before it may go public (MKT-19):
+ * - `pending` — a member asked for review; an owner or admin decides.
+ * - `approved` — an owner or admin approved it; it may be published or scheduled.
+ * - `changes_requested` — an owner or admin sent it back with a comment.
+ * Null: never reviewed.
+ */
+export const REVIEW_STATUSES = ["pending", "approved", "changes_requested"] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+/**
+ * Whether a video meets WCAG 1.2.5 (audio description), as its owners say (MKT-11):
+ * - `included` — the video is described (narrated in the video, or a described version is linked).
+ * - `not_needed` — nothing visual needs describing (a talking head, a podcast).
+ * Null: not stated, which counts as missing.
+ */
+export const AUDIO_DESCRIPTION_STATES = ["included", "not_needed"] as const;
+export type AudioDescriptionState = (typeof AUDIO_DESCRIPTION_STATES)[number];
+
 export const videos = pgTable(
   "video",
   {
@@ -85,7 +104,8 @@ export const videos = pgTable(
     aiLanguage: text("ai_language"),
     visibility: visibilityEnum("visibility").default("private").notNull(), // The visibility of the video
     pinned: boolean("pinned").notNull().default(false), // Whether the video is pinned to the top of its folder
-    scheduledAt: timestamp("scheduled_at"), // The timestamp when the video is scheduled to be published
+    /** When the scheduled-publish job makes the video public (MKT-19); cleared once it does. */
+    scheduledAt: timestamp("scheduled_at"),
     publishedAt: timestamp("published_at"), // The timestamp when the video was published
     status: videoStatusEnum("status").default("draft").notNull(), // The status of the video
     errorReason: text("error_reason"), // The reason for any errors
@@ -110,7 +130,22 @@ export const videos = pgTable(
     masterAccessUrl: text("master_access_url"), // The master access URL for the video
     /** MIME type the source upload was started with; presigned part URLs require it. */
     sourceContentType: text("source_content_type"),
-    metadata: jsonb("metadata").default({}), // Metadata associated with the video
+    /**
+     * The caller's own key-value metadata (CFGO-15): string keys to string values, bounded by the API
+     * (at most 50 keys). Returned as `metadata` and filtered with `metadata[key]=value`.
+     */
+    metadata: jsonb("metadata").$type<Record<string, string>>().default({}),
+    /** Labels for organizing the library (CFGO-15): at most 20, each at most 50 characters, lowercase. */
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Audio description (WCAG 1.2.5), as the owners state it; null: not stated. */
+    audioDescription: text("audio_description", { enum: AUDIO_DESCRIPTION_STATES }),
+    /** Review before publishing (MKT-19); null: never reviewed. */
+    reviewStatus: text("review_status", { enum: REVIEW_STATUSES }),
+    /** Set when an owner or admin took the video down (MKT-36): it stops playing everywhere until reinstated. */
+    takenDownAt: timestamp("taken_down_at"),
+    /** Why it was taken down, shown to the team (never to viewers). */
+    takedownReason: text("takedown_reason"),
+    takenDownBy: text("taken_down_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the video was created
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -134,6 +169,13 @@ export const videos = pgTable(
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),
+    // `tags @> ARRAY[...]` and `metadata @> '{...}'` filters of the video list.
+    index("video_tags_idx").using("gin", table.tags),
+    index("video_metadata_idx").using("gin", table.metadata.op("jsonb_path_ops")),
+    // The scheduled-publish job looks for videos whose time has come.
+    index("video_scheduledAt_idx")
+      .on(table.scheduledAt)
+      .where(sql`${table.scheduledAt} IS NOT NULL`),
     // The trash purge looks for videos trashed before a cutoff.
     index("video_deletedAt_idx")
       .on(table.deletedAt)

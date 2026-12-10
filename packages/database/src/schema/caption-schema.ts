@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { bigint, boolean, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
+import { user } from "./auth-schema";
 import { videos } from "./video-schema";
 
 /**
@@ -49,6 +50,12 @@ export const captionTracks = pgTable(
     /** The WebVTT file in the bucket (internal only). */
     storageKey: text("storage_key").notNull(),
     byteSize: bigint("byte_size", { mode: "number" }).default(0).notNull(),
+    /**
+     * When a person checked the track (MKT-10): set by an upload or an edit from the caption editor,
+     * or by marking it reviewed. A machine-made replacement clears it.
+     */
+    reviewedAt: timestamp("reviewed_at"),
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
