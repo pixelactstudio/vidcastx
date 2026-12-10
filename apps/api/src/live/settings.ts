@@ -25,6 +25,8 @@ export const liveSettings = {
   maxStreamsPerOrg: env.LIVE_MAX_STREAMS_PER_ORG,
   /** Seconds a `connected` stream may wait for a live worker before its session ends with an error (LIVE-02). */
   startTimeoutSeconds: env.LIVE_START_TIMEOUT_SECONDS,
+  /** The longest a session runs before it is ended and a new one started (LIVE-08); 0: no limit. */
+  maxSessionSeconds: env.LIVE_MAX_SESSION_SECONDS,
   /** WebRTC viewers one stream may have at once; the next offer gets 503 and plays over HLS (LIVE-16). */
   webrtcMaxViewers: env.LIVE_WEBRTC_MAX_VIEWERS,
   /** The longest DVR window (seconds) a stream may set; 0 means DVR is off on this install. */

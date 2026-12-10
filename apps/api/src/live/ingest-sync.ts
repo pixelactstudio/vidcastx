@@ -82,6 +82,7 @@ interface OpenSession {
   recordingEnabled: boolean;
   /** The latency the session opened with: its jobs run at it. */
   latency: LiveStreamLatency;
+  startedAt: Date;
 }
 
 async function openSession(liveStreamId: string): Promise<OpenSession | null> {
@@ -91,6 +92,7 @@ async function openSession(liveStreamId: string): Promise<OpenSession | null> {
       connections: liveSessions.connections,
       recordingEnabled: liveSessions.recordingEnabled,
       latency: liveSessions.latency,
+      startedAt: liveSessions.startedAt,
     })
     .from(liveSessions)
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
@@ -174,6 +176,7 @@ async function goOnline(
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
     const session = await openSession(stream.id);
+    if (session !== null && sessionTooLong(session, now)) return rollOver(stream, server, path);
     if (session !== null) {
       await queueSession(stream, server, session, path);
       await applyRecording(server, stream.id, session);
@@ -230,6 +233,31 @@ async function giveUpStart(stream: SyncedStream, server: IngestServer, path: Ing
     const [, error] = await tryCatch(dropWaitingJob(session));
     if (error) console.error("[live] Could not remove the waiting job of session %s", session.id, error);
   }
+  await kick(mediaMtxFor(server), path);
+  return "idle";
+}
+
+/** The message a session ended by `LIVE_MAX_SESSION_SECONDS` carries (`endMessage`). */
+export const MAX_SESSION_MESSAGE = "The session reached its maximum length; the next one starts when the encoder reconnects";
+
+function sessionTooLong(session: OpenSession, now: Date): boolean {
+  const max = liveSettings.maxSessionSeconds;
+  return max > 0 && now.getTime() - session.startedAt.getTime() >= max * 1000;
+}
+
+/**
+ * The session reached `LIVE_MAX_SESSION_SECONDS` (LIVE-08): end it (reason `completed`), so its
+ * recording becomes a video, and disconnect the encoder, whose reconnect opens the next session. A
+ * 24/7 stream thus gets a recording every 12 hours by default, before MediaMTX deletes week-old files.
+ */
+async function rollOver(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "completed",
+    endMessage: MAX_SESSION_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.warn("[live] The session of %s reached LIVE_MAX_SESSION_SECONDS: ended it", stream.id);
   await kick(mediaMtxFor(server), path);
   return "idle";
 }

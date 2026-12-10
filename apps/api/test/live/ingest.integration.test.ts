@@ -13,7 +13,7 @@ import {
   liveEventsRateLimiter,
 } from "@server/modules/internal/rate-limiter";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -1022,5 +1022,54 @@ describe("complete ends the encoder's connection (LIVE-25)", () => {
 
     await redis.del(`live:completed:${stream.id}`);
     expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+});
+
+describe("maximum session length (LIVE-08)", () => {
+  it("ends a session past LIVE_MAX_SESSION_SECONDS and disconnects the encoder, whose reconnect starts the next", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const source = mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    await moveLiveStream(stream.id, "active");
+    const session = await openSession(stream.id);
+    const longAgo = new Date(Date.now() - (liveSettings.maxSessionSeconds + 60) * 1000);
+    await db
+      .update(liveSessions)
+      .set({ startedAt: longAgo })
+      .where(eq(liveSessions.id, session?.id ?? ""));
+
+    await reconcile();
+
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect((await sessionsOf(stream.id))[0]).toMatchObject({
+      endReason: "completed",
+      endMessage: "The session reached its maximum length; the next one starts when the encoder reconnects",
+    });
+    expect(mediaMtx.kicked).toEqual([source]);
+
+    // No cooldown, unlike `complete`: the encoder comes straight back as a new session.
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    expect(await sessionsOf(stream.id)).toHaveLength(2);
+  });
+
+  it("leaves sessions alone with LIVE_MAX_SESSION_SECONDS=0", async () => {
+    const max = liveSettings.maxSessionSeconds;
+    liveSettings.maxSessionSeconds = 0;
+    onTestFinished(() => {
+      liveSettings.maxSessionSeconds = max;
+    });
+    const { stream } = await streamWithKey(await createOrganization());
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    await moveLiveStream(stream.id, "active");
+    await db
+      .update(liveSessions)
+      .set({ startedAt: new Date(Date.now() - 30 * 24 * 3600 * 1000) })
+      .where(eq(liveSessions.liveStreamId, stream.id));
+
+    await reconcile();
+
+    expect(await statusOf(stream.id)).toBe("active");
   });
 });
