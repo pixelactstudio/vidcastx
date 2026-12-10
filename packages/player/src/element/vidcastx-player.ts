@@ -1416,7 +1416,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #syncControls(): void {
     const root = this.#player?.querySelector("video-skin, live-video-skin")?.shadowRoot;
     if (!root) return;
-    const existing = root.getElementById(NO_CONTROLS_STYLE_ID);
+    const existing = root.querySelector(`#${NO_CONTROLS_STYLE_ID}`);
     const hide = this.hasAttribute("no-controls");
     if (hide && !existing) {
       const style = document.createElement("style");
