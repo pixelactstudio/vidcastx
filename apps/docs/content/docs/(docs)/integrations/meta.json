@@ -1,9 +1,5 @@
 {
   "title": "Integrations",
   "defaultOpen": false,
-  "pages": [
-    "webhooks",
-    "webhook-events",
-    "mcp"
-  ]
+  "pages": ["webhooks", "webhook-events", "mcp"]
 }

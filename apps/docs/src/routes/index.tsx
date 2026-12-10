@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 
+import { BrandMark } from "#docs/components/brand-mark";
 import {
   ArrowRightIcon,
   BookIcon,
@@ -17,7 +18,6 @@ import {
   UploadIcon,
   WebhookIcon,
 } from "#docs/components/icons";
-import { BrandMark } from "#docs/components/brand-mark";
 import { homeOptions } from "#docs/lib/layout";
 import { absoluteUrl, GITHUB_URL, SITE_DESCRIPTION, SITE_URL } from "#docs/lib/shared";
 
@@ -207,8 +207,8 @@ function Hero() {
           Video infrastructure <span className="text-brand">you own</span>
         </h1>
         <p className="text-fd-muted-foreground mt-6 max-w-2xl text-lg text-pretty md:text-xl">
-          Uploads, HLS transcoding, private playback, live streaming and AI captions behind one REST API. It runs on your
-          servers and keeps every file in your own bucket.
+          Uploads, HLS transcoding, private playback, live streaming and AI captions behind one REST API. It runs on
+          your servers and keeps every file in your own bucket.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
@@ -240,10 +240,7 @@ function Hero() {
 function ProductShot() {
   return (
     <div className="relative mt-16 w-full max-w-5xl [mask-image:linear-gradient(to_bottom,black_75%,transparent)] md:mt-20">
-      <div
-        aria-hidden
-        className="bg-brand/25 absolute inset-x-16 top-10 -z-10 h-2/3 rounded-full blur-3xl"
-      />
+      <div aria-hidden className="bg-brand/25 absolute inset-x-16 top-10 -z-10 h-2/3 rounded-full blur-3xl" />
       <div className="bg-fd-card overflow-hidden rounded-t-xl border border-b-0 shadow-2xl">
         <div className="flex items-center gap-1.5 border-b px-4 py-2.5">
           <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
@@ -290,7 +287,17 @@ function ApiCard() {
   );
 }
 
-function JsonLine({ name, value, highlight = false, last = false }: { name: string; value: string; highlight?: boolean; last?: boolean }) {
+function JsonLine({
+  name,
+  value,
+  highlight = false,
+  last = false,
+}: {
+  name: string;
+  value: string;
+  highlight?: boolean;
+  last?: boolean;
+}) {
   return (
     <>
       {"  "}
@@ -410,10 +417,7 @@ function Footer() {
             <ul className="flex flex-col gap-2">
               {column.links.map((link) => (
                 <li key={link.href}>
-                  <a
-                    href={link.href}
-                    className="text-fd-muted-foreground hover:text-fd-foreground transition-colors"
-                  >
+                  <a href={link.href} className="text-fd-muted-foreground hover:text-fd-foreground transition-colors">
                     {link.label}
                   </a>
                 </li>
