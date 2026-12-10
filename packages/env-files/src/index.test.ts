@@ -83,6 +83,7 @@ describe("withFileSecrets (OPS-26)", () => {
     const env = withFileSecrets({ PORT: "4001" });
     expect(Reflect.get(env, Symbol.iterator)).toBeUndefined();
     expect(Symbol.iterator in env).toBe(false);
+    expect("PORT" in env).toBe(true);
   });
 
   it("feeds createEnv, as each env.ts uses it", () => {
