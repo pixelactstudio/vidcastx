@@ -1,11 +1,10 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { H264_ENCODERS } from "@vidcastx/worker-kit/ffmpeg/encode-args";
 import { parseLadder } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { LOG_LEVELS } from "@vidcastx/worker-kit/logger";
 
-/** FFmpeg H.264 encoders the worker knows how to drive. */
-const HW_ENCODERS = ["libx264", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_videotoolbox", "h264_amf"] as const;
 /** libx264's presets, fastest to slowest. */
 const X264_PRESETS = [
   "ultrafast",
@@ -33,7 +32,7 @@ export const env = createEnv({
     API_URL: z.url(),
     // The API accepts only this client ID for the transcoder; any other value fails at start-up, not on every job.
     TRANSCODER_ID: z.literal("worker-transcoder").default("worker-transcoder"),
-    HW_ENCODER: z.enum(HW_ENCODERS).default("libx264"),
+    HW_ENCODER: z.enum(H264_ENCODERS).default("libx264"),
     // Transcodes run in parallel on this worker.
     CONCURRENT_JOBS: z.coerce.number().int().min(1).default(2),
     // How long SIGTERM waits for in-flight transcodes before exiting.
