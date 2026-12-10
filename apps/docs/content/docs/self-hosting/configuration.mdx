@@ -9,7 +9,7 @@ In the tables, Required means the service does not start without it. Default is 
 
 ## How settings reach the services
 
-Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the API's `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
+Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
 
 After you change `prod.env`, apply it:
 
@@ -34,63 +34,106 @@ Compose does not load the override file on its own when you name a file with `-f
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
 ```
 
+### Secrets from files
+
+Every setting of the API, the transcoder and the live worker can also come from a file: set `<NAME>_FILE` to the file's path and the service reads `<NAME>` from it, without a trailing newline. That keeps secrets out of `docker inspect` and the process environment, and works with Docker and Kubernetes secrets. Setting both `<NAME>` and `<NAME>_FILE` stops the service with an error. [Security](/docs/self-hosting/security#secrets-as-files) has a Compose example.
+
 ## Compose settings
 
 These variables live in `prod.env` and are used by the compose file itself. Variables in `prod.env` that are not listed here have the same name as the service variable they set; see the service sections.
 
 ### Public addresses and ports
 
-| Variable             | Required | Default | Description                                                                                                                                           |
-| -------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | Yes      | none    | Where browsers reach the web app. Becomes the API's `APP_URL` and `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`.                                 |
-| `API_PUBLIC_URL`     | Yes      | none    | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`. |
-| `S3_PUBLIC_ENDPOINT` | Yes      | none    | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).               |
-| `DOCS_URL`           | No       | empty   | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.      |
-| `APP_PORT`           | No       | `4000`  | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.               |
-| `API_PORT`           | No       | `4001`  | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                           |
-| `MINIO_PORT`         | No       | `9000`  | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                  |
-| `MINIO_CONSOLE_PORT` | No       | `9001`  | MinIO's web console, always on `127.0.0.1`.                                                                                                           |
+| Variable             | Required | Default   | Description                                                                                                                                                          |
+| -------------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`            | Yes      | none      | Where browsers reach the web app. Becomes the API's `APP_URL` (and `TRUSTED_ORIGINS` unless set) and the web app's `VITE_APP_URL`.                                   |
+| `TRUSTED_ORIGINS`    | No       | `APP_URL` | Browser origins allowed to call the API with cookies, comma-separated, for a second web front end. Keep `APP_URL` first: invitation emails link to the first origin. |
+| `API_PUBLIC_URL`     | Yes      | none      | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`.                |
+| `S3_PUBLIC_ENDPOINT` | Yes      | none      | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).                              |
+| `DOCS_URL`           | No       | empty     | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.                     |
+| `APP_PORT`           | No       | `4000`    | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.                              |
+| `API_PORT`           | No       | `4001`    | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                                          |
+| `MINIO_PORT`         | No       | `9000`    | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                                 |
+| `MINIO_CONSOLE_PORT` | No       | `9001`    | MinIO's web console, always on `127.0.0.1`.                                                                                                                          |
 
 ### Data stores
 
-| Variable              | Required | Default    | Description                                                                                         |
-| --------------------- | -------- | ---------- | --------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER`       | No       | `vidcastx` | Postgres user, created on the first start.                                                          |
-| `POSTGRES_PASSWORD`   | Yes      | none       | Postgres password, set on the first start. Use hex: it goes into `DATABASE_URL`.                    |
-| `POSTGRES_DB`         | No       | `vidcastx` | Postgres database, created on the first start.                                                      |
-| `REDIS_PASSWORD`      | Yes      | none       | Redis's `requirepass`, and `REDIS_PASSWORD` of every service that uses Redis.                       |
-| `MINIO_ROOT_USER`     | No       | `vidcastx` | MinIO's root user, and `S3_ACCESS_KEY_ID` of every service with the bundled MinIO.                  |
-| `MINIO_ROOT_PASSWORD` | Yes      | none       | MinIO's root password, and `S3_SECRET_ACCESS_KEY` of every service with the bundled MinIO. Use hex. |
-| `S3_BUCKET_NAME`      | No       | `vidcastx` | The bucket. `minio-init` creates it in the bundled MinIO.                                           |
+| Variable                | Required | Default        | Description                                                                                                                                     |
+| ----------------------- | -------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER`         | No       | `vidcastx`     | Postgres user, created on the first start.                                                                                                      |
+| `POSTGRES_PASSWORD`     | Yes      | none           | The owner's password, set on the first start. Only the migrate and `postgres-roles` jobs use it. Use hex: it goes into a connection URL.        |
+| `POSTGRES_DB`           | No       | `vidcastx`     | Postgres database, created on the first start.                                                                                                  |
+| `POSTGRES_APP_USER`     | No       | `vidcastx_app` | The API's database role. The `postgres-roles` job creates it after the migrations, on every start, and grants it the tables.                    |
+| `POSTGRES_APP_PASSWORD` | Yes      | none           | That role's password, set on every start. Use hex: it goes into `DATABASE_URL`.                                                                 |
+| `REDIS_PASSWORD`        | Yes      | none           | Redis's `requirepass`, and `REDIS_PASSWORD` of every service that uses Redis.                                                                   |
+| `MINIO_ROOT_USER`       | No       | `vidcastx`     | MinIO's root user. Only MinIO and `minio-init` use it.                                                                                          |
+| `MINIO_ROOT_PASSWORD`   | Yes      | none           | MinIO's root password. Use hex.                                                                                                                 |
+| `MINIO_APP_USER`        | No       | `vidcastx-app` | The bucket user `minio-init` creates, allowed only the objects of `S3_BUCKET_NAME`: `S3_ACCESS_KEY_ID` of every service with the bundled MinIO. |
+| `MINIO_APP_PASSWORD`    | Yes      | none           | That user's password, at least 8 characters: `S3_SECRET_ACCESS_KEY` of every service. Use hex.                                                  |
+| `S3_BUCKET_NAME`        | No       | `vidcastx`     | The bucket. `minio-init` creates it in the bundled MinIO.                                                                                       |
+
+| Variable                  | Required | Default              | Description                                                                                                                                                |
+| ------------------------- | -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIGRATION_DATABASE_URL`  | No       | the bundled owner    | The migrate and `postgres-roles` jobs' connection URL. Set it for a managed Postgres. See [External data stores](/docs/self-hosting/external-data-stores). |
+| `DATABASE_URL`            | No       | the bundled API role | The API's connection URL. Set it for a managed Postgres.                                                                                                   |
+| `POSTGRES_SHARED_BUFFERS` | No       | `128MB`              | The bundled Postgres's `shared_buffers`. About a quarter of the memory Postgres may use, such as `1GB` on an 8 GB machine.                                 |
+| `POSTGRES_SHM_SIZE`       | No       | `256mb`              | The bundled Postgres's `/dev/shm`. Docker's 64 MB default makes parallel queries and pgvector index builds fail; raise it with `POSTGRES_SHARED_BUFFERS`.  |
+| `REDIS_HOST`              | No       | `redis`              | Redis host of the API and every worker. Set it for a managed Redis.                                                                                        |
+| `REDIS_PORT`              | No       | `6379`               | Redis port of the API and every worker.                                                                                                                    |
 
 Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when its volume is empty. Changing them later does not change the database; it only breaks the API's connection URL.
 
 ### Images and profiles
 
-| Variable            | Required | Default                  | Description                                                                                                                                     |
-| ------------------- | -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout. See [Upgrading](/docs/self-hosting/upgrading). |
-| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                             |
-| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                  |
+| Variable            | Required | Default                  | Description                                                                                                                                                                                                                           |
+| ------------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout (`up -d --build`), which `prod.env.example` sets until the first release is published. See [Upgrading](/docs/self-hosting/upgrading). |
+| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                                                                                                                   |
+| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, `turn` and `backup`, comma-separated.                                                                                                                                                  |
+
+### Backups
+
+Used by the `backup` profile. See [Backups](/docs/self-hosting/backups#scheduled-backups).
+
+| Variable                | Required | Default     | Description                                                                                      |
+| ----------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `BACKUP_DIRECTORY`      | No       | `./backups` | Host folder for the database dumps (`db/`) and the bucket copy (`bucket/`).                      |
+| `BACKUP_INTERVAL_HOURS` | No       | `24`        | Hours between backups.                                                                           |
+| `BACKUP_KEEP_DAYS`      | No       | `14`        | Days a database dump is kept in `BACKUP_DIRECTORY`.                                              |
+| `BACKUP_S3_URL`         | No       | empty       | An S3 server to copy `BACKUP_DIRECTORY` to, with its keys: `https://ACCESS_KEY:SECRET_KEY@host`. |
+| `BACKUP_S3_PATH`        | No       | empty       | Bucket and prefix there, such as `my-backups/vidcastx`. Empty: nothing leaves the machine.       |
+
+### Logs and resources
+
+| Variable             | Required | Default | Description                                                                                                                       |
+| -------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `LOG_MAX_SIZE`       | No       | `50m`   | Size at which each container's log file is rotated (Docker's `json-file` driver).                                                 |
+| `LOG_MAX_FILES`      | No       | `5`     | Rotated log files kept per container.                                                                                             |
+| `WORKER_CPU_SHARES`  | No       | `256`   | The transcoder's CPU weight. Docker's default is `1024`, so the API, the web app and Postgres win the CPU while a transcode runs. |
+| `WORKER_CPUS`        | No       | `0`     | Most cores the transcoder may use, such as `3` or `1.5`. `0`: no cap.                                                             |
+| `WORKER_MEMORY`      | No       | `0`     | Most memory the transcoder may use, such as `4g`. `0`: no cap. Too low a cap kills FFmpeg on large videos.                        |
+| `LIVE_WORKER_CPUS`   | No       | `0`     | Most cores the live worker may use. `0`: no cap.                                                                                  |
+| `LIVE_WORKER_MEMORY` | No       | `0`     | Most memory the live worker may use. `0`: no cap.                                                                                 |
 
 ### Live streaming ports and TURN
 
 These only matter with the `live` profile. See [Live streaming](/docs/self-hosting/live).
 
-| Variable                      | Required | Default            | Description                                                                                                              |
-| ----------------------------- | -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `LIVE_RTMP_PORT`              | No       | `1935`             | Host port for RTMP (TCP).                                                                                                |
-| `LIVE_RTMPS_PORT`             | No       | `1936`             | Host port for RTMPS (TCP).                                                                                               |
-| `LIVE_SRT_PORT`               | No       | `8890`             | Host port for SRT (UDP).                                                                                                 |
-| `LIVE_RTMP_ENCRYPTION`        | No       | `no`               | MediaMTX's RTMP encryption: `no`, `optional` (RTMP and RTMPS) or `strict` (RTMPS only). The last two need a certificate. |
-| `LIVE_CERTS_DIRECTORY`        | No       | `./mediamtx-certs` | Folder with `server.crt` and `server.key` for RTMPS, mounted into MediaMTX.                                              |
-| `LIVE_WEBRTC_UDP_PORT`        | No       | `8189`             | WebRTC media port (UDP), the same on the host and in the container, because MediaMTX announces it to browsers.           |
-| `LIVE_WEBRTC_HOSTS`           | No       | empty              | Public IP addresses or host names MediaMTX announces for WebRTC, comma-separated. Set it behind NAT.                     |
-| `LIVE_SHUTDOWN_GRACE_SECONDS` | No       | `10`               | Becomes the live worker's `SHUTDOWN_GRACE_SECONDS`.                                                                      |
-| `LIVE_TURN_PORT`              | No       | `3478`             | coturn's listening port (TCP and UDP). `turn` profile.                                                                   |
-| `LIVE_TURN_MIN_PORT`          | No       | `49160`            | Start of coturn's UDP relay range.                                                                                       |
-| `LIVE_TURN_MAX_PORT`          | No       | `49200`            | End of coturn's UDP relay range.                                                                                         |
-| `LIVE_TURN_REALM`             | No       | `vidcastx`         | coturn's realm.                                                                                                          |
+| Variable                      | Required | Default            | Description                                                                                                                         |
+| ----------------------------- | -------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_RTMP_PORT`              | No       | `1935`             | Host port for RTMP (TCP).                                                                                                           |
+| `LIVE_RTMPS_PORT`             | No       | `1936`             | Host port for RTMPS (TCP).                                                                                                          |
+| `LIVE_SRT_PORT`               | No       | `8890`             | Host port for SRT (UDP).                                                                                                            |
+| `LIVE_RTMP_ENCRYPTION`        | No       | `no`               | MediaMTX's RTMP encryption: `no`, `optional` (RTMP and RTMPS) or `strict` (RTMPS only). The last two need a certificate.            |
+| `LIVE_CERTS_DIRECTORY`        | No       | `./mediamtx-certs` | Folder with `server.crt` and `server.key` for RTMPS, mounted into MediaMTX.                                                         |
+| `LIVE_WEBRTC_UDP_PORT`        | No       | `8189`             | WebRTC media port (UDP), the same on the host and in the container, because MediaMTX announces it to browsers.                      |
+| `LIVE_WEBRTC_HOSTS`           | No       | empty              | Public IP addresses or host names MediaMTX announces for WebRTC, comma-separated. Set it behind NAT.                                |
+| `LIVE_SHUTDOWN_GRACE_SECONDS` | No       | `10`               | Becomes the live worker's `SHUTDOWN_GRACE_SECONDS`.                                                                                 |
+| `LIVE_HW_ENCODER`             | No       | `HW_ENCODER`       | Becomes the live worker's `HW_ENCODER`, so the live worker and the transcoder (`TRANSCODER_HW_ENCODER`) can use different encoders. |
+| `LIVE_TURN_PORT`              | No       | `3478`             | coturn's listening port (TCP and UDP). `turn` profile.                                                                              |
+| `LIVE_TURN_MIN_PORT`          | No       | `49160`            | Start of coturn's UDP relay range.                                                                                                  |
+| `LIVE_TURN_MAX_PORT`          | No       | `49200`            | End of coturn's UDP relay range.                                                                                                    |
+| `LIVE_TURN_REALM`             | No       | `vidcastx`         | coturn's realm.                                                                                                                     |
 
 ## API
 
@@ -98,25 +141,60 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 
 ### Server
 
-| Variable            | Required | Default                     | Description                                                                                                                                                                     |
-| ------------------- | -------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`              | No       | `3001`                      | Port the API listens on. The image and Compose set `4001`.                                                                                                                      |
-| `NODE_ENV`          | No       | `development`               | `development`, `test` or `production`. The image and Compose set `production`, which turns on the sign-in rate limits and keeps email bodies out of the log.                    |
-| `API_PUBLIC_URL`    | Yes      | none                        | Public base URL of the API. Playback, caption, storyboard and WHIP URLs are built from it, and so are the default ingest addresses. A trailing slash is removed.                |
-| `APP_URL`           | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                              |
-| `TRUSTED_ORIGINS`   | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`. |
-| `TRUST_PROXY`       | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                               |
-| `DATABASE_URL`      | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                         |
-| `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                   |
+| Variable                                   | Required | Default                     | Description                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | -------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                                     | No       | `3001`                      | Port the API listens on. The image and Compose set `4001`.                                                                                                                                                                                                                                        |
+| `NODE_ENV`                                 | No       | `development`               | `development`, `test` or `production`. The image and Compose set `production`, which turns on the sign-in rate limits and keeps email bodies out of the log.                                                                                                                                      |
+| `API_PUBLIC_URL`                           | Yes      | none                        | Public base URL of the API. Playback, caption, storyboard and WHIP URLs are built from it, and so are the default ingest addresses. A trailing slash is removed.                                                                                                                                  |
+| `APP_URL`                                  | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                                                                                                                                                |
+| `TRUSTED_ORIGINS`                          | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`.                                                                                                                   |
+| `TRUST_PROXY`                              | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                                                                                                                                                 |
+| `TRUSTED_PROXIES`                          | No       | none                        | Addresses and CIDR ranges of your proxies and CDN, comma-separated. Only a peer inside them is believed, and `X-Forwarded-For` is walked from the right past each of them. Replaces `TRUST_PROXY` when set. See [Client addresses](/docs/self-hosting/security#client-addresses-and-trust_proxy). |
+| `CLIENT_IP_HEADER`                         | No       | none                        | A header your proxy or CDN sets to the client's address, such as `CF-Connecting-IP`, read before `X-Forwarded-For` and only from a trusted peer.                                                                                                                                                  |
+| `RATE_LIMIT_VIEWS_PER_MINUTE`              | No       | `30`                        | View reports per minute per client address.                                                                                                                                                                                                                                                       |
+| `RATE_LIMIT_MCP_PER_MINUTE`                | No       | `120`                       | MCP requests per minute per client address.                                                                                                                                                                                                                                                       |
+| `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      | No       | `10`                        | Worker token requests (`/api/internal/token`) per minute per client address.                                                                                                                                                                                                                      |
+| `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` | No       | `10`                        | Refused stream keys per minute per encoder address.                                                                                                                                                                                                                                               |
+| `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    | No       | `100`                       | Upload parts signed per 5 seconds per direct upload.                                                                                                                                                                                                                                              |
+| `DATABASE_URL`                             | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` and `POSTGRES_DB`.                                                                                                                                                                                   |
+| `MIGRATIONS_FOLDER`                        | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                                                                                                                                     |
+| `DATABASE_POOL_MAX`                        | No       | `10`                        | Postgres connections the API keeps open at most. Keep the total over all API processes below Postgres's `max_connections`.                                                                                                                                                                        |
+| `DATABASE_STATEMENT_TIMEOUT_MS`            | No       | `60000`                     | A query running longer is cancelled by Postgres. `0` turns the limit off.                                                                                                                                                                                                                         |
+| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS`  | No       | `60000`                     | A transaction left idle this long is ended, so it cannot hold locks. `0` turns the limit off.                                                                                                                                                                                                     |
+
+### Operations
+
+| Variable                             | Required | Default        | Description                                                                                                                                                                                                                                                  |
+| ------------------------------------ | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `API_ROLES`                          | No       | `all`          | What this process runs: `all`, or a comma-separated subset of `http`, `webhooks`, `ingest`, `ai` and `cron`. See [Split HTTP from the workers](/docs/self-hosting/scaling#split-http-from-the-workers).                                                      |
+| `LOG_LEVEL`                          | No       | `info`         | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. Applies to the request log, background work and Better Auth (warnings and errors at `info`).                                                                                                 |
+| `LOG_FORMAT`                         | No       | `json`         | `json`: one JSON object per line, for log shippers. `text`: readable lines.                                                                                                                                                                                  |
+| `ERROR_REPORTING_DSN`                | No       | none           | A Sentry or GlitchTip DSN. Logged errors are sent there, at most once a minute per message. See [Error reporting](/docs/self-hosting/monitoring#error-reporting).                                                                                            |
+| `MAINTENANCE_MODE`                   | No       | `off`          | `read-only` for upgrades, backups and incidents: changes through `/api/v1` answer `503`, and the dispatcher and the jobs that write pause. Playback, browsing and sign-in keep working. See [Upgrading](/docs/self-hosting/upgrading#read-only-maintenance). |
+| `STATUS_TOKEN`                       | No       | none           | Bearer token for `GET /status` (queue counts and connected workers), at least 16 characters. Unset: `/status` answers `404`. See [Status](/docs/self-hosting/monitoring#status).                                                                             |
+| `VIDCASTX_VERSION`                   | No       | `dev`          | The release this API runs, reported by `/health` and `/version`. The image sets it from `VIDCASTX_TAG` when it is built.                                                                                                                                     |
+| `VIDCASTX_REVISION`                  | No       | none           | The commit this API was built from, when the build passes one.                                                                                                                                                                                               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`        | No       | none           | An OTLP collector (HTTP). Traces are exported only when it, or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, is set.                                                                                                                                                 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | No       | none           | The collector's traces URL, when it differs from the endpoint above.                                                                                                                                                                                         |
+| `OTEL_SERVICE_NAME`                  | No       | `vidcastx-api` | The service name on the API's spans.                                                                                                                                                                                                                         |
+| `MCP_ENABLED`                        | No       | `true`         | The MCP server for AI agents. `false`: `/mcp` answers `404`.                                                                                                                                                                                                 |
+| `URL_INGEST_ENABLED`                 | No       | `true`         | Upload from a URL, where the API fetches files from addresses users choose. `false`: a video with `input.url` is refused with `400`.                                                                                                                         |
+| `WEBHOOKS_ENABLED`                   | No       | `true`         | Webhooks. `false`: `/api/v1/webhooks` answers `404`, no event is sent and stored endpoints are kept for when it is turned on again.                                                                                                                          |
 
 ### Redis
 
-| Variable         | Required | Default | Description                                      |
-| ---------------- | -------- | ------- | ------------------------------------------------ |
-| `REDIS_HOST`     | Yes      | none    | Compose sets `redis`.                            |
-| `REDIS_PORT`     | Yes      | none    | Compose sets `6379`.                             |
-| `REDIS_PASSWORD` | No       | none    | Compose passes `REDIS_PASSWORD` from `prod.env`. |
-| `REDIS_DB`       | No       | `0`     | Logical database number. Not passed by Compose.  |
+| Variable                   | Required                 | Default | Description                                                                                                                                                                                        |
+| -------------------------- | ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REDIS_URL`                | No                       | none    | A `redis://` or `rediss://` (TLS) URL with an optional user, password and database: `rediss://user:password@host:6380/0`. Wins over `REDIS_HOST` and `REDIS_PORT`.                                 |
+| `REDIS_HOST`               | Yes, without `REDIS_URL` | none    | Compose sets `redis`.                                                                                                                                                                              |
+| `REDIS_PORT`               | No                       | `6379`  | Compose sets `6379`.                                                                                                                                                                               |
+| `REDIS_USERNAME`           | No                       | none    | ACL user (Redis 6 and later). Wins over the URL's user.                                                                                                                                            |
+| `REDIS_PASSWORD`           | No                       | none    | Compose passes `REDIS_PASSWORD` from `prod.env`. Wins over the URL's password.                                                                                                                     |
+| `REDIS_TLS`                | No                       | `false` | `true` connects over TLS, as managed services such as ElastiCache (in-transit encryption), Upstash and Redis Cloud require. On for `rediss://` URLs.                                               |
+| `REDIS_DB`                 | No                       | `0`     | Logical database number. Not passed by Compose. A URL's database wins.                                                                                                                             |
+| `REDIS_COMMAND_TIMEOUT_MS` | No                       | `2000`  | Longest wait for a Redis command on a request (sessions, rate limits, locks). With Redis down, requests then fail with an error instead of hanging. Queue connections wait for Redis to come back. |
+
+A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs when Redis evicts keys, and most managed defaults (`volatile-lru`) do.
 
 ### Storage
 
@@ -125,8 +203,8 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                       |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                       |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                            |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                                                                                                                      |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                                                                                                                  |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                       |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                   |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                 |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`. |
 
@@ -134,16 +212,25 @@ To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting
 
 ### Secrets and sign-in
 
-| Variable                | Required | Default | Description                                                                                                                            |
-| ----------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`    | Yes      | none    | Signs sessions and auth tokens.                                                                                                        |
-| `BETTER_AUTH_URL`       | Yes      | none    | Public base URL of the sign-in endpoints (`/api/auth`). OAuth callbacks are built from it. Compose sets it to `API_PUBLIC_URL`.        |
-| `JWT_SECRET`            | Yes      | none    | Signs the one-hour tokens the transcoder and the live worker use on the API's internal endpoints.                                      |
-| `TRANSCODER_SECRET`     | Yes      | none    | Client secret the transcoder (`worker-transcoder`) and the live worker (`worker-live`) exchange for those tokens.                      |
-| `GITHUB_CLIENT_ID`      | No       | none    | GitHub sign-in is on when this and `GITHUB_CLIENT_SECRET` are both set. See [Sign-in providers](/docs/self-hosting/sign-in-providers). |
-| `GITHUB_CLIENT_SECRET`  | No       | none    | The GitHub OAuth app's client secret.                                                                                                  |
-| `DISCORD_CLIENT_ID`     | No       | none    | Discord sign-in is on when this and `DISCORD_CLIENT_SECRET` are both set.                                                              |
-| `DISCORD_CLIENT_SECRET` | No       | none    | The Discord application's client secret.                                                                                               |
+| Variable                   | Required | Default | Description                                                                                                                                                                                                                            |
+| -------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Yes      | none    | Signs sessions and auth tokens. At least 32 characters in production.                                                                                                                                                                  |
+| `BETTER_AUTH_URL`          | Yes      | none    | Public base URL of the sign-in endpoints (`/api/auth`). OAuth callbacks are built from it. Compose sets it to `API_PUBLIC_URL`.                                                                                                        |
+| `JWT_SECRET`               | Yes      | none    | Signs the one-hour tokens the transcoder and the live worker use on the API's internal endpoints. At least 32 characters in production.                                                                                                |
+| `TRANSCODER_SECRET`        | Yes      | none    | Client secret the transcoder (`worker-transcoder`) and the live worker (`worker-live`) exchange for those tokens. At least 32 characters in production.                                                                                |
+| `GITHUB_CLIENT_ID`         | No       | none    | GitHub sign-in is on when this and `GITHUB_CLIENT_SECRET` are both set. See [Sign-in providers](/docs/self-hosting/sign-in-providers).                                                                                                 |
+| `GITHUB_CLIENT_SECRET`     | No       | none    | The GitHub OAuth app's client secret.                                                                                                                                                                                                  |
+| `DISCORD_CLIENT_ID`        | No       | none    | Discord sign-in is on when this and `DISCORD_CLIENT_SECRET` are both set.                                                                                                                                                              |
+| `DISCORD_CLIENT_SECRET`    | No       | none    | The Discord application's client secret.                                                                                                                                                                                               |
+| `GOOGLE_CLIENT_ID`         | No       | none    | Google sign-in is on when this and `GOOGLE_CLIENT_SECRET` are both set.                                                                                                                                                                |
+| `GOOGLE_CLIENT_SECRET`     | No       | none    | The Google OAuth client's secret.                                                                                                                                                                                                      |
+| `SIGN_UP_MODE`             | No       | `open`  | `open`: anyone may create an account. `invite-only`: the first account, then only addresses with a pending invitation; only organization owners create organizations. See [Security](/docs/self-hosting/security#sign-up).             |
+| `SESSION_MAX_AGE_DAYS`     | No       | `7`     | A session ends after this many days without use, from 1 to 365. Using it starts the count again.                                                                                                                                       |
+| `SESSION_UPDATE_AGE_HOURS` | No       | `24`    | How often using a session pushes its end out again, in hours (0 to 720). Keep it below `SESSION_MAX_AGE_DAYS`.                                                                                                                         |
+| `PASSWORD_BREACH_CHECK`    | No       | `false` | `true` refuses new passwords (sign-up, change, reset) that appear in [Have I Been Pwned](https://haveibeenpwned.com/Passwords). Only the first five characters of the password's SHA-1 hash leave the server. Needs outbound internet. |
+| `CAPTCHA_PROVIDER`         | No       | none    | `turnstile` (Cloudflare) or `hcaptcha`: a captcha on sign-up, sign-in and password reset. Set it with `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET_KEY`, all three or none; the API refuses to start with only some.                         |
+| `CAPTCHA_SITE_KEY`         | No       | none    | The public site key the sign-in pages show the widget with.                                                                                                                                                                            |
+| `CAPTCHA_SECRET_KEY`       | No       | none    | The secret key the API checks answers with.                                                                                                                                                                                            |
 
 ### Email
 
@@ -198,23 +285,27 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 
 See [Live streaming](/docs/self-hosting/live) and [Live on several servers](/docs/self-hosting/live-servers).
 
-| Variable                       | Required | Default                  | Description                                                                                                                                  |
-| ------------------------------ | -------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LIVE_ENABLED`                 | No       | `false`                  | Turns on the live streams API and lets encoders publish. Off, `/api/v1/live-streams` answers `404`.                                          |
-| `LIVE_MAX_STREAMS_PER_ORG`     | No       | `10`                     | Live streams one organization may have.                                                                                                      |
-| `LIVE_DVR_MAX_SECONDS`         | No       | `14400`                  | Longest DVR window a stream may ask for, 0 to 86400. `0` turns DVR off.                                                                      |
-| `LIVE_READ_SECRET`             | No       | none                     | Password the live worker reads streams from MediaMTX with, and MediaMTX's HLS secret. At least 32 characters. Unset, nobody may read.        |
-| `LIVE_RTMP_URL`                | No       | `rtmp://<API host>:1935` | RTMP address shown to encoders. Must start with `rtmp://`.                                                                                   |
-| `LIVE_RTMPS_URL`               | No       | none                     | RTMPS address shown to encoders, once MediaMTX has a certificate. Must start with `rtmps://`.                                                |
-| `LIVE_SRT_URL`                 | No       | `srt://<API host>:8890`  | SRT address shown to encoders. Must start with `srt://`.                                                                                     |
-| `MEDIAMTX_API_URL`             | No       | `http://mediamtx:9997`   | MediaMTX's control API. Compose sets the default.                                                                                            |
-| `MEDIAMTX_HLS_URL`             | No       | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server. Not passed by Compose.                                                                                    |
-| `MEDIAMTX_WEBRTC_URL`          | No       | none                     | MediaMTX's WebRTC listener, `http://mediamtx:8889`. Unset, browsers cannot go live and nothing plays over WebRTC.                            |
-| `LIVE_TURN_URLS`               | No       | none                     | TURN or STUN servers handed to browsers, comma-separated, each starting with `stun:`, `stuns:`, `turn:` or `turns:`.                         |
-| `LIVE_TURN_SECRET`             | No       | none                     | coturn's shared secret, at least 16 characters. Each browser then gets its own credentials, valid for 12 hours.                              |
-| `LIVE_INGEST_SERVERS`          | No       | none                     | More than one ingest server, as a JSON array. Unset, the one MediaMTX above.                                                                 |
-| `SIMULCAST_ENCRYPTION_KEY`     | No       | none                     | 64 hex characters that encrypt simulcast targets' stream keys. Unset, targets cannot be added. Changing it makes the stored keys unreadable. |
-| `SIMULCAST_ALLOW_PRIVATE_URLS` | No       | `false`                  | Allow simulcast servers on loopback and private networks. Not passed by Compose.                                                             |
+| Variable                             | Required | Default                  | Description                                                                                                                                                            |
+| ------------------------------------ | -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_ENABLED`                       | No       | `false`                  | Turns on the live streams API and lets encoders publish. Off, `/api/v1/live-streams` answers `404`.                                                                    |
+| `LIVE_MAX_STREAMS_PER_ORG`           | No       | `10`                     | Live streams one organization may have.                                                                                                                                |
+| `LIVE_START_TIMEOUT_SECONDS`         | No       | `120`                    | Seconds a published stream may wait for a live worker to start it, 10 to 3600. After that its session ends with the reason `error`.                                    |
+| `LIVE_MAX_SESSION_SECONDS`           | No       | `43200`                  | Longest a live session runs, 0 to 604800 seconds (`0`: no limit). Then it ends, its recording is saved, and the encoder's reconnect starts a new session.              |
+| `LIVE_WEBRTC_MAX_VIEWERS`            | No       | `100`                    | WebRTC viewers one live stream may have at once, 1 to 10000. The next viewer gets `503` and the player falls back to HLS.                                              |
+| `LIVE_DVR_MAX_SECONDS`               | No       | `14400`                  | Longest DVR window a stream may ask for, 0 to 86400. `0` turns DVR off.                                                                                                |
+| `LIVE_READ_SECRET`                   | No       | none                     | Password the live worker reads streams from MediaMTX with, and MediaMTX's HLS secret. At least 32 characters. Unset, nobody may read.                                  |
+| `LIVE_RTMP_URL`                      | No       | `rtmp://<API host>:1935` | RTMP address shown to encoders. Must start with `rtmp://`.                                                                                                             |
+| `LIVE_RTMPS_URL`                     | No       | none                     | RTMPS address shown to encoders, once MediaMTX has a certificate. Must start with `rtmps://`.                                                                          |
+| `LIVE_SRT_URL`                       | No       | `srt://<API host>:8890`  | SRT address shown to encoders. Must start with `srt://`.                                                                                                               |
+| `MEDIAMTX_API_URL`                   | No       | `http://mediamtx:9997`   | MediaMTX's control API. Compose sets the default.                                                                                                                      |
+| `MEDIAMTX_HLS_URL`                   | No       | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server. Not passed by Compose.                                                                                                              |
+| `MEDIAMTX_WEBRTC_URL`                | No       | none                     | MediaMTX's WebRTC listener, `http://mediamtx:8889`. Unset, browsers cannot go live and nothing plays over WebRTC.                                                      |
+| `LIVE_TURN_URLS`                     | No       | none                     | TURN or STUN servers handed to browsers, comma-separated, each starting with `stun:`, `stuns:`, `turn:` or `turns:`.                                                   |
+| `LIVE_TURN_SECRET`                   | No       | none                     | coturn's shared secret, at least 16 characters. Each browser then gets its own credentials, valid for 12 hours.                                                        |
+| `LIVE_INGEST_SERVERS`                | No       | none                     | More than one ingest server, as a JSON array. Unset, the one MediaMTX above.                                                                                           |
+| `SIMULCAST_ENCRYPTION_KEY`           | No       | none                     | 64 hex characters that encrypt simulcast targets' stream keys. Unset, targets cannot be added. To change it, keep the old one in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS`. |
+| `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` | No       | none                     | Earlier `SIMULCAST_ENCRYPTION_KEY`s, comma-separated. Stored keys they encrypted still work, and are encrypted again with the current key when a stream goes live.     |
+| `SIMULCAST_ALLOW_PRIVATE_URLS`       | No       | `false`                  | Allow simulcast servers on loopback and private networks. Not passed by Compose.                                                                                       |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
 
@@ -259,16 +350,47 @@ The `worker` service (`vidcastx-transcoder` image).
 
 ### Transcoder settings
 
-| Variable                 | Required | Default       | Description                                                                                               |
-| ------------------------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------- |
-| `API_URL`                | Yes      | none          | The API's internal address, for status reports. Compose sets `http://api:4001`.                           |
-| `TRANSCODER_ID`          | Yes      | none          | Client ID for the API's internal endpoints. The API accepts only `worker-transcoder`, which Compose sets. |
-| `TRANSCODER_SECRET`      | Yes      | none          | Must equal the API's `TRANSCODER_SECRET`.                                                                 |
-| `HW_ENCODER`             | Yes      | none          | FFmpeg video encoder. Compose passes `HW_ENCODER` from `prod.env`, default `libx264`.                     |
-| `CONCURRENT_JOBS`        | No       | `2`           | Transcodes this worker runs at once. At least 1.                                                          |
-| `SHUTDOWN_GRACE_SECONDS` | No       | `30`          | How long a stopping worker waits for running transcodes. Compose gives the container 60 seconds to stop.  |
-| `HEALTH_PORT`            | No       | `4100`        | Port of `GET /health`. Compose sets `4100`.                                                               |
-| `NODE_ENV`               | No       | `development` | The image and Compose set `production`.                                                                   |
+| Variable                 | Required | Default             | Description                                                                                                                                                                              |
+| ------------------------ | -------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                | Yes      | none                | The API's internal address, for status reports. A URL. Compose sets `http://api:4001`.                                                                                                   |
+| `TRANSCODER_ID`          | No       | `worker-transcoder` | Client ID for the API's internal endpoints. The API accepts only `worker-transcoder`, so any other value stops the worker at start-up.                                                   |
+| `TRANSCODER_SECRET`      | Yes      | none                | Must equal the API's `TRANSCODER_SECRET`.                                                                                                                                                |
+| `HW_ENCODER`             | No       | `libx264`           | FFmpeg H.264 encoder: `libx264`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`. Compose passes `TRANSCODER_HW_ENCODER` from `prod.env`, else `HW_ENCODER`.   |
+| `CONCURRENT_JOBS`        | No       | `2`                 | Transcodes this worker runs at once. At least 1.                                                                                                                                         |
+| `SHUTDOWN_GRACE_SECONDS` | No       | `30`                | How long a stopping worker waits for running transcodes; FFmpeg runs still going after it are stopped. Compose gives the container 60 seconds to stop.                                   |
+| `HEALTH_PORT`            | No       | `4100`              | Port of `GET /health`: 503 when the worker stopped, Redis does not answer, FFmpeg does not run or the scratch directory has less than `TRANSCODE_MIN_FREE_MB` free. Compose sets `4100`. |
+| `LOG_LEVEL`              | No       | `info`              | `debug`, `info`, `warn` or `error`. The worker logs one JSON object per line.                                                                                                            |
+| `NODE_ENV`               | No       | `development`       | The image and Compose set `production`.                                                                                                                                                  |
+
+### Transcoder output
+
+What the worker makes from each upload. [Renditions and transcoding](/docs/video/transcoding) explains each one.
+
+| Variable                          | Required | Default                    | Description                                                                                                                |
+| --------------------------------- | -------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSCODE_MAX_HEIGHT`            | No       | `1080`                     | Top rung of the ladder: `240`, `360`, `480`, `720`, `1080`, `1440` or `2160`. Set `2160` to keep 4K.                       |
+| `TRANSCODE_LADDER`                | No       | the standard rungs to 360p | Your own rungs as `height:kbps` pairs, for example `2160:15000,1080:5000,720:2800,360:800`. Even heights from 144 to 4320. |
+| `TRANSCODE_PRESET`                | No       | `fast`                     | libx264 preset, `ultrafast` to `veryslow`. Slower makes smaller files for the same quality.                                |
+| `TRANSCODE_CRF`                   | No       | `23`                       | libx264 constant quality, 0 to 51; lower is better and larger. Each rung's bitrate still caps it.                          |
+| `TRANSCODE_AUDIO_BITRATE_KBPS`    | No       | `128`                      | AAC bitrate of every rendition, 32 to 512.                                                                                 |
+| `TRANSCODE_SEGMENT_SECONDS`       | No       | `6`                        | HLS segment length: an even number from 2 to 12 (keyframes come every 2 seconds).                                          |
+| `TRANSCODE_LOUDNORM`              | No       | `false`                    | `true` normalises every rendition's loudness to -16 LUFS (EBU R128).                                                       |
+| `TRANSCODE_OUTPUTS`               | No       | `preview,storyboard,audio` | The derived files to make, comma separated. The poster is always made; without `audio` there is no AI transcription.       |
+| `TRANSCODE_PREVIEW_SECONDS`       | No       | `6`                        | Length of the hover preview, 1 to 30.                                                                                      |
+| `TRANSCODE_STORYBOARD_MAX_FRAMES` | No       | `200`                      | Most storyboard tiles a video gets, 10 to 2000.                                                                            |
+| `TRANSCODE_POSTER_SECONDS`        | No       | none                       | Take the poster at this second. Unset: the most representative frame near the start.                                       |
+
+### Transcoder limits
+
+| Variable                          | Required | Default    | Description                                                                                                                   |
+| --------------------------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSCODE_STALL_TIMEOUT_SECONDS` | No       | `600`      | An FFmpeg run whose output has not moved for this long is stopped, and the attempt fails.                                     |
+| `TRANSCODE_TIMEOUT_FACTOR`        | No       | `10`       | An FFmpeg run is stopped after this many times the video's duration, plus 30 minutes. The video fails without a retry.        |
+| `TRANSCODE_MAX_DURATION_SECONDS`  | No       | `43200`    | Longer sources fail at once. `0` turns the limit off.                                                                         |
+| `TRANSCODE_MAX_SOURCE_BYTES`      | No       | `0` (off)  | Larger source files fail before they are downloaded.                                                                          |
+| `TRANSCODE_MAX_PIXELS`            | No       | `35389440` | Sources with more pixels per frame (8192 × 4320) fail at once. `0` turns the limit off.                                       |
+| `TRANSCODE_MAX_STREAMS`           | No       | `32`       | Sources with more streams fail at once. `0` turns the limit off.                                                              |
+| `TRANSCODE_MIN_FREE_MB`           | No       | `1024`     | A job needs 2.5 × its source plus this much free in the scratch directory, or it waits for a retry. `/health` fails below it. |
 
 ### Transcoder Redis
 
@@ -286,8 +408,8 @@ The `worker` service (`vidcastx-transcoder` image).
 | `S3_ENDPOINT`          | Yes      | none          | Compose sets `http://minio:9000`.                                               |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | Not used by the worker, which hands no URLs to browsers. Not passed by Compose. |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                       |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                                                 |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                                             |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                  |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                              |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`.                                |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | Compose sets `true`.                                                            |
 
@@ -297,29 +419,31 @@ The `live-worker` service (`vidcastx-live-worker` image), with the `live` profil
 
 ### Live worker settings
 
-| Variable                      | Required | Default                                    | Description                                                                                                                       |
-| ----------------------------- | -------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                     | Yes      | none                                       | The API's internal address. Compose sets `http://api:4001`.                                                                       |
-| `LIVE_WORKER_ID`              | No       | `worker-live`                              | Client ID for the API's internal endpoints. The API accepts `worker-live`.                                                        |
-| `LIVE_WORKER_SECRET`          | Yes      | none                                       | Must equal the API's `TRANSCODER_SECRET`, which Compose passes.                                                                   |
-| `LIVE_READ_SECRET`            | Yes      | none                                       | Must equal the API's `LIVE_READ_SECRET`.                                                                                          |
-| `MEDIAMTX_HOST`               | Yes      | none                                       | Host of the MediaMTX on the same machine. Compose sets `mediamtx`.                                                                |
-| `MEDIAMTX_RTSP_PORT`          | No       | `8554`                                     | MediaMTX's RTSP port, where the worker reads streams. Not passed by Compose.                                                      |
-| `MEDIAMTX_HLS_PORT`           | No       | `8888`                                     | MediaMTX's Low-Latency HLS port. Not passed by Compose.                                                                           |
-| `LIVE_MAX_STREAMS_PER_WORKER` | No       | `4`                                        | Live sessions this worker runs at once, each an FFmpeg process.                                                                   |
-| `HW_ENCODER`                  | No       | `libx264`                                  | FFmpeg video encoder for `standard` streams. Compose passes `HW_ENCODER` from `prod.env`.                                         |
-| `LIVE_HTTP_PORT`              | No       | `4200`                                     | Port of `GET /health` and of the playlists and segments the API proxies. Compose sets `4200`.                                     |
-| `LIVE_INTERNAL_URL`           | No       | `http://<hostname>:<LIVE_HTTP_PORT>`       | Where the API reaches this worker, registered in Redis for each stream. Compose sets `http://live-worker:4200`.                   |
-| `LIVE_OUTPUT_DIR`             | No       | the image's `/var/lib/vidcastx-live`       | Where the live HLS windows are written (the `live_hls` volume).                                                                   |
-| `LIVE_RECORDINGS_DIR`         | No       | the image's `/var/lib/vidcastx-recordings` | Where MediaMTX records and joined recordings wait for upload (the `live_recordings` volume).                                      |
-| `LIVE_RECORDING_MIN_FREE_MB`  | No       | `2048`                                     | New live sessions are refused while the recordings volume has less free space than this.                                          |
-| `LIVE_INGEST_SERVER_ID`       | No       | `default`                                  | The ingest server whose recordings this worker saves. Lowercase letters, digits and dashes, up to 32.                             |
-| `LIVE_RECORDING_CONCURRENCY`  | No       | `2`                                        | Recordings this worker joins and uploads at once. Not passed by Compose.                                                          |
-| `AI_STT_BASE_URL`             | No       | `https://api.openai.com/v1`                | Speech-to-text for live captions, as on the API. On when this or the key is set.                                                  |
-| `AI_STT_API_KEY`              | No       | none                                       | Key for speech-to-text.                                                                                                           |
-| `AI_STT_MODEL`                | No       | `whisper-1`                                | Speech-to-text model.                                                                                                             |
-| `SHUTDOWN_GRACE_SECONDS`      | No       | `10`                                       | How long a stopping worker waits; its running sessions then move to another worker. Compose passes `LIVE_SHUTDOWN_GRACE_SECONDS`. |
-| `NODE_ENV`                    | No       | `development`                              | The image and Compose set `production`.                                                                                           |
+| Variable                      | Required | Default                                    | Description                                                                                                                                                                                             |
+| ----------------------------- | -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                     | Yes      | none                                       | The API's internal address. Compose sets `http://api:4001`.                                                                                                                                             |
+| `LIVE_WORKER_ID`              | No       | `worker-live`                              | Client ID for the API's internal endpoints. Only `worker-live` is accepted; any other value stops the worker at start-up.                                                                               |
+| `LIVE_WORKER_SECRET`          | Yes      | none                                       | Must equal the API's `TRANSCODER_SECRET`, which Compose passes.                                                                                                                                         |
+| `LIVE_READ_SECRET`            | Yes      | none                                       | Must equal the API's `LIVE_READ_SECRET`.                                                                                                                                                                |
+| `MEDIAMTX_HOST`               | Yes      | none                                       | Host of the MediaMTX on the same machine. Compose sets `mediamtx`.                                                                                                                                      |
+| `MEDIAMTX_RTSP_PORT`          | No       | `8554`                                     | MediaMTX's RTSP port, where the worker reads streams. Not passed by Compose.                                                                                                                            |
+| `MEDIAMTX_HLS_PORT`           | No       | `8888`                                     | MediaMTX's Low-Latency HLS port. Not passed by Compose.                                                                                                                                                 |
+| `LIVE_MAX_STREAMS_PER_WORKER` | No       | `4`                                        | Live sessions this worker runs at once, each an FFmpeg process.                                                                                                                                         |
+| `HW_ENCODER`                  | No       | `libx264`                                  | FFmpeg video encoder for `standard` streams: `libx264`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`. Compose passes `LIVE_HW_ENCODER` from `prod.env`, else `HW_ENCODER`. |
+| `LIVE_PRESET`                 | No       | `veryfast`                                 | x264 preset of `standard` streams: `ultrafast`, `superfast`, `veryfast`, `faster`, `fast` or `medium`. Faster uses less CPU.                                                                            |
+| `LIVE_MAX_HEIGHT`             | No       | none                                       | The tallest rendition of `standard` streams, 144 to 4320 (e.g. `720`). Unset: the encoder's own height.                                                                                                 |
+| `LIVE_HTTP_PORT`              | No       | `4200`                                     | Port of `GET /health` and of the playlists and segments the API proxies. Compose sets `4200`.                                                                                                           |
+| `LIVE_INTERNAL_URL`           | No       | `http://<hostname>:<LIVE_HTTP_PORT>`       | Where the API reaches this worker, registered in Redis for each stream. Compose sets `http://live-worker:4200`.                                                                                         |
+| `LIVE_OUTPUT_DIR`             | No       | the image's `/var/lib/vidcastx-live`       | Where the live HLS windows are written (the `live_hls` volume).                                                                                                                                         |
+| `LIVE_RECORDINGS_DIR`         | No       | the image's `/var/lib/vidcastx-recordings` | Where MediaMTX records and joined recordings wait for upload (the `live_recordings` volume).                                                                                                            |
+| `LIVE_RECORDING_MIN_FREE_MB`  | No       | `2048`                                     | New live sessions are refused while the recordings volume has less free space than this.                                                                                                                |
+| `LIVE_INGEST_SERVER_ID`       | No       | `default`                                  | The ingest server whose recordings this worker saves. Lowercase letters, digits and dashes, up to 32.                                                                                                   |
+| `LIVE_RECORDING_CONCURRENCY`  | No       | `2`                                        | Recordings this worker joins and uploads at once. Not passed by Compose.                                                                                                                                |
+| `AI_STT_BASE_URL`             | No       | `https://api.openai.com/v1`                | Speech-to-text for live captions, as on the API. On when this or the key is set.                                                                                                                        |
+| `AI_STT_API_KEY`              | No       | none                                       | Key for speech-to-text.                                                                                                                                                                                 |
+| `AI_STT_MODEL`                | No       | `whisper-1`                                | Speech-to-text model.                                                                                                                                                                                   |
+| `SHUTDOWN_GRACE_SECONDS`      | No       | `10`                                       | How long a stopping worker waits; its running sessions then move to another worker. Compose passes `LIVE_SHUTDOWN_GRACE_SECONDS`.                                                                       |
+| `NODE_ENV`                    | No       | `development`                              | The image and Compose set `production`.                                                                                                                                                                 |
 
 ### Live worker Redis
 
@@ -337,8 +461,8 @@ The `live-worker` service (`vidcastx-live-worker` image), with the `live` profil
 | `S3_ENDPOINT`          | Yes      | none          | Compose sets `http://minio:9000`.                   |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | Not used by the live worker. Not passed by Compose. |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                           |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                     |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                 |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                      |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                  |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`.    |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | Compose sets `true`.                                |
 
@@ -346,8 +470,9 @@ The `live-worker` service (`vidcastx-live-worker` image), with the `live` profil
 
 The `migrate` service runs `/app/migrate` from the API image, applies pending migrations and exits.
 
-| Variable            | Required | Default                    | Description                                                        |
-| ------------------- | -------- | -------------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`      | Yes      | none                       | Postgres connection URL. Compose sets the same value as the API's. |
-| `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle` | Folder of migrations shipped with the image.                       |
-| `NODE_ENV`          | No       | `development`              | Compose sets `production`.                                         |
+| Variable                     | Required | Default                    | Description                                                                                                                                                                                 |
+| ---------------------------- | -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | Yes      | none                       | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`: the owner, because migrations change the schema.                                    |
+| `MIGRATIONS_FOLDER`          | No       | the image's `/app/drizzle` | Folder of migrations shipped with the image.                                                                                                                                                |
+| `MIGRATIONS_LOCK_TIMEOUT_MS` | No       | `10000`                    | How long a migration waits for a table lock before the job gives up, so it never queues every query on that table behind it. Nothing is applied then; run the job again. `0` waits forever. |
+| `NODE_ENV`                   | No       | `development`              | Compose sets `production`.                                                                                                                                                                  |

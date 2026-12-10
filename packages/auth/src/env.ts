@@ -1,6 +1,15 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
+import { signingSecret } from "./secret";
+
+/** Production refuses short and example signing secrets; development and tests take any value. */
+const production = process.env.NODE_ENV === "production";
+
+export { signingSecret } from "./secret";
+
 /**
  * Factory for the auth env schema. Consumer apps call this inside their own
  * `createEnv({ extends: [authEnv()] })` to compose validation.
@@ -8,14 +17,34 @@ import { z } from "zod";
 export function authEnv() {
   return createEnv({
     server: {
-      BETTER_AUTH_SECRET: z.string().min(1),
+      BETTER_AUTH_SECRET: signingSecret(production),
       BETTER_AUTH_URL: z.url(),
+      // Who may create an account: `open` (anyone) or `invite-only` (the first
+      // account, then only people with a live invitation; only owners create
+      // organizations).
+      SIGN_UP_MODE: z.enum(["open", "invite-only"]).default("open"),
       // OAuth providers are optional: a provider is enabled only when both its
       // id and secret are set. Without any, email + password is the only sign-in.
       GITHUB_CLIENT_ID: z.string().min(1).optional(),
       GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
       DISCORD_CLIENT_ID: z.string().min(1).optional(),
       DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
+      GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+      GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+      // A session ends after this many days without use; each use (at most
+      // once per SESSION_UPDATE_AGE_HOURS) starts the count again.
+      SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+      SESSION_UPDATE_AGE_HOURS: z.coerce.number().int().min(0).max(720).default(24),
+
+      // Refuse new passwords found in Have I Been Pwned (k-anonymity: only a
+      // 5-character hash prefix leaves the server). Needs internet access.
+      PASSWORD_BREACH_CHECK: z.stringbool().default(false),
+
+      // Captcha on sign-up, sign-in and password reset. Off unless all three are set.
+      CAPTCHA_PROVIDER: z.enum(["turnstile", "hcaptcha"]).optional(),
+      CAPTCHA_SITE_KEY: z.string().min(1).optional(),
+      CAPTCHA_SECRET_KEY: z.string().min(1).optional(),
 
       // Outgoing email (verification, password reset, invitations). Leave
       // SMTP_HOST unset and emails are logged instead of sent.
@@ -38,7 +67,7 @@ export function authEnv() {
     clientPrefix: "PUBLIC_",
     client: {},
 
-    runtimeEnv: process.env,
+    runtimeEnv: withFileSecrets(process.env),
     emptyStringAsUndefined: true,
     skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   });

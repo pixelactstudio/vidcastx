@@ -1,4 +1,5 @@
 import { accessControl } from "@server/auth";
+import { FEATURE_OFF, features } from "@server/lib/features";
 import { operation } from "@server/openapi/operation";
 import { sendTestEvent } from "@server/webhooks/emit";
 import { Elysia } from "elysia";
@@ -29,6 +30,10 @@ const webhookItemController = new Elysia({
   prefix: "/:id",
   name: "webhook-item-controller",
 })
+  // WEBHOOKS_ENABLED=false: every route answers 404, before any auth check.
+  .onBeforeHandle(function requireWebhooksEnabled({ status }) {
+    return features.webhooks ? undefined : status(404, FEATURE_OFF);
+  })
   .use(accessControl)
   .guard({ principal: true, params: WebhookIdParam })
   .resolve(async function loadEndpoint({ params, principal, status }) {
@@ -132,6 +137,9 @@ export const webhookController = new Elysia({
   prefix: "/webhooks",
   name: "webhook-controller",
 })
+  .onBeforeHandle(function requireWebhooksEnabled({ status }) {
+    return features.webhooks ? undefined : status(404, FEATURE_OFF);
+  })
   .use(accessControl)
   .guard({ principal: true })
 

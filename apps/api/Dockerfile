@@ -33,8 +33,8 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /repo
 # Manifests first: this layer (and the install below) only changes when dependencies do.
 COPY --from=pruner /repo/out/json/ .
-# The root `postinstall` (workspace lint) and `prepare` (git hooks) are for development.
-RUN npm pkg delete scripts.postinstall scripts.prepare
+# The root `prepare` (git hooks) is for development.
+RUN npm pkg delete scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY --from=pruner /repo/out/full/ .
 RUN pnpm exec turbo run build --filter=api
@@ -43,12 +43,16 @@ RUN cd apps/api && SKIP_ENV_VALIDATION=1 bun build --compile --minify-whitespace
 
 # --- 3. runtime ------------------------------------------------------------------------------
 FROM ${RUNTIME_IMAGE} AS runtime
+# The release and commit /health and /version report. Compose passes VIDCASTX_TAG; a plain build says `local`.
+ARG VIDCASTX_VERSION=local
+ARG VIDCASTX_REVISION
 RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/nologin vidcastx
 WORKDIR /app
 COPY --from=builder --chown=vidcastx:vidcastx /repo/apps/api/dist/index /app/index
 COPY --from=builder --chown=vidcastx:vidcastx /repo/apps/api/dist/migrate /app/migrate
 COPY --from=builder --chown=vidcastx:vidcastx /repo/packages/database/drizzle /app/drizzle
-ENV NODE_ENV=production PORT=4001 MIGRATIONS_FOLDER=/app/drizzle
+ENV NODE_ENV=production PORT=4001 MIGRATIONS_FOLDER=/app/drizzle \
+    VIDCASTX_VERSION=${VIDCASTX_VERSION} VIDCASTX_REVISION=${VIDCASTX_REVISION}
 USER vidcastx
 EXPOSE 4001
 CMD ["/app/index"]

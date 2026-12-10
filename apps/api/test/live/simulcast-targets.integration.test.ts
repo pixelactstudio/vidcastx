@@ -1,7 +1,7 @@
 import { env } from "@server/env";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { liveSettings } from "@server/live/settings";
-import { decryptStreamKey } from "@server/live/simulcast-crypto";
+import { decryptStreamKey, encryptStreamKey } from "@server/live/simulcast-crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
@@ -284,6 +284,53 @@ describe("GET, PATCH and DELETE /api/v1/live-streams/:id/simulcast-targets/:targ
     expect(data).toMatchObject({ status: "idle", lastError: null });
   });
 
+  it("reconnects a failed target saved again unchanged (KNOWN-05)", async () => {
+    const { stream, headers } = await setup();
+    const target = await addTarget(stream.id, headers);
+    await db
+      .update(simulcastTargets)
+      .set({ status: "failed", lastError: "Connection refused" })
+      .where(eq(simulcastTargets.id, target.id));
+
+    const { data } = await targetsOf(stream.id)({ targetId: target.id }).patch({ url: YOUTUBE }, { headers });
+
+    expect(data).toMatchObject({ status: "idle", lastError: null });
+    expect((await storedRow(target.id)).reconnects).toBe(1);
+  });
+
+  it("reconnects a target on request: a fresh attempt, and the worker restarts it (KNOWN-05)", async () => {
+    const { session, stream, headers } = await setup();
+    const target = await addTarget(stream.id, headers);
+    await db
+      .update(simulcastTargets)
+      .set({ status: "failed", lastError: "Connection refused" })
+      .where(eq(simulcastTargets.id, target.id));
+    const endpoint = await subscribeToEverything(session.orgId);
+
+    const { data, status } = await targetsOf(stream.id)({ targetId: target.id }).reconnect.post(undefined, { headers });
+
+    expect(status).toBe(200);
+    expect(data).toMatchObject({ id: target.id, status: "idle", lastError: null });
+    expect((await storedRow(target.id)).reconnects).toBe(1);
+    expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["simulcast_target.idle"]);
+    expectNothingSecret(data);
+  });
+
+  it("lets only managers reconnect a target, and answers 404 for another stream's target", async () => {
+    const { session, stream, headers } = await setup();
+    const target = await addTarget(stream.id, headers);
+    const member = await createSession({ role: "member", orgId: session.orgId });
+    const other = await insertLiveStream(session.orgId);
+
+    const asMember = await targetsOf(stream.id)({ targetId: target.id }).reconnect.post(undefined, {
+      headers: member.headers,
+    });
+    const elsewhere = await targetsOf(other.id)({ targetId: target.id }).reconnect.post(undefined, { headers });
+
+    expect(asMember.status).toBe(403);
+    expect(elsewhere.status).toBe(404);
+  });
+
   it("deletes a target and sends simulcast_target.deleted", async () => {
     const { session, stream, headers } = await setup();
     const target = await addTarget(stream.id, headers);
@@ -352,7 +399,7 @@ describe("the live worker's simulcast endpoints", () => {
     expect(status).toBe(200);
     expect(data).toEqual({
       ended: false,
-      targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}`, streamKey: STREAM_KEY }],
+      targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}`, streamKey: STREAM_KEY, reconnects: 0 }],
     });
   });
 
@@ -379,6 +426,28 @@ describe("the live worker's simulcast endpoints", () => {
       status: "failed",
       lastError: "The stored stream key could not be decrypted; enter it again",
     });
+  });
+
+  it("reads a key an earlier encryption key stored, and stores it again under the current one (LIVE-28)", async () => {
+    const { youtube, sessionId } = await liveWithTargets();
+    const oldKey = Buffer.alloc(32, 7);
+    const current = Buffer.from(env.SIMULCAST_ENCRYPTION_KEY ?? "", "hex");
+    await db
+      .update(simulcastTargets)
+      .set({ streamKeyEncrypted: encryptStreamKey(STREAM_KEY, oldKey, youtube.id) })
+      .where(eq(simulcastTargets.id, youtube.id));
+    liveSettings.simulcastPreviousKeys = [oldKey];
+
+    try {
+      const { data } = await sessions(sessionId)["simulcast-targets"].get(auth());
+
+      expect(data?.targets.find((t) => t.id === youtube.id)?.streamKey).toBe(STREAM_KEY);
+      const stored = await storedRow(youtube.id);
+      expect(decryptStreamKey(stored.streamKeyEncrypted, current, youtube.id)).toBe(STREAM_KEY);
+      expect(stored.status).not.toBe("failed");
+    } finally {
+      liveSettings.simulcastPreviousKeys = [];
+    }
   });
 
   it("refuses everyone but the live worker", async () => {

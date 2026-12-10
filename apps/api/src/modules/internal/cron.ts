@@ -2,9 +2,10 @@ import { cron } from "@elysiajs/cron";
 import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
-import { redis } from "@vidcastx/redis";
-
 import { env } from "../../env";
+import { isReadOnly } from "../../lib/maintenance";
+import { runExclusive } from "../../lib/redis-lock";
+import { emitLiveStreamEvent } from "../../live/events";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
@@ -12,30 +13,37 @@ import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
+import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
 
-/** Run `task` only if no other API instance holds the Redis lock `key`. */
-async function runExclusive(key: string, ttlSeconds: number, task: () => Promise<void>): Promise<void> {
-  const acquired = await redis.set(key, "locked", "EX", ttlSeconds, "NX");
-  if (!acquired) return;
-  try {
-    await task();
-  } finally {
-    await redis.del(key);
-  }
-}
-
 /** Purge expired trash once, guarded by a Redis lock so only one API instance runs it. */
 async function purgeTrashOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("trash-purge:lock", 600, async () => {
     const purged = await purgeExpiredTrash(new Date());
     if (purged > 0) console.warn(`[Trash] Purged ${String(purged)} expired video(s)`);
   });
 }
 
+/**
+ * Erase organizations and accounts whose 30-day grace period is over,
+ * guarded by a Redis lock so only one API instance runs it.
+ */
+export async function purgeDeletedAccountsOnce(): Promise<void> {
+  await runExclusive("account-purge:lock", 600, async () => {
+    const now = new Date();
+    const organizations = await purgeDeletedOrganizations(now);
+    const users = await purgeDeletedUsers(now);
+    if (organizations + users > 0) {
+      console.warn(`[Purge] Erased ${String(organizations)} organization(s) and ${String(users)} account(s)`);
+    }
+  });
+}
+
 /** Re-queue (or fail) videos whose worker went away, guarded by a Redis lock. */
 async function reapStaleOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("stale-reaper:lock", 60, async () => {
     await reapStaleVideos({
       timeoutMs: env.STALE_JOB_TIMEOUT_MINUTES * 60_000,
@@ -78,8 +86,10 @@ export async function reconcileLiveOnce(): Promise<void> {
       const changed = Object.entries(report.counts).filter(([outcome]) => outcome !== "unchanged");
       if (changed.length > 0) console.warn("[live] Reconciled live streams", Object.fromEntries(changed));
     }
-    const moved = await replaceStrandedStreams(servers);
-    if (moved > 0) console.warn(`[live] Placed ${String(moved)} live stream(s) on an ingest server`);
+    const { placed, moved } = await replaceStrandedStreams(servers);
+    if (placed > 0) console.warn(`[live] Placed ${String(placed)} live stream(s) on an ingest server`);
+    // Their encoders now need the new server's addresses (LIVE-10).
+    for (const liveStreamId of moved) await emitLiveStreamEvent("live_stream.updated", liveStreamId);
   });
 }
 
@@ -94,6 +104,7 @@ export async function requeueRecordingsOnce(): Promise<void> {
 
 /** Time out direct uploads past their expiry, guarded by a Redis lock. */
 async function timeOutUploadsOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("upload-timeout:lock", 120, async () => {
     const timedOut = await UploadService.timeOutExpired(new Date());
     if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
@@ -118,6 +129,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(purgeTrashOnce());
         if (err) console.error("[CRON ERROR] Failed to purge expired trash:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "account-purge",
+      pattern: "0 47 * * * *", // hourly, away from the trash purge
+      async run() {
+        const [, err] = await tryCatch(purgeDeletedAccountsOnce());
+        if (err) console.error("[CRON ERROR] Failed to purge deleted accounts:", err);
       },
     }),
   )

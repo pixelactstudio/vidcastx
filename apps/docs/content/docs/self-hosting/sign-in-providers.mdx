@@ -1,16 +1,29 @@
 ---
 title: Sign-in providers
-description: Let people sign in to your Vidcastx install with GitHub or Discord, by creating an OAuth app and setting its client ID and secret.
+description: Let people sign in to your Vidcastx install with Google, GitHub or Discord, by creating an OAuth app and setting its client ID and secret.
 ---
 
-Email and password sign-in is always on. GitHub and Discord sign-in are optional, and each turns on when both its client ID and its client secret are set on the API. There is nothing else to switch: the sign-in and sign-up pages ask the API which providers are on (`GET /api/auth-providers`) and show a button for each.
+Email and password sign-in is always on. Google, GitHub and Discord sign-in are optional, and each turns on when both its client ID and its client secret are set on the API. There is nothing else to switch: the sign-in and sign-up pages ask the API which providers are on (`GET /api/auth-providers`) and show a button for each.
 
 | Provider | Variables                                    | Callback URL                                 | Scopes                 |
 | -------- | -------------------------------------------- | -------------------------------------------- | ---------------------- |
+| Google   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | `<API_PUBLIC_URL>/api/auth/callback/google`  | `openid email profile` |
 | GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`   | `<API_PUBLIC_URL>/api/auth/callback/github`  | `read:user user:email` |
 | Discord  | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `<API_PUBLIC_URL>/api/auth/callback/discord` | `identify email`       |
 
 The callback goes to the API, because the API runs sign-in. With the layout from [Domains and TLS](/docs/self-hosting/domains-and-tls), GitHub's callback URL is `https://videos.example.com/api/auth/callback/github`. Set your public addresses before you create the apps: the callback URL must match exactly, scheme and port included.
+
+## Google
+
+1. In the Google Cloud console, open **APIs & Services**, then **OAuth consent screen**, and set it up with your app's name and support email.
+2. Under **Credentials**, choose **Create credentials**, **OAuth client ID**, application type **Web application**.
+3. Add the authorized redirect URI `https://videos.example.com/api/auth/callback/google`.
+4. Put the client ID and secret into `prod.env`:
+
+   ```bash title="prod.env"
+   GOOGLE_CLIENT_ID=1234567890-example.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your-google-client-secret
+   ```
 
 ## GitHub
 
@@ -55,9 +68,9 @@ Compose recreates the API with the new settings. Reload the sign-in page: the ne
 
 ![The sign-in page with Continue with GitHub and Continue with Discord above the email and password form](/images/dashboard/sign-in.webp)
 
-The **Sign in** and **Sign up** pages show **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves Vidcastx on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. Someone without an organization then creates one, or accepts an invitation.
+The **Sign in** and **Sign up** pages show **Continue with Google**, **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves Vidcastx on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. With `SIGN_UP_MODE=invite-only`, that first sign-in only works for an address with a pending invitation. Someone without an organization then creates one, or accepts an invitation.
 
-Accounts are matched by email address. Someone who signs up with email and password and later uses GitHub with the same address signs in to the same account, and the same goes for Discord. A provider account with a different address becomes a separate Vidcastx account.
+Accounts are matched by email address, but only when both sides proved it. Someone who signs up with email and password, verifies the address, and later uses GitHub with the same address signs in to the same account, as long as GitHub reports the address as verified. The same goes for Google and Discord. When either side is unverified, the provider sign-in is refused with "account not linked": otherwise anyone could register your address unverified at a provider and sign in as you. A provider account with a different address becomes a separate Vidcastx account.
 
 ## When it fails
 

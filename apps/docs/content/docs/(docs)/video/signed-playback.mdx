@@ -7,7 +7,7 @@ A `private` video has the `signed` playback policy: every playback request must 
 
 ## Create a token
 
-`POST /api/v1/videos/{id}/playback-token` takes an optional `ttlSeconds`: 60 to 604,800 (seven days), one hour by default.
+`POST /api/v1/videos/{id}/playback-token` takes an optional `ttlSeconds`: 60 to 604,800 (seven days). Without it, the token lives for the organization's `playbackTokenTtlSeconds` ([settings](/docs/organizations#settings-and-defaults)), one hour unless changed.
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/playback-token \
@@ -112,6 +112,8 @@ export async function signPlaybackToken(playbackId: string): Promise<string> {
 The API checks the token on every playlist and metadata request: when the page loads, when the player fetches the master playlist, and each time it loads a rendition playlist (at the start and on a quality switch). With the default delivery, segments come from presigned URLs that stay valid for two hours, whatever the token's expiry. Behind a CDN that checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), segment URLs stop working when the token does; see [CDN](/docs/self-hosting/cdn).
 
 A token therefore has to outlast the page load and the first minutes of playback, not the whole video. A fresh token on every page load, valid for an hour, suits most sites. Raise it for long videos viewers pause and come back to, and lower it for links that might be forwarded.
+
+A live stream is different: players reload its playlists every few seconds for as long as viewers watch, and each reload checks the token. A viewer whose token expires during the broadcast is cut off with "This link has expired". For a signed live stream, issue the token with `POST /api/v1/live-streams/{id}/playback-token` and a `ttlSeconds` that covers the whole event plus a margin (a 3-hour event: `14400`). To give a viewer a fresh token without a new page, set the player's `token` attribute to it: the player loads the stream again with it.
 
 The token travels in the query string, so it shows up in access logs of proxies in front of your API. Another reason to keep it short-lived.
 

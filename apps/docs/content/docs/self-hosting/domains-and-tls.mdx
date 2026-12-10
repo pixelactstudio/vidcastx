@@ -13,7 +13,7 @@ A production install answers on two host names: one for the web app and the API 
 | `API_PUBLIC_URL`     | `https://videos.example.com` | The API. Every playback, caption and storyboard URL the API returns starts with it. |
 | `S3_PUBLIC_ENDPOINT` | `https://media.example.com`  | The bucket, as browsers reach it. Presigned URLs are signed for this host.          |
 
-The compose file derives the rest from these. The API's `TRUSTED_ORIGINS` (the origins allowed to call it with cookies) and the web app's `VITE_APP_URL` are set to `APP_URL`. `BETTER_AUTH_URL` (the base of the sign-in endpoints and OAuth callbacks) and the web app's `VITE_API_URL` are set to `API_PUBLIC_URL`. With a hosted bucket, `S3_PUBLIC_ENDPOINT` is the provider's endpoint and you need no storage host of your own; see [Storage](/docs/self-hosting/storage).
+The compose file derives the rest from these. The API's `TRUSTED_ORIGINS` (the origins allowed to call it with cookies; set `TRUSTED_ORIGINS` to add a second front end) and the web app's `VITE_APP_URL` are set to `APP_URL`. `BETTER_AUTH_URL` (the base of the sign-in endpoints and OAuth callbacks) and the web app's `VITE_API_URL` are set to `API_PUBLIC_URL`. With a hosted bucket, `S3_PUBLIC_ENDPOINT` is the provider's endpoint and you need no storage host of your own; see [Storage](/docs/self-hosting/storage).
 
 ```bash title="prod.env"
 APP_URL=https://videos.example.com
@@ -218,7 +218,7 @@ Docker writes its own firewall rules for published ports, so a host firewall suc
 
 ## TLS
 
-Serve all three addresses over HTTPS once the install is public. A page on `https://` cannot load `http://` segments or upload parts, and browsers only allow the camera for [going live from the browser](/docs/live/going-live-from-the-browser) on secure pages. With HTTPS, the API also marks its session cookie `Secure`.
+Serve all three addresses over HTTPS once the install is public. A page on `https://` cannot load `http://` segments or upload parts, and browsers only allow the camera for [going live from the browser](/docs/live/going-live-from-the-browser) on secure pages. With HTTPS, the API also marks its session cookie `Secure`, and the web app and the API send `Strict-Transport-Security` (see [Security headers](/docs/self-hosting/security#security-headers)).
 
 ## Live ingest addresses
 

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   decryptStreamKey,
+  decryptStreamKeyWithAny,
   encryptStreamKey,
   parseEncryptionKey,
   StreamKeyDecryptionError,
@@ -116,5 +117,26 @@ describe("streamKeyHint", () => {
   it("keeps nothing of a shorter key", () => {
     expect(streamKeyHint("0123456")).toBe("");
     expect(streamKeyHint("")).toBe("");
+  });
+});
+
+describe("decryptStreamKeyWithAny (LIVE-28)", () => {
+  const OLD = parseEncryptionKey("ff".repeat(32));
+
+  it("says which key opened the value: the current one first, then earlier ones", () => {
+    expect(decryptStreamKeyWithAny(encryptStreamKey(STREAM_KEY, KEY, TARGET), [KEY, OLD], TARGET)).toEqual({
+      streamKey: STREAM_KEY,
+      keyIndex: 0,
+    });
+    expect(decryptStreamKeyWithAny(encryptStreamKey(STREAM_KEY, OLD, TARGET), [KEY, OLD], TARGET)).toEqual({
+      streamKey: STREAM_KEY,
+      keyIndex: 1,
+    });
+  });
+
+  it("throws StreamKeyDecryptionError when no key opens it", () => {
+    const stored = encryptStreamKey(STREAM_KEY, OLD, TARGET);
+    expect(() => decryptStreamKeyWithAny(stored, [KEY], TARGET)).toThrow(StreamKeyDecryptionError);
+    expect(() => decryptStreamKeyWithAny(stored, [], TARGET)).toThrow(StreamKeyDecryptionError);
   });
 });

@@ -145,7 +145,7 @@ Use constant bitrate (CBR) and leave headroom in your upload speed. The bitrates
 | 720p, 60 fps  | 4,500 kbps    |
 | 720p, 30 fps  | 3,000 kbps    |
 
-In `standard` mode the worker builds the quality ladder from your input: 1080p, 720p and 480p, never higher than your picture. If you send 58 frames per second or more, viewers also get 60 fps versions of the 720p and 1080p renditions; the worker caps frame rate at 60. In `passthrough` mode viewers get exactly the resolution, frame rate and bitrate you send, so send something every viewer's connection can carry.
+In `standard` mode the worker builds the quality ladder from your input: 1080p, 720p and 480p, never higher than your picture. If you send 48 frames per second or more, viewers also get 50 or 60 fps versions of the 720p and 1080p renditions, and the other renditions run at half your rate (25 or 30 fps); the worker caps frame rate at 60. In `passthrough` mode viewers get exactly the resolution, frame rate and bitrate you send, so send something every viewer's connection can carry.
 
 [Stream health](/docs/live/health) shows what the encoder actually sends: bitrate, frame rate, resolution and keyframe interval.
 
@@ -188,6 +188,7 @@ MediaMTX closes the connection when the API says no. The encoder only sees a fai
 | `The live stream publishes to another ingest server` | The encoder connected to an ingest server the stream does not belong to. Use the addresses in the stream's `ingest` object.                           |
 | `Recording storage is nearly full`                   | The server's recordings disk is low, so new sessions are refused. The server's owner frees space; see [Recordings](/docs/live/recordings#disk-space). |
 | `Live streaming is off`                              | The server's owner has not turned live on; see [Live streaming setup](/docs/self-hosting/live).                                                       |
+| `No live worker is free to process the stream`       | Every live worker already runs its maximum number of sessions. Try again when another stream ends, or ask the server's owner to add capacity.         |
 
 Ten refused attempts in a minute from one encoder address make the API answer `429` to that address until the oldest refusal is a minute old, even with the right key. An encoder retrying with a wrong key locks itself out this way, so fix the key, then wait a minute.
 

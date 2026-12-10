@@ -120,7 +120,7 @@ export const simulcastTargetController = new Elysia({
     {
       detail: operation("Live Streams", "Update a simulcast target", {
         description:
-          "Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. A new server or key also clears a `failed` status. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).",
+          "Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. Saving a `failed` target, even unchanged, clears the failure and reconnects it. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       params: SimulcastTargetParam,
@@ -132,6 +132,24 @@ export const simulcastTargetController = new Elysia({
         404: ErrorResponse,
         503: ErrorResponse,
       },
+    },
+  )
+
+  .post(
+    "/:targetId/reconnect",
+    async function reconnectSimulcastTarget({ params, principal, status }) {
+      const found = await findTarget(params.id, params.targetId, principal.orgId);
+      if (!found.ok) return status(404, found.error);
+      return SimulcastService.reconnect(found.target);
+    },
+    {
+      detail: operation("Live Streams", "Reconnect a simulcast target", {
+        description:
+          "Forward to the target again now, with the same server and key: a `failed` target gets a fresh set of retries, and a live one is restarted. A live stream reconnects within seconds. Sends `simulcast_target.idle` when the status changes. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      params: SimulcastTargetParam,
+      response: { 200: SimulcastTargetResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 

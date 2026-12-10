@@ -70,9 +70,9 @@ describe("drainWorker with a real worker", () => {
 });
 
 /** Run a script that registers the shutdown handlers, then signal it the way a deploy does. */
-async function runUntilSignalled(signal: NodeJS.Signals) {
+async function runUntilSignalled(signal: NodeJS.Signals, mode?: "stuck") {
   const script = fileURLToPath(new URL("fixtures/shutdown-script.mjs", import.meta.url));
-  const child = spawn(process.execPath, [script], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [script, ...(mode ? [mode] : [])], { stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
   child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
   child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
@@ -89,5 +89,14 @@ describe("registerWorkerShutdown", () => {
     expect(code).toBe(0);
     expect(output).toContain(`[test-worker] ${signal} received`);
     expect(output).toContain("worker closed");
+  });
+
+  it("calls onGraceElapsed when a job outlasts the grace period, so its FFmpeg children are stopped", async () => {
+    const { code, output } = await runUntilSignalled("SIGTERM", "stuck");
+
+    expect(code).toBe(0);
+    expect(output).toContain("grace period elapsed");
+    expect(output).toContain("grace elapsed: stopping media tools");
+    expect(output).not.toContain("worker closed");
   });
 });

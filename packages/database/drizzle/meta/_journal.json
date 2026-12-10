@@ -173,8 +173,22 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1796919444979,
-      "tag": "0024_r2_web_player",
+      "when": 1796918542742,
+      "tag": "0024_r2_org_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796923116782,
+      "tag": "0025_r2_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796924427866,
+      "tag": "0026_r2_auth_accounts",
       "breakpoints": true
     }
   ]

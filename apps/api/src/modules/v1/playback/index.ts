@@ -1,14 +1,13 @@
 import type { ObjectInfo } from "@vidcastx/storage";
-import { env } from "@server/env";
 import { WHEP_SESSION_ID } from "@server/live/whep";
-import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { requestClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import type { LivePlayable, LiveSegment } from "./live";
 import type { Playable, ServableSegment } from "./service";
 import { LivePlayback } from "./live";
-import { viewRateLimiter } from "./rate-limit";
+import { viewRateLimiter, whepRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 import { whepSessionUrl } from "./urls";
 
@@ -435,13 +434,9 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .post(
     "/:playbackId/views",
     async function recordPlaybackView({ params, query, body, request, server, status }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
-      if (!viewRateLimiter.isAllowed(clientIp)) return status(429, { error: "Too many requests. Try again later." });
+      const clientIp = requestClientIp({ request, server });
+      if (!(await viewRateLimiter.isAllowed(clientIp)))
+        return status(429, { error: "Too many requests. Try again later." });
 
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
@@ -468,7 +463,13 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .post(
     "/:playbackId/whep",
-    async function offerWebrtcPlayback({ params, query, body }) {
+    async function offerWebrtcPlayback({ params, query, body, request, server }) {
+      const clientIp = requestClientIp({ request, server });
+      if (!(await whepRateLimiter.isAllowed(clientIp))) {
+        return errorResponse(429, "Too many WebRTC offers; play over HLS or try again later", {
+          "retry-after": "60",
+        });
+      }
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return errorResponse(access.code, access.error);
       if (access.playable.kind !== "live") return errorResponse(404, "WebRTC playback is only for live streams");
@@ -496,7 +497,11 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           401: { description: "Signed stream and no token" },
           403: { description: "Invalid or expired token" },
           404: { description: "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)" },
-          503: { description: "The live server could not be reached; retry, or play over HLS" },
+          429: { description: "More than 10 offers in a minute from this address; play over HLS" },
+          503: {
+            description:
+              "The live server could not be reached, or the stream has `LIVE_WEBRTC_MAX_VIEWERS` WebRTC viewers already; play over HLS",
+          },
         },
       }),
     },

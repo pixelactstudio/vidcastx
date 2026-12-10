@@ -11,18 +11,18 @@ Vidcastx does not ship a model. It calls the providers you configure: any OpenAI
 
 A run has up to four stages, in this order. Each needs certain providers, and a stage whose providers are missing is left out of the run.
 
-| Stage               | Needs                                                       | Produces                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `transcribe`        | Speech-to-text                                              | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
-| `generate_metadata` | Speech-to-text and a language model                         | Chapters, a one-line summary, a longer summary, key points and topics.                                                                   |
-| `embed`             | Speech-to-text and embeddings                               | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.                                |
-| `translate`         | Speech-to-text, a language model and `AI_CAPTION_LANGUAGES` | A `translated` caption track per configured language. One stage per language.                                                            |
+| Stage               | Needs                                                  | Produces                                                                                                                                 |
+| ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcribe`        | Speech-to-text                                         | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
+| `generate_metadata` | Speech-to-text and a language model                    | Chapters, a one-line summary, a longer summary, key points and topics.                                                                   |
+| `embed`             | Speech-to-text and embeddings                          | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.                                |
+| `translate`         | Speech-to-text, a language model and caption languages | A `translated` caption track per configured language. One stage per language.                                                            |
 
 The language is an ISO 639-1 code (`en`, `de`), or `und` when it cannot be told. Chapters start at whole seconds, the first one at 0. The model is asked for short chapter titles and for summaries in the language of the transcript.
 
 ## When it runs
 
-A run starts when a video becomes `ready`, if the transcoder made a speech track, which it does for every source with audio. A silent video gets no run. The run happens in a worker inside the API process (`AI_WORKER_ENABLED`, on by default), two videos at a time per API instance.
+A run starts when a video becomes `ready`, if the transcoder made a speech track, which it does for every source with audio. A silent video gets no run. Each organization can turn AI off, leave out stages and choose its own caption languages in its [settings](/docs/organizations#settings-and-defaults); without its own languages, it uses the server's `AI_CAPTION_LANGUAGES`. The run happens in a worker inside the API process (`AI_WORKER_ENABLED`, on by default), two videos at a time per API instance.
 
 A failed run is retried up to three times in all, with an exponential delay starting at 30 seconds. A retry repeats only the stages that did not complete. When transcription fails, the later stages fail with `Skipped: transcription failed`, since they all work from the transcript.
 

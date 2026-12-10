@@ -8,6 +8,7 @@ import {
   Library,
   Radio,
   Search,
+  SlidersHorizontal,
   Trash2,
   UserRound,
   Users,
@@ -60,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Settings",
     items: [
       { label: "Organization", icon: Building2, to: "/settings/organization" },
+      { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
       { label: "Members", icon: Users, to: "/members" },
       { label: "Account", icon: UserRound, to: "/settings/account" },
     ],

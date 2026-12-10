@@ -85,6 +85,17 @@ export class SessionEnd {
     return new SessionEnd(redis, sessionId, keyAtStart, announcements);
   }
 
+  /**
+   * End this job's session as if ingest had announced it: another run took the stream over (LIVE-23).
+   * Not an error: the newer run carries the session on.
+   */
+  supersede(): void {
+    if (this.announced) return;
+    this.announced = true;
+    for (const waiter of this.waiters) waiter();
+    this.waiters.clear();
+  }
+
   /** True once ingest announced the end during this job. */
   get wasAnnounced(): boolean {
     return this.announced;

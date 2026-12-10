@@ -31,17 +31,52 @@ An API key or a session only ever reaches its own organization. An ID from anoth
 
 Some limits apply per organization: `MAX_TRANSCODES_PER_ORG` videos transcode at once (2 by default), and an organization can have up to `LIVE_MAX_STREAMS_PER_ORG` live streams (10 by default). See [Configuration](/docs/self-hosting/configuration) for the variables.
 
+Each organization also has its own [settings](#settings-and-defaults): what its new videos and live streams start with, its AI, how long its trash is kept, and its branding.
+
 Your account is separate from any organization. Your name, email address, password, sign-in methods and sessions are under **Settings → Account** and stay the same in every organization you belong to.
 
 ## Roles
 
-| Role     | Can                                                                                                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                                           |
-| `admin`  | Everything a member can, plus delete videos and live streams, manage captions, webhooks and API keys, invite and remove people, and edit the organization's name and slug. |
-| `member` | See the organization's videos and live streams, upload and edit videos, organize folders, and create live streams.                                                         |
+| Role     | Can                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                                                     |
+| `admin`  | Everything a member can, plus delete videos and live streams, manage captions, webhooks and API keys, invite and remove people, and edit the organization's name, slug and settings. |
+| `member` | See the organization's videos and live streams, upload and edit videos, organize folders, and create live streams.                                                                   |
 
 An organization can have several owners, and always has at least one. [Authentication](/docs/authentication#roles) lists every action by role, and what an API key can do.
+
+## Settings and defaults
+
+Every organization has one set of settings. Owners and admins change them under **Settings → Defaults** in the web app ([Defaults](/docs/dashboard/defaults)), or with [`PATCH /api/v1/organization/settings`](/docs/api-reference/organization/update-the-organization-s-settings) and an API key. Members can read them with `GET /api/v1/organization/settings`. They apply to what is created from then on; nothing already created changes.
+
+| Setting                                         | Default           | What it does                                                                                                                   |
+| ----------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `defaultVisibility`                             | `private`         | Visibility of a new video or live stream when the request names none.                                                          |
+| `defaultFolderId`                               | `null` (the root) | Folder of a new video or live stream when the request names none. Deleting the folder sets it back to `null`.                  |
+| `aiEnabled`                                     | `true`            | Off: no AI run starts for the organization's videos, automatically or with **Re-run AI** (that answers `409`).                 |
+| `aiCaptions`                                    | `true`            | Transcript and captions. Every other AI stage reads the transcript, so off stops the whole run.                                |
+| `aiChapters`, `aiSummary`                       | `true`            | Chapters and summary come from one language-model call, which is skipped only when both are off.                               |
+| `aiTranslation`                                 | `true`            | Translate each new transcript's captions into `captionLanguages`.                                                              |
+| `captionLanguages`                              | `null`            | BCP 47 tags (`es`, `pt-BR`), up to 20. `null` uses the server's `AI_CAPTION_LANGUAGES`; `[]` translates into none.             |
+| `trashRetentionDays`                            | `null` (30)       | Days a trashed video is kept before the purge deletes it, 1 to 365.                                                            |
+| `playbackTokenTtlSeconds`                       | `null` (3,600)    | Lifetime of a playback token minted without `ttlSeconds`, 60 seconds to seven days.                                            |
+| `liveLatency`                                   | `standard`        | Latency of a new live stream. A stream created with live captions gets `standard` regardless.                                  |
+| `liveDvrWindowSeconds`                          | `0`               | DVR window of a new live stream, at most the server's `LIVE_DVR_MAX_SECONDS`.                                                  |
+| `liveRecordingEnabled`                          | `true`            | Whether a new live stream records its sessions.                                                                                |
+| `liveReconnectWindowSeconds`                    | `60`              | Reconnect window of a new live stream, 0 to 1,800 seconds.                                                                     |
+| `liveRecordingVisibility`                       | `null`            | Visibility of the video a session's recording becomes. `null` uses the stream's own.                                           |
+| `brandName`, `brandAccentColor`, `brandLogoUrl` | `null`            | A display name, a `#rrggbb` colour and an `https://` logo URL. Stored for the watch page and player to use in a later release. |
+
+A request always wins over a default: `POST /api/v1/videos` with `"visibility": "public"` makes a public video whatever `defaultVisibility` says, and `"folderId": null` puts the video at the root. A `null` setting follows the server: when its operator changes `AI_CAPTION_LANGUAGES`, every organization that never chose its own languages follows. `GET` returns those server values as `instanceDefaults`, next to the settings.
+
+```bash
+curl -X PATCH "https://videos.example.com/api/v1/organization/settings" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"defaultVisibility":"public","captionLanguages":["es","fr"],"trashRetentionDays":7}'
+```
+
+Send only the settings you change; `null` returns one to the server's default. A folder from another organization, or a DVR window over the server's limit, answers `400`.
 
 ## Invite people
 
@@ -49,14 +84,14 @@ Owners and admins invite people from **Settings → Members → Invite**: enter 
 
 ![The Members page: one owner, and a pending invitation with its role, expiry date and a Cancel button](/images/dashboard/members.webp)
 
-Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
+Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address". When the install requires verified addresses ([with SMTP](/docs/self-hosting/email#address-verification)), the account must also have verified that address before it can accept or decline. Without verification, the link itself is the proof: its ID is random, and Vidcastx never lists an invitation to an unverified account.
 
-<Callout type="warn" title="Invitations need SMTP">
-  The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), Vidcastx does not send the email, and
-  the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
+<Callout title="Without SMTP">
+  Without [SMTP](/docs/self-hosting/email), Vidcastx sends no email. After you invite someone, the dialog shows the
+  invitation link with **Copy link**, and each pending invitation has one too: send it to them yourself.
 </Callout>
 
-Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Cancel** withdraws one. An address that already has a pending invitation cannot be invited again until you cancel the first one, and someone who is already a member cannot be invited. An organization can have up to 100 pending invitations at once.
+Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Resend** emails a pending invitation again with a new 48-hour window, **Re-invite** replaces an expired one, and **Cancel** withdraws one. An address has at most one pending invitation per organization, and someone who is already a member cannot be invited. An organization being deleted takes no invitations, new members, role changes or renames. An organization can have up to 100 pending invitations at once.
 
 ## Switch organizations
 
@@ -86,10 +121,11 @@ Under **Settings → Organization → Your membership**, choose **Leave organiza
 
 Only an owner can delete an organization: **Settings → Organization → Delete organization**, then type the organization's name to confirm.
 
-Deleting gives the organization a deletion date 30 days ahead, and it stops working at once:
+Deleting stops the organization at once, and erases it for good 30 days later:
 
 - every API call for it answers `403` with `This organization has been deleted`, from members and API keys alike
 - it disappears from everyone's organization switcher, and nobody can switch to it
 - it sends no more webhooks, and deliveries still queued are given up
+- its videos and live streams stop playing, on the watch page, in embeds and in every player, and its live streams cannot go live
 
-Neither the web app nor the API can undo a deletion.
+After 30 days, an hourly job erases the organization: every file in the bucket, then its videos, live streams, folders, keys, webhooks, members and invitations. Neither the web app nor the API can undo a deletion.

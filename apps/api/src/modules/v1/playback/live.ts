@@ -2,6 +2,7 @@ import type { LowLatencyResult } from "@server/live/low-latency-origin";
 import type { OriginResult } from "@server/live/origin";
 import type { LiveStreamLatency, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
+import { webrtcPath } from "@server/live/ingest";
 import {
   cachedLowLatencyMaster,
   lowLatencyOriginOf,
@@ -10,11 +11,20 @@ import {
   openLowLatencyFile,
   readLowLatencyPlaylist,
 } from "@server/live/low-latency-origin";
-import { LIVE_CAPTIONS_PLAYLIST, LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
+import { mediaMtxFor } from "@server/live/mediamtx";
+import {
+  LIVE_CAPTIONS_PLAYLIST,
+  LIVE_MASTER_PLAYLIST,
+  openLiveSegment,
+  readFinalPlaylist,
+  readLivePlaylist,
+} from "@server/live/origin";
 import { ingestServerOf } from "@server/live/placement";
+import { liveSettings } from "@server/live/settings";
 import { endWhepSession, sendWhepOffer } from "@server/live/whep";
+import { tryCatch } from "@server/utils/try-catch";
 
-import { desc, eq } from "@vidcastx/database";
+import { and, desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
@@ -22,6 +32,7 @@ import type { CredentialCheck, PlaybackGrant, SegmentCredentials } from "./deliv
 import type { LowLatencyRendition } from "./low-latency-playlist";
 import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
+import { inLiveOrganization } from "./live-organization";
 import {
   ARCHIVE_INDEX_PREFIX,
   archiveIndexName,
@@ -61,6 +72,8 @@ export interface LivePlayable {
   latency: LiveStreamLatency;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
   lastSessionEndedAt: Date | null;
+  /** That session's ID (null with `lastSessionEndedAt`): its final playlists are served for a while (LIVE-14). */
+  lastSessionId: string | null;
   /** The playback ID of the most recent ended session's recording, once that video is ready (L7). */
   recordingPlaybackId: string | null;
   /** That recording's playback policy: a `signed` one needs its own token (`recordingToken`). */
@@ -136,7 +149,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       webrtcPlayback: true,
       ingestServerId: true,
     },
-    where: eq(liveStreams.playbackId, playbackId),
+    where: and(eq(liveStreams.playbackId, playbackId), inLiveOrganization(liveStreams.orgId)),
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
       sessions: {
@@ -168,6 +181,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     sessionId: open?.id ?? null,
     latency: open?.latency ?? "standard",
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
+    lastSessionId: open ? null : (lastEnded?.id ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
     captionsLanguage: stream.liveCaptions ? stream.liveCaptionsLanguage : null,
@@ -203,6 +217,27 @@ function notPlaying(live: LivePlayable): { ok: false; code: 404; error: string }
 }
 
 const UNAVAILABLE = { ok: false as const, code: 503 as const, error: "The live stream is temporarily unavailable" };
+
+/**
+ * How long after a session ends its viewers still get its playlists, finished with
+ * `#EXT-X-ENDLIST`, so a standard HLS player ends the stream instead of failing on a 404
+ * (LIVE-14). The worker keeps the session's files for 30 seconds after it ends, so its last
+ * segments still load in the first part of this window.
+ */
+export const ENDED_PLAYLIST_GRACE_MS = 60_000;
+
+/** The session that ended moments ago, whose final playlists are still served; null otherwise. */
+function justEndedSession(live: LivePlayable, now: Date = new Date()): string | null {
+  if (isPlaying(live) || live.lastSessionId === null || live.lastSessionEndedAt === null) return null;
+  if (live.status === "disabled" || live.latency === "low") return null;
+  return now.getTime() - live.lastSessionEndedAt.getTime() < ENDED_PLAYLIST_GRACE_MS ? live.lastSessionId : null;
+}
+
+/** A media playlist as it ends: `#EXT-X-ENDLIST` appended (once), so players stop at its last segment. */
+export function finishPlaylist(playlist: string): string {
+  if (/^#EXT-X-ENDLIST\s*$/m.test(playlist)) return playlist;
+  return `${playlist.replace(/\s*$/, "")}\n#EXT-X-ENDLIST\n`;
+}
 
 function fromOrigin<T>(result: OriginResult<T> | LowLatencyResult<T>, missing: string): LiveOutcome<T> {
   if (result.kind === "ok") return { ok: true, value: result.value };
@@ -406,6 +441,25 @@ function webrtcBaseUrl(live: LivePlayable): string | null {
   return ingestServerOf(live).webrtcUrl;
 }
 
+const TOO_MANY_VIEWERS = {
+  ok: false as const,
+  code: 503 as const,
+  error: "This stream has as many WebRTC viewers as it may; play over HLS",
+};
+
+/**
+ * True when the stream already has `LIVE_WEBRTC_MAX_VIEWERS` WebRTC viewers (LIVE-16). When the
+ * control API cannot be asked, the offer goes on: MediaMTX answering it is the better test.
+ */
+async function webrtcIsFull(live: LivePlayable): Promise<boolean> {
+  const [path, error] = await tryCatch(mediaMtxFor(ingestServerOf(live)).getPath(webrtcPath(live.streamId)));
+  if (error) {
+    console.error(`[live] Could not count the WebRTC viewers of ${live.streamId}`, error);
+    return false;
+  }
+  return (path?.readers ?? 0) >= liveSettings.webrtcMaxViewers;
+}
+
 /** Why WebRTC playback is not offered, when it is not (`null` when it is). */
 function webrtcRefusal(live: LivePlayable): { ok: false; code: 404; error: string } | null {
   if (webrtcBaseUrl(live) === null || !live.webrtc) {
@@ -422,6 +476,44 @@ export function liveWebrtcUrl(live: LivePlayable, token: string | undefined): st
   return webrtcRefusal(live) === null ? whepUrl(live.playbackId, token) : null;
 }
 
+/** A rendition playlist of the session that just ended, finished (LIVE-14); else why there is none. */
+async function finalRendition(
+  live: LivePlayable,
+  name: string,
+  grant: PlaybackGrant | undefined,
+): Promise<LiveOutcome<string>> {
+  const ended = justEndedSession(live);
+  if (ended === null || !isRenditionPlaylistName(name) || name === LIVE_MASTER_PLAYLIST) return notPlaying(live);
+  const final = await readFinalPlaylist(ended, name);
+  if (final === null) return notPlaying(live);
+  const rewritten = rewriteLiveRendition(final, { ...live, sessionId: ended }, grant);
+  return { ok: true, value: finishPlaylist(rewritten) };
+}
+
+/** A segment of the session that just ended, while its viewers play out its final playlist (LIVE-14). */
+async function finalSegment(
+  live: LivePlayable,
+  request: LiveSegmentRequest,
+  expiresAt: Date | null,
+): Promise<LiveOutcome<LiveSegment>> {
+  const ended = justEndedSession(live);
+  if (ended === null || request.version !== ended || !isSessionSegment(request.file, ended)) return notPlaying(live);
+  // Only for viewers who were watching: the session's final master playlist was kept.
+  if ((await readFinalPlaylist(ended, LIVE_MASTER_PLAYLIST)) === null) return notPlaying(live);
+  const result = fromOrigin(await openLiveSegment(live.streamId, request.file, request.method), "Segment not found");
+  if (!result.ok) return result.code === 503 ? notPlaying(live) : result;
+  const response = result.value;
+  return {
+    ok: true,
+    value: {
+      body: request.method === "HEAD" ? null : response.body,
+      contentType: response.headers.get("content-type") ?? "video/mp2t",
+      contentLength: response.headers.get("content-length"),
+      ...liveSegmentCache(live, expiresAt),
+    },
+  };
+}
+
 export const LivePlayback = {
   /**
    * Hands a viewer's SDP offer to MediaMTX (WHEP) and returns its answer and the session ID that
@@ -435,6 +527,7 @@ export const LivePlayback = {
     const refused = webrtcRefusal(live);
     const baseUrl = webrtcBaseUrl(live);
     if (refused !== null || baseUrl === null) return refused ?? UNAVAILABLE;
+    if (await webrtcIsFull(live)) return TOO_MANY_VIEWERS;
     const result = await sendWhepOffer({ baseUrl, streamId: live.streamId, playbackId: live.playbackId, token, sdp });
     if (!result.ok) return result;
     return { ok: true, value: { answer: result.answer, sessionId: result.sessionId } };
@@ -449,7 +542,11 @@ export const LivePlayback = {
 
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
-    if (!isPlaying(live)) return notPlaying(live);
+    if (!isPlaying(live)) {
+      const ended = justEndedSession(live);
+      const final = ended === null ? null : await readFinalPlaylist(ended, LIVE_MASTER_PLAYLIST);
+      return final === null ? notPlaying(live) : { ok: true, value: rewriteLiveMaster(final, live.playbackId, token) };
+    }
     // No live captions here: they are standard latency only (the worker transcribes its own
     // segments, which a low-latency session does not write, and they trail live by seconds).
     if (live.latency === "low") {
@@ -463,7 +560,7 @@ export const LivePlayback = {
         value: rewriteLowLatencyMaster(master.value, playbackBaseUrl(live.playbackId), tokenQuery(token)),
       };
     }
-    const result = await readLivePlaylist(live.streamId, LIVE_MASTER_PLAYLIST);
+    const result = await readLivePlaylist(live.streamId, LIVE_MASTER_PLAYLIST, live.sessionId);
     // The worker writes the master with the first segments: until then the stream is not watchable.
     if (result.kind === "missing") return UNAVAILABLE;
     const master = fromOrigin(result, "Playback not found");
@@ -495,7 +592,7 @@ export const LivePlayback = {
     name: string,
     grant: PlaybackGrant | undefined,
   ): Promise<LiveOutcome<string>> {
-    if (!isPlaying(live)) return notPlaying(live);
+    if (!isPlaying(live)) return finalRendition(live, name, grant);
     // The captions playlist is served as subtitles (`/subtitles/<language>.m3u8`), never as a rendition;
     // the worker's indexes of a low-latency DVR window are read through `lowLatencyPlaylist` only.
     if (
@@ -506,7 +603,7 @@ export const LivePlayback = {
     ) {
       return { ok: false, code: 404, error: "Rendition not found" };
     }
-    const playlist = fromOrigin(await readLivePlaylist(live.streamId, name), "Rendition not found");
+    const playlist = fromOrigin(await readLivePlaylist(live.streamId, name, live.sessionId), "Rendition not found");
     return playlist.ok ? { ok: true, value: rewriteLiveRendition(playlist.value, live, grant) } : playlist;
   },
 
@@ -556,7 +653,7 @@ export const LivePlayback = {
     if (request.access !== live.policy) return notFound;
     const check = await checkLiveCredentials(live, request.access, request.credentials);
     if (!check.ok) return check;
-    if (!isPlaying(live)) return notPlaying(live);
+    if (!isPlaying(live)) return finalSegment(live, request, check.expiresAt);
     if (request.version !== live.sessionId) return notFound;
 
     const lowLatency = live.latency === "low" ? parseLowLatencyFileName(request.file) : null;
