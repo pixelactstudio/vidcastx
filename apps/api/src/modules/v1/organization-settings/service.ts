@@ -159,7 +159,7 @@ export const OrganizationSettingsService = {
     const error = await patchError(orgId, patch);
     if (error) return { ok: false as const, error };
     const current = await loadOrganizationSettings(orgId);
-    if (Object.values(patch).every((value) => value === undefined)) return { ok: true as const, settings: current };
+    if (Object.keys(patch).length === 0) return { ok: true as const, settings: current };
     const [row] = await db
       .update(organizationSettings)
       .set({ ...patch, captionLanguages: distinct(patch.captionLanguages) })

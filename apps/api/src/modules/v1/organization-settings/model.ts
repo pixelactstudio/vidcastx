@@ -76,7 +76,7 @@ const fields = {
   ),
   brandLogoUrl: t.Nullable(
     t.String({
-      pattern: "^https://[^\\s]+$",
+      pattern: String.raw`^https://[^\s]+$`,
       maxLength: 2048,
       description: "HTTPS URL of a logo. Stored for later use.",
     }),

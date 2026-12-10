@@ -70,7 +70,7 @@ describe("Defaults page", () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
-    await user.click(await screen.findByLabelText("Run AI on new videos"));
+    await user.click(await screen.findByRole("switch", { name: "Run AI on new videos" }));
     await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
 
     await waitFor(() => {
@@ -84,7 +84,9 @@ describe("Defaults page", () => {
     fakeSettingsServer();
     await renderInApp(<OrganizationDefaultsPage />, { role: "member" });
 
-    expect(await screen.findByLabelText("Run AI on new videos")).toBeDisabled();
+    // Base UI renders the switch as a span, so it is disabled through aria-disabled.
+    expect(await screen.findByRole("switch", { name: "Run AI on new videos" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Keep trashed videos for (days)")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 });

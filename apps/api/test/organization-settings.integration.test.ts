@@ -159,6 +159,13 @@ describe("defaults applied to new videos and live streams", () => {
   });
 });
 
+/** A ready video with a speech track, so an AI run can be planned for it. */
+async function readyVideo(orgId: string) {
+  const video = await insertVideo(orgId, { status: "ready" });
+  await insertAsset(video.id, "audio", `audio/${orgId}/${video.id}.mp3`);
+  return video;
+}
+
 describe("AI settings", () => {
   let enqueued: string[] = [];
   beforeEach(() => {
@@ -178,12 +185,6 @@ describe("AI settings", () => {
   afterEach(() => {
     setAiConfig({ stt: null, llm: null, embeddings: null });
   });
-
-  async function readyVideo(orgId: string) {
-    const video = await insertVideo(orgId, { status: "ready" });
-    await insertAsset(video.id, "audio", `audio/${orgId}/${video.id}.mp3`);
-    return video;
-  }
 
   it("starts no run for an organization that turned AI off", async () => {
     const session = await createSession();

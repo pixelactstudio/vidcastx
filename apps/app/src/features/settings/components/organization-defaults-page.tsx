@@ -213,6 +213,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
           {(field) => (
             <SwitchRow
               id="ai-enabled"
+              disabled={!canEdit}
               label="Run AI on new videos"
               description="Off: no transcript, captions, chapters, summary or search index, automatically or on request."
               checked={field.state.value}
@@ -230,7 +231,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                     label="Transcript and captions"
                     description="Every other stage reads the transcript, so turning this off stops the whole run."
                     checked={field.state.value}
-                    disabled={!enabled}
+                    disabled={!canEdit || !enabled}
                     onChange={field.handleChange}
                   />
                 )}
@@ -242,7 +243,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                     label="Chapters"
                     description="Written by the same LLM call as the summary."
                     checked={field.state.value}
-                    disabled={!enabled}
+                    disabled={!canEdit || !enabled}
                     onChange={field.handleChange}
                   />
                 )}
@@ -254,7 +255,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                     label="Summary"
                     description="With chapters and summary both off, the LLM step is skipped."
                     checked={field.state.value}
-                    disabled={!enabled}
+                    disabled={!canEdit || !enabled}
                     onChange={field.handleChange}
                   />
                 )}
@@ -266,7 +267,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                     label="Translate captions"
                     description="Adds a caption track in each language below."
                     checked={field.state.value}
-                    disabled={!enabled}
+                    disabled={!canEdit || !enabled}
                     onChange={field.handleChange}
                   />
                 )}
@@ -278,6 +279,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
           {(field) => (
             <SwitchRow
               id="ai-own-languages"
+              disabled={!canEdit}
               label="Choose this organization's languages"
               description={
                 serverLanguages.length > 0
@@ -448,7 +450,13 @@ function LiveSection({ settings, canEdit }: SectionProps) {
                     }}
                   />
                   <FieldDescription>0 turns it off; this server allows up to {dvrMaxMinutes} minutes.</FieldDescription>
-                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                  {invalid ? (
+                    <FieldError
+                      errors={field.state.meta.errors.map((error) =>
+                        typeof error === "string" ? { message: error } : error,
+                      )}
+                    />
+                  ) : null}
                 </Field>
               );
             }}
@@ -483,6 +491,7 @@ function LiveSection({ settings, canEdit }: SectionProps) {
           {(field) => (
             <SwitchRow
               id="live-recording"
+              disabled={!canEdit}
               label="Record each session as a video"
               description="The recording lands in the stream's folder."
               checked={field.state.value}
