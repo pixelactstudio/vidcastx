@@ -3,8 +3,8 @@ import { likePattern } from "@server/ai/search";
 import { env } from "@server/env";
 import { appUrl } from "@server/modules/mcp/watch-link";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
-import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { webhookSettings } from "@server/webhooks/settings";
+import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { errors as joseErrors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
@@ -139,7 +139,10 @@ async function platformById(id: string): Promise<LtiPlatformRow | undefined> {
   return row;
 }
 
-async function platformFor(issuer: string, clientId: string | undefined): Promise<Result<{ platform: LtiPlatformRow }>> {
+async function platformFor(
+  issuer: string,
+  clientId: string | undefined,
+): Promise<Result<{ platform: LtiPlatformRow }>> {
   const where = clientId
     ? and(eq(ltiPlatforms.issuer, issuer), eq(ltiPlatforms.clientId, clientId))
     : eq(ltiPlatforms.issuer, issuer);
@@ -291,7 +294,12 @@ export async function completeLaunch(idToken: string, state: string): Promise<La
       return { kind: "error", error: "The platform does not accept links to add here" };
     }
     const session = randomToken();
-    const stored = { platformId: platform.id, deploymentId, returnUrl: settings.deep_link_return_url, data: settings.data };
+    const stored = {
+      platformId: platform.id,
+      deploymentId,
+      returnUrl: settings.deep_link_return_url,
+      data: settings.data,
+    };
     await redis.set(pickerKey(session), JSON.stringify(stored), "EX", PICKER_SECONDS);
     return { kind: "pick", session, orgId: platform.orgId, frameOrigins: platformOrigins(platform) };
   }

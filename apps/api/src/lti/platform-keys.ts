@@ -1,6 +1,6 @@
 import type { JWTVerifyGetKey } from "jose";
-import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { webhookSettings } from "@server/webhooks/settings";
+import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { createLocalJWKSet } from "jose";
 import { z } from "zod";
 

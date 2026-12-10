@@ -119,5 +119,8 @@ export const ltiController = new Elysia({ prefix: "/lti", name: "lti-controller"
       asPage(set.headers, answer.frameOrigins);
       return autoPostPage(answer.action, { JWT: answer.jwt });
     },
-    { body: t.Object({ session: t.String({ minLength: 1 }), videoId: t.String({ minLength: 1 }) }), response: pageResponses },
+    {
+      body: t.Object({ session: t.String({ minLength: 1 }), videoId: t.String({ minLength: 1 }) }),
+      response: pageResponses,
+    },
   );

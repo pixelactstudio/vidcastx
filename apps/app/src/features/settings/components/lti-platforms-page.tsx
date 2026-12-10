@@ -79,7 +79,11 @@ function RegisterSection({ orgId }: { orgId: string }) {
       <form.AppField name="name">{(field) => <field.TextField label="Name" placeholder="Canvas" />}</form.AppField>
       <form.AppField name="issuer">
         {(field) => (
-          <field.TextField label="Issuer" placeholder="https://canvas.instructure.com" description="The platform's issuer (iss)." />
+          <field.TextField
+            label="Issuer"
+            placeholder="https://canvas.instructure.com"
+            description="The platform's issuer (iss)."
+          />
         )}
       </form.AppField>
       <form.AppField name="clientId">{(field) => <field.TextField label="Client ID" />}</form.AppField>

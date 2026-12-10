@@ -8,7 +8,9 @@ function labels(canManage: boolean): string[] {
 
 describe("navGroupsFor", () => {
   test("shows owners and admins the audit log, child organizations and usage", () => {
-    expect(labels(true)).toEqual(expect.arrayContaining(["Audit log", "Child organizations", "Usage", "Learning platforms", "Members"]));
+    expect(labels(true)).toEqual(
+      expect.arrayContaining(["Audit log", "Child organizations", "Usage", "Learning platforms", "Members"]),
+    );
   });
 
   test("leaves them out for members and viewers, keeping the rest", () => {

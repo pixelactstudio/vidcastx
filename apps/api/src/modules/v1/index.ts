@@ -9,6 +9,7 @@ import { accountExportController, organizationExportController } from "./exports
 import { folderAccessController } from "./folder-access";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
+import { ltiPlatformController } from "./lti";
 import { meController } from "./me";
 import { notificationPreferencesController } from "./notification-preferences";
 import { organizationDomainController } from "./organization-domains";
@@ -20,7 +21,6 @@ import { signingKeyController } from "./signing-keys";
 import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
-import { ltiPlatformController } from "./lti";
 import { adminOrganizationUsageController, organizationUsageController } from "./usage";
 import { videoController } from "./videos";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
