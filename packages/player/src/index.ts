@@ -25,6 +25,9 @@ export {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxNextEvent,
+  VidcastxProgressEvent,
+  VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,
 } from "./element/events";
 export type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";

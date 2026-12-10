@@ -4,6 +4,9 @@ import { uploadStatusText } from "./upload-status";
 
 describe("uploadStatusText", () => {
   it("describes each status", () => {
+    expect(uploadStatusText({ status: "queued", progress: 0, error: null })).toBe(
+      "Waiting for the uploads ahead of it",
+    );
     expect(uploadStatusText({ status: "creating", progress: 0, error: null })).toBe("Preparing...");
     expect(uploadStatusText({ status: "uploading", progress: 42, error: null })).toBe("Uploading 42%");
     expect(uploadStatusText({ status: "complete", progress: 100, error: null })).toMatch(/Processing has started/);

@@ -11,6 +11,7 @@ import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { useCreateApiKey, useRenameApiKey, useRevokeApiKey } from "#app/features/developers/api/api-key-mutations";
@@ -19,7 +20,6 @@ import { CreateApiKeyDialog } from "#app/features/developers/components/create-a
 import { DocsNote } from "#app/features/developers/components/docs-note";
 import { SecretDialog } from "#app/features/developers/components/secret-dialog";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate } from "#app/lib/format";
 import { canManageDeveloperTools } from "#app/lib/permissions";
 
 interface KeysTableProps {
@@ -61,9 +61,11 @@ function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
               <TableCell className="text-muted-foreground hidden md:table-cell">
                 {key.createdBy ? <span title={key.createdBy.email}>{key.createdBy.name}</span> : "A former member"}
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(key.createdAt)}</TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {key.lastUsedAt ? formatDate(key.lastUsedAt) : "Never"}
+                <LocalDate value={key.createdAt} />
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                {key.lastUsedAt ? <LocalDate value={key.lastUsedAt} /> : "Never"}
               </TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">

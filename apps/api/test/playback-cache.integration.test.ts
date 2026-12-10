@@ -263,7 +263,16 @@ describe("cachedPlayable", () => {
         ["storyboard", "storyboards/org/vid/storyboard.vtt"],
       ]),
       storyboardVersion: "1765000000000",
-      captions: [{ language: "en", label: "English", storageKey: "captions/org/vid/en.generated.vtt" }],
+      captions: [
+        {
+          language: "en",
+          label: "English",
+          storageKey: "captions/org/vid/en.generated.vtt",
+          kind: "captions",
+          isDefault: true,
+          forced: false,
+        },
+      ],
     };
     await cachedPlayable(playbackId, () => Promise.resolve(original));
 

@@ -1,7 +1,7 @@
 import type { CaptionTrack } from "@server/captions/store";
 import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
-import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
+import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack, updateCaptionTrack } from "@server/captions/store";
 import { checkWebVtt } from "@server/captions/webvtt";
 import { objectStorage } from "@server/lib/object-storage";
 import { operation } from "@server/openapi/operation";
@@ -15,6 +15,7 @@ import {
   ErrorResponse,
   TranslateCaptionsBody,
   TranslateCaptionsResponse,
+  UpdateCaptionsBody,
   UploadCaptionsBody,
   VideoIdParam,
 } from "./model";
@@ -35,6 +36,9 @@ export async function presentTrack(track: CaptionTrack) {
     language: track.language,
     label: track.label,
     source: track.source,
+    kind: track.kind,
+    default: track.isDefault,
+    forced: track.forced,
     url: await objectStorage().signedGetUrl(track.storageKey),
     createdAt: track.createdAt,
     updatedAt: track.updatedAt,
@@ -137,6 +141,30 @@ const captionTrackController = new Elysia({ prefix: "/:id/captions/:language", n
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
+
+  .patch(
+    "/",
+    async function updateVideoCaptions({ video, params, body, status }) {
+      const settings = {
+        ...(body.label === undefined ? {} : { label: body.label }),
+        ...(body.kind === undefined ? {} : { kind: body.kind }),
+        ...(body.default === undefined ? {} : { isDefault: body.default }),
+        ...(body.forced === undefined ? {} : { forced: body.forced }),
+      };
+      const track = await updateCaptionTrack(video.id, params.language, settings);
+      if (!track) return status(404, { error: "Caption track not found" });
+      return presentTrack(track);
+    },
+    {
+      detail: operation("Videos", "Update a caption track", {
+        description:
+          "Changes how players treat the track: its `label`, its `kind` (`subtitles`, or `captions` for SDH), whether it is the `default` (shown without the viewer turning captions on; one per video, so `true` clears it on the others) and whether it is `forced`. The master playlist says so with `DEFAULT`, `FORCED` and `CHARACTERISTICS`. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      body: UpdateCaptionsBody,
+      response: { 200: CaptionTrackResponse, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
 
   .delete(
     "/",

@@ -1,9 +1,13 @@
+import type { Treaty } from "@elysiajs/eden";
+import type { QueryKey } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import type { ListedVideoPatch } from "#app/lib/library-cache";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
+import { patchListedVideo } from "#app/lib/library-cache";
 import { queryKeys } from "#app/lib/query-keys";
 
 /** Fields `PATCH /v1/videos/:id` accepts that the UI edits. */
@@ -40,6 +44,32 @@ function useInvalidateVideos() {
   };
 }
 
+/**
+ * Shows a pin, move or visibility change in every cached folder listing at once (WEB-36). Returns the
+ * listings as they were, for `rollback` when the API refuses.
+ */
+function useOptimisticListing() {
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
+  const browseKey = [...queryKeys.library(orgId), "browse"] as const;
+  return {
+    apply: async (videoId: string, patch: ListedVideoPatch): Promise<ListingSnapshot> => {
+      await queryClient.cancelQueries({ queryKey: browseKey });
+      const previous = queryClient.getQueriesData<BrowseData>({ queryKey: browseKey });
+      queryClient.setQueriesData<BrowseData>({ queryKey: browseKey }, (listing) =>
+        listing ? patchListedVideo(listing, videoId, patch) : listing,
+      );
+      return previous;
+    },
+    rollback: (previous: ListingSnapshot | undefined) => {
+      for (const [key, data] of previous ?? []) queryClient.setQueryData(key, data);
+    },
+  };
+}
+
+type BrowseData = Treaty.Data<typeof api.api.v1.folders.browse.get>;
+type ListingSnapshot = [QueryKey, BrowseData | undefined][];
+
 function reportFailure(message: string) {
   return (error: unknown) => {
     console.error(message, error);
@@ -49,11 +79,26 @@ function reportFailure(message: string) {
 
 export function useUpdateVideo(videoId: string) {
   const invalidate = useInvalidateVideos();
+  const listing = useOptimisticListing();
+  const report = reportFailure("Could not save the video");
   return useMutation({
     mutationFn: async (patch: VideoPatch) => unwrap(await api.api.v1.videos({ id: videoId }).patch(patch)),
+    onMutate: async (patch) => listing.apply(videoId, listedFields(patch)),
     onSuccess: invalidate,
-    onError: reportFailure("Could not save the video"),
+    onError: (error, _patch, previous) => {
+      listing.rollback(previous);
+      report(error);
+    },
   });
+}
+
+/** The part of a video patch a folder listing shows. */
+function listedFields(patch: VideoPatch): ListedVideoPatch {
+  const fields: ListedVideoPatch = {};
+  if (patch.pinned !== undefined) fields.pinned = patch.pinned;
+  if (patch.visibility !== undefined) fields.visibility = patch.visibility;
+  if (patch.folderId !== undefined) fields.folderId = patch.folderId;
+  return fields;
 }
 
 /** Creates a video from a public link; resolves with the new video, which the API then fetches and processes. */
@@ -69,29 +114,47 @@ export function useImportVideo() {
 /** Pins any video to the top of its folder, or unpins it. */
 export function usePinVideo() {
   const invalidate = useInvalidateVideos();
+  const listing = useOptimisticListing();
+  const report = reportFailure("Could not change the pin");
   return useMutation({
     mutationFn: async (input: { videoId: string; pinned: boolean }) =>
       unwrap(await api.api.v1.videos({ id: input.videoId }).patch({ pinned: input.pinned })),
+    onMutate: async (input) => listing.apply(input.videoId, { pinned: input.pinned }),
     // The API answers with a status, not the video: the toast follows what was asked.
-    onSuccess: async (_result, input) => {
+    onSuccess: (_result, input) => {
       toast.success(input.pinned ? "Pinned to the top" : "Unpinned");
-      await invalidate();
     },
-    onError: reportFailure("Could not change the pin"),
+    onError: (error, _input, previous) => {
+      listing.rollback(previous);
+      report(error);
+    },
+    // The listing already shows the change; refresh in the background without holding the mutation.
+    onSettled: () => {
+      void invalidate();
+    },
   });
 }
 
 /** Moves any video, not just the one on screen (the library calls this per card). */
 export function useMoveVideo() {
   const invalidate = useInvalidateVideos();
+  const listing = useOptimisticListing();
+  const report = reportFailure("Could not move the video");
   return useMutation({
     mutationFn: async (input: { videoId: string; folderId: string | null }) =>
       unwrap(await api.api.v1.videos({ id: input.videoId }).patch({ folderId: input.folderId })),
-    onSuccess: async () => {
+    onMutate: async (input) => listing.apply(input.videoId, { folderId: input.folderId }),
+    onSuccess: () => {
       toast.success("Video moved");
-      await invalidate();
     },
-    onError: reportFailure("Could not move the video"),
+    onError: (error, _input, previous) => {
+      listing.rollback(previous);
+      report(error);
+    },
+    // Folder counts and the destination listing come from the refetch, in the background.
+    onSettled: () => {
+      void invalidate();
+    },
   });
 }
 
@@ -168,6 +231,27 @@ export function useTranslateCaptions(videoId: string) {
       await invalidate();
     },
     onError: reportFailure("Could not start the translation"),
+  });
+}
+
+/** What `PATCH /v1/videos/:id/captions/:language` changes. */
+export interface CaptionSettingsPatch {
+  default?: boolean;
+  forced?: boolean;
+  kind?: "subtitles" | "captions";
+}
+
+/** Makes a track the default, forced, or closed captions (SDH) (CFGO-05). */
+export function useUpdateCaptionSettings(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { language: string; patch: CaptionSettingsPatch }) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).captions({ language: input.language }).patch(input.patch)),
+    onSuccess: async (track) => {
+      toast.success(`${track.label} captions updated`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not update the caption track"),
   });
 }
 

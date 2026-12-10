@@ -190,6 +190,18 @@ describe("public watch page", () => {
     expect(loadPlayback).toHaveBeenCalledWith({ data: { playbackId: "pb_abc123", token: undefined } });
   });
 
+  test("shows not found for a mangled playback id without asking the API (WEB-35)", async () => {
+    vi.mocked(loadPlayback).mockClear();
+    for (const path of ["/v/abc", "/v/pb_abc-", "/embed/pb_"]) {
+      const router = await visit(path);
+      const page = router.state.matches.find(
+        (match) => match.routeId === "/v/$playbackId" || match.routeId === "/embed/$playbackId",
+      );
+      expect(page?.loaderData).toEqual({ ok: false, failure: "not-found" });
+    }
+    expect(loadPlayback).not.toHaveBeenCalled();
+  });
+
   test("keeps an embed out of search results", async () => {
     vi.mocked(loadPlayback).mockResolvedValue({ ok: false, failure: "not-found" });
 

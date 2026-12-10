@@ -9,11 +9,11 @@ describe("AppPlayer", () => {
   test("counts views by default", () => {
     const html = renderToStaticMarkup(<AppPlayer playbackId="pb_public" />);
     expect(html).toContain('playback-id="pb_public"');
-    expect(html).not.toContain("no-view-count");
+    expect(html).not.toContain("disable-tracking");
   });
 
-  test("marks the player no-view-count when views should not count", () => {
+  test("marks the player disable-tracking when views should not count", () => {
     const html = renderToStaticMarkup(<AppPlayer playbackId="pb_preview" countViews={false} />);
-    expect(html).toContain('no-view-count=""');
+    expect(html).toContain("disable-tracking");
   });
 });

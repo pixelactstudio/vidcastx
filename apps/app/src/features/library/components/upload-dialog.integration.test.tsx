@@ -190,6 +190,12 @@ describe("Upload dialog", () => {
       description: "Quarterly numbers",
       externalId: "rec_4821",
     });
+
+    // Uploads run two at a time across the page: stop this one so it does not hold a slot.
+    await user.click(await screen.findByRole("button", { name: "Cancel upload" }));
+    await waitFor(() => {
+      expect(api.requestsTo("DELETE", `${VIDEO}/permanent`)).toHaveLength(1);
+    });
   });
 
   test("uploads several files at once, each named after its file, and hands them to the tray", async () => {

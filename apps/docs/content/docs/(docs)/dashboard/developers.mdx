@@ -3,7 +3,7 @@ title: API keys and webhooks
 description: Create and revoke API keys for your servers, add webhook endpoints, pick their events, rotate signing secrets and inspect every delivery.
 ---
 
-The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with Vidcastx. Both pages are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
+The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with Vidcastx, and **Direct uploads**. API keys and webhooks are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
 
 ## API keys
 
@@ -81,3 +81,7 @@ Open a row with the arrow at its left to see the **Event ID** (`evt_…`), when 
 **Send test event** at the top of the log queues a `webhook.test` event for this endpoint, whatever its event filter and whether it is enabled. It appears in the log like any other delivery, so you can check that your server answers and verifies the signature.
 
 The dashboard has no button to send an old delivery again. Vidcastx retries a failed attempt on its own, and **Next attempt** in the delivery's details says when.
+
+## Direct uploads
+
+**Direct uploads** lists the upload URLs your servers created with [`POST /v1/uploads`](/docs/video/uploads), newest first, twenty to a page: the upload ID, the draft video it fills (a link), its status, the browser origin it accepts, and when it was created and expires. **Status** narrows the list to **Waiting**, **Completed**, **Cancelled**, **Timed out** or **Errored**, which helps when a customer's browser upload seems stuck. **Cancel** stops a waiting upload that has not expired: its URL stops working, what the browser sent is discarded, the draft video is deleted and `upload.cancelled` is sent. Every member can see and cancel direct uploads, as the API allows.

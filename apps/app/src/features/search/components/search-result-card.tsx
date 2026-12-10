@@ -5,10 +5,11 @@ import { Clock, Film } from "lucide-react";
 import { Badge } from "@vidcastx/ui/components/badge";
 
 import type { SearchHit } from "#app/features/search/utils/search-results";
+import { LocalDate } from "#app/components/local-date";
 import { useActiveOrg } from "#app/features/organizations";
 import { resultTarget, resultTimestamp } from "#app/features/search/utils/search-results";
 import { videoQueryOptions } from "#app/features/videos";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 /** The search API answers with ids and text only; poster, length and date come from the (cached) video itself. */
 function useHitVideo(videoId: string) {
@@ -64,7 +65,11 @@ export function SearchResultCard({ hit }: { hit: SearchHit }) {
             <Badge variant="outline">Title</Badge>
           )}
         </div>
-        {video ? <p className="text-muted-foreground text-xs">Uploaded {formatDate(video.createdAt)}</p> : null}
+        {video ? (
+          <p className="text-muted-foreground text-xs">
+            Uploaded <LocalDate value={video.createdAt} />
+          </p>
+        ) : null}
         {hit.snippet ? <p className="text-muted-foreground line-clamp-2 text-xs">{hit.snippet}</p> : null}
       </div>
     </Link>

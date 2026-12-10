@@ -35,7 +35,7 @@ The 30-minute window lives in Redis: one key per video and viewer, and one per v
 
 ### What the Vidcastx player sends
 
-The [player](/docs/video/player) on the watch page, the embed and your own pages creates a random UUID the first time it runs in a browser and keeps it in local storage under `vidcastx:viewer-id`. It reports once per page load, on the first `play`, without cookies (`credentials: "omit"`) and with `keepalive`, so a report still goes out when the viewer closes the page right after. Pausing, seeking and playing again on the same page do not report again. The dashboard's player has the `no-view-count` attribute, so watching or reviewing a video there never counts; set it on your own previews too. When local storage is blocked (some private windows), the player makes a new ID for each page load, so every reload can count again.
+The [player](/docs/video/player) on the watch page, the embed and your own pages creates a random UUID the first time it runs in a browser and keeps it in local storage under `vidcastx:viewer-id`. It reports once per page load, on the first `play`, without cookies (`credentials: "omit"`) and with `keepalive`, so a report still goes out when the viewer closes the page right after. Pausing, seeking and playing again on the same page do not report again. The dashboard's player has the `disable-tracking` attribute, so watching or reviewing a video there never counts; set it on your own previews too. When local storage is blocked (some private windows), the player makes a new ID for each page load, so every reload can count again.
 
 ### Reporting from your own player
 

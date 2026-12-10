@@ -1,10 +1,17 @@
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { VidcastxPlayerHandle, VidcastxPlayerOptions } from "@vidcastx/player/react";
 import type { Ref } from "react";
 
 import { VidcastxPlayer } from "@vidcastx/player/react";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import { env } from "#app/env";
+
+/** Player options a page can pass on (embed and watch URL parameters). */
+export interface AppPlayerOptions extends VidcastxPlayerOptions {
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+}
 
 interface AppPlayerProps {
   playbackId: string;
@@ -20,6 +27,7 @@ interface AppPlayerProps {
   fill?: boolean;
   /** Count a view when playback starts. Off for the dashboard's previews, so the team does not inflate its own counts. */
   countViews?: boolean;
+  options?: AppPlayerOptions;
 }
 
 /**
@@ -36,16 +44,18 @@ export function AppPlayer({
   onTimeUpdate,
   fill = false,
   countViews = true,
+  options = {},
 }: AppPlayerProps) {
   return (
     <VidcastxPlayer
+      {...options}
       ref={handle}
       playbackId={playbackId}
       apiUrl={env.VITE_API_URL}
       token={token}
       startTime={startAt}
       onTimeUpdate={onTimeUpdate}
-      noViewCount={!countViews}
+      disableTracking={options.disableTracking === true || !countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(
         "block w-full overflow-hidden bg-black [--media-border-radius:0px]",

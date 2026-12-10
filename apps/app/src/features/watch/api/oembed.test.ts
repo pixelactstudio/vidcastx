@@ -63,7 +63,7 @@ describe("handleOembed", () => {
       thumbnail_url: "https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg",
       width: 640,
       height: 360,
-      html: '<iframe src="https://vidcast.example.com/embed/pb_abc" width="640" height="360" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>',
+      html: '<iframe src="https://vidcast.example.com/embed/pb_abc" title="Launch keynote" width="640" height="360" style="border:0" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>',
     });
   });
 

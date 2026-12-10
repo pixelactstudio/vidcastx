@@ -75,6 +75,55 @@ vidcastx-player[data-live-state="reconnecting"] > .vidcastx-live-screen {
 vidcastx-player > .vidcastx-live-screen[hidden] {
   display: none;
 }
+
+vidcastx-player > .vidcastx-end-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  border-radius: inherit;
+}
+
+vidcastx-player > .vidcastx-end-screen[hidden] {
+  display: none;
+}
+
+vidcastx-player > .vidcastx-end-screen button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  max-width: 18rem;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: var(--media-border-radius, 0.375rem);
+}
+
+vidcastx-player > .vidcastx-end-screen button:hover,
+vidcastx-player > .vidcastx-end-screen button:focus-visible {
+  background: var(--media-accent-color, rgb(255 255 255 / 0.25));
+  outline: none;
+}
+
+vidcastx-player > .vidcastx-end-screen .vidcastx-end-next span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
 `;
 
 /** Styles inside the chapters menu's shadow root. */

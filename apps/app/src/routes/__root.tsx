@@ -42,6 +42,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const { queryClient } = Route.useRouteContext();
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -51,7 +52,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="bg-background text-foreground font-sans [overflow-wrap:anywhere] antialiased">
-        <TanStackQueryProvider>
+        <TanStackQueryProvider client={queryClient}>
           <TooltipProvider>{children}</TooltipProvider>
           <AppToaster />
           <TanStackDevtools

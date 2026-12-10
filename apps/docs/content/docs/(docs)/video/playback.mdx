@@ -41,6 +41,7 @@ Every route lives under `/api/v1/playback/{playbackId}` on your API. For a `sign
 | `GET /preview.webm`              | A `302` redirect to the six-second hover preview.                                                               |
 | `GET /storyboard.vtt`            | The storyboard: WebVTT cues that point at tiles of the sprite sheets, presigned for two hours.                  |
 | `GET /captions/{language}.vtt`   | A `302` redirect to a caption track's WebVTT file, such as `/captions/en.vtt`.                                  |
+| `GET /transcript`                | The AI transcript with timed segments, or `404` when the video has none.                                        |
 | `GET /subtitles/{language}.m3u8` | The HLS subtitle playlist of a caption track. The master playlist links to these.                               |
 | `GET /segments/…`                | A video segment, when segments are served through a CDN. See [Delivery through a CDN](#delivery-through-a-cdn). |
 | `POST /views`                    | Counts a view. See [View counts](/docs/video/views).                                                            |

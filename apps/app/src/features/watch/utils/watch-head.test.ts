@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
-import { watchHead } from "#app/features/watch/utils/watch-head";
+import { isoDuration, watchHead } from "#app/features/watch/utils/watch-head";
 
 function ready(overrides: Partial<Extract<PlaybackLoad, { ok: true }>["playback"]> = {}): PlaybackLoad {
   return {
@@ -82,6 +82,7 @@ describe("watchHead", () => {
     it("points to the oEmbed endpoint for the watch page", () => {
       const { links } = watchHead(ready(), card);
       expect(links).toEqual([
+        { rel: "canonical", href: "https://vidcast.example.com/v/pb_abc" },
         {
           rel: "alternate",
           type: "application/json+oembed",
@@ -125,6 +126,41 @@ describe("watchHead", () => {
       expect(find(meta, "name", "twitter:player")).toBeUndefined();
       expect(find(meta, "name", "twitter:card")).toBe("summary_large_image");
       expect(links).toEqual([]);
+    });
+
+    it("keeps a link with a token out of search engines (WEB-13)", () => {
+      const { meta, scripts } = watchHead(ready(), { appUrl: APP, token: "eyJ.signed.token" });
+      expect(find(meta, "name", "robots")).toBe("noindex");
+      expect(find(meta, "property", "og:url")).toBeUndefined();
+      expect(scripts).toEqual([]);
+    });
+
+    it("names the canonical address and describes the video for search engines (WEB-13)", () => {
+      const { meta, scripts } = watchHead(ready({ title: "Launch </script> keynote", duration: 3723 }), card);
+      expect(find(meta, "property", "og:url")).toBe("https://vidcast.example.com/v/pb_abc");
+      expect(find(meta, "name", "robots")).toBeUndefined();
+      expect(scripts).toHaveLength(1);
+      const [script] = scripts;
+      expect(script?.type).toBe("application/ld+json");
+      expect(script?.children).not.toContain("</script>");
+      expect(JSON.parse(script?.children ?? "{}")).toEqual({
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        name: "Launch </script> keynote",
+        description: "The whole story.",
+        uploadDate: "2026-01-01T00:00:00.000Z",
+        embedUrl: "https://vidcast.example.com/embed/pb_abc",
+        url: "https://vidcast.example.com/v/pb_abc",
+        thumbnailUrl: "https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg",
+        duration: "PT1H2M3S",
+      });
+    });
+
+    it("writes durations the ISO 8601 way", () => {
+      expect(isoDuration(60)).toBe("PT1M");
+      expect(isoDuration(0)).toBe("PT0S");
+      expect(isoDuration(59.6)).toBe("PT1M");
+      expect(isoDuration(3601)).toBe("PT1H1S");
     });
 
     it("gives no card to an unavailable video", () => {

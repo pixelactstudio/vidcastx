@@ -13,6 +13,7 @@ import {
   UserRound,
   Users,
   Webhook,
+  CloudUpload,
 } from "lucide-react";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
@@ -53,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "API keys", icon: KeyRound, to: "/developers/api-keys" },
       { label: "Webhooks", icon: Webhook, to: "/developers/webhooks" },
+      { label: "Direct uploads", icon: CloudUpload, to: "/developers/uploads" },
     ],
   },
   {

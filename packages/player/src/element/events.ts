@@ -69,3 +69,42 @@ export class VidcastxErrorEvent extends Event {
     this.message = message;
   }
 }
+
+/** `milestone`: playback passed 25, 50, 75 or 100 percent of the video, once each per load. */
+export class VidcastxProgressEvent extends Event {
+  /** 25, 50, 75 or 100. */
+  readonly percent: number;
+  /** Seconds. */
+  readonly currentTime: number;
+
+  constructor(percent: number, currentTime: number) {
+    super("milestone");
+    this.percent = percent;
+    this.currentTime = currentTime;
+  }
+}
+
+/** `qualitychange`: the picture switched to another rendition (its size in pixels). */
+export class VidcastxQualityChangeEvent extends Event {
+  readonly width: number;
+  readonly height: number;
+
+  constructor(width: number, height: number) {
+    super("qualitychange");
+    this.width = width;
+    this.height = height;
+  }
+}
+
+/**
+ * `next`: the viewer picked "Up next" on the end screen. Cancelable: call `preventDefault()` to
+ * handle it yourself (navigate to another page); otherwise the player loads that playback ID and plays.
+ */
+export class VidcastxNextEvent extends Event {
+  readonly playbackId: string;
+
+  constructor(playbackId: string) {
+    super("next", { cancelable: true });
+    this.playbackId = playbackId;
+  }
+}
