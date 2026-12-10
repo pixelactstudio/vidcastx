@@ -71,8 +71,14 @@ describe("the install guide's first step", () => {
     return described;
   }
 
+  /** Tags a commit of its own, off `dev`, as a release branch would: each tag then names a different commit. */
   async function tag(name: string): Promise<void> {
-    await run("git", ["tag", name], { cwd: checkout });
+    const { stdout } = await run(
+      "git",
+      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", name],
+      { cwd: checkout },
+    );
+    await run("git", ["tag", name, stdout.trim()], { cwd: checkout });
   }
 
   it("works before the first release, when there is no tag", async () => {
@@ -266,6 +272,11 @@ describe("stopping the services", () => {
   });
 });
 
+/** A service's CPU weight: Docker's default is 1024. */
+function cpuShares(definition: ComposeService): number {
+  return Number(definition.cpu_shares ?? 1024);
+}
+
 describe("one machine running everything", () => {
   it("rotates every container's log (OPS-10)", async () => {
     for (const project of [await prodConfig(), await liveNodeConfig()]) {
@@ -280,11 +291,10 @@ describe("one machine running everything", () => {
   });
 
   it("lets the API and Postgres win the CPU over the transcoder, and caps it on request (OPS-10)", async () => {
-    const shares = (definition: ComposeService) => Number(definition.cpu_shares ?? 1024);
     const project = await prodConfig({ WORKER_CPUS: "3", WORKER_MEMORY: "4g" });
     const worker = service(project, "worker");
-    assert.ok(shares(worker) < shares(service(project, "api")));
-    assert.ok(shares(worker) < shares(service(project, "postgres")));
+    assert.ok(cpuShares(worker) < cpuShares(service(project, "api")));
+    assert.ok(cpuShares(worker) < cpuShares(service(project, "postgres")));
     assert.equal(Number(worker.cpus), 3);
     assert.equal(Number(worker.mem_limit), 4 * 1024 ** 3);
   });
