@@ -33,4 +33,4 @@ export const OrganizationSchema = z.object({
 export type OrganizationValues = z.infer<typeof OrganizationSchema>;
 
 /** The social sign-in providers the app has buttons for. */
-export type SocialProviderId = "github" | "discord";
+export type SocialProviderId = "google" | "github" | "discord";

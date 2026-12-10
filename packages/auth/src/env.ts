@@ -10,12 +10,23 @@ export function authEnv() {
     server: {
       BETTER_AUTH_SECRET: z.string().min(1),
       BETTER_AUTH_URL: z.url(),
+      // Who may create an account: `open` (anyone) or `invite-only` (the first
+      // account, then only people with a live invitation; only owners create
+      // organizations).
+      SIGN_UP_MODE: z.enum(["open", "invite-only"]).default("open"),
       // OAuth providers are optional: a provider is enabled only when both its
       // id and secret are set. Without any, email + password is the only sign-in.
       GITHUB_CLIENT_ID: z.string().min(1).optional(),
       GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
       DISCORD_CLIENT_ID: z.string().min(1).optional(),
       DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
+      GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+      GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+      // Captcha on sign-up, sign-in and password reset. Off unless all three are set.
+      CAPTCHA_PROVIDER: z.enum(["turnstile", "hcaptcha"]).optional(),
+      CAPTCHA_SITE_KEY: z.string().min(1).optional(),
+      CAPTCHA_SECRET_KEY: z.string().min(1).optional(),
 
       // Outgoing email (verification, password reset, invitations). Leave
       // SMTP_HOST unset and emails are logged instead of sent.

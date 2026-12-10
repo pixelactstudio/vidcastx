@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { errorMessage, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { queryKeys } from "#app/lib/query-keys";
 
 function reportFailure(message: string) {
@@ -73,7 +74,7 @@ export function useRevokeOtherSessions(userId: string) {
 /** Sends the browser to the provider; it comes back to `callbackURL` with the account linked. */
 export function useLinkSocial() {
   return useMutation({
-    mutationFn: async (provider: "github" | "discord") =>
+    mutationFn: async (provider: SocialProviderId) =>
       unwrapAuth(await auth.linkSocial({ provider, callbackURL: window.location.href })),
     onError: reportFailure("Could not connect the account"),
   });

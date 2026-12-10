@@ -35,7 +35,8 @@ export const app = new Elysia({ name: "api-app" })
     cors({
       origin: env.TRUSTED_ORIGINS,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+      // X-Captcha-Response carries the captcha answer on sign-up, sign-in and password reset.
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Captcha-Response"],
       credentials: true,
       maxAge: 300,
     }),

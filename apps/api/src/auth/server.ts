@@ -4,9 +4,10 @@ import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 import { env } from "../env";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { organizationPlaybackIds } from "../modules/v1/playback/live-organization";
+import { captchaSettings } from "./captcha";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
 
-const emailSettings = resolveEmailSettings(env);
+export const emailSettings = resolveEmailSettings(env);
 
 /**
  * The web app's origin: the first trusted origin, which is where invitation links lead.
@@ -26,6 +27,8 @@ export const auth = initAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: env.TRUSTED_ORIGINS,
   clientIpHeader: AUTH_CLIENT_IP_HEADER,
+  signUpMode: env.SIGN_UP_MODE,
+  captcha: captchaSettings ?? undefined,
   // Its videos and live streams stop playing at once, not when a cached lookup expires.
   onOrganizationDeleted: async (organizationId) => {
     const playbackIds = await organizationPlaybackIds(organizationId);
@@ -35,6 +38,8 @@ export const auth = initAuth({
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,
   discordClientSecret: env.DISCORD_CLIENT_SECRET,
+  googleClientId: env.GOOGLE_CLIENT_ID,
+  googleClientSecret: env.GOOGLE_CLIENT_SECRET,
   email: {
     mailer: createMailer({
       smtp: emailSettings.smtp,

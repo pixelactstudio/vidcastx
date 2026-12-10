@@ -16,7 +16,7 @@
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { customSession, openAPI, organization } from "better-auth/plugins";
+import { captcha, customSession, openAPI, organization } from "better-auth/plugins";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -30,11 +30,21 @@ import { redis } from "@vidcastx/redis";
 import type { Mailer } from "./email";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
+import type { SignUpMode } from "./sign-up-policy";
+import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
 // Constants
 // -----------------------------------------------------------------------------
+
+/** Better Auth's captcha plugin for the configured provider. */
+function captchaPlugin(settings: NonNullable<InitAuthOptions["captcha"]>) {
+  const { secretKey, siteVerifyURLOverride } = settings;
+  return settings.provider === "turnstile"
+    ? captcha({ provider: "cloudflare-turnstile", secretKey, siteVerifyURLOverride })
+    : captcha({ provider: "hcaptcha", secretKey, siteVerifyURLOverride });
+}
 
 function authNotInitialised(): Promise<void> {
   return Promise.reject(new Error("Better Auth is not initialised yet"));
@@ -66,6 +76,9 @@ export interface InitAuthOptions {
   /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). The provider is on only when both are set. */
   discordClientId?: string | undefined;
   discordClientSecret?: string | undefined;
+  /** Google OAuth client credentials (Google Cloud console → APIs & Services → Credentials). The provider is on only when both are set. */
+  googleClientId?: string | undefined;
+  googleClientSecret?: string | undefined;
   /**
    * The request header that carries the client's address, written by the
    * consumer from the socket or its trusted proxy. Better Auth keys sign-in
@@ -74,6 +87,23 @@ export interface InitAuthOptions {
   clientIpHeader?: string | undefined;
   /** Rate limit the auth routes. Defaults to on in production only (Better Auth's default). */
   rateLimitEnabled?: boolean | undefined;
+  /**
+   * A captcha on sign-up, sign-in and password reset requests (the
+   * `x-captcha-response` header). Off when undefined.
+   */
+  captcha?:
+    | {
+        provider: "turnstile" | "hcaptcha";
+        secretKey: string;
+        /** Tests point verification at a fake. */
+        siteVerifyURLOverride?: string | undefined;
+      }
+    | undefined;
+  /**
+   * Who may create an account (`SIGN_UP_MODE`). `invite-only` admits the first
+   * account and people with a live invitation; only owners create organizations.
+   */
+  signUpMode?: SignUpMode | undefined;
   /**
    * Runs once an organization is scheduled for deletion, after the database
    * change: the consumer drops what it caches about the organization's content.
@@ -95,7 +125,15 @@ export interface InitAuthOptions {
 
 /** The OAuth providers whose id and secret are both configured; the rest stay off. */
 export function socialProviders(
-  options: Pick<InitAuthOptions, "githubClientId" | "githubClientSecret" | "discordClientId" | "discordClientSecret">,
+  options: Pick<
+    InitAuthOptions,
+    | "githubClientId"
+    | "githubClientSecret"
+    | "discordClientId"
+    | "discordClientSecret"
+    | "googleClientId"
+    | "googleClientSecret"
+  >,
 ) {
   const providers: NonNullable<BetterAuthOptions["socialProviders"]> = {};
   if (options.githubClientId && options.githubClientSecret) {
@@ -103,6 +141,9 @@ export function socialProviders(
   }
   if (options.discordClientId && options.discordClientSecret) {
     providers.discord = { clientId: options.discordClientId, clientSecret: options.discordClientSecret };
+  }
+  if (options.googleClientId && options.googleClientSecret) {
+    providers.google = { clientId: options.googleClientId, clientSecret: options.googleClientSecret };
   }
   return providers;
 }
@@ -126,6 +167,7 @@ export function socialProviders(
  */
 export function initAuth(options: InitAuthOptions) {
   const appName = "Vidcastx";
+  const signUpMode = options.signUpMode ?? "open";
   const emails = createAuthEmails({ mailer: options.email.mailer, appName, appUrl: options.email.appUrl });
 
   // Bound once the instance exists (the options below need it before it is built).
@@ -305,6 +347,20 @@ export function initAuth(options: InitAuthOptions) {
     //   - Keep `activeOrganizationId` coherent with `lastActiveOrganizationId`
     //     without the client having to manage it
     databaseHooks: {
+      user: {
+        create: {
+          /** Every way of creating an account (email, OAuth) passes here, so the sign-up mode holds for all. */
+          before: async (newUser) => {
+            if (!(await maySignUp(signUpMode, newUser.email))) {
+              throw new APIError("FORBIDDEN", {
+                code: "SIGN_UP_INVITE_ONLY",
+                message: "Sign-up on this server is by invitation only. Use the link in your invitation email.",
+              });
+            }
+            return { data: newUser };
+          },
+        },
+      },
       session: {
         create: {
           /**
@@ -523,10 +579,14 @@ export function initAuth(options: InitAuthOptions) {
       // Mounts /api/auth/reference JSON that openapi can merge into our docs.
       openAPI(),
 
+      // Sign-up, sign-in and password reset need a solved captcha when one is configured.
+      ...(options.captcha ? [captchaPlugin(options.captcha)] : []),
+
       // Adds organizations, members, invitations, and teams. Our extensions:
       //   - `organization.deletedAt` column (for soft delete)
       //   - `beforeDeleteOrganization` hook wired into the soft-delete pattern
       organization({
+        allowUserToCreateOrganization: async (user) => mayCreateOrganization(signUpMode, user.id),
         invitationExpiresIn: EMAIL_LINK_TTL_SECONDS.invitation,
         // With verification on, only a verified owner of the address may
         // accept or decline. With it off (no SMTP), the invitation ID in the
@@ -631,6 +691,8 @@ export function initAuth(options: InitAuthOptions) {
 // -----------------------------------------------------------------------------
 
 export { softDeletePurgeCutoff } from "./soft-delete";
+export type { SignUpMode } from "./sign-up-policy";
+export { SIGN_UP_MODES } from "./sign-up-policy";
 //
 // Derived from the factory return type so they always reflect the real
 // plugin set. Frontend code imports these (with `import type`) to talk to the
