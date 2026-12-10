@@ -71,6 +71,20 @@ describe("withFileSecrets (OPS-26)", () => {
     expect("PORT" in env).toBe(false);
   });
 
+  it("reads a file once, however often the setting is read", () => {
+    const file = secretFile("jwt", "first");
+    const env = withFileSecrets({ JWT_SECRET_FILE: file });
+    expect(env.JWT_SECRET).toBe("first");
+    writeFileSync(file, "second");
+    expect(env.JWT_SECRET).toBe("first");
+  });
+
+  it("has no symbol keys, like a plain environment", () => {
+    const env = withFileSecrets({ PORT: "4001" });
+    expect(Reflect.get(env, Symbol.iterator)).toBeUndefined();
+    expect(Symbol.iterator in env).toBe(false);
+  });
+
   it("feeds createEnv, as each env.ts uses it", () => {
     const env = createEnv({
       server: { JWT_SECRET: z.string().min(1), PORT: z.coerce.number() },
