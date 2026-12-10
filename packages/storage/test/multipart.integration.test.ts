@@ -144,4 +144,12 @@ describe("abortOpenMultipartUploads (API-13)", () => {
     expect(await listParts(other, kept)).toEqual([]);
     expect(await abortOpenMultipartUploads(key)).toBe(0);
   });
+
+  it("follows the listing across pages", async () => {
+    const key = "raw/org/paged/original.mp4";
+    for (let session = 0; session < 3; session += 1) await initMultipartUpload(key, CONTENT_TYPE);
+
+    expect(await abortOpenMultipartUploads(key, 1)).toBe(3);
+    expect(await abortOpenMultipartUploads(key)).toBe(0);
+  });
 });

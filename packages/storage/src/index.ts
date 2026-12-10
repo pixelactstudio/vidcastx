@@ -385,8 +385,9 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
  * Aborts every multipart upload still open on `key` (their parts use storage
  * until aborted), whoever started them. Returns how many were aborted.
  * @param key - The S3 key.
+ * @param pageSize - Sessions listed per request (S3's maximum is 1000).
  */
-export async function abortOpenMultipartUploads(key: string): Promise<number> {
+export async function abortOpenMultipartUploads(key: string, pageSize = 1000): Promise<number> {
   let aborted = 0;
   let keyMarker: string | undefined;
   let uploadIdMarker: string | undefined;
@@ -395,6 +396,7 @@ export async function abortOpenMultipartUploads(key: string): Promise<number> {
       new ListMultipartUploadsCommand({
         Bucket: BUCKET_NAME,
         Prefix: key,
+        MaxUploads: pageSize,
         KeyMarker: keyMarker,
         UploadIdMarker: uploadIdMarker,
       }),
