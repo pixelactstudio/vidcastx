@@ -28,7 +28,9 @@ async function signIn(email: string): Promise<Headers> {
 async function userWithRole(orgId: string, role: "owner" | "admin" | "member") {
   const email = `${generateId("u").toLowerCase()}@test.vidcastx.dev`;
   const { user: created } = await auth.api.signUpEmail({ body: { name: "Test", email, password: PASSWORD } });
-  await db.insert(member).values({ id: generateId("mem"), organizationId: orgId, userId: created.id, role, createdAt: new Date() });
+  await db
+    .insert(member)
+    .values({ id: generateId("mem"), organizationId: orgId, userId: created.id, role, createdAt: new Date() });
   return { userId: created.id, email, headers: await signIn(email) };
 }
 

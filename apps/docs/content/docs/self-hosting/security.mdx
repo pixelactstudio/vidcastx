@@ -92,15 +92,15 @@ The API's rate limits key on the client's address. By default it is the address 
 
 ## Rate limits
 
-| What                                   | Limit                                 |
-| -------------------------------------- | ------------------------------------- |
-| View counting                          | 30 per minute per client address      |
-| MCP requests                           | 120 per minute per client address     |
-| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      |
-| Refused stream keys                    | 10 per minute per encoder address     |
-| Upload part signing                    | 100 per 5 seconds per upload          |
-| Sign-in, sign-up, password changes    | 3 per 10 seconds per client address, in production |
-| Password reset and verification emails | 3 per minute per client address, in production |
+| What                                   | Limit                                                |
+| -------------------------------------- | ---------------------------------------------------- |
+| View counting                          | 30 per minute per client address                     |
+| MCP requests                           | 120 per minute per client address                    |
+| Worker tokens (`/api/internal/token`)  | 10 per minute per client address                     |
+| Refused stream keys                    | 10 per minute per encoder address                    |
+| Upload part signing                    | 100 per 5 seconds per upload                         |
+| Sign-in, sign-up, password changes     | 3 per 10 seconds per client address, in production   |
+| Password reset and verification emails | 3 per minute per client address, in production       |
 | Other auth routes                      | 100 per 10 seconds per client address, in production |
 
 The first five are counted in each API process's memory. The auth limits are counted in Redis, so every API process shares them, and use the same client address as the others: the connection's address, or with `TRUST_PROXY=true` the one your proxy appended. A client cannot pick a new address per attempt by sending its own `X-Forwarded-For`. Other API routes have no rate limit: put one in your proxy if you need it.

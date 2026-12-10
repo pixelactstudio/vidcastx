@@ -81,9 +81,7 @@ describe("invitations to an unverified address", () => {
     const { orgId, invitationId } = await invite(auth, "alice@corp.example");
     const attacker = await signedIn(auth, "alice@corp.example", false);
 
-    const error = await failureOf(
-      auth.api.acceptInvitation({ body: { invitationId }, headers: attacker.headers }),
-    );
+    const error = await failureOf(auth.api.acceptInvitation({ body: { invitationId }, headers: attacker.headers }));
 
     expect(error).toMatchObject({ statusCode: 403 });
     const members = await db.select({ userId: member.userId }).from(member).where(eq(member.organizationId, orgId));
