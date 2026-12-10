@@ -79,7 +79,8 @@ const FOLDERS = [
 ];
 
 function fakeOrganizationServer(initialMembers: MemberFixture[], initialInvitations: InvitationFixture[] = []) {
-  const members = [...initialMembers];
+  // Copies: a role change must not leak into the shared fixtures and the tests after it.
+  const members = initialMembers.map((member) => ({ ...member }));
   const invitations = [...initialInvitations];
   const api = installFakeApi()
     .on("GET", "/api/v1/folder-access", () =>
