@@ -189,10 +189,14 @@ describe("the schema after the migrations", () => {
 
     const pending = await pushSchema(schema, db);
 
-    // drizzle-kit reads the `'{}'::text[]` default of `webhook.events` back from Postgres in another spelling
-    // and reports it as a change on every run, though migration 0009 and the schema define the same default.
-    const knownFalsePositive = `ALTER TABLE "webhook" ALTER COLUMN "events" SET DEFAULT '{}'::text[];`;
-    expect(pending.statementsToExecute.filter((statement) => statement !== knownFalsePositive)).toEqual([]);
+    // drizzle-kit reads a `text[]` default back from Postgres in another spelling and reports it as a change on
+    // every run, though the migrations and the schema define the same default: `webhook.events` (0009) and
+    // `api_key.scopes` (0029).
+    const knownFalsePositives = new Set([
+      `ALTER TABLE "webhook" ALTER COLUMN "events" SET DEFAULT '{}'::text[];`,
+      `ALTER TABLE "api_key" ALTER COLUMN "scopes" SET DEFAULT '{admin}'::text[];`,
+    ]);
+    expect(pending.statementsToExecute.filter((statement) => !knownFalsePositives.has(statement))).toEqual([]);
   });
 });
 

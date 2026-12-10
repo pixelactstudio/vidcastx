@@ -3,6 +3,7 @@ import { app } from "@server/app";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { VideoService } from "@server/modules/v1/videos/service";
+import { jwtVerify, SignJWT } from "jose";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
@@ -320,6 +321,30 @@ describe("CDN delivery of a signed video", () => {
       expect(maxAge).toBeLessThanOrEqual(600);
       // The CDN may keep it, because its edge checks the token on every request.
       expect(res.headers.get("cdn-cache-control")).toBe("public, max-age=31536000, immutable");
+    });
+
+    it("swaps a token the edge cannot check for a server token that expires with it", async () => {
+      setDeliveryConfig(CDN_TOKEN);
+      const { playbackId } = await seedVideo(storage(), "private");
+      // Signed with PLAYBACK_SIGNING_SECRET_PREVIOUS (test/setup/env.ts): the API accepts it, the edge would not.
+      const exp = Math.floor(Date.now() / 1000) + 600;
+      const previous = await new SignJWT({})
+        .setProtectedHeader({ alg: "HS256" })
+        .setSubject(playbackId)
+        .setAudience("playback")
+        .setExpirationTime(exp)
+        .sign(new TextEncoder().encode("test-previous-playback-secret-at-least-32-chars"));
+
+      const [first = ""] = await segmentUrls(playbackId, previous);
+      const edgeToken = new URL(first).searchParams.get("token") ?? "";
+      expect(edgeToken).not.toBe(previous);
+      const { payload } = await jwtVerify(
+        edgeToken,
+        new TextEncoder().encode("test-playback-signing-secret-at-least-32-chars"),
+        { audience: "playback", subject: playbackId },
+      );
+      expect(payload.exp).toBe(exp);
+      expect((await get(atOrigin(first))).status).toBe(200);
     });
 
     it("refuses the segment without a token and with a bad, expired or foreign one", async () => {

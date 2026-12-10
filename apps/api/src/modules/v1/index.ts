@@ -8,6 +8,7 @@ import { adminOrganizationLimitsController, organizationLimitsController } from 
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { searchController } from "./search";
+import { signingKeyController } from "./signing-keys";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
@@ -32,6 +33,7 @@ const v1Router = new Elysia({
   .use(aiController)
   .use(liveStreamController)
   .use(apiKeyController)
+  .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
   .use(organizationLimitsController)

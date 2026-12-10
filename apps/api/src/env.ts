@@ -42,6 +42,9 @@ export const env = createEnv({
       .optional(),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // The secret PLAYBACK_SIGNING_SECRET replaced: tokens it signed keep playing until they expire, so the
+    // secret can be rotated without an outage. Unset it once the longest token lifetime has passed.
+    PLAYBACK_SIGNING_SECRET_PREVIOUS: z.string().min(32).optional(),
     // How players get video segments. `presigned` (default): short-lived storage URLs, nothing to set up.
     // `cdn`: stable URLs on PLAYBACK_CDN_URL, a CDN whose origin is this API (see the CDN docs page).
     PLAYBACK_DELIVERY: z.enum(["presigned", "cdn"]).default("presigned"),

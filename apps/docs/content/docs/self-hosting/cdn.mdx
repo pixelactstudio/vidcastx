@@ -78,7 +78,7 @@ Keep the bucket in R2 (see [Storage](/docs/self-hosting/storage#cloudflare-r2)).
 2. Deploy the Worker below on the route `cdn.example.com/api/v1/playback/*`, with the variable `ORIGIN` set to your `API_PUBLIC_URL` and the secret `PLAYBACK_SIGNING_SECRET` set to the API's value (`wrangler secret put PLAYBACK_SIGNING_SECRET`).
 3. Set `PLAYBACK_DELIVERY=cdn`, `PLAYBACK_CDN_URL=https://cdn.example.com` and `PLAYBACK_CDN_EDGE_AUTH=token` on the API.
 
-The Worker holds the signing secret, so treat its secrets like the API's: anyone with the secret can mint playback tokens. If you only serve public videos, leave `PLAYBACK_CDN_EDGE_AUTH=none` and skip the secret: the Worker then never sees a signed URL.
+The Worker holds the signing secret, so treat its secrets like the API's: anyone with the secret can mint playback tokens. It needs only the current secret: when a viewer's token was signed with an organization's signing key or with `PLAYBACK_SIGNING_SECRET_PREVIOUS`, the API puts a token signed with the current secret, for the same playback ID and expiry, on the segment URLs. When you rotate the secret, update the Worker's at the same time. The edge does not see share-link revocations: segments a player already loaded keep playing until the token expires. If you only serve public videos, leave `PLAYBACK_CDN_EDGE_AUTH=none` and skip the secret: the Worker then never sees a signed URL.
 
 ```js title="cloudflare-worker.js"
 // Vidcastx segments through Cloudflare. Public segments are cached as the origin says (a year).

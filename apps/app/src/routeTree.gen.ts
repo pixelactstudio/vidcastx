@@ -28,6 +28,7 @@ import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authenticated/_app/search'
 import { Route as AuthenticatedAppTrashRouteImport } from './routes/_authenticated/_app/trash'
 import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/_authenticated/_app/developers/api-keys'
+import { Route as AuthenticatedAppDevelopersSigningKeysRouteImport } from './routes/_authenticated/_app/developers/signing-keys'
 import { Route as AuthenticatedAppDevelopersUploadsRouteImport } from './routes/_authenticated/_app/developers/uploads'
 import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes/_authenticated/_app/developers/webhooks'
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
@@ -134,6 +135,12 @@ const AuthenticatedAppDevelopersApiKeysRoute =
     path: '/developers/api-keys',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppDevelopersSigningKeysRoute =
+  AuthenticatedAppDevelopersSigningKeysRouteImport.update({
+    id: '/developers/signing-keys',
+    path: '/developers/signing-keys',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppDevelopersUploadsRoute =
   AuthenticatedAppDevelopersUploadsRouteImport.update({
     id: '/developers/uploads',
@@ -212,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AuthenticatedAppSearchRoute
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/developers/signing-keys': typeof AuthenticatedAppDevelopersSigningKeysRoute
   '/developers/uploads': typeof AuthenticatedAppDevelopersUploadsRoute
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
@@ -240,6 +248,7 @@ export interface FileRoutesByTo {
   '/search': typeof AuthenticatedAppSearchRoute
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/developers/signing-keys': typeof AuthenticatedAppDevelopersSigningKeysRoute
   '/developers/uploads': typeof AuthenticatedAppDevelopersUploadsRoute
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
@@ -272,6 +281,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/search': typeof AuthenticatedAppSearchRoute
   '/_authenticated/_app/trash': typeof AuthenticatedAppTrashRoute
   '/_authenticated/_app/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/_authenticated/_app/developers/signing-keys': typeof AuthenticatedAppDevelopersSigningKeysRoute
   '/_authenticated/_app/developers/uploads': typeof AuthenticatedAppDevelopersUploadsRoute
   '/_authenticated/_app/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/trash'
     | '/developers/api-keys'
+    | '/developers/signing-keys'
     | '/developers/uploads'
     | '/developers/webhooks'
     | '/live/$liveStreamId'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/trash'
     | '/developers/api-keys'
+    | '/developers/signing-keys'
     | '/developers/uploads'
     | '/developers/webhooks'
     | '/live/$liveStreamId'
@@ -361,6 +373,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/search'
     | '/_authenticated/_app/trash'
     | '/_authenticated/_app/developers/api-keys'
+    | '/_authenticated/_app/developers/signing-keys'
     | '/_authenticated/_app/developers/uploads'
     | '/_authenticated/_app/developers/webhooks'
     | '/_authenticated/_app/live/$liveStreamId'
@@ -519,6 +532,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppDevelopersApiKeysRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/developers/signing-keys': {
+      id: '/_authenticated/_app/developers/signing-keys'
+      path: '/developers/signing-keys'
+      fullPath: '/developers/signing-keys'
+      preLoaderRoute: typeof AuthenticatedAppDevelopersSigningKeysRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/developers/uploads': {
       id: '/_authenticated/_app/developers/uploads'
       path: '/developers/uploads'
@@ -599,6 +619,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppSearchRoute: typeof AuthenticatedAppSearchRoute
   AuthenticatedAppTrashRoute: typeof AuthenticatedAppTrashRoute
   AuthenticatedAppDevelopersApiKeysRoute: typeof AuthenticatedAppDevelopersApiKeysRoute
+  AuthenticatedAppDevelopersSigningKeysRoute: typeof AuthenticatedAppDevelopersSigningKeysRoute
   AuthenticatedAppDevelopersUploadsRoute: typeof AuthenticatedAppDevelopersUploadsRoute
   AuthenticatedAppDevelopersWebhooksRoute: typeof AuthenticatedAppDevelopersWebhooksRoute
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
@@ -619,6 +640,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppTrashRoute: AuthenticatedAppTrashRoute,
   AuthenticatedAppDevelopersApiKeysRoute:
     AuthenticatedAppDevelopersApiKeysRoute,
+  AuthenticatedAppDevelopersSigningKeysRoute:
+    AuthenticatedAppDevelopersSigningKeysRoute,
   AuthenticatedAppDevelopersUploadsRoute:
     AuthenticatedAppDevelopersUploadsRoute,
   AuthenticatedAppDevelopersWebhooksRoute:

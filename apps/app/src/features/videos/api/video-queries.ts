@@ -116,3 +116,20 @@ export function captionsQueryOptions(orgId: string, videoId: string, poll = fals
     refetchInterval: poll ? AI_POLL_INTERVAL_MS : false,
   });
 }
+
+/** The video's signed share links that have not expired, newest first. */
+export function shareLinksQueryOptions(orgId: string, videoId: string, enabled = true) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "share-links"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["share-links"].get()).shareLinks,
+    enabled,
+  });
+}
+
+/** The video's own playback ID first, then its extra ones. */
+export function playbackIdsQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "playback-ids"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].get()).playbackIds,
+  });
+}

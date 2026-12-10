@@ -44,9 +44,11 @@ import {
   VideoListResponse,
   VideoDetailResponse,
 } from "./model";
+import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { SOURCE_DELETED_MESSAGE } from "./source-retention";
+import { shareLinksController } from "./share-links";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
@@ -251,13 +253,17 @@ const videoItemController = new Elysia({
         (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
       );
       if (!lifetime.ok) return status(400, { error: lifetime.error });
-      const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
+      const playbackId = body?.playbackId ?? video.playbackId;
+      if ((await PlaybackIdService.policyOf(video, playbackId)) === null) {
+        return status(400, { error: "playbackId is not one of the video's playback IDs" });
+      }
+      const { token, expiresAt } = await signPlaybackToken(playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead.",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -478,10 +484,11 @@ export const videoController = new Elysia({
     {
       detail: operation("Videos", "Create a video", {
         description:
-          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing; an audio file makes an audio-only video. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. With `input: { videoId, start, end }`, the video is a clip of another ready video of the organization: it is cut on the server from that video\'s kept source and queued at once (404 when that video is not found, 409 when it is not ready or its source was deleted).',
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing; an audio file makes an audio-only video. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. With `input: { videoId, start, end }`, the video is a clip of another ready video of the organization: it is cut on the server from that video\'s kept source and queued at once (404 when that video is not found, 409 when it is not ready or its source was deleted). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.',
       }),
+      idempotent: true,
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
     },
   )
 
@@ -493,4 +500,10 @@ export const videoController = new Elysia({
   .use(captionsController)
 
   // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
-  .use(videoMediaController);
+  .use(videoMediaController)
+
+  // Extra playback IDs: /:id/playback-ids and /:id/playback-ids/:playbackId
+  .use(playbackIdsController)
+
+  // Share links: /:id/share-links and /:id/share-links/:linkId
+  .use(shareLinksController);

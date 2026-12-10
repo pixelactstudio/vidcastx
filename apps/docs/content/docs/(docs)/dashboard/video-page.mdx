@@ -60,13 +60,19 @@ A **public** video gets:
 
 ### Signed links
 
-A **private** video that is ready shows **Signed link** instead, to share it with someone outside the organization. Choose how long the link works under **Expires after** (**1 hour**, **1 day** or **7 days**; 1 day is preselected) and choose **Create signed link**. The card then shows:
+A **private** video that is ready shows **Signed link** instead, to share it with someone outside the organization. Give the link a **Label (optional)** to tell it apart later, such as who it is for. Choose how long the link works under **Expires after** (**1 hour**, **1 day** or **7 days**; 1 day is preselected) and choose **Create signed link**. The card then shows:
 
 - **Signed watch link**, the watch page address with a `?token=` attached,
 - **Signed embed URL**, the embed page address with the same token,
 - the date and time until which they work.
 
-**Create another** makes a fresh pair. Each pair keeps working until it expires. To embed a video on another site without tokens, make it public.
+Copy them then: the token is shown only once. **Create another** makes a fresh link. To embed a video on another site without tokens, make it public.
+
+**Links handed out** lists the links that have not expired yet, with their label, who made them and when they expire. **Revoke** on a link stops it at once, after you confirm; **Revoke all** (shown with two or more active links) stops every link of the video. A revoked link stays in the list with a **Revoked** badge until it would have expired. Viewers who already started playing may keep the parts of the video their player loaded. See [Share links](/docs/video/signed-playback#share-links).
+
+## Playback IDs
+
+The **Playback IDs** card lists the video's playback IDs: its own (**Default**, public or signed as its visibility says) and any extra ones, each **Public** or **Signed**. Owners and admins pick a **Policy** and choose **Add playback ID** to add one, for example a public ID for a private video's trailer page, or **Revoke** an extra ID, which stops it playing at once. See [Several playback IDs](/docs/video/signed-playback#several-playback-ids).
 
 ## Chapters, summary and transcript
 

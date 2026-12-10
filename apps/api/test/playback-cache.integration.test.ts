@@ -224,6 +224,8 @@ function playable(title: string): VideoPlayable {
   return {
     kind: "video",
     playbackId: "pb_race",
+    videoPlaybackId: "pb_race",
+    orgId: "org_cache",
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
     playlistVersion: "1",
@@ -266,6 +268,7 @@ describe("cachedPlayable", () => {
     const original: VideoPlayable = {
       ...playable("Round trip"),
       playbackId,
+      videoPlaybackId: playbackId,
       storageKeys: new Map([
         ["hls_playlist", "processed/org/vid/master.m3u8"],
         ["storyboard", "storyboards/org/vid/storyboard.vtt"],

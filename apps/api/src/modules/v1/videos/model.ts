@@ -10,7 +10,14 @@ import {
   STATIC_RENDITION_NAMES,
   STATIC_RENDITION_STATUSES,
 } from "@vidcastx/database/schema/media-schema";
-import { MAX_RESOLUTIONS, MP4_SUPPORT_VALUES, videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
+import { shareLinks, videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
+import {
+  MAX_RESOLUTIONS,
+  MP4_SUPPORT_VALUES,
+  PLAYBACK_POLICIES,
+  videos,
+  videoStatusEnum,
+} from "@vidcastx/database/schema/video-schema";
 import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
 /**
@@ -225,16 +232,24 @@ export const ListVideosQuery = t.Object({
 });
 
 // Mint a playback token; TTL defaults to the organization's setting (one hour unless changed), at most seven days
+const TokenTtl = t.Integer({
+  minimum: 60,
+  maximum: 365 * 24 * 60 * 60,
+  description:
+    "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+});
+
+const TokenPlaybackId = t.String({
+  minLength: 1,
+  maxLength: 64,
+  description:
+    "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+});
+
 export const PlaybackTokenBody = t.Optional(
   t.Object({
-    ttlSeconds: t.Optional(
-      t.Integer({
-        minimum: 60,
-        maximum: 365 * 24 * 60 * 60,
-        description:
-          "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
-      }),
-    ),
+    ttlSeconds: t.Optional(TokenTtl),
+    playbackId: t.Optional(TokenPlaybackId),
   }),
 );
 
@@ -627,4 +642,73 @@ export const TranslateCaptionsResponse = t.Object({
 export const DeleteCaptionsResponse = t.Object({
   status: t.Literal("deleted"),
   language: t.String(),
+});
+
+// Extra playback IDs (MKT-30)
+const _playbackIdSelect = createSelectSchema(videoPlaybackIds);
+
+export const PlaybackIdResponse = t.Composite([
+  t.Pick(_playbackIdSelect, ["id", "policy", "createdAt"]),
+  t.Object({
+    default: t.Boolean({
+      description: "True for the video's own playback ID, whose policy its visibility sets; it cannot be revoked.",
+    }),
+  }),
+]);
+
+export const PlaybackIdListResponse = t.Object({ playbackIds: t.Array(PlaybackIdResponse) });
+
+export const CreatePlaybackIdBody = t.Object({
+  policy: t.UnionEnum(PLAYBACK_POLICIES, {
+    description: "`public` plays with the ID alone; `signed` needs a playback token for this ID.",
+  }),
+});
+
+export const PlaybackIdParams = t.Object({
+  id: t.String({ pattern: "^vid_" }),
+  playbackId: t.String({ minLength: 1, maxLength: 64 }),
+});
+
+export const RevokedPlaybackIdResponse = t.Object({ status: t.Literal("revoked"), playbackId: t.String() });
+
+// Share links (WEB-31)
+const _shareLinkSelect = createSelectSchema(shareLinks);
+
+export const ShareLinkResponse = t.Composite([
+  t.Pick(_shareLinkSelect, ["id", "playbackId", "label", "expiresAt", "revokedAt", "createdAt"]),
+  t.Object({
+    createdBy: t.Nullable(
+      t.Object(
+        { name: t.String(), email: t.String() },
+        { description: "Who made the link; null when an API key did, or once that account is deleted" },
+      ),
+    ),
+  }),
+]);
+
+export const CreatedShareLinkResponse = t.Composite([
+  ShareLinkResponse,
+  t.Object({
+    token: t.String({ description: "The playback token of the link. Shown only here: add it as `?token=`." }),
+  }),
+]);
+
+export const ShareLinkListResponse = t.Object({ shareLinks: t.Array(ShareLinkResponse) });
+
+export const CreateShareLinkBody = t.Optional(
+  t.Object({
+    label: t.Optional(t.String({ maxLength: 100, description: "Who the link is for, to tell links apart" })),
+    ttlSeconds: t.Optional(TokenTtl),
+    playbackId: t.Optional(TokenPlaybackId),
+  }),
+);
+
+export const ShareLinkParams = t.Object({
+  id: t.String({ pattern: "^vid_" }),
+  linkId: t.String({ pattern: "^shl_" }),
+});
+
+export const RevokedShareLinksResponse = t.Object({
+  status: t.Literal("revoked"),
+  revoked: t.Integer({ description: "How many links this call revoked" }),
 });
