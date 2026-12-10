@@ -20,6 +20,7 @@ import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
+import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
 import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
@@ -225,6 +226,7 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
             />
           )}
           <ShareCard video={data} />
+          {data.deletedAt ? null : <PlaybackIdsCard videoId={data.id} canManage={canManage} />}
           <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>
