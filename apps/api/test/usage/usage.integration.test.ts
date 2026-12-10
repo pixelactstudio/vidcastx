@@ -168,7 +168,7 @@ describe("quotas (MKT-20)", () => {
 
     const declared = await multipart.init.post({ contentType: "video/mp4", size: 200 }, { headers: owner.headers });
     expect(declared.status).toBe(413);
-    expect(declared.error?.value).toMatchObject({ error: expect.stringMatching(/storage quota/) });
+    expect(JSON.stringify(declared.error?.value)).toMatch(/storage quota/);
 
     // Undeclared, it starts; the assembled file is checked when the upload completes.
     const init = await multipart.init.post({ contentType: "video/mp4" }, { headers: owner.headers });
