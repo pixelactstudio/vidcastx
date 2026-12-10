@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
+import { LocalDate } from "#app/components/local-date";
 import type { AppPlayerOptions } from "#app/components/app-player";
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";
@@ -11,7 +12,7 @@ import { EmbedSnippets } from "#app/components/embed-snippets";
 import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 import { buildShareLinks } from "#app/lib/share-links";
 
 interface WatchPageProps {
@@ -71,7 +72,7 @@ function WatchContent({
         <h1 className="text-xl font-semibold tracking-tight">{playback.title}</h1>
         <p className="text-muted-foreground text-xs">
           {playback.duration === null ? null : `${formatDuration(playback.duration)} · `}
-          {formatDate(playback.createdAt)}
+          <LocalDate value={playback.createdAt} />
         </p>
       </header>
       {playback.description ? <p className="text-sm whitespace-pre-wrap">{playback.description}</p> : null}

@@ -10,6 +10,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
+import { LocalDate } from "#app/components/local-date";
 import type { LiveStream, LiveStreamWithKey } from "#app/features/live-streams/api/live-stream-queries";
 import type { LiveFilter } from "#app/features/live-streams/utils/live-status";
 import { EmptyState } from "#app/components/empty-state";
@@ -24,7 +25,6 @@ import { StreamKeyDialog } from "#app/features/live-streams/components/stream-ke
 import { LIVE_FILTER_LABELS, LIVE_FILTERS, matchesLiveFilter } from "#app/features/live-streams/utils/live-status";
 import { useActiveOrg } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
-import { formatDate } from "#app/lib/format";
 
 const MODE_LABELS = { standard: "Standard", passthrough: "Passthrough" } as const;
 
@@ -84,7 +84,7 @@ function StreamsTable({ streams }: { streams: LiveStream[] }) {
                   {stream.visibility === "public" ? "Public" : "Private"}
                 </span>
               </TableCell>
-              <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
+              <TableCell className="text-muted-foreground"><LocalDate value={stream.createdAt} /></TableCell>
             </TableRow>
           ))}
         </TableBody>

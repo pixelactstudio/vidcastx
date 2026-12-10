@@ -7,6 +7,7 @@ import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
+import { LocalDate } from "#app/components/local-date";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -19,7 +20,7 @@ import { pageRangeLabel } from "#app/features/library/utils/library-view";
 import { purgeLabel, TRASH_RETENTION_DAYS } from "#app/features/library/utils/trash";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo, VideoThumbnail } from "#app/features/videos";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 const PAGE_SIZE = 20;
 
@@ -212,7 +213,7 @@ export function TrashPage() {
                       {formatDuration(video.duration)}
                     </TableCell>
                     <TableCell className="text-muted-foreground hidden sm:table-cell">
-                      {formatDate(video.deletedAt)}
+                      <LocalDate value={video.deletedAt} />
                     </TableCell>
                     <TableCell className="text-muted-foreground hidden sm:table-cell">
                       {video.deletedAt ? purgeLabel(video.deletedAt, now) : "—"}

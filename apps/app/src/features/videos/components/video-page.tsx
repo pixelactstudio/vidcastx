@@ -9,6 +9,7 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
+import { LocalDate } from "#app/components/local-date";
 import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -27,7 +28,7 @@ import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { ApiError } from "#app/lib/api-error";
-import { formatDate, formatDuration, formatViews } from "#app/lib/format";
+import { formatDuration, formatViews } from "#app/lib/format";
 
 function PageSkeleton() {
   return (
@@ -72,7 +73,7 @@ function VideoMeta({ video }: { video: VideoDetail }) {
       <span>{formatViews(video.views)}</span>
       {video.duration === null ? null : <span>{formatDuration(video.duration)}</span>}
       {video.resolution ? <span>{video.resolution}</span> : null}
-      <span>Uploaded {formatDate(video.createdAt)}</span>
+      <span>Uploaded <LocalDate value={video.createdAt} /></span>
     </div>
   );
 }

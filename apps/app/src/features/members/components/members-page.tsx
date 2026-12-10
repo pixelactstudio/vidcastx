@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
+import { LocalDate } from "#app/components/local-date";
 import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ErrorState } from "#app/components/error-state";
@@ -23,7 +24,6 @@ import { invitationsQueryOptions, membersQueryOptions } from "#app/features/memb
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate } from "#app/lib/format";
 import { initialsOf } from "#app/lib/initials";
 import { assignableRoles, canManageMembers, canModifyMember, parseOrgRole } from "#app/lib/permissions";
 
@@ -111,7 +111,7 @@ function MembersTable({
                   <RoleCell member={member} actorRole={actorRole} editable={editable} />
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(member.createdAt)}
+                  <LocalDate value={member.createdAt} />
                 </TableCell>
                 <TableCell className="text-right">
                   {editable ? (
@@ -171,7 +171,7 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
                   <Badge variant="secondary">{ROLE_LABELS[parseOrgRole(invitation.role) ?? "member"]}</Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(invitation.expiresAt)}
+                  <LocalDate value={invitation.expiresAt} />
                 </TableCell>
                 <TableCell className="text-right">
                   <Button

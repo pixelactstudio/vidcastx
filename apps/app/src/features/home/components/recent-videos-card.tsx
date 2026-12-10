@@ -6,11 +6,12 @@ import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
+import { LocalDate } from "#app/components/local-date";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
 import { useCreateActions } from "#app/features/shell";
 import { videoListQueryOptions, VideoStatusBadge, VideoThumbnail } from "#app/features/videos";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 const RECENT_LIMIT = 6;
 
@@ -88,7 +89,7 @@ export function RecentVideosCard() {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-xs font-medium">{video.title}</span>
                     <span className="text-muted-foreground text-[11px]">
-                      {formatDate(video.createdAt)}
+                      <LocalDate value={video.createdAt} />
                       {video.duration === null ? null : ` · ${formatDuration(video.duration)}`}
                     </span>
                   </span>
