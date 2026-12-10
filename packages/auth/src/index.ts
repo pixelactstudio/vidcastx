@@ -13,7 +13,7 @@
  * - Keep server-only secrets out of the package boundary
  */
 
-import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { captcha, customSession, haveIBeenPwned, openAPI, organization } from "better-auth/plugins";
@@ -45,6 +45,20 @@ function captchaPlugin(settings: NonNullable<InitAuthOptions["captcha"]>) {
   return settings.provider === "turnstile"
     ? captcha({ provider: "cloudflare-turnstile", secretKey, siteVerifyURLOverride })
     : captcha({ provider: "hcaptcha", secretKey, siteVerifyURLOverride });
+}
+
+/**
+ * The captcha check, which lets every request through when no captcha is
+ * configured. It is always in the plugin list: Better Auth infers the
+ * organization types from that list only while it is a fixed tuple, which a
+ * conditional entry would turn into an array.
+ */
+function captchaCheck(settings: InitAuthOptions["captcha"]) {
+  const plugin = settings ? captchaPlugin(settings) : undefined;
+  return {
+    id: "vidcastx-captcha",
+    onRequest: async (request, context) => plugin?.onRequest(request, context),
+  } satisfies BetterAuthPlugin;
 }
 
 function authNotInitialised(): Promise<void> {
@@ -410,13 +424,12 @@ export function initAuth(options: InitAuthOptions) {
 
             if (userData.deletedAt) {
               // Signing in during the grace period cancels the deletion.
-              if (!isPastGracePeriod(userData.deletedAt, new Date())) {
-                await db.update(userTable).set({ deletedAt: null }).where(eq(userTable.id, userData.id));
-              } else {
+              if (isPastGracePeriod(userData.deletedAt, new Date())) {
                 throw new APIError("FORBIDDEN", {
                   message: "Account disabled or scheduled for deletion",
                 });
               }
+              await db.update(userTable).set({ deletedAt: null }).where(eq(userTable.id, userData.id));
             }
 
             let activeOrganizationId = userData.lastActiveOrganizationId;
@@ -608,11 +621,14 @@ export function initAuth(options: InitAuthOptions) {
       openAPI(),
 
       // Sign-up, sign-in and password reset need a solved captcha when one is configured.
-      ...(options.captcha ? [captchaPlugin(options.captcha)] : []),
+      captchaCheck(options.captcha),
 
-      ...(options.passwordBreachCheck
-        ? [haveIBeenPwned({ customPasswordCompromisedMessage: "This password appears in a data breach. Choose another." })]
-        : []),
+      // New passwords found in Have I Been Pwned are refused when asked for.
+      // Always listed, switched by `enabled`, to keep the list a fixed tuple.
+      haveIBeenPwned({
+        enabled: options.passwordBreachCheck ?? false,
+        customPasswordCompromisedMessage: "This password appears in a data breach. Choose another.",
+      }),
 
       // Adds organizations, members, invitations, and teams. Our extensions:
       //   - `organization.deletedAt` column (for soft delete)

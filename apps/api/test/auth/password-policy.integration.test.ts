@@ -1,6 +1,7 @@
 import type { Mailer } from "@vidcastx/auth/email";
 import { auth as apiAuth } from "@server/auth/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
 import { resetDatabase } from "@vidcastx/testing/fixtures";
@@ -18,15 +19,29 @@ function buildAuth(passwordBreachCheck: boolean) {
   });
 }
 
-async function pluginIds(
-  context: Promise<{ options: { plugins?: readonly { id: string }[] | undefined } }>,
-): Promise<string[]> {
-  const { options } = await context;
-  return (options.plugins ?? []).map((plugin) => plugin.id);
+const BREACHED = "password123-breached";
+
+/** Answers Have I Been Pwned's range API as if `BREACHED` were in it, and counts the calls. */
+function fakePwnedPasswords() {
+  const hash = createHash("sha1").update(BREACHED).digest("hex").toUpperCase();
+  const realFetch = globalThis.fetch;
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith("https://api.pwnedpasswords.com/range/")) return realFetch(input, init);
+    calls.push(url);
+    const body = url.endsWith(hash.slice(0, 5)) ? `${hash.slice(5)}:42\r\n` : "";
+    return new Response(body, { status: 200, headers: { "content-type": "text/plain" } });
+  });
+  return calls;
 }
 
 beforeEach(async () => {
   await resetDatabase();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("password policy", () => {
@@ -42,10 +57,28 @@ describe("password policy", () => {
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it("checks new passwords against Have I Been Pwned only when asked", async () => {
-    expect(await pluginIds(buildAuth(true).$context)).toContain("have-i-been-pwned");
-    expect(await pluginIds(buildAuth(false).$context)).not.toContain("have-i-been-pwned");
-    // Off by default: the test environment, like an offline install, sets nothing.
-    expect(await pluginIds(apiAuth.$context)).not.toContain("have-i-been-pwned");
+  it("refuses a breached password when the check is on", async () => {
+    const calls = fakePwnedPasswords();
+    const auth = buildAuth(true);
+
+    await expect(
+      auth.api.signUpEmail({ body: { name: "Ada", email: "ada@example.com", password: BREACHED } }),
+    ).rejects.toMatchObject({ statusCode: 400, body: { code: "PASSWORD_COMPROMISED" } });
+    await expect(
+      auth.api.signUpEmail({ body: { name: "Bob", email: "bob@example.com", password: "a-fresh-passphrase-42" } }),
+    ).resolves.toMatchObject({ user: { email: "bob@example.com" } });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("asks nobody when the check is off, as in the API by default", async () => {
+    const calls = fakePwnedPasswords();
+
+    await expect(
+      buildAuth(false).api.signUpEmail({ body: { name: "Ada", email: "ada@example.com", password: BREACHED } }),
+    ).resolves.toMatchObject({ user: { email: "ada@example.com" } });
+    await expect(
+      apiAuth.api.signUpEmail({ body: { name: "Bob", email: "bob@example.com", password: BREACHED } }),
+    ).resolves.toMatchObject({ user: { email: "bob@example.com" } });
+    expect(calls).toEqual([]);
   });
 });
