@@ -285,6 +285,18 @@ async function kickFrom(server: IngestServer, liveStreamId: string): Promise<Syn
 }
 
 /**
+ * Disconnect the stream's encoder from its ingest server now, when its session was ended through
+ * the API (`complete`, `disable`), instead of waiting for the next reconciliation pass (LIVE-25).
+ * A failure is logged: that pass still disconnects it.
+ */
+export async function disconnectPublisherBestEffort(liveStreamId: string): Promise<void> {
+  const stream = await loadStream(liveStreamId);
+  const server = ingestServerOf(stream ?? { ingestServerId: null });
+  const [, error] = await tryCatch(kickFrom(server, liveStreamId));
+  if (error) console.error("[live] Could not disconnect the encoder of %s", liveStreamId, error);
+}
+
+/**
  * Bring one stream in line with its MediaMTX path (a hook call). The stream's
  * own ingest server is the one asked; `reportingServerId` is the server whose
  * hook called, when it says. A hook from another server can only get a

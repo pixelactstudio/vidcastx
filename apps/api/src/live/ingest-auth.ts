@@ -1,6 +1,7 @@
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { redis } from "@vidcastx/redis";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
@@ -56,6 +57,26 @@ export const WEBRTC_NEEDS_STANDARD = {
 } as const;
 const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as const;
 
+/**
+ * After a session is ended through the API (`complete`), its encoder is disconnected, and a new
+ * session is refused for this long: encoders such as OBS reconnect on their own, which would
+ * otherwise open a fresh session (and recording) at once (LIVE-25).
+ */
+export const COMPLETE_COOLDOWN_SECONDS = 30;
+
+function completedKey(liveStreamId: string): string {
+  return `live:completed:${liveStreamId}`;
+}
+
+/** Refuse new sessions of the stream for `COMPLETE_COOLDOWN_SECONDS`; a Redis failure is logged. */
+export async function startCompleteCooldown(liveStreamId: string): Promise<void> {
+  try {
+    await redis.set(completedKey(liveStreamId), "1", "EX", COMPLETE_COOLDOWN_SECONDS);
+  } catch (error) {
+    console.error("[live] Could not start the cooldown of %s after complete", liveStreamId, error);
+  }
+}
+
 async function findStream(liveStreamId: string) {
   const [stream] = await db
     .select({
@@ -96,6 +117,9 @@ async function checkPublishable(
   // The recordings volume that fills up is the one next to the stream's ingest server.
   if (stream.status === "idle" && (await recordingStorageFull(ingestServerOf(stream).id))) {
     return { allowed: false, status: 403, error: "Recording storage is nearly full" };
+  }
+  if (stream.status === "idle" && (await redis.exists(completedKey(liveStreamId))) === 1) {
+    return { allowed: false, status: 403, error: "The live stream was just ended; reconnect in a moment" };
   }
   if (stream.status === "idle" && (await liveWorkersFull())) {
     console.warn("[live] Refused a new session of %s: every live worker is full", liveStreamId);

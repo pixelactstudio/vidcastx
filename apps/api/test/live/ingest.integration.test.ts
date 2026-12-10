@@ -969,3 +969,28 @@ describe("live worker capacity (LIVE-02)", () => {
     ]);
   });
 });
+
+describe("complete ends the encoder's connection (LIVE-25)", () => {
+  it("kicks the encoder and refuses its automatic reconnect for a short while", async () => {
+    const session = await createSession();
+    const { stream, streamKey } = await streamWithKey(session.orgId);
+    const source = mediaMtx.publish(stream.id);
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "active");
+
+    const { status } = await api.v1["live-streams"]({ id: stream.id }).complete.post(undefined, {
+      headers: session.headers,
+    });
+
+    expect(status).toBe(200);
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect(mediaMtx.kicked).toEqual([source]);
+
+    const retry = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
+    expect(retry.status).toBe(403);
+    expect(retry.error?.value).toEqual({ error: "The live stream was just ended; reconnect in a moment" });
+
+    await redis.del(`live:completed:${stream.id}`);
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+});
