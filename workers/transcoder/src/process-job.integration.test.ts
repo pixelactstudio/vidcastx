@@ -16,6 +16,9 @@ import { startFetchServer } from "@vidcastx/testing/http-server";
 import { createMediaFixture } from "@vidcastx/testing/media";
 import { listTestObjectKeys, putTestObject, readTestObject } from "@vidcastx/testing/object-storage";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
+import { parseLadder } from "@vidcastx/worker-kit/ffmpeg/variants";
+
+import type { TranscoderSettings } from "./settings";
 
 const run = promisify(execFile);
 
@@ -24,7 +27,8 @@ vi.setConfig({ testTimeout: 180_000 });
 
 const ORG_ID = "org_test";
 const ACCESS_TOKEN = "test-access-token";
-const CLIENT_ID = "test-transcoder";
+// The transcoder's client id is fixed (`worker-transcoder`); the API seeds that client.
+const CLIENT_ID = "worker-transcoder";
 const CLIENT_SECRET = "test-transcoder-secret";
 
 // --- the fake API ---------------------------------------------------------------------------------------------
@@ -128,12 +132,16 @@ class FakeApi {
 // --- running one job through BullMQ ---------------------------------------------------------------------------
 
 async function loadProcessorFactory() {
-  const { createTranscodeProcessor } = await import("./process-job");
-  return createTranscodeProcessor;
+  const [{ createTranscodeProcessor }, { settingsFromEnv }] = await Promise.all([
+    import("./process-job"),
+    import("./settings"),
+  ]);
+  return { createTranscodeProcessor, settingsFromEnv };
 }
 
 const api = new FakeApi();
-let createProcessor: Awaited<ReturnType<typeof loadProcessorFactory>>;
+let createProcessor: Awaited<ReturnType<typeof loadProcessorFactory>>["createTranscodeProcessor"];
+let defaultSettings: () => TranscoderSettings;
 
 beforeAll(async () => {
   await api.start();
@@ -142,7 +150,7 @@ beforeAll(async () => {
   vi.stubEnv("TRANSCODER_ID", CLIENT_ID);
   vi.stubEnv("TRANSCODER_SECRET", CLIENT_SECRET);
   vi.stubEnv("HW_ENCODER", "libx264");
-  createProcessor = await loadProcessorFactory();
+  ({ createTranscodeProcessor: createProcessor, settingsFromEnv: defaultSettings } = await loadProcessorFactory());
 });
 
 const scratchDirectories: string[] = [];
@@ -186,6 +194,8 @@ interface JobOptions {
   heartbeatIntervalMs?: number;
   /** `storyboard` runs a storyboard-only job; absent is a full transcode. */
   kind?: TranscodeJobData["kind"];
+  /** Change the environment's settings for this job. */
+  settings?: (defaults: TranscoderSettings) => TranscoderSettings;
 }
 
 interface Outcome {
@@ -209,14 +219,21 @@ const QUIET_HEARTBEAT_MS = 3_600_000;
 
 async function runJob(
   upload: Upload,
-  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind }: JobOptions = {},
+  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind, settings }: JobOptions = {},
 ): Promise<Outcome> {
   const queueName = `transcode-test-${randomUUID()}`;
   const connection = fileRedisConnection();
   const queue = new Queue<TranscodeJobData>(queueName, { connection });
   const events = new QueueEvents(queueName, { connection });
   const progress: number[] = [];
-  const worker = new Worker<TranscodeJobData>(queueName, createProcessor({ heartbeatIntervalMs }), { connection });
+  const worker = new Worker<TranscodeJobData>(
+    queueName,
+    createProcessor({
+      heartbeatIntervalMs,
+      ...(settings ? { settings: settings(defaultSettings()) } : {}),
+    }),
+    { connection },
+  );
   worker.on("progress", (_job, value) => {
     if (typeof value === "number") progress.push(value);
   });
@@ -269,6 +286,10 @@ const MediaInfoSchema = z.object({
       width: z.number().optional(),
       height: z.number().optional(),
       r_frame_rate: z.string().optional(),
+      field_order: z.string().optional(),
+      pix_fmt: z.string().optional(),
+      color_transfer: z.string().optional(),
+      color_primaries: z.string().optional(),
       sample_rate: z.string().optional(),
       channels: z.number().optional(),
     }),
@@ -277,7 +298,18 @@ const MediaInfoSchema = z.object({
 });
 
 interface MediaInfo {
-  video: { codec: string | undefined; width: number; height: number; frameRate: string | undefined } | undefined;
+  video:
+    | {
+        codec: string | undefined;
+        width: number;
+        height: number;
+        frameRate: string | undefined;
+        fieldOrder: string | undefined;
+        pixelFormat: string | undefined;
+        colorTransfer: string | undefined;
+        colorPrimaries: string | undefined;
+      }
+    | undefined;
   audio: { codec: string | undefined; sampleRate: number; channels: number } | undefined;
   duration: number;
 }
@@ -298,6 +330,10 @@ async function inspectMedia(bytes: Uint8Array, extension: string): Promise<Media
         width: video.width ?? 0,
         height: video.height ?? 0,
         frameRate: video.r_frame_rate,
+        fieldOrder: video.field_order,
+        pixelFormat: video.pix_fmt,
+        colorTransfer: video.color_transfer,
+        colorPrimaries: video.color_primaries,
       },
       audio: audio && {
         codec: audio.codec_name,
@@ -404,8 +440,11 @@ describe("a 720p clip with sound, seven seconds long", () => {
       },
     ]);
 
-    // 1080p is above the source and is never made; 720p and 480p are. Seven seconds make two segments each.
+    // 1080p is above the source and is never made; 720p, 480p and 360p are. Seven seconds make two segments each.
     expect(await storedFiles(upload)).toEqual([
+      "360p_playlist.m3u8",
+      "360p_segment000.ts",
+      "360p_segment001.ts",
       "480p_playlist.m3u8",
       "480p_segment000.ts",
       "480p_segment001.ts",
@@ -420,6 +459,7 @@ describe("a 720p clip with sound, seven seconds long", () => {
     expect(variants.map(({ uri, width, height }) => ({ uri, width, height }))).toEqual([
       { uri: "720p_playlist.m3u8", width: 1280, height: 720 },
       { uri: "480p_playlist.m3u8", width: 854, height: 480 },
+      { uri: "360p_playlist.m3u8", width: 640, height: 360 },
     ]);
     for (const variant of variants) {
       expect(variant.codecs).toMatch(/avc1\./);
@@ -538,20 +578,21 @@ describe("a 360p clip without an audio track", () => {
 });
 
 describe("a landscape clip recorded with a quarter-turn display rotation", () => {
-  it("is laid out as the portrait video a viewer sees", async () => {
+  it("is laid out as the portrait video a viewer sees, sized by its short side", async () => {
     const clip = await renderClip({ durationSeconds: 3, width: 640, height: 360, rotationDegrees: 90 });
     const upload = await uploadSource(await readFile(clip));
 
     await runJob(upload);
 
-    // The viewer sees 360 x 640, so the ladder is chosen by the 640 high picture, not the 360 coded rows.
+    // The viewer sees 360 x 640. A portrait picture is sized by its short side, as a landscape one is by its
+    // height, so the 360-wide picture keeps all 360 columns instead of shrinking to fit 480 rows.
     const ready = api.reportsFor(upload.videoId).at(-1)?.body;
-    expect(ready).toMatchObject({ status: "ready", resolution: "640p" });
-    expect(await storedFiles(upload)).toEqual(["480p_playlist.m3u8", "480p_segment000.ts", "master.m3u8"]);
+    expect(ready).toMatchObject({ status: "ready", resolution: "360p" });
+    expect(await storedFiles(upload)).toEqual(["360p_playlist.m3u8", "360p_segment000.ts", "master.m3u8"]);
     const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
-    expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([{ width: 270, height: 480 }]);
-    const segment = await inspectMedia((await storedBytes(processedKey(upload, "480p_segment000.ts"))).body, "ts");
-    expect(segment.video).toMatchObject({ width: 270, height: 480 });
+    expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([{ width: 360, height: 640 }]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "360p_segment000.ts"))).body, "ts");
+    expect(segment.video).toMatchObject({ width: 360, height: 640 });
 
     const poster = await inspectMedia((await storedBytes(`thumbnails/${ORG_ID}/${upload.videoId}.jpg`)).body, "jpg");
     expect(poster.video?.height).toBeGreaterThan(poster.video?.width ?? Infinity);
@@ -561,6 +602,43 @@ describe("a landscape clip recorded with a quarter-turn display rotation", () =>
     const [firstCue] = parseStoryboard(await storedText(storyboardKey(upload)));
     expect(firstCue?.target).toMatch(/^sheet-0\.jpg#xywh=0,0,160,(\d+)$/);
     expect(Number(/,(\d+)$/.exec(firstCue?.target ?? "")?.[1])).toBeGreaterThan(160);
+  });
+});
+
+describe("a 10-bit HLG clip, the way phones record HDR", () => {
+  it("is tone-mapped to 8-bit SDR BT.709 in every rendition and in the poster", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 1280, height: 720, hdr: "hlg" });
+    const source = await inspectMedia(await readFile(clip), "mp4");
+    expect(source.video).toMatchObject({ colorTransfer: "arib-std-b67", pixelFormat: "yuv420p10le" });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
+    expect(variants.length).toBeGreaterThan(1);
+    for (const variant of variants) {
+      const segmentName = variant.uri.replace("_playlist.m3u8", "_segment000.ts");
+      const segment = await inspectMedia((await storedBytes(processedKey(upload, segmentName))).body, "ts");
+      expect(segment.video).toMatchObject({ pixelFormat: "yuv420p", colorTransfer: "bt709", colorPrimaries: "bt709" });
+    }
+  });
+});
+
+describe("a 50 fps clip, the broadcast rate in PAL regions", () => {
+  it("keeps 25 fps renditions and adds a 50 fps one at 720p, instead of resampling to 30", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 1280, height: 720, frameRate: 50 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const frameRates: Record<string, string | undefined> = {};
+    for (const rendition of ["720p50", "720p", "480p"]) {
+      const segment = await storedBytes(processedKey(upload, `${rendition}_segment000.ts`));
+      frameRates[rendition] = (await inspectMedia(segment.body, "ts")).video?.frameRate;
+    }
+    expect(frameRates).toEqual({ "720p50": "50/1", "720p": "25/1", "480p": "25/1" });
   });
 });
 
@@ -622,6 +700,8 @@ describe("a 60 fps clip", () => {
 
     expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
     expect(await storedFiles(upload)).toEqual([
+      "360p_playlist.m3u8",
+      "360p_segment000.ts",
       "480p_playlist.m3u8",
       "480p_segment000.ts",
       "720p60_playlist.m3u8",
@@ -642,6 +722,129 @@ describe("a 60 fps clip", () => {
       frameRates[rendition] = (await inspectMedia(segment.body, "ts")).video?.frameRate;
     }
     expect(frameRates).toEqual({ "720p60": "60/1", "720p": "30/1", "480p": "30/1" });
+  });
+});
+
+describe("an NTSC clip at 29.97 fps (TX-09)", () => {
+  it("keeps the exact rate instead of rounding it to 30 and duplicating frames", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 640, height: 360, frameRate: "30000/1001" });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "360p_segment000.ts"))).body, "ts");
+    expect(segment.video?.frameRate).toBe("30000/1001");
+  });
+});
+
+describe("a clip with 5.1 sound (TX-10, TX-28)", () => {
+  it("downmixes every rendition, not only the first, to stereo at 48 kHz", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 854, height: 480, audioChannels: 6 });
+    expect((await inspectMedia(await readFile(clip), "mp4")).audio?.channels).toBe(6);
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    for (const rendition of ["480p", "360p"]) {
+      const segment = await storedBytes(processedKey(upload, `${rendition}_segment000.ts`));
+      expect((await inspectMedia(segment.body, "ts")).audio).toEqual({ codec: "aac", sampleRate: 48_000, channels: 2 });
+    }
+  });
+});
+
+describe("an interlaced clip (TX-17, TX-28)", () => {
+  it("is deinterlaced into progressive renditions", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 640, height: 360, interlaced: true });
+    expect((await inspectMedia(await readFile(clip), "mp4")).video?.fieldOrder).toBe("tt");
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "360p_segment000.ts"))).body, "ts");
+    expect(segment.video?.fieldOrder).toBe("progressive");
+  });
+});
+
+describe("a browser recording without a duration in its header (TX-18, TX-28)", () => {
+  it("reports what the renditions play and gets a storyboard over the whole video", async () => {
+    const clip = await renderClip({ durationSeconds: 5, width: 640, height: 360, container: "webm-live" });
+    expect((await inspectMedia(await readFile(clip), "webm")).duration).toBe(0);
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.duration).toBe(5);
+    expect(parseStoryboard(await storedText(storyboardKey(upload))).length).toBeGreaterThan(1);
+  });
+});
+
+describe("the operator's settings", () => {
+  it("encode the ladder the operator lists, up to the operator's top rung (CFGM-01)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 1280, height: 720, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, {
+      settings: (defaults) => ({
+        ...defaults,
+        encoding: { ...defaults.encoding, ladder: parseLadder("1080:5000,720:2000,240:300"), maxHeight: 720 },
+      }),
+    });
+
+    expect(await storedFiles(upload)).toEqual([
+      "240p_playlist.m3u8",
+      "240p_segment000.ts",
+      "720p_playlist.m3u8",
+      "720p_segment000.ts",
+      "master.m3u8",
+    ]);
+  });
+
+  it("leave out the derived outputs the operator turned off (CFGM-14)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, { settings: (defaults) => ({ ...defaults, outputs: new Set() }) });
+
+    expect(api.reportsFor(upload.videoId).at(-1)?.body).toEqual({
+      status: "ready",
+      playbackKey: processedKey(upload, "master.m3u8"),
+      thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
+      duration: 1,
+      resolution: "240p",
+    });
+    const stored = await storedOutputKeys(upload);
+    expect(stored.some((key) => key.startsWith("previews/") || key.startsWith("audio/"))).toBe(false);
+    expect(stored.some((key) => key.startsWith("storyboards/"))).toBe(false);
+  });
+
+  it("refuse a source over a guardrail before encoding it, without retrying (TX-16)", async () => {
+    const clip = await renderClip({ durationSeconds: 3, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, {
+      attempts: 3,
+      settings: (defaults) => ({ ...defaults, source: { ...defaults.source, maxDurationSeconds: 2 } }),
+    });
+
+    expect(outcome.result).toBeNull();
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "failed"]);
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.errorReason).toMatch(/^input_too_long: /);
+    expect(await storedOutputKeys(upload)).toEqual([]);
+  });
+
+  it("refuse a source file over the size limit before downloading it (TX-16)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, {
+      settings: (defaults) => ({ ...defaults, source: { ...defaults.source, maxSourceBytes: 100 } }),
+    });
+
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.errorReason).toMatch(/^input_too_large: /);
   });
 });
 
@@ -668,7 +871,7 @@ function expectClientSafe(reason: string | undefined, upload: Upload): void {
 
 describe("a long transcode", () => {
   it("keeps telling the API the video is still processing until it is ready", async () => {
-    const clip = await renderClip({ durationSeconds: 3, width: 640, height: 360 });
+    const clip = await renderClip({ durationSeconds: 6, width: 640, height: 360 });
     const upload = await uploadSource(await readFile(clip));
 
     await runJob(upload, { heartbeatIntervalMs: 20 });
@@ -701,6 +904,24 @@ describe("a long transcode", () => {
 
     expect(outcome.result).toEqual({ status: "success", playbackUrl: processedKey(upload, "master.m3u8") });
     expect(api.statusesFor(upload.videoId).at(-1)).toBe("ready");
+  });
+});
+
+describe("an API that is briefly down when the video is ready (TX-13)", () => {
+  it("sends the ready report again instead of throwing the finished transcode away", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+    let refused = 0;
+    api.answer = (report) => {
+      if (report.body.status !== "ready" || refused >= 1) return undefined;
+      refused++;
+      return Response.json({ error: "restarting" }, { status: 503 });
+    };
+
+    const outcome = await runJob(upload, { attempts: 1 });
+
+    expect(outcome.result).toEqual({ status: "success", playbackUrl: processedKey(upload, "master.m3u8") });
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready", "ready"]);
   });
 });
 
@@ -748,6 +969,7 @@ describe("a source FFmpeg cannot read", () => {
     expect(failure?.status).toBe("failed");
     expect(Object.keys(failure ?? {}).toSorted()).toEqual(["errorReason", "status"]);
     expectClientSafe(failure?.errorReason, upload);
+    expect(failure?.errorReason).toMatch(/^unreadable_input: /);
     expect(await storedOutputKeys(upload)).toEqual([]);
     expect(workspaceExists(upload)).toBe(false);
   });
@@ -762,17 +984,32 @@ describe("a source FFmpeg cannot read", () => {
     await runJob(upload);
 
     expect(api.statusesFor(upload.videoId)).toEqual(["processing", "failed"]);
-    expectClientSafe(api.reportsFor(upload.videoId).at(-1)?.body.errorReason, upload);
+    const reason = api.reportsFor(upload.videoId).at(-1)?.body.errorReason;
+    expectClientSafe(reason, upload);
+    expect(reason).toMatch(/^no_video_stream: /);
     expect(await storedOutputKeys(upload)).toEqual([]);
   });
 
-  it("is reported failed only after the last attempt, so the video stays processing between retries", async () => {
+  it("is failed at once instead of being downloaded and retried, since another attempt cannot help (TX-12)", async () => {
     const upload = await uploadSource(crypto.getRandomValues(new Uint8Array(4096)));
 
-    const outcome = await runJob(upload, { attempts: 2 });
+    const outcome = await runJob(upload, { attempts: 3 });
 
     expect(outcome.result).toBeNull();
-    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "processing", "failed"]);
+    expect(outcome.failedReason).toMatch(/^unreadable_input: /);
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "failed"]);
+  });
+
+  it("fails an upload that broke off before its index, without retrying it (TX-28)", async () => {
+    const clip = await renderClip({ durationSeconds: 3, width: 320, height: 240, truncated: true });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, { attempts: 3 });
+
+    expect(outcome.result).toBeNull();
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "failed"]);
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.errorReason).toMatch(/^unreadable_input: /);
+    expect(workspaceExists(upload)).toBe(false);
   });
 });
 

@@ -1,11 +1,36 @@
 import { z } from "zod";
 
+import { MediaInputError } from "./errors";
+
+/** A frame rate as FFmpeg spells it, `num/den`: `30000/1001` stays exact instead of becoming 30. */
+export interface FrameRate {
+  num: number;
+  den: number;
+}
+
+/** The HDR transfer a source is tagged with: PQ (HDR10, Dolby Vision) or HLG (phones, broadcast). */
+export type HdrTransfer = "pq" | "hlg";
+
 export interface ProbeResult {
+  /** Seconds; 0 when the file does not say (`durationKnown` is then false). */
   duration: number;
+  durationKnown: boolean;
+  /** Width of the frame as a viewer sees it, after applying rotation metadata. */
+  width: number;
   /** Height of the frame as a viewer sees it, after applying rotation metadata. */
   height: number;
+  /** `frameRate` as a number. */
   fps: number;
+  frameRate: FrameRate;
   hasAudio: boolean;
+  /** Channels of the first audio track; 0 without one. */
+  audioChannels: number;
+  /** Set for a source tagged with an HDR transfer, which needs tone mapping to look right in SDR. */
+  hdr: HdrTransfer | null;
+  /** The source stores fields, not frames (1080i, 576i): it needs deinterlacing. */
+  interlaced: boolean;
+  /** Streams of every kind in the file. */
+  streamCount: number;
 }
 
 const StreamSchema = z.object({
@@ -14,6 +39,10 @@ const StreamSchema = z.object({
   height: z.number().optional(),
   duration: z.string().optional(),
   r_frame_rate: z.string().optional(),
+  avg_frame_rate: z.string().optional(),
+  field_order: z.string().optional(),
+  color_transfer: z.string().optional(),
+  channels: z.number().optional(),
   tags: z.object({ rotate: z.string().optional() }).loose().optional(),
   side_data_list: z.array(z.object({ rotation: z.number().optional() }).loose()).optional(),
 });
@@ -25,8 +54,17 @@ const ProbeOutputSchema = z.object({
 
 type ProbeStream = z.infer<typeof StreamSchema>;
 
-const FALLBACK_HEIGHT = 1080;
 const FALLBACK_FPS = 30;
+/**
+ * Above this a "frame rate" is a time base (Matroska's 1000/1, RTSP's
+ * 90000/1), not a cadence anyone films at.
+ */
+export const MAX_SOURCE_FPS = 240;
+/** NTSC rates: the whole rate × 1000/1001. */
+const NTSC_BASES = [24, 30, 48, 60, 120] as const;
+
+const INTERLACED_FIELD_ORDERS = new Set(["tt", "bb", "tb", "bt"]);
+const HDR_TRANSFERS: Record<string, HdrTransfer> = { smpte2084: "pq", "arib-std-b67": "hlg" };
 
 /** Clockwise rotation (0/90/180/270) a player applies to the stored frame. */
 export function rotationDegrees(stream: ProbeStream): number {
@@ -37,31 +75,81 @@ export function rotationDegrees(stream: ProbeStream): number {
   return ((Math.round(clockwise) % 360) + 360) % 360;
 }
 
+const isQuarterTurn = (rotation: number): boolean => rotation === 90 || rotation === 270;
+
 /** Quarter turns swap width and height, so the displayed height is the coded width. */
 export function displayHeight(width: number, height: number, rotation: number): number {
-  return rotation === 90 || rotation === 270 ? width : height;
+  return isQuarterTurn(rotation) ? width : height;
 }
 
-function frameRate(raw: string | undefined): number {
-  const [numerator, denominator] = (raw ?? `${FALLBACK_FPS}/1`).split("/").map(Number);
-  const fps = Math.round((numerator ?? FALLBACK_FPS) / (denominator ?? 1));
-  return Number.isFinite(fps) && fps > 0 ? fps : FALLBACK_FPS;
+/** `num/den` as a number, or undefined for `0/0`, `N/A` and other nonsense. */
+function rateValue(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const [numerator, denominator = "1"] = raw.split("/");
+  const value = Number(numerator) / Number(denominator);
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/**
+ * The rate to encode at: NTSC rates kept exact (`30000/1001`), anything else
+ * rounded to a whole rate (a variable-rate phone clip averaging 29.4 gets 29).
+ */
+export function normalizeFrameRate(fps: number): FrameRate {
+  for (const base of NTSC_BASES) {
+    if (Math.abs(fps - (base * 1000) / 1001) < 0.01) return { num: base * 1000, den: 1001 };
+  }
+  return { num: Math.max(1, Math.round(fps)), den: 1 };
+}
+
+/**
+ * The source's real cadence: the average rate when it is sane (it is what a
+ * variable-rate file actually plays at), else the base rate `r_frame_rate`,
+ * else 30. Rates above `MAX_SOURCE_FPS` are time bases and never used.
+ */
+export function sourceFrameRate(avgFrameRate: string | undefined, rFrameRate: string | undefined): FrameRate {
+  const fps = [rateValue(avgFrameRate), rateValue(rFrameRate)].find(
+    (value) => value !== undefined && value <= MAX_SOURCE_FPS,
+  );
+  return normalizeFrameRate(fps ?? FALLBACK_FPS);
+}
+
+function parseDuration(video: ProbeStream, formatDuration: string | undefined): number | undefined {
+  for (const raw of [video.duration, formatDuration]) {
+    const value = Number.parseFloat(raw ?? "");
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return undefined;
 }
 
 /** Validates raw `ffprobe -of json` output and reduces it to what the pipeline needs. */
 export function parseProbeOutput(raw: unknown): ProbeResult {
-  const meta = ProbeOutputSchema.parse(raw);
+  const parsed = ProbeOutputSchema.safeParse(raw);
+  if (!parsed.success) throw new MediaInputError("unreadable_input", "ffprobe output is not a media description");
+  const meta = parsed.data;
   const video = meta.streams.find((stream) => stream.codec_type === "video");
-  if (!video) throw new Error("ffprobe found no video stream");
+  if (!video) throw new MediaInputError("no_video_stream", "ffprobe found no video stream");
+  if (!video.width || !video.height) {
+    throw new MediaInputError("unreadable_input", "ffprobe found no picture size for the video stream");
+  }
 
-  const codedHeight = video.height ?? FALLBACK_HEIGHT;
-  const height = video.width ? displayHeight(video.width, codedHeight, rotationDegrees(video)) : codedHeight;
-  const duration = Number.parseFloat(video.duration ?? meta.format?.duration ?? "0");
+  const rotation = rotationDegrees(video);
+  const width = isQuarterTurn(rotation) ? video.height : video.width;
+  const height = displayHeight(video.width, video.height, rotation);
+  const duration = parseDuration(video, meta.format?.duration);
+  const frameRate = sourceFrameRate(video.avg_frame_rate, video.r_frame_rate);
+  const audio = meta.streams.find((stream) => stream.codec_type === "audio");
 
   return {
-    duration: Number.isFinite(duration) ? duration : 0,
+    duration: duration ?? 0,
+    durationKnown: duration !== undefined,
+    width,
     height,
-    fps: frameRate(video.r_frame_rate),
-    hasAudio: meta.streams.some((stream) => stream.codec_type === "audio"),
+    fps: frameRate.num / frameRate.den,
+    frameRate,
+    hasAudio: audio !== undefined,
+    audioChannels: audio?.channels ?? 0,
+    hdr: HDR_TRANSFERS[video.color_transfer ?? ""] ?? null,
+    interlaced: INTERLACED_FIELD_ORDERS.has(video.field_order ?? ""),
+    streamCount: meta.streams.length,
   };
 }
