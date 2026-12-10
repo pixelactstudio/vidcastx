@@ -1,5 +1,4 @@
 import type { Worker } from "@vidcastx/queue";
-import { logger } from "@bogeychan/elysia-logger";
 import { fromTypes, openapi } from "@elysiajs/openapi";
 import { opentelemetry } from "@elysiajs/opentelemetry";
 import { serverTiming } from "@elysiajs/server-timing";
@@ -11,6 +10,7 @@ import { aiCapabilities, aiConfig } from "./ai/config";
 import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
 import { env } from "./env";
+import { requestLogger } from "./lib/request-logger";
 import { createIngestWorker } from "./ingest/worker";
 import { dispatcherCronPlugin } from "./modules/internal/cron";
 import { openApiOptions } from "./openapi/document";
@@ -19,7 +19,7 @@ import { createWebhookWorker } from "./webhooks/worker";
 const server = new Elysia({ name: "api-server" })
   .use(opentelemetry())
   .use(openapi({ ...openApiOptions(), references: fromTypes() }))
-  .use(logger())
+  .use(requestLogger())
   .use(serverTiming()) // Auto-disabled in production
   .use(app)
   .use(dispatcherCronPlugin)

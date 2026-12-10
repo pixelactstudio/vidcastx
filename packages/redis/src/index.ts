@@ -1,17 +1,12 @@
 import { Redis } from "ioredis";
 
 import { env } from "./env";
+import { redisOptions } from "./options";
 
 const globalForRedis = globalThis as unknown as { redis: Redis | undefined };
 
 const createRedisClient = () => {
-  const client = new Redis({
-    host: env.REDIS_HOST,
-    port: env.REDIS_PORT,
-    password: env.REDIS_PASSWORD,
-    db: env.REDIS_DB,
-    maxRetriesPerRequest: null,
-  });
+  const client = new Redis(redisOptions(env));
 
   client.on("error", (err) => {
     console.error("[Redis] Connection Error:", err);
