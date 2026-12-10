@@ -18,8 +18,8 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { isUnderHold } from "../retention/service";
-import { videoAnalyticsController } from "./analytics";
 import { trackAccessibility } from "./accessibility-events";
+import { videoAnalyticsController } from "./analytics";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { parseMetadataFilter, parseTagFilter } from "./labels";
@@ -64,8 +64,8 @@ import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
-import { videoWatermarkController } from "./watermark";
 import { viewersController } from "./viewers";
+import { videoWatermarkController } from "./watermark";
 
 /** Why a storyboard backfill was refused, as the client sees it. */
 const STORYBOARD_REFUSALS = {
