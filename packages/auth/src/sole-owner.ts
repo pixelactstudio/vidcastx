@@ -1,6 +1,6 @@
 import { alias, and, eq, isNull, like, ne, notExists } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member, organization } from "@vidcastx/database/schema/auth-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 
 /** Better Auth stores several roles as a comma-separated list. */
 const OWNER_ROLE = "%owner%";
@@ -25,6 +25,8 @@ export async function organizationsOnlyOwnedBy(userId: string): Promise<string[]
           db
             .select({ id: otherOwner.id })
             .from(otherOwner)
+            // An owner whose own account is being deleted does not count.
+            .innerJoin(user, and(eq(user.id, otherOwner.userId), isNull(user.deletedAt)))
             .where(
               and(
                 eq(otherOwner.organizationId, member.organizationId),

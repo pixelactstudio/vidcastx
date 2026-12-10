@@ -68,6 +68,17 @@ describe("account deletion", () => {
     expect(await deletedAtOf(owner.userId)).not.toBeNull();
   });
 
+  it("does not count an owner whose own account is being deleted", async () => {
+    const orgId = await createOrganization();
+    const owner = await userWithRole(orgId, "owner");
+    const leaving = await userWithRole(orgId, "owner");
+    await db.update(user).set({ deletedAt: new Date() }).where(eq(user.id, leaving.userId));
+
+    const outcome = await requestDeletion(owner.headers);
+
+    expect(outcome).toMatchObject({ statusCode: 400 });
+  });
+
   it("ignores organizations that are already being deleted", async () => {
     const orgId = await createOrganization();
     const owner = await userWithRole(orgId, "owner");
