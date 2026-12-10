@@ -17,5 +17,6 @@ describe("analytics formatting", () => {
     expect(formatCount(12_345)).toBe("12,345");
     expect(deviceLabel("mobile")).toBe("Phone");
     expect(formatDay("2026-12-09")).toBe("Dec 9");
+    expect(formatDay(new Date("2026-12-09T00:00:00Z"))).toBe("Dec 9");
   });
 });

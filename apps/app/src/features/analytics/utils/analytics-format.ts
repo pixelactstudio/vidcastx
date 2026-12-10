@@ -32,8 +32,10 @@ export function deviceLabel(device: keyof typeof DEVICE_LABELS): string {
 }
 
 /** `Dec 9` for a `YYYY-MM-DD` day, read as UTC like the API counts it. */
-export function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export function formatDay(day: string | Date): string {
+  // The API sends `YYYY-MM-DD`; Eden hands it over as a Date at UTC midnight.
+  const date = typeof day === "string" ? new Date(`${day}T00:00:00Z`) : day;
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /** `12.34 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */
