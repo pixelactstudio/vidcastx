@@ -13,10 +13,15 @@ These steps install a release of Vidcastx on one machine with Docker Compose. Th
 ```bash
 git clone https://github.com/pixelactstudio/vidcastx.git
 cd vidcastx
-git checkout "$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -n 1)"
+release="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -n 1)"
+if [ -n "$release" ]; then git checkout "$release"; else git checkout dev; fi
 ```
 
-The last command checks out the newest stable release (`vX.Y.Z`, without a pre-release suffix). You need the checkout for `docker-compose.prod.yml`, `prod.env.example` and `mediamtx.yml`, which change between releases. The images themselves are pulled, never built.
+The last two commands check out the newest stable release (`vX.Y.Z`, without a pre-release suffix). You need the checkout for `docker-compose.prod.yml`, `prod.env.example` and `mediamtx.yml`, which change between releases. The images of a release are pulled, never built.
+
+<Callout type="warn" title="Before the first release">
+Vidcastx has not published a release yet: there is no `vX.Y.Z` tag and no release image on `ghcr.io/pixelactstudio`. Until there is, the commands above stay on the `dev` branch, where development happens, and you build the images from that checkout: keep `VIDCASTX_TAG=local` in `prod.env` (skip [Pin the release](#pin-the-release)) and start the stack with `up -d --build` (see [Build the images from source](#build-the-images-from-source)). Building takes 10 to 20 minutes and a few GB of disk the first time.
+</Callout>
 
 </Step>
 <Step>
@@ -59,7 +64,7 @@ Set `VIDCASTX_TAG` to the version you checked out, so the images match the compo
 sed -i "s/^VIDCASTX_TAG=.*/VIDCASTX_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' | sed 's/^v//')/" prod.env
 ```
 
-With `VIDCASTX_TAG=latest` an install changes whenever you pull. [Upgrading](/docs/self-hosting/upgrading) covers moving to a new version on purpose.
+Skip this step before the first release: `prod.env` keeps `VIDCASTX_TAG=local`, and `git describe` fails without a tag. With `VIDCASTX_TAG=latest` an install changes whenever you pull. [Upgrading](/docs/self-hosting/upgrading) covers moving to a new version on purpose.
 
 </Step>
 <Step>
@@ -101,6 +106,8 @@ TRUST_PROXY=true
 ```bash
 docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 ```
+
+Before the first release, or with `VIDCASTX_TAG=local`, add `--build`: `up -d --build`.
 
 The first start pulls the images. The services then start in order: Postgres and Redis become healthy, the `migrate` job applies the database schema and `minio-init` creates the bucket, the API becomes healthy, then the web app and the worker start.
 
@@ -161,7 +168,7 @@ Sign-up stays open after the first account: anyone who can reach the web app can
 
 ## Build the images from source
 
-To run a commit that is not released, or a change of your own, build the images from the checkout instead of pulling them:
+Until the first release this is the only way to install. Later, to run a commit that is not released, or a change of your own, build the images from the checkout instead of pulling them:
 
 ```bash title="prod.env"
 VIDCASTX_TAG=local

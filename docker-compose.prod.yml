@@ -5,8 +5,8 @@
 #
 # The Vidcastx images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
 # VIDCASTX_TAG in prod.env picks the release, and `latest` is the newest one. To build them from this
-# checkout instead, set VIDCASTX_TAG=local and add --build to the command above. VIDCASTX_REGISTRY points
-# the images at a mirror or a fork.
+# checkout instead, set VIDCASTX_TAG=local and add --build to the command above: until the first release is
+# published that is the only way. VIDCASTX_REGISTRY points the images at a mirror or a fork.
 #
 # Published ports: the web app, the API and MinIO (browsers upload parts and load video
 # segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
