@@ -147,6 +147,7 @@ describe("Defaults page", () => {
     const api = installFakeApi()
       .on("GET", SETTINGS, reply({ ...stored, defaultMp4Support: "audio-only", maxResolution: 1440 }))
       .on("PATCH", SETTINGS, reply(stored))
+      .on("GET", WATERMARK, reply({ text: null, position: "bottom-right", opacity: 60 }))
       .on(
         "GET",
         "/api/v1/folders/browse",
