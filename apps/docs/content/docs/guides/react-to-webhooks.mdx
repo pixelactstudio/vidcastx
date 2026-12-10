@@ -1,0 +1,252 @@
+---
+title: React to webhooks
+description: Build a webhook receiver that verifies VidcastX signatures, handles each event once, and updates your database when a video is ready or fails.
+---
+
+Instead of polling the API, let VidcastX tell your server when something happens. This guide builds a receiver with Express and PostgreSQL that marks a lesson in your own database as playable when its video sends `video.ready`, and as broken on `video.failed`. It verifies every request, handles each event once, and ignores events that arrive late.
+
+## Before you start
+
+You need:
+
+- A VidcastX install and an organization API key (`vcx_live_…`) with which to create the endpoint, or an owner or admin account in the web app.
+- A Node 22 server reachable from the VidcastX API over the internet. Webhook URLs must be public; for local development, use a tunnel, or set `WEBHOOKS_ALLOW_PRIVATE_URLS=true` on a self-hosted test install.
+- PostgreSQL, and two packages: `npm install express pg`.
+- Videos created with your record's ID in `externalId`, so an event can be matched to your row. See [Upload from your server](/docs/guides/upload-from-your-server).
+
+<Steps>
+<Step>
+
+### Create the endpoint
+
+Register your URL and pick the events it receives:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/webhooks" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://app.example.com/webhooks/vidcastx",
+    "description": "Lesson sync",
+    "events": ["video.ready", "video.failed"]
+  }'
+```
+
+```json
+{
+  "id": "wh_9fJ2kQm4ZpLx7RtV1nYcD",
+  "url": "https://app.example.com/webhooks/vidcastx",
+  "description": "Lesson sync",
+  "enabled": true,
+  "events": ["video.ready", "video.failed"],
+  "createdAt": "2026-12-10T09:00:00.000Z",
+  "updatedAt": "2026-12-10T09:00:00.000Z",
+  "secret": "whsec_..."
+}
+```
+
+The `secret` is shown only in this answer. Store it in your server's environment as `VIDCASTX_WEBHOOK_SECRET`. Leave `events` out (or empty) to receive every event. The web app does the same under **Developers → Webhooks**.
+
+</Step>
+<Step>
+
+### Create the tables
+
+One table remembers which events you handled; the other is your own data, here a `lessons` table keyed by the ID you put in `externalId`.
+
+```sql title="schema.sql"
+create table vidcastx_events (
+  id text primary key,
+  type text not null,
+  received_at timestamptz not null default now()
+);
+
+create table lessons (
+  id text primary key,
+  title text not null,
+  video_id text,
+  playback_id text,
+  video_status text,
+  video_duration_seconds double precision,
+  video_failure_reason text,
+  video_event_at timestamptz
+);
+```
+
+</Step>
+<Step>
+
+### Write the receiver
+
+```ts title="server.ts"
+import { createHmac, timingSafeEqual } from "node:crypto";
+import express from "express";
+import pg from "pg";
+
+const SECRET = process.env.VIDCASTX_WEBHOOK_SECRET ?? "";
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+
+interface VideoData {
+  id: string;
+  externalId: string | null;
+  playbackId: string;
+  status: string;
+  duration: number | null;
+  failureReason: string | null;
+}
+
+interface WebhookEvent {
+  id: string;
+  type: string;
+  createdAt: string;
+  data: unknown;
+}
+
+/** True when the header is a valid signature of this exact body, made in the last 5 minutes. */
+function verifySignature(rawBody: string, header: string, toleranceSeconds = 300): boolean {
+  let timestamp: number | null = null;
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const [key, value] = part.trim().split("=");
+    if (key === "t" && value && /^\d+$/.test(value)) timestamp = Number(value);
+    if (key === "v1" && value && /^[0-9a-f]{64}$/.test(value)) signatures.push(value);
+  }
+  if (timestamp === null || signatures.length === 0) return false;
+  if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > toleranceSeconds) return false;
+
+  const expected = createHmac("sha256", SECRET).update(`${timestamp}.${rawBody}`).digest();
+  return signatures.some((signature) => timingSafeEqual(expected, Buffer.from(signature, "hex")));
+}
+
+/** Copy the video's state onto the lesson, unless a newer event already did. */
+async function updateLesson(client: pg.PoolClient, video: VideoData, eventAt: string): Promise<void> {
+  if (!video.externalId) return; // A video your app did not create.
+  await client.query(
+    `update lessons
+        set video_id = $2, playback_id = $3, video_status = $4,
+            video_duration_seconds = $5, video_failure_reason = $6, video_event_at = $7
+      where id = $1 and (video_event_at is null or video_event_at < $7)`,
+    [video.externalId, video.id, video.playbackId, video.status, video.duration, video.failureReason, eventAt],
+  );
+}
+
+async function handle(client: pg.PoolClient, event: WebhookEvent): Promise<void> {
+  switch (event.type) {
+    case "video.ready":
+    case "video.failed":
+      await updateLesson(client, event.data as VideoData, event.createdAt);
+      break;
+    default:
+      // webhook.test and any event you did not subscribe to: nothing to do.
+      break;
+  }
+}
+
+const app = express();
+
+app.post("/webhooks/vidcastx", express.raw({ type: "application/json" }), async (req, res) => {
+  const rawBody = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
+  if (!verifySignature(rawBody, req.get("VidcastX-Signature") ?? "")) {
+    res.status(400).json({ error: "Invalid signature" });
+    return;
+  }
+  const event = JSON.parse(rawBody) as WebhookEvent;
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // The event's ID is the same on every retry: insert it first, and skip the work when it is already there.
+    const inserted = await client.query(
+      "insert into vidcastx_events (id, type) values ($1, $2) on conflict (id) do nothing",
+      [event.id, event.type],
+    );
+    if (inserted.rowCount === 1) await handle(client, event);
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error; // Express answers 500 and VidcastX retries later.
+  } finally {
+    client.release();
+  }
+  res.sendStatus(204);
+});
+
+app.listen(3000);
+```
+
+The receiver does four things in order:
+
+1. Reads the body as raw bytes. The signature covers the exact bytes VidcastX sent, so it must be checked before any JSON parsing.
+2. Checks `VidcastX-Signature`: `t` is the signing time in Unix seconds and `v1` the hex HMAC-SHA256 of `t`, a dot and the body, keyed with your secret. A wrong signature, or a `t` more than 5 minutes off, gets a `400`.
+3. Stores the event's `id` and does the work in one transaction. VidcastX retries a delivery with the same `id` and payload, so a retry after a timeout finds the `id` and changes nothing.
+4. Compares the event's `createdAt` with the lesson's `video_event_at`, so an older event that arrives late does not overwrite a newer one.
+
+Answer within 10 seconds. For slow work (sending email, rebuilding a page), store the event and do the work in a job of your own.
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+Send a test event:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/webhooks/wh_9fJ2kQm4ZpLx7RtV1nYcD/test" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "deliveryId": "whd_X2pLm8QnR4tKc7VbZ1yJe" }
+```
+
+The receiver gets a `webhook.test` event (whatever the endpoint's event filter), stores its `id` and answers `204`. Then look at the delivery log:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/webhooks/wh_9fJ2kQm4ZpLx7RtV1nYcD/deliveries?limit=5" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+Each delivery shows its `status` (`pending`, `succeeded` or `failed`), `attemptCount`, `lastResponseCode`, `lastError` and the `payload` that was sent. Finally, upload a video with `externalId` set to a lesson's ID: when it is ready, the lesson row has its `playback_id` and `video_status = 'ready'`.
+
+## What a video event looks like
+
+```json
+{
+  "id": "evt_Lm3QpX9vKc2RtY7nZ4wJd",
+  "type": "video.ready",
+  "createdAt": "2026-12-10T10:21:07.412Z",
+  "data": {
+    "id": "vid_V1StGXR8Z5jdHi6BmyT2a",
+    "title": "Keynote 2026",
+    "externalId": "intro",
+    "passthrough": null,
+    "status": "ready",
+    "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR",
+    "playbackPolicy": "signed",
+    "duration": 2712.4,
+    "failureReason": null,
+    "thumbnailUrl": "https://media.example.com/...&X-Amz-Signature=..."
+  }
+}
+```
+
+`data` is the same video object `GET /api/v1/videos/{id}` returns (shortened here). Its `thumbnailUrl` and `previewUrl` are presigned and expire after an hour, so store the `playbackId` and build playback URLs from it, not the presigned links. All event types and their `data` are in the [webhook event reference](/docs/integrations/webhook-events).
+
+## Retries and missed events
+
+A delivery that gets no `2xx` within 10 seconds (an error status, a timeout, a refused connection or a redirect) is tried again, 8 attempts in total, waiting 30 seconds and doubling each time. After the last attempt, about an hour after the first, the delivery is `failed` and VidcastX stops trying.
+
+If your receiver was down longer than that, catch up from the API: `GET /api/v1/videos?status=ready` and `GET /api/v1/videos?status=failed` list the videos in each state (page through with the `cursor` from `nextCursor`), and `GET /api/v1/videos?externalId=intro` finds the video of one record. A nightly job that compares these with your rows keeps your data right even when an event never arrives.
+
+## Common problems
+
+| Symptom                                                 | Cause and fix                                                                                                                                       |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every request fails the signature check                 | The body was parsed before the check. Mount `express.raw` on the webhook route, ahead of any `express.json()` that would consume it.               |
+| Signatures fail after rotating the secret               | `POST /api/v1/webhooks/{id}/rotate-secret` returns a new secret and the old one stops working. Update `VIDCASTX_WEBHOOK_SECRET`.                   |
+| Signatures fail only sometimes                          | Your server's clock is more than 5 minutes off. Sync it with NTP.                                                                                   |
+| Creating the endpoint fails because of the URL          | The URL resolves to a private or loopback address. Use a public address or a tunnel.                                                               |
+| Deliveries fail with `lastResponseCode` 301, 302 or 308 | Deliveries do not follow redirects. Register the final URL (for example with `https://` and the exact path your server expects).                 |
+| The lesson is not updated                               | The video has no `externalId`, or it does not match a lesson's `id`.                                                                               |
+
+For more on endpoints and the signature, see [Webhooks](/docs/integrations/webhooks) and [Verifying webhooks](/docs/api-reference/verifying-webhooks).

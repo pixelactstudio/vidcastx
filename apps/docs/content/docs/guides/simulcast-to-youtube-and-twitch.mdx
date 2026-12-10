@@ -1,0 +1,145 @@
+---
+title: Simulcast to YouTube and Twitch
+description: Forward a VidcastX live stream to YouTube, Twitch or any RTMP server while it is live, from one encoder and without re-encoding.
+---
+
+A simulcast target is another platform's RTMP or RTMPS server that VidcastX forwards a live stream to whenever the stream is live. Your encoder sends one stream to VidcastX; viewers watch it on your site, and the live worker passes the same stream on to YouTube, Twitch or any other RTMP service. This guide adds two targets, goes live, and checks that both platforms receive it.
+
+## Before you start
+
+You need:
+
+- A VidcastX install with live streaming on, and simulcast enabled by the operator: `SIMULCAST_ENCRYPTION_KEY` set to 64 hex characters (`openssl rand -hex 32`). The API stores each target's stream key encrypted with it. Without it, adding a target answers `503`. See [Live streaming setup](/docs/self-hosting/live).
+- A live stream, created as in [Go live with OBS](/docs/guides/go-live-with-obs), and an organization API key (`vcx_live_…`).
+- The server URL and stream key of each platform. YouTube Studio and Twitch both show them in their settings for streaming software. YouTube's RTMP server is `rtmp://a.rtmp.youtube.com/live2`.
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+<Steps>
+<Step>
+
+### Add YouTube
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/simulcast-targets" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "YouTube",
+    "url": "rtmp://a.rtmp.youtube.com/live2",
+    "streamKey": "abcd-efgh-ijkl-mnop-a1b2"
+  }'
+```
+
+```json
+{
+  "id": "sct_Wq8Lm2Rx7KpZ4nTc9VyBd",
+  "liveStreamId": "ls_V1StGXR8Z5jdHi6BmyT2a",
+  "name": "YouTube",
+  "url": "rtmp://a.rtmp.youtube.com/live2",
+  "enabled": true,
+  "status": "idle",
+  "lastError": null,
+  "statusChangedAt": "2026-12-12T15:40:00.000Z",
+  "createdAt": "2026-12-12T15:40:00.000Z",
+  "updatedAt": "2026-12-12T15:40:00.000Z",
+  "streamKeyHint": "••••a1b2"
+}
+```
+
+| Field       | Required | Description                                                                                                       |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`      | Yes      | A label, 1 to 100 characters.                                                                                     |
+| `url`       | Yes      | The platform's server, `rtmp://` or `rtmps://`, without the key. It must resolve to a public address.            |
+| `streamKey` | Yes      | The platform's stream key, up to 512 characters. Stored encrypted and never returned; responses show `streamKeyHint`. |
+| `enabled`   | No       | Forward to this target while the stream is live. Defaults to `true`.                                              |
+
+The worker publishes to the server URL with the key appended as the last path segment, the way OBS does.
+
+</Step>
+<Step>
+
+### Add Twitch
+
+Add a second target the same way. Put the server URL and stream key Twitch shows you in two shell variables first, so the key does not end up in your shell history as part of the command:
+
+```bash
+read -r TWITCH_SERVER_URL
+read -rs TWITCH_STREAM_KEY
+
+curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/simulcast-targets" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{ \"name\": \"Twitch\", \"url\": \"$TWITCH_SERVER_URL\", \"streamKey\": \"$TWITCH_STREAM_KEY\" }"
+```
+
+A stream takes up to 5 targets.
+
+</Step>
+<Step>
+
+### Go live
+
+Start your encoder as usual. Within seconds of the stream turning `active`, the live worker connects to each enabled target. A stream that is already live picks up a new target within seconds too.
+
+</Step>
+<Step>
+
+### Watch the targets' status
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/simulcast-targets" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+| Status     | Meaning                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `idle`     | Not forwarding: the stream is not live, or the target is disabled.                       |
+| `starting` | The worker is connecting to the platform.                                                |
+| `live`     | The platform accepted the stream and is receiving it.                                    |
+| `retrying` | The connection dropped; the worker tries again after a pause.                            |
+| `failed`   | The worker gave up. `lastError` says why.                                                |
+
+Each change also sends a webhook: `simulcast_target.starting`, `simulcast_target.live`, `simulcast_target.retrying`, `simulcast_target.failed` and `simulcast_target.idle`.
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+Both targets show `live`, and the stream appears in YouTube Studio's live view and on your Twitch channel, a few seconds behind your own player. When you stop the encoder and the session ends, the targets go back to `idle`.
+
+## What the platforms receive
+
+The live worker copies your encoder's video and audio into the RTMP connection without re-encoding. Each platform gets exactly the resolution, bitrate, codecs and keyframe interval you send, also when your VidcastX stream runs in `standard` mode and re-encodes its own HLS ladder. Send what the platforms ask for: H.264 video, AAC audio and a keyframe every 2 seconds, as an encoder such as OBS does with the settings in [Going live with an encoder](/docs/live/going-live). A browser publishing over WebRTC sends Opus audio, and the copy passes that on unchanged.
+
+## Retries
+
+When a platform drops the connection, the worker retries after 2 seconds, then 4, 8 and so on, up to a minute between attempts. After 8 failures in a row (about three minutes) the target becomes `failed` and stays so until you change its server or key, or the next session starts. A connection that held for 30 seconds resets the count.
+
+## Manage targets
+
+| Task                         | Call                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| Pause one target             | `PATCH /api/v1/live-streams/{id}/simulcast-targets/{targetId}` with `{ "enabled": false }` |
+| Change the key or server     | The same `PATCH` with `streamKey` or `url`. A live stream reconnects within seconds, and a `failed` target is cleared. |
+| Remove a target              | `DELETE /api/v1/live-streams/{id}/simulcast-targets/{targetId}`                             |
+
+Adding, changing and removing targets needs an owner or admin role; API keys have it.
+
+## Common problems
+
+| Error or symptom                                                       | Cause and fix                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `503 Simulcast is not configured on this server`                       | `SIMULCAST_ENCRYPTION_KEY` is not set. The operator sets it and restarts the API.                                                    |
+| `400 The server URL must start with rtmp:// or rtmps://`               | Use the platform's RTMP server, not a web address.                                                                                    |
+| `400 The server URL must not point to a private, loopback or link-local address` | The host resolves to a private address. For a local test server, the operator can set `SIMULCAST_ALLOW_PRIVATE_URLS=true`. |
+| `409 This live stream already has the maximum of 5 simulcast targets`  | Remove a target first.                                                                                                                |
+| The target goes `retrying`, then `failed`                              | The platform refuses the key or the stream. Copy the key again, check that the platform expects a stream now, and read `lastError`.   |
+| The platform shows the stream with poor quality or warnings            | It gets your encoder's output as it is. Adjust the encoder's bitrate and keyframe interval.                                           |
+| All targets stopped after the operator changed `SIMULCAST_ENCRYPTION_KEY` | The stored keys can no longer be read. Enter each target's `streamKey` again.                                                      |
+
+For background, see [Simulcast](/docs/live/simulcast).

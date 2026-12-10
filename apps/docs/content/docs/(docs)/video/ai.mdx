@@ -1,0 +1,123 @@
+---
+title: AI transcripts and chapters
+description: What the optional AI run produces for a video, when it runs, how to read and re-run it, and what it sends to your providers.
+---
+
+When the server has AI providers configured, every new video with sound gets a transcript, captions, chapters, a summary and a search index, without any request from you. AI is optional: with no provider configured, uploads, playback and webhooks work the same, and the AI fields stay empty.
+
+VidcastX does not ship a model. It calls the providers you configure: any OpenAI-compatible speech-to-text API, Anthropic or any OpenAI-compatible chat API, and any OpenAI-compatible embeddings API. That includes servers on your own hardware. [AI providers](/docs/self-hosting/ai) covers the setup.
+
+## What a run produces
+
+A run has up to four stages, in this order. Each needs certain providers, and a stage whose providers are missing is left out of the run.
+
+| Stage               | Needs                                         | Produces                                                                                                   |
+| ------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `transcribe`        | Speech-to-text                                | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
+| `generate_metadata` | Speech-to-text and a language model           | Chapters, a one-line summary, a longer summary, key points and topics.                                     |
+| `embed`             | Speech-to-text and embeddings                 | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.  |
+| `translate`         | Speech-to-text, a language model and `AI_CAPTION_LANGUAGES` | A `translated` caption track per configured language. One stage per language.                |
+
+The language is an ISO 639-1 code (`en`, `de`), or `und` when it cannot be told. Chapters start at whole seconds, the first one at 0. The model is asked for short chapter titles and for summaries in the language of the transcript.
+
+## When it runs
+
+A run starts when a video becomes `ready`, if the transcoder made a speech track, which it does for every source with audio. A silent video gets no run. The run happens in a worker inside the API process (`AI_WORKER_ENABLED`, on by default), two videos at a time per API instance.
+
+A failed run is retried up to three times in all, with an exponential delay starting at 30 seconds. A retry repeats only the stages that did not complete. When transcription fails, the later stages fail with `Skipped: transcription failed`, since they all work from the transcript.
+
+When every stage completes, VidcastX sends `video.ai.ready`, and `video.captions.ready` for each caption track the run added. A run that fails sends no webhook; its stages show the failure in the insights.
+
+## Read the results
+
+`GET /api/v1/videos/{id}/insights` returns the state of the last run and everything it made:
+
+```json
+{
+  "status": "completed",
+  "stages": [
+    { "stage": "transcribe", "status": "completed", "tokensUsed": null, "language": null },
+    { "stage": "generate_metadata", "status": "completed", "tokensUsed": 5120, "language": null },
+    { "stage": "embed", "status": "completed", "tokensUsed": 4380, "language": null },
+    { "stage": "translate", "status": "completed", "tokensUsed": 2950, "language": "es" }
+  ],
+  "transcript": { "language": "en" },
+  "summary": {
+    "short": "The team reviews Q4 revenue and plans the January launch.",
+    "text": "…",
+    "keyPoints": ["Revenue grew 12% over Q3", "…"],
+    "topics": ["revenue", "product launch"]
+  },
+  "chapters": [
+    { "start": 0, "end": 312, "title": "Welcome" },
+    { "start": 312, "end": null, "title": "Revenue" }
+  ],
+  "captions": [{ "language": "en", "label": "English", "url": "https://storage.example.com/…/en.vtt?X-Amz-Signature=…" }]
+}
+```
+
+| `status`     | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `disabled`   | The server has no AI provider configured.                                  |
+| `none`       | No run was planned for this video, for example because it has no audio.   |
+| `pending`    | A run is queued.                                                           |
+| `processing` | A stage is running.                                                        |
+| `completed`  | Every stage completed.                                                     |
+| `failed`     | At least one stage failed after the last retry.                            |
+
+Each stage has its own `status` (`pending`, `processing`, `completed` or `failed`) and `tokensUsed`, the tokens the provider reported for it, or `null`. `language` is the target language of a `translate` stage. Caption `url`s are presigned for one hour.
+
+`GET /api/v1/videos/{id}/transcript` returns the full text with timed segments, or `404 Transcript not found`:
+
+```json
+{
+  "language": "en",
+  "text": "Good morning everyone, and welcome to the all-hands…",
+  "segments": [
+    { "start": 0, "end": 4.2, "text": "Good morning everyone, and welcome to the all-hands." },
+    { "start": 4.2, "end": 9.8, "text": "Today we look at the quarter and at what comes next." }
+  ]
+}
+```
+
+Times are in seconds. Any member can read insights and transcripts. The chapters also reach viewers through the [playback metadata](/docs/video/playback#playback-metadata), which the player uses for its Chapters menu and timeline. Request details: [Get a video's AI insights](/docs/api-reference/videos/get-a-video-s-ai-insights), [Get a video's transcript](/docs/api-reference/videos/get-a-video-s-transcript).
+
+## Run it again
+
+`POST /api/v1/videos/{id}/ai/rerun` plans a new run with every stage the configured providers support, for example after you add an embeddings provider or switch models. It needs an owner or admin role.
+
+```bash
+curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/ai/rerun \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "status": "queued", "stages": ["transcribe", "generate_metadata", "embed"] }
+```
+
+Each stage replaces what the previous run made. Until it does, the old transcript, chapters and summary stay readable.
+
+| Status | Error                                  | Cause                                                                 |
+| ------ | -------------------------------------- | --------------------------------------------------------------------- |
+| 409    | `AI is not configured on this server`  | No provider is configured, so no stage can run.                       |
+| 409    | `The video is not ready`               | The video is not `ready`, or it is in the trash.                      |
+| 409    | `The video has no audio track`         | The transcoder made no speech track.                                  |
+| 409    | `An AI run is already in progress`     | A stage is pending or processing and was updated within the last hour. |
+
+There is no endpoint to edit the transcript or the chapters. To replace the captions, upload your own track: machine-made tracks never overwrite an uploaded one. Request details: [Re-run AI processing](/docs/api-reference/videos/re-run-ai-processing).
+
+## Costs and privacy
+
+Each run calls the providers you configured, and they bill you as their pricing says. VidcastX adds nothing on top and tracks no spend beyond the `tokensUsed` per stage. These calls leave your server:
+
+| Provider       | Receives                                                                          | Time limit per call |
+| -------------- | --------------------------------------------------------------------------------- | ------------------- |
+| Speech-to-text | The speech track: 16 kHz mono MP3, about 10 MB per hour of video.                 | 10 minutes          |
+| Language model | The title, the duration and the timestamped transcript. For translation, the caption cue text, 50 cues per request. | 10 minutes |
+| Embeddings     | The transcript in chunks, and the text of every semantic search query.            | 60 seconds          |
+
+No video frames are sent anywhere. With providers that run on your own machines, nothing leaves your network. To keep a video out of AI entirely, the only way is to run the server without providers: there is no per-video or per-organization switch.
+
+## Without AI
+
+With no provider configured, `status` in the insights is `disabled`, the transcript route answers `404`, the playback metadata has no chapters, and `rerun` answers `409`. You can still upload caption tracks yourself, and [search](/docs/video/search) falls back to matching titles.

@@ -1,0 +1,67 @@
+---
+title: Members and organization
+description: Invite people to an organization, set their roles, cancel invitations, rename the organization, change its slug or delete it.
+---
+
+An organization's videos, live streams, API keys and webhooks are shared by its members, and each member's role decides what they can change. **Members** (sidebar, **Settings**) manages the people; **Organization** manages the organization itself. For how organizations and roles work across the API, see [Organizations](/docs/organizations) and [Authentication](/docs/authentication).
+
+## The members page
+
+![The members page with two members, their roles and join dates, and a pending invitation](/images/dashboard/members.webp)
+
+Every member can see who is in the organization: each person's name and email (with **(you)** next to yours), their **Role** and when they **Joined**. Members see **Everyone in this organization. Ask an admin to change roles.** at the top.
+
+Owners and admins can also:
+
+- change a member's role with the menu in the **Role** column,
+- remove a member with **Remove**, after confirming. The person loses access to the organization's videos; what they uploaded stays.
+
+Some rows have no menu and no **Remove**: admins cannot change or remove owners, and nobody can change their own role or remove themselves (use [Leave organization](/docs/dashboard/account#leaving-an-organization) instead). You can give a role up to your own and no higher, so an admin can make admins but not owners.
+
+## Inviting people
+
+![The Invite a member dialog with an email field and a role menu](/images/dashboard/invite-member.webp)
+
+Owners and admins choose **Invite**, enter the person's **Email**, pick a **Role** and choose **Send invitation**. VidcastX emails them a link that works for 48 hours. If the server has no email set up, the email is only written to the server's log; see [Email](/docs/self-hosting/email).
+
+Invitations not yet accepted are listed under **Pending invitations** with the **Email**, **Role** and when they **Expire**. **Cancel** withdraws one, and its link stops working.
+
+## Accepting an invitation
+
+The invitation link opens **You have been invited**. Sign in, or create an account, with the email address the invitation was sent to, and you come straight back to the invitation.
+
+Signed in, you see **Join** and the organization's name, who invited you and with what role. **Accept invitation** adds you to the organization and opens **Home**; **Decline** turns it down.
+
+| Message                                            | What to do                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **This invitation is for another email address**   | You are signed in with another address. **Sign out and use another account**, then sign in with the invited one. |
+| **This invitation is no longer valid**             | It expired, was cancelled or was already used. Ask for a new invitation.                     |
+
+## Roles
+
+What each role can do in the dashboard:
+
+| Action                                                                                         | Member | Admin | Owner |
+| ---------------------------------------------------------------------------------------------- | :----: | :---: | :---: |
+| Browse, search, upload, create and move folders and videos, edit video details, pin            |  Yes   |  Yes  |  Yes  |
+| Restore videos from the trash                                                                  |  Yes   |  Yes  |  Yes  |
+| Create live streams and watch their preview                                                    |  Yes   |  Yes  |  Yes  |
+| Move videos to the trash, delete them permanently, delete folders, empty the trash             |   No   |  Yes  |  Yes  |
+| Upload, translate and delete captions; re-run AI; generate a storyboard                        |   No   |  Yes  |  Yes  |
+| Edit live stream settings, reset keys, end, disable or delete streams, simulcast, go live from the browser |   No   |  Yes  |  Yes  |
+| Manage API keys and webhooks                                                                   |   No   |  Yes  |  Yes  |
+| Invite people, change roles, remove members                                                    |   No   | Yes, except owners | Yes |
+| Rename the organization and change its slug                                                    |   No   |  Yes  |  Yes  |
+| Delete the organization                                                                        |   No   |  No   |  Yes  |
+
+## Organization settings
+
+![The organization settings page with the General, Your membership and Delete organization sections](/images/dashboard/organization.webp)
+
+**Organization** (sidebar, **Settings**), or **Organization settings** in the menu under your name, has three sections.
+
+**General** holds the **Organization name** (up to 100 characters) and the **Slug**: 2 to 48 lowercase letters, digits and dashes, unique across this install. Owners and admins edit them and choose **Save**; members see them read-only. Members see the new name right away. The section also shows the **Organization ID** with a copy button, for use with the API.
+
+**Your membership** shows your role and has **Leave organization** (see [Account settings](/docs/dashboard/account#leaving-an-organization)).
+
+**Delete organization** is shown to owners only. It asks you to type the organization's name to confirm. Every member loses access at once, and the organization, with its videos, live streams, API keys and webhooks, is removed for good after 30 days. The dashboard then switches you to another of your organizations, or asks you to create one.

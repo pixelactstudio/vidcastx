@@ -1,0 +1,126 @@
+---
+title: FAQ
+description: Answers to common questions about running VidcastX, uploading and playing video, live streaming, AI features and accounts.
+---
+
+Short answers, each with a link to the page that has the details.
+
+## Running VidcastX
+
+<Accordions type="single">
+<Accordion title="Is there a hosted version of VidcastX?">
+
+No. VidcastX is software you run on your own server, and the project offers no hosted service, sign-up page or paid plan. The [Quickstart](/docs/quickstart) runs it on one machine with Docker Compose.
+
+</Accordion>
+<Accordion title="What does it cost?">
+
+The software is free under the MIT license. What you pay for is what you run it on: the server that transcodes, the disk or object storage that holds every video and its renditions, and the bandwidth your viewers use. If you turn AI on with a paid provider, that provider bills you per use.
+
+</Accordion>
+<Accordion title="What kind of server do I need?">
+
+Any machine with Docker Compose v2 and an `amd64` or `arm64` processor. Transcoding runs on the CPU, so its speed depends mostly on the number of cores. Disk holds the database, the bucket (every original and rendition) and the transcoder's scratch files. See [Self-hosting](/docs/self-hosting).
+
+</Accordion>
+<Accordion title="Do I need a GPU?">
+
+No. The transcoder and the live worker encode with `libx264` on the CPU. `HW_ENCODER` accepts other FFmpeg encoders such as `h264_nvenc`, but that needs a GPU-enabled image and container runtime, which the shipped stack does not set up. See [Hardware encoders](/docs/architecture/transcoding#hardware-encoders).
+
+</Accordion>
+<Accordion title="Can I use S3, R2 or another store instead of MinIO?">
+
+Yes, any S3-compatible store. `docker-compose.prod.yml` points the API, the transcoder and the live worker at its own MinIO container, so you change those settings to use another store. See [S3-compatible storage](/docs/self-hosting/storage).
+
+</Accordion>
+<Accordion title="Does VidcastX contact outside services?">
+
+Only the ones you configure: AI providers, an SMTP server, GitHub or Discord sign-in, your webhook endpoints, simulcast targets and a CDN. The images come from `ghcr.io/pixelactstudio`. The embed snippets the web app gives you for other websites load the player script from jsDelivr.
+
+</Accordion>
+<Accordion title="How do I back up and upgrade an install?">
+
+Back up the PostgreSQL database, the bucket and your `prod.env`. Redis does not need a backup: losing it drops queued work, not data. To upgrade, set `VIDCASTX_TAG` to the new release, pull and start again: the `migrate` job applies database migrations before the API starts. See [Backups](/docs/self-hosting/backups) and [Upgrading](/docs/self-hosting/upgrading).
+
+</Accordion>
+</Accordions>
+
+## Video
+
+<Accordions type="single">
+<Accordion title="Which file formats can I upload?">
+
+Files ending in `.3gp`, `.avi`, `.flv`, `.m2ts`, `.m4v`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.mts`, `.ogv`, `.webm` or `.wmv`. FFmpeg reads the content, so what matters is that FFmpeg can decode it. See [Uploads](/docs/video/uploads).
+
+</Accordion>
+<Accordion title="How large can a video be?">
+
+VidcastX sets no limit on multipart and direct uploads; the bucket allows 10,000 parts, so pick a part size that fits the file. The web app accepts files up to 50 GB. Uploads from a URL stop at `INGEST_MAX_BYTES`, 10 GiB by default. See [Uploads](/docs/video/uploads#limits).
+
+</Accordion>
+<Accordion title="What does VidcastX make from my video?">
+
+HLS with H.264 video and AAC stereo audio, in renditions of 1080p, 720p and 480p that never go above the source's height, with 60 fps renditions for 60 fps sources. A 4K source plays at up to 1080p. It also makes a poster, a six-second hover preview and a storyboard for scrub previews. There is no MP4 download. See [Transcoding](/docs/architecture/transcoding).
+
+</Accordion>
+<Accordion title="Does VidcastX support DRM?">
+
+No. Segments are not encrypted. A private video plays only with a [signed playback token](/docs/video/signed-playback), and the segment URLs the API hands out expire after two hours, but a viewer who can play a video can also save it.
+
+</Accordion>
+<Accordion title="Can I use my own player?">
+
+Yes. Any HLS player plays `/api/v1/playback/{playbackId}/master.m3u8`, with `?token=` for a private video. There is also the `@vidcastx/player` web component and its React wrapper. See [Player](/docs/video/player) and [Playback IDs and policies](/docs/video/playback).
+
+</Accordion>
+<Accordion title="Is VidcastX compatible with the Mux API?">
+
+No. It follows the same model: you upload a video, get a playback ID, sign playback for private videos, upload straight from browsers and get webhooks. The endpoints, fields and webhook payloads are its own, so code written for Mux needs changes. See [Migrate from Mux](/docs/guides/migrate-from-mux).
+
+</Accordion>
+<Accordion title="What happens to a deleted video?">
+
+Deleting moves it to the trash, where it stops playing and can be restored. After 30 days in the trash it is deleted for good, with its files. Owners and admins can also delete a video permanently right away. See [Folders and trash](/docs/video/folders-and-trash).
+
+</Accordion>
+<Accordion title="Does VidcastX have analytics?">
+
+It counts views: each video has a view count, which counts a viewer at most once every 30 minutes. There is no other analytics. See [View counts](/docs/video/views).
+
+</Accordion>
+</Accordions>
+
+## Live streaming and AI
+
+<Accordions type="single">
+<Accordion title="How far behind live are viewers?">
+
+About 6 to 10 seconds with standard HLS, about 2 to 4 seconds with Low-Latency HLS, and under a second with WebRTC playback, which suits small audiences. See [Low latency](/docs/live/low-latency).
+
+</Accordion>
+<Accordion title="Do I need AI?">
+
+No. AI is off until you configure a provider. Without it, videos have no transcripts, generated captions, chapters or summaries, and search matches titles only. See [AI setup](/docs/self-hosting/ai).
+
+</Accordion>
+<Accordion title="Can AI run on my own hardware?">
+
+Yes. Speech-to-text and embeddings use any OpenAI-compatible endpoint, and chapters, summaries and translations use Anthropic or any OpenAI-compatible endpoint, such as Ollama or vLLM on your own machine. A local server needs no API key. See [Local and self-hosted models](/docs/self-hosting/ai#local-and-self-hosted-models).
+
+</Accordion>
+</Accordions>
+
+## Accounts and organizations
+
+<Accordions type="single">
+<Accordion title="Can anyone create an account on my install?">
+
+Yes. Anyone who can reach the web app can sign up, and there is no setting to close sign-up. A new account sees only the organizations it creates or is invited to. Once [SMTP](/docs/self-hosting/email) is set up, a new account must confirm its email address before it can sign in, unless you set `EMAIL_VERIFICATION_REQUIRED=false`.
+
+</Accordion>
+<Accordion title="Can one install serve several teams or customers?">
+
+Yes. Each [organization](/docs/organizations) has its own videos, live streams, API keys, webhooks and members, and nobody outside it can see them. The dispatcher transcodes at most `MAX_TRANSCODES_PER_ORG` videos per organization at a time, so one organization's backlog does not hold up the others.
+
+</Accordion>
+</Accordions>

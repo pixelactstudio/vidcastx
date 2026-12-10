@@ -1,15 +1,50 @@
 ---
-title: Contributing
-description: Branch model, commit format, and how CI checks and fixes every change.
+title: Contributing to VidcastX
+description: How to report bugs, propose features and send pull requests, and how CI formats, generates migrations and checks every change.
 ---
 
-Contributions go through pull requests. Set up a development environment with the [Quickstart](/docs/quickstart). The conventions below come from `CLAUDE.md` and `.claude/rules/` at the repository root, which hold the full rule set. See [Commands](/docs/contributing/commands) for the scripts and [Testing](/docs/contributing/testing) for the three test layers.
+VidcastX is MIT-licensed and developed in the open on GitHub. This section is for people who change VidcastX itself: fix a bug, add a feature or improve these docs. Set up a machine with [Local development](/docs/contributing/local-development), then read this page for the workflow.
+
+<Cards>
+  <Card title="Local development" href="/docs/contributing/local-development" description="Run the stack from source with hot reload." />
+  <Card title="Commands" href="/docs/contributing/commands" description="The pnpm scripts, and which ones run only in CI." />
+  <Card title="Testing" href="/docs/contributing/testing" description="Unit, integration and system tests." />
+  <Card title="Worktrees" href="/docs/contributing/worktrees" description="Several branches side by side." />
+  <Card title="Writing docs" href="/docs/contributing/writing-docs" description="How this site is built and how to write a page." />
+  <Card title="Architecture" href="/docs/architecture/overview" description="How the services fit together." />
+</Cards>
+
+## Ways to contribute
+
+| You want to                 | Go to                                                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report a bug                | A [GitHub issue](https://github.com/pixelactstudio/vidcastx/issues) from the bug report template. Search existing issues first, and name the affected workspace (`apps/api`, `workers/transcoder`, ...). |
+| Ask a question              | [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions).                                                                    |
+| Propose a feature           | The Ideas category of [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions/new?category=ideas). An idea becomes an issue once it is scoped. |
+| Report a vulnerability      | A [private security advisory](https://github.com/pixelactstudio/vidcastx/security/advisories/new), as `.github/SECURITY.md` describes. Never a public issue. |
+| Change code or docs         | A pull request into `dev`, as described below.                                                                                                    |
+
+## Proposing a feature
+
+`IDEA.md` at the repository root defines the product and the scope of the first version: what is in, what is out and why. Read it before you build something. Anything outside its "In" list needs the maintainer's approval before it is built, so open an idea in Discussions first. The plan and its progress live in `tasks/todo.md`.
+
+## Repository layout
+
+The repository is a Turbo monorepo with pnpm workspaces:
+
+| Folder       | Holds                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `apps/`      | The API (`api`), the web app (`app`), these docs (`docs`), the Drizzle launcher (`studio`) and the system tests (`system`). |
+| `workers/`   | The transcoder and the live worker.                                                                           |
+| `packages/`  | Shared code: auth, database, queues, storage, Redis, the player, the UI kit, test setup and FFmpeg helpers.   |
+| `tooling/`   | Shared TypeScript configuration.                                                                              |
+| `scripts/`   | `worktree.sh` and the scripts CI runs.                                                                        |
+
+[Architecture overview](/docs/architecture/overview#repository-layout) describes every workspace.
 
 ## Branches
 
-- **`dev`** is the integration branch. Every feature and fix lands here through a PR.
-- **`main`** is the release branch. It only moves when `dev` is released.
-- Work happens on short-lived branches cut from a fresh `dev`, named by change type: `feat/<short-name>`, `fix/<short-name>`, `chore/<short-name>`.
+`dev` is the integration branch: every feature and fix lands there through a pull request. `main` is the release branch and moves only when `dev` is released. Work on a short-lived branch cut from a fresh `dev`, named after the kind of change:
 
 ```bash
 git fetch origin
@@ -18,68 +53,82 @@ git pull --ff-only origin dev
 git switch -c feat/<short-name>
 ```
 
-On a branch that lives longer than a day, merge `origin/dev` in regularly. If the merge touches `packages/database/src/schema/`, apply the new migrations to your local database with `pnpm db:migrate` so the app you run keeps working.
+`pnpm worktree:new feat/<short-name>` does the same in a new worktree; see [Worktrees](/docs/contributing/worktrees).
 
-The `pre-push` hook refuses direct pushes to `main`, `dev`, `master` or `develop`, and it also refuses force-pushes. On your own branch, use `--force-with-lease`, never `--force`.
+On a branch that lives longer than a day, merge `origin/dev` in regularly rather than rebasing a shared branch. If upstream added a migration and your branch has one too, take `dev`'s files in `packages/database/drizzle/`, drop your branch's generated migration and push: CI generates yours again with the next number. After a merge that changed the schema, `pnpm db:migrate` keeps your local database in step.
+
+The `pre-push` hook refuses pushes to `main`, `dev`, `master` and `develop`, and refuses force-pushes. On your own branch, use `--force-with-lease` when you must.
 
 ## Commits
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```text
-<type>(<optional-scope>): <short imperative summary>
+<type>(<optional scope>): <short imperative summary>
 
 <optional body: why the change is needed>
 ```
 
-- **Types**: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style`, `revert`
-- **Scope**: the area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`
-- **Summary**: imperative, lowercase, no trailing period, at most 72 characters. Example: `feat(videos): add resumable upload retry`.
+| Part    | Rule                                                                                                      |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| Type    | `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style` or `revert`.           |
+| Scope   | The area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`.                                     |
+| Summary | Imperative, lowercase, no trailing period, at most 72 characters: `feat(videos): add resumable upload retry`. |
 
-Keep one logical change per commit. Land a refactor separately from the behavior change it enables. Commit a schema change without a migration: CI generates the migration and commits it on your branch (see [Checks](#checks)).
+Keep one logical change per commit, so a revert removes exactly that change. Land a refactor apart from the behavior change it enables. Never commit `.env` files, build output or debug leftovers such as `console.log`, `debugger` or commented-out code.
 
-Never commit `.env` files, build output, or debug leftovers (`console.log`, `debugger`, commented-out code).
+## Nothing runs locally
 
-## Checks
+On your machine you run the app and nothing else: `docker compose`, `pnpm dev`, `pnpm db:migrate`, `pnpm db:studio` and `pnpm worktree:new`. Formatting, lint, type checks, tests, migration generation, lockfile updates and builds all run in GitHub Actions on the pull request. Write the code, commit, push and read the result:
 
-Nothing runs on your machine except the app itself (`docker compose up -d`, `pnpm dev`). Formatting, lint, type checks, tests, migration generation, lockfile updates and builds all run in GitHub Actions on every pull request into `main` or `dev`. Write the code, commit, push, and read the result on the pull request. The required check is `CI`. Every PR also runs the [system tests](/docs/contributing/testing#system-tests) against the production images.
+```bash
+gh pr checks <number>
+gh run view <run-id> --log-failed
+```
 
-CI's **Autofix** job fixes what it can instead of failing, one commit each on your branch, and then starts CI again on the new head:
+The required check is `CI`. To fix a bug, push a test that reproduces it first, watch it fail in CI for the right reason, then push the fix.
 
-| Commit                               | When                                                                                                                              |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow. Add a dependency by editing `package.json` with an exact version.   |
-| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`. |
-| `docs: regenerate the API reference` | A route's schema, summary or tags changed: `openapi.json` and the generated API reference pages are rebuilt.                      |
-| `style: format`                      | `vp fmt` changes anything.                                                                                                        |
+## Autofix
 
-Pull (`git pull --ff-only`) before you commit again. Autofix cannot push to a fork: there it fails and attaches the fixes as an `autofix-patch` artifact, which you apply with `git am` and push. It also fails, with a message, when drizzle-kit would need to ask whether a change is a rename. Split such a change so there is nothing to ask.
+CI's Autofix job fixes what it can instead of failing. It commits each fix on your branch and starts CI again on the new head:
 
-The other jobs run the type check, lint, knip, sherif, the migration checks (unchanged and in order, Squawk, a replay on an empty database), the builds, the unit and integration tests and the system suites. Read a failure with `gh pr checks <number>` and `gh run view <run-id> --log-failed`.
+| Commit                               | When                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow.                                                                              |
+| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`.         |
+| `docs: regenerate the API reference` | A route changed: `pnpm --filter api openapi:export` rewrites `apps/docs/content/openapi.json`.                                             |
+| `style: format`                      | `vp fmt` changes anything.                                                                                                                 |
 
-The git hooks (Vite+, scripts in `.vite-hooks/`) run git commands and print messages, nothing else:
+Run `git pull --ff-only` before your next commit, or your push is refused. Commit a schema change without its migration, and a dependency change without the lockfile: Autofix adds them. A new dependency needs the maintainer's approval first, with an exact version in the `package.json` of the workspace that uses it.
 
-| Hook                          | What it does                                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pre-push`                    | Refuses pushes to protected branches and force-pushes.                                                         |
-| `post-merge`, `post-checkout` | Remind you to run `pnpm install` if the lockfile changed and `pnpm db:migrate` if the database schema changed. |
-| `pre-rebase`                  | Refuses to rebase `main` or `dev`.                                                                             |
+Autofix fails instead of pushing, with the diff in its log and an `autofix-patch` artifact, on a pull request from a fork, from `dev` or `main`, when a fix touches `.github/`, and when the head is already its own commit. On a fork, apply the patch with `git am` and push. It also fails when drizzle-kit would ask a question (is this a rename, or a drop and an add?). Split such a change so there is nothing to ask: add the new column, copy the data, and drop the old one in a later pull request.
 
-Don't bypass a hook with `--no-verify`. If a hook fails, fix the cause.
+The other jobs run the type check, lint (Oxlint, zero warnings), knip, sherif, the migration checks, the builds, the unit and integration tests, and the system suites against the production images. [Commands](/docs/contributing/commands) lists the scripts behind each.
 
 ## Pull requests
 
-Open the PR against `dev` and fill in the template (`.github/pull_request_template.md`): a short summary, linked issues, the type of change, the scope, and the checklist. A PR should hold one type of change; if it needs several, split it.
+Open the pull request against `dev` and fill in the template in `.github/pull_request_template.md`: a short summary, linked issues, the type of change and the workspaces it touches. Keep one type of change per pull request; split it otherwise. Before merging, make sure the branch is current with `dev`: a pull request that passed its own CI can still break `dev` if `dev` changed the same files since.
 
-## Code conventions in brief
+## The rules in full
 
-- No `any`, no non-null assertions, no unchecked `as` casts, no `enum` or `namespace` (`erasableSyntaxOnly` rejects them).
-- Read environment variables only through each workspace's `env.ts`, which validates them with `@t3-oss/env-core` and Zod. Never read `process.env.X` directly.
-- Catch specific errors, log the full error object, and never swallow one.
-- Filenames are kebab-case.
-- The web app holds no business logic and never imports backend packages. Lint enforces this.
-- Don't add dependencies without the maintainer's approval.
+This page is a summary. The rules contributors and coding agents follow live in the repository:
 
-## Security
+| File                    | Covers                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`             | The overview: layout, commands, architecture and the workflow.                                                  |
+| `.claude/rules/*.md`    | One file per domain: `api.md`, `frontend.md`, `features.md`, `database.md`, `typesafety.md`, `error-handling.md`, `env-safety.md`, `tooling.md`, `git-workflow.md`, `commit-discipline.md` and more. Read the one for the area you change. |
+| `tasks/lessons.md`      | Mistakes made in this repository and the rule that prevents each.                                               |
 
-Report vulnerabilities privately through GitHub's private vulnerability reporting, or through the contact route in `.github/SECURITY.md`. Never open a public issue for a vulnerability.
+## Code style
+
+| Rule                       | Detail                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Type safety                | No `any`, no non-null assertions, no unchecked `as` casts, no `@ts-ignore` without a reason. Lint enforces it.                          |
+| TypeScript syntax          | No `enum` or `namespace`: `erasableSyntaxOnly` rejects them. Use `as const` objects or union types.                                       |
+| Environment variables      | Read them only through the workspace's `env.ts`, validated with `@t3-oss/env-core` and Zod. Never `process.env.X` elsewhere.             |
+| Errors                     | Catch specific errors, log the full error object, and never swallow one. Elysia handlers return `status()` with `{ error }`.             |
+| API responses              | Response schemas use `t.Pick` or `t.Omit`, never a raw table schema, so internal columns stay inside the API.                            |
+| Web app                    | Holds no business logic and imports no backend package (Drizzle, BullMQ, the S3 SDK, ioredis). Feature code lives in `apps/app/src/features/<name>/`. |
+| UI components              | Never edit `packages/ui/src/components/`: it is vendored shadcn code. Fix behavior where the component is used.                         |
+| Files                      | Kebab-case file names, PascalCase component exports.                                                                                     |
+| Database                   | Change the schema in `packages/database/src/schema/` and let CI generate the migration. Never `db:push`.                                 |

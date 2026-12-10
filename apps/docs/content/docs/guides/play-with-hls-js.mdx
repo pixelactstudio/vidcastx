@@ -1,0 +1,295 @@
+---
+title: Play with hls.js
+description: Play a VidcastX video in your own page with hls.js, with a Safari fallback, the poster, captions, error handling and view counts.
+---
+
+Every ready video has an HLS stream behind its playback ID. This guide plays it in a plain `<video>` element: hls.js where the browser supports Media Source Extensions, and the browser's own HLS support on Safari and iOS. If you would rather not build a player, use the [embed](/docs/guides/embed-the-player) or the `<vidcastx-player>` web component from [Player, watch page and embed](/docs/video/player).
+
+## Before you start
+
+You need:
+
+- A `ready` video and its playback ID (`pb_…`, the `playbackId` field of the video). For a `private` video, you also need a playback token from your server: see [Protect videos with signed playback](/docs/guides/protect-videos-with-signed-playback).
+- [hls.js](https://github.com/video-dev/hls.js) 1.x in your page's bundle: `npm install hls.js`.
+- Storage that lets your page read segments. Playlists come from the API, which allows every origin. The video segments come straight from the storage bucket by presigned URL (or from your CDN when the install [serves video through one](/docs/self-hosting/cdn)), and hls.js fetches them with JavaScript, so the bucket's CORS rules must allow `GET` from your page's origin. The bundled MinIO allows every origin. See [S3-compatible storage](/docs/self-hosting/storage).
+
+Playback routes need no API key. Never put an API key in a page.
+
+<Steps>
+<Step>
+
+### Read the playback metadata
+
+`GET /api/v1/playback/{playbackId}` returns what a page needs to play the video. Add `?token=` for a private video.
+
+```bash
+curl "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR"
+```
+
+```json
+{
+  "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR",
+  "title": "Keynote 2026",
+  "description": null,
+  "status": "ready",
+  "duration": 2712.4,
+  "resolution": "1080p",
+  "aspectRatio": "16:9",
+  "posterUrl": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/thumbnail.jpg",
+  "previewUrl": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/preview.webm",
+  "playbackUrl": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/master.m3u8",
+  "storyboardUrl": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/storyboard.vtt",
+  "createdAt": "2026-12-09T14:03:11.000Z",
+  "chapters": [{ "start": 0, "title": "Welcome" }],
+  "captions": [
+    { "language": "en", "label": "English", "url": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/captions/en.vtt" }
+  ],
+  "live": false,
+  "liveStatus": null,
+  "liveLatency": null,
+  "dvrWindowSeconds": null,
+  "lastSessionEndedAt": null,
+  "recordingPlaybackId": null,
+  "recordingToken": null,
+  "webrtcUrl": null
+}
+```
+
+For a private video, every URL in the response already carries the token, so you can pass them on as they are.
+
+| Status | Error                                | Meaning                                                                 |
+| ------ | ------------------------------------ | ----------------------------------------------------------------------- |
+| `404`  | `Playback not found`                 | No such playback ID, or the video is in the trash or not `ready` yet.   |
+| `401`  | `Playback token required`            | The video is private and the request has no `?token=`.                  |
+| `403`  | `Invalid or expired playback token`  | The token is wrong, for another video, or expired.                      |
+
+</Step>
+<Step>
+
+### Attach the stream
+
+The `playbackUrl` is an HLS master playlist. Hand it to hls.js when `Hls.isSupported()`, which is true wherever Media Source Extensions exist. Otherwise, check whether the browser plays HLS by itself (Safari, iOS) and set it as the video's `src`. Set `posterUrl` as the poster either way.
+
+</Step>
+<Step>
+
+### Turn on captions
+
+The master playlist lists each caption track of the video as a subtitles rendition, off by default. With hls.js, pick a track by setting `hls.subtitleTrack` to its index in `hls.subtitleTracks`. With native HLS, the tracks show up in `video.textTracks`, where you set the track's `mode` to `showing`. Both sides use the track's language code, the same `language` as in the metadata's `captions`.
+
+</Step>
+<Step>
+
+### Count the view
+
+Call `POST /api/v1/playback/{playbackId}/views` once when playback starts, with a random `viewerId` you keep in the browser. A viewer counts once per video per 30 minutes. The answer, `{ "counted": true }` or `false`, says whether this call added a view.
+
+</Step>
+</Steps>
+
+## The complete player
+
+```ts title="player.ts"
+import Hls from "hls.js";
+
+const API_URL = "https://videos.example.com";
+
+interface CaptionTrack {
+  language: string;
+  label: string;
+  url: string;
+}
+
+interface Playback {
+  playbackId: string;
+  title: string;
+  aspectRatio: string | null;
+  posterUrl: string | null;
+  playbackUrl: string | null;
+  captions?: CaptionTrack[];
+}
+
+/** A refused playback request: 401 (token needed), 403 (bad or expired token) or 404. */
+export class PlaybackError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "PlaybackError";
+    this.status = status;
+  }
+}
+
+function withToken(url: string, token: string | undefined): string {
+  return token ? `${url}?${new URLSearchParams({ token })}` : url;
+}
+
+async function getPlayback(playbackId: string, token?: string): Promise<Playback> {
+  const response = await fetch(withToken(`${API_URL}/api/v1/playback/${encodeURIComponent(playbackId)}`, token));
+  const body = await response.json();
+  if (!response.ok) throw new PlaybackError(response.status, body.error);
+  return body;
+}
+
+/** A random ID kept in the browser, so a viewer counts once per 30 minutes. */
+function viewerId(): string {
+  try {
+    const stored = localStorage.getItem("vidcastx-viewer-id");
+    if (stored) return stored;
+    const created = crypto.randomUUID();
+    localStorage.setItem("vidcastx-viewer-id", created);
+    return created;
+  } catch (error) {
+    // Storage is blocked (some private windows): count this page view under a one-off ID.
+    console.warn("could not keep the viewer ID", error);
+    return crypto.randomUUID();
+  }
+}
+
+async function countView(playbackId: string, token: string | undefined): Promise<void> {
+  const response = await fetch(withToken(`${API_URL}/api/v1/playback/${encodeURIComponent(playbackId)}/views`, token), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ viewerId: viewerId() }),
+  });
+  if (!response.ok) console.warn(`view not counted: ${response.status}`);
+}
+
+/** hls.js with a bounded number of recoveries before it gives up. */
+function attachHls(video: HTMLVideoElement, url: string, onFatal: (error: PlaybackError) => void): Hls {
+  const hls = new Hls();
+  let networkRetries = 0;
+  let mediaRecoveries = 0;
+
+  hls.on(Hls.Events.ERROR, (_event, data) => {
+    if (!data.fatal) return; // hls.js handles the rest by itself.
+    const status = data.response?.code ?? 0;
+    if (status === 401 || status === 403) {
+      hls.destroy();
+      onFatal(new PlaybackError(status, "The playback token is missing or expired"));
+    } else if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
+      networkRetries += 1;
+      hls.startLoad();
+    } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
+      mediaRecoveries += 1;
+      hls.recoverMediaError();
+    } else {
+      hls.destroy();
+      onFatal(new PlaybackError(status, `Playback failed: ${data.details}`));
+    }
+  });
+
+  hls.loadSource(url);
+  hls.attachMedia(video);
+  return hls;
+}
+
+export interface Player {
+  playback: Playback;
+  /** Show the captions in `language` (such as "en"), or none with null. */
+  showCaptions: (language: string | null) => void;
+  destroy: () => void;
+}
+
+export async function mountPlayer(
+  video: HTMLVideoElement,
+  playbackId: string,
+  options: { token?: string; onFatal?: (error: PlaybackError) => void } = {},
+): Promise<Player> {
+  const { token, onFatal = (error) => console.error(error) } = options;
+  const playback = await getPlayback(playbackId, token);
+  if (!playback.playbackUrl) throw new PlaybackError(404, "The video has no HLS stream");
+
+  if (playback.posterUrl) video.poster = playback.posterUrl;
+  if (playback.aspectRatio) video.style.aspectRatio = playback.aspectRatio.replace(":", " / ");
+  video.addEventListener("playing", () => void countView(playbackId, token), { once: true });
+
+  let hls: Hls | null = null;
+  if (Hls.isSupported()) {
+    hls = attachHls(video, playback.playbackUrl, onFatal);
+  } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = playback.playbackUrl;
+    video.addEventListener("error", () => onFatal(new PlaybackError(0, "Playback failed")), { once: true });
+  } else {
+    throw new PlaybackError(0, "This browser cannot play HLS");
+  }
+
+  function showCaptions(language: string | null): void {
+    if (hls) {
+      // -1 turns subtitles off.
+      hls.subtitleTrack = hls.subtitleTracks.findIndex((track) => track.lang === language);
+      return;
+    }
+    for (const track of Array.from(video.textTracks)) {
+      if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+      track.mode = track.language === language ? "showing" : "disabled";
+    }
+  }
+
+  return {
+    playback,
+    showCaptions,
+    destroy: () => {
+      hls?.destroy();
+      video.removeAttribute("src");
+      video.load();
+    },
+  };
+}
+```
+
+Use it from your page:
+
+```html title="index.html"
+<video id="video" controls playsinline style="width: 100%"></video>
+<select id="captions"></select>
+```
+
+```ts title="main.ts"
+import { mountPlayer, PlaybackError } from "./player";
+
+const video = document.querySelector<HTMLVideoElement>("#video");
+const select = document.querySelector<HTMLSelectElement>("#captions");
+
+if (video && select) {
+  try {
+    const player = await mountPlayer(video, "pb_3kTMd92jFhLq0ZxYw8NcR", {
+      onFatal: (error) => console.error("playback stopped", error),
+    });
+    document.title = player.playback.title;
+
+    select.add(new Option("Captions off", ""));
+    for (const track of player.playback.captions ?? []) select.add(new Option(track.label, track.language));
+    select.addEventListener("change", () => player.showCaptions(select.value || null));
+  } catch (error) {
+    if (!(error instanceof PlaybackError)) throw error;
+    console.error(`cannot play: ${error.status} ${error.message}`);
+  }
+}
+```
+
+The caption menu uses the metadata's `captions` list, which is known before the stream loads. hls.js only knows its subtitle tracks once the master playlist is parsed, so a choice made in the first moment may need repeating; listen for `Hls.Events.SUBTITLE_TRACKS_UPDATED` if you preselect a language.
+
+## Check that it worked
+
+- The poster shows before playback, and the video plays in Chrome, Firefox and Safari.
+- In the browser's network panel, `master.m3u8` and the rendition playlists come from the API, and the `.ts` segments from your storage or CDN host.
+- Picking a caption language shows the text; the `subtitles/{language}.m3u8` playlist loads when you do.
+- After a few seconds of playback, `views` on `GET /api/v1/videos/{id}` has gone up by one.
+
+## Common problems
+
+| Symptom                                                         | Cause and fix                                                                                                                                                                           |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Playlists load but segments fail with a CORS error              | The storage bucket (or CDN) does not allow `GET` from your page's origin. Safari's native player does not need CORS, so the problem shows only with hls.js.                            |
+| `404 Playback not found` for a video you can see in the library | The video is not `ready` yet, or it is in the trash. Wait for `video.ready`.                                                                                                            |
+| `401` from every playback URL                                   | The video is private. Pass a token from your server, or make the video public.                                                                                                          |
+| Playback stops with `403` after a while                         | The token expired mid-way, or a presigned segment URL (valid for 2 hours) did. Mint tokens that outlast the video, and fetch the metadata again to start over with fresh URLs.          |
+| No captions in the menu                                         | The video has no caption tracks. Upload one or let AI make them: see [Add captions](/docs/guides/add-captions).                                                                         |
+| The view count does not move                                    | The same `viewerId` counted within the last 30 minutes, or more than 30 view calls came from one IP address in a minute.                                                               |
+
+## Live streams
+
+The same metadata route serves live streams, with `"live": true`. Their `playbackUrl` is set only while the stream is `active` or reconnecting (`disconnected`), so poll the metadata to follow `liveStatus`, and tune hls.js for low latency when `liveLatency` is `low`. See [Low latency](/docs/live/low-latency) and [Live streams](/docs/live).
+
+For more on the URLs and caching, see [Playback](/docs/video/playback).

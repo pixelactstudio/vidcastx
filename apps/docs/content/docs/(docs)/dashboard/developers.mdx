@@ -1,0 +1,83 @@
+---
+title: API keys and webhooks
+description: Create and revoke API keys for your servers, add webhook endpoints, pick their events, rotate signing secrets and inspect every delivery.
+---
+
+The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with VidcastX. Both pages are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
+
+## API keys
+
+![The API keys page with one key, its prefix, creation date, last use and a Revoke button](/images/dashboard/api-keys.webp)
+
+An API key lets a server call the API with an `Authorization: Bearer` header. A key belongs to the organization, not to you, and acts as an admin of it, except that a key cannot manage API keys. See [Authentication](/docs/authentication).
+
+The table lists each key's **Name**, the start of the key (such as `vcx_live_eUS-L7…`), when it was **Created** and when it was **Last used** (**Never** until its first call).
+
+### Creating a key
+
+1. Choose **Create key**. Name the key after what will use it, such as "CI pipeline" (up to 100 characters), and choose **Create key**.
+2. **Your new API key** shows the whole key once. Copy it with the copy button and store it where your server reads its secrets, for example as `VIDCASTX_API_KEY`.
+3. Choose **I have saved it**. The dialog closes only with this button, so a stray click cannot lose the key. After that, the dashboard shows only the key's first characters.
+
+If you lose a key, revoke it and create a new one.
+
+### Revoking a key
+
+**Revoke** on a key's row asks you to confirm, then anything using the key stops working right away. This cannot be undone. A revoked key stays in the list with a **Revoked** badge.
+
+## Webhooks
+
+![The webhooks page with one endpoint subscribed to video.ready and video.failed](/images/dashboard/webhooks.webp)
+
+A webhook endpoint is a URL on your server that VidcastX sends a signed JSON `POST` to when something happens, such as a video becoming ready. Each endpoint shows its URL, its description, **Enabled** or **Disabled**, and the events it receives (or **All events**). See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
+
+### Adding an endpoint
+
+Choose **Add webhook**:
+
+| Field                          | Meaning                                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| **Endpoint URL**               | A full `https://` (or `http://`) URL, up to 2,048 characters.                                                  |
+| **Description (optional)**     | A note for your team, such as "Production", up to 500 characters.                                              |
+| **Enabled**                    | On by default. Off, events are not sent to the endpoint.                                                       |
+| **Only send selected events**  | Off by default, which sends every event, including ones added to VidcastX later. On, it shows a checklist of events with a line on each; tick at least one. |
+
+The events cover videos (`video.ready`, `video.failed` and others), direct uploads, live streams, live sessions and simulcast targets. [Webhook events](/docs/integrations/webhook-events) lists them all with their payloads.
+
+After **Add webhook**, **Your signing secret** shows the secret once. Your server uses it to verify the signature of every delivery. Like an API key, the dialog closes only with **I have saved it**.
+
+### Editing, rotating and deleting
+
+The **…** menu on an endpoint has:
+
+| Item              | What it does                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Edit**          | Changes the URL, description, **Enabled** and the events. Saved with **Save changes**.                           |
+| **Rotate secret** | After you confirm, makes a new signing secret and shows it once in **Your new signing secret**. The old secret stops verifying right away, so update your server with the new one. |
+| **Delete**        | After you confirm, stops sending events to the endpoint and removes its delivery log.                             |
+
+### The delivery log
+
+![The Deliveries dialog with a pending delivery, its attempts and the error from the last response](/images/dashboard/webhook-deliveries.webp)
+
+**Deliveries** on an endpoint opens its log, newest first:
+
+| Column       | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| **Event**    | The event type.                                                            |
+| **Status**   | **Pending** (not delivered yet, or waiting for a retry), **Delivered** or **Failed**. |
+| **Attempts** | How many times VidcastX has tried.                                         |
+| **Response** | The HTTP status of the last attempt, and the error when there was one.     |
+| **When**     | When the delivery was created.                                             |
+
+The log shows the latest 50 deliveries; **Show older deliveries** shows up to 100. **Refresh** reloads it.
+
+![A delivery row opened to show its event ID, next attempt and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
+
+Open a row with the arrow at its left to see the **Event ID** (`evt_…`), when it was **Delivered** (or **Not yet**), the **Next attempt** when a retry is due, and the exact **Payload** VidcastX sent, with **Copy payload**.
+
+### Sending a test event
+
+**Send test event** at the top of the log queues a `webhook.test` event for this endpoint, whatever its event filter and whether it is enabled. It appears in the log like any other delivery, so you can check that your server answers and verifies the signature.
+
+The dashboard has no button to send an old delivery again. VidcastX retries a failed attempt on its own, and **Next attempt** in the delivery's details says when.

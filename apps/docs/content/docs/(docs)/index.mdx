@@ -1,43 +1,75 @@
 ---
 title: Introduction
-description: What VidcastX is, what it does today, and where to go next.
+description: VidcastX is open-source video infrastructure you run yourself, with uploads, HLS transcoding, secure playback, live streaming and an API.
 ---
 
-VidcastX is open-source (MIT), self-hostable video infrastructure. You upload a video, a worker transcodes it into adaptive HLS with FFmpeg, and the API plays it back from your own S3-compatible storage. Everything runs on machines you control.
+VidcastX is video infrastructure you install on your own machines. You upload a video, a worker transcodes it to adaptive HLS with FFmpeg, and it plays from your own S3-compatible storage through an API that keeps the bucket private. Live streams, an embeddable player, webhooks and optional AI features build on the same pieces. It is open source under the MIT license, and the code is on [GitHub](https://github.com/pixelactstudio/vidcastx).
+
+The API follows Mux's model where it can: videos have playback IDs, playback is `public` or `signed`, and webhooks are signed. If you have used a hosted video API, the concepts carry over. The endpoints and field names are VidcastX's own.
 
 ## What it does
 
-- **Upload.** Resumable multipart uploads go from the browser straight to S3 with presigned part URLs. The API never handles the bytes.
-- **Transcode.** An FFmpeg worker produces an adaptive HLS ladder (up to 1080p), a poster image, a short hover preview and a small speech track.
-- **Play.** Every video has a playback ID. The API serves HLS playlists itself and hands out short-lived presigned URLs for the segments, so the bucket stays private. A video is either `public` or `signed` (it needs a playback token).
-- **Share.** A public watch page at `/v/:playbackId` and an embeddable player at `/embed/:playbackId`, with view counting.
-- **Understand (optional).** With AI configured, VidcastX transcribes each video and adds captions, chapters, a summary and semantic search. Without it, nothing else changes.
-- **Integrate.** Organization-scoped API keys, signed webhooks with a delivery log, and a generated OpenAPI reference.
-- **Collaborate.** Organizations with members, invitations and the roles owner, admin and member. Email goes through any SMTP server.
+| Area           | What you get                                                                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uploads        | Resumable multipart uploads that go from the client straight to storage with presigned part URLs, direct uploads that let a browser upload without an API key, and uploads from a URL that the API fetches for you.              |
+| Transcoding    | An FFmpeg worker that produces an H.264 HLS ladder up to 1080p (never above the source), a poster, a six-second hover preview, a scrub storyboard and a speech track. Transcodes are scheduled fairly between organizations.      |
+| Playback       | A playback ID per video. The API serves the HLS playlists and hands out short-lived presigned segment URLs, or serves segments as the origin of your CDN. `signed` videos need a JWT playback token that your server creates.    |
+| Sharing        | A public watch page at `/v/{playbackId}`, an embed at `/embed/{playbackId}`, the `@vidcastx/player` web component and React wrapper, oEmbed and link cards, and a deduplicated view count.                                         |
+| Live streaming | Ingest over RTMP, RTMPS and SRT, or from a browser over WebRTC (WHIP). Standard HLS, Low-Latency HLS or WebRTC playback, a DVR window, live captions, a recording of every session as a normal video, and simulcast to other platforms. |
+| AI (optional)  | Transcripts, generated and translated captions, chapters, a summary and semantic search, through any OpenAI-compatible speech-to-text and embeddings endpoint and Claude or any OpenAI-compatible chat model.                       |
+| Library        | Nested folders, a trash that keeps videos for 30 days, uploaded caption tracks, and search across titles and transcripts.                                                                                                         |
+| Developers     | Organization API keys, HMAC-signed webhooks with retries and a delivery log, a generated OpenAPI reference, and an MCP server for AI agents.                                                                                      |
+| Teams          | Organizations with members, email invitations and the roles owner, admin and member. Sign-in with email and password, plus GitHub and Discord when you configure them. Email through any SMTP server.                            |
+
+Live streaming and AI are off until you turn them on. With neither configured, uploads, transcoding and playback work the same.
 
 ## What it does not do
 
-Live streaming, billing, content distribution (CDN or publishing to other platforms) and advanced analytics are outside the scope. The only metric is a deduplicated view count per video.
+These are left out on purpose:
+
+- Billing and usage metering. VidcastX has no plans, quotas or invoices.
+- Publishing on-demand videos to other platforms. Live streams can be forwarded to YouTube, Twitch or any RTMP server with simulcast, but videos stay in VidcastX.
+- A built-in CDN. Segments come from your storage, or from a CDN you put in front of the API ([CDN delivery](/docs/self-hosting/cdn)).
+- Analytics beyond a view count per video: no watch time, engagement or quality-of-experience metrics.
+- DRM. A `signed` video needs a valid token to play, but its segments are not encrypted.
+- Client SDKs for the API. You call the REST API directly, with the [OpenAPI reference](/docs/api-reference). The player is the one published package.
+- Deployment kits such as Terraform modules or Helm charts. The supported install is Docker Compose.
+
+## There is no hosted VidcastX
+
+The project offers no hosted service, and there is no account to sign up for here. This site is the documentation; the software runs on machines you control, with your own storage, database and keys. The project is built for that: every required dependency is open source and runs in the same Compose file, and it has no billing or metering, which a hosted service would need. To try it, follow the [quickstart](/docs/quickstart). It runs the production stack on one machine.
+
+## How the pieces fit
+
+A VidcastX install is a handful of containers. The API (Elysia on Bun) holds the business logic and also runs the scheduler, the webhook sender and the AI pipeline. The web app (TanStack Start) is the dashboard and serves the public watch and embed pages. The transcoder worker runs FFmpeg on jobs it takes from Redis and reports back to the API. PostgreSQL with pgvector stores everything except files, Redis holds the queues and sessions, and an S3-compatible bucket (MinIO by default) holds the files. Live streaming adds MediaMTX for ingest and a live worker that turns each session into HLS. Uploads go from the client to the bucket, and the workers never write to the database: they report to the API. [How VidcastX works](/docs/how-it-works) follows a video and a live stream through these services.
 
 ## Where to go next
 
 <Cards>
-  <Card title="Self-hosting" href="/docs/self-hosting">
-    Run the production stack with Docker Compose and configure every environment variable.
-  </Card>
-  <Card title="Quickstart" href="/docs/quickstart">
-    Run the stack for development on your machine.
-  </Card>
-  <Card title="Concepts" href="/docs/concepts/videos">
-    Videos and statuses, playback IDs and policies, signed playback tokens, folders and trash.
-  </Card>
-  <Card title="Webhooks" href="/docs/webhooks">
-    The events VidcastX sends, and how to verify them.
-  </Card>
-  <Card title="API reference" href="/docs/api-reference">
-    Authentication, errors, and every endpoint.
-  </Card>
-  <Card title="Architecture" href="/docs/architecture/overview">
-    The API, the web app, the worker, the queues and the storage layout.
-  </Card>
+  <Card
+    title="Quickstart"
+    href="/docs/quickstart"
+    description="Run the stack on your machine, upload a video through the API and play it."
+  />
+  <Card
+    title="Self-hosting"
+    href="/docs/self-hosting"
+    description="Requirements, installing on a server, configuration, storage, TLS and upgrades."
+  />
+  <Card
+    title="Video"
+    href="/docs/video/videos"
+    description="Videos and statuses, uploads, transcoding, playback, captions, AI and search."
+  />
+  <Card
+    title="Live streaming"
+    href="/docs/live"
+    description="Stream keys, encoders, browser publishing, low latency, recordings and simulcast."
+  />
+  <Card
+    title="API reference"
+    href="/docs/api-reference"
+    description="Base URL, authentication, errors and every endpoint, generated from the code."
+  />
+  <Card title="Guides" href="/docs/guides" description="End-to-end recipes for common integrations." />
 </Cards>

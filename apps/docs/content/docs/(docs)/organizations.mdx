@@ -1,0 +1,94 @@
+---
+title: Organizations and members
+description: Organizations hold every video, live stream, key and webhook. Invite people by email, give them a role, switch organizations and remove members.
+---
+
+An organization is where everything in VidcastX lives: videos, live streams, API keys and webhooks all belong to exactly one. A person has one account and can belong to several organizations, with a different role in each. The web app and every API call work inside one organization at a time.
+
+## Create an organization
+
+Right after signing up, the web app asks for an organization: enter its name under **Create your organization** and choose **Create organization**. You become its owner.
+
+To create another one later, open the organization switcher at the top of the sidebar and choose **Create organization**. Any signed-in account can create organizations, and there is no limit on how many.
+
+The web app gives a new organization a slug made from its name and a short random suffix, such as `northwind-learning-9l75`. Owners and admins can change the name and the slug under **Settings → Organization**. A slug uses lowercase letters, digits and dashes, and is unique across the install.
+
+![Organization settings: the name, slug and organization ID, the Your membership card with Leave organization, and the Delete organization card](/images/dashboard/organization.webp)
+
+## What belongs to an organization
+
+Each of these belongs to one organization, and nobody outside it can see or change it:
+
+- videos, with their files, captions, transcripts, chapters, summaries and search index
+- folders and the trash
+- direct uploads
+- live streams, their sessions and their simulcast targets
+- API keys
+- webhook endpoints and their delivery log
+- members and pending invitations
+
+An API key or a session only ever reaches its own organization. An ID from another organization answers `404`, as if it did not exist. In the bucket, every file sits under a key that includes the organization's ID.
+
+Some limits apply per organization: `MAX_TRANSCODES_PER_ORG` videos transcode at once (2 by default), and an organization can have up to `LIVE_MAX_STREAMS_PER_ORG` live streams (10 by default). See [Configuration](/docs/self-hosting/configuration) for the variables.
+
+Your account is separate from any organization. Your name, email address, password, sign-in methods and sessions are under **Settings → Account** and stay the same in every organization you belong to.
+
+## Roles
+
+| Role     | Can                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                          |
+| `admin`  | Everything a member can, plus delete videos and live streams, manage captions, webhooks and API keys, invite and remove people, and edit the organization's name and slug. |
+| `member` | See the organization's videos and live streams, upload and edit videos, organize folders, and create live streams.                                        |
+
+An organization can have several owners, and always has at least one. [Authentication](/docs/authentication#roles) lists every action by role, and what an API key can do.
+
+## Invite people
+
+Owners and admins invite people from **Settings → Members → Invite**: enter an email address, choose a role and choose **Send invitation**. You can give a role up to your own, so only an owner can invite an owner.
+
+![The Members page: one owner, and a pending invitation with its role, expiry date and a Cancel button](/images/dashboard/members.webp)
+
+VidcastX emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
+
+<Callout type="warn" title="Invitations need SMTP">
+The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), VidcastX does not send the email, and the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
+</Callout>
+
+Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Cancel** withdraws one. An address that already has a pending invitation cannot be invited again until you cancel the first one, and someone who is already a member cannot be invited. An organization can have up to 100 pending invitations at once.
+
+## Switch organizations
+
+The switcher at the top of the sidebar shows the active organization and your role in it. Open it to see your organizations and pick another; the web app opens that organization's Home page. From then on, your session acts for the new organization.
+
+The active organization is remembered: the next time you sign in, you start in the one you used last, or in your oldest organization if that one is gone.
+
+API keys do not switch. A key always acts for the organization it was created in, so a server that works with two organizations uses two keys.
+
+## Change roles and remove members
+
+On **Settings → Members**, owners and admins change a member's role from the **Role** column, and remove a member with **Remove**. An admin cannot change or remove an owner. Nobody changes their own role or removes themselves on this page; to step out, [leave the organization](#leave-an-organization) instead. The organization's last owner cannot be demoted.
+
+The change applies to that person's next request. A removed member:
+
+- loses access to the organization at once, and their next request answers `403` with `You are not a member of this organization`
+- keeps their account and their other organizations
+- leaves behind everything they uploaded or created, which stays in the organization
+
+API keys belong to the organization, not to the person who created them. A key created by someone who is removed keeps working until an owner or admin [revokes it](/docs/authentication#revoke-a-key).
+
+## Leave an organization
+
+Under **Settings → Organization → Your membership**, choose **Leave organization**. You lose access to its videos, live streams and keys until someone invites you again. The only owner of an organization cannot leave: make another member an owner first, or delete the organization.
+
+## Delete an organization
+
+Only an owner can delete an organization: **Settings → Organization → Delete organization**, then type the organization's name to confirm.
+
+Deleting gives the organization a deletion date 30 days ahead, and it stops working at once:
+
+- every API call for it answers `403` with `This organization has been deleted`, from members and API keys alike
+- it disappears from everyone's organization switcher, and nobody can switch to it
+- it sends no more webhooks, and deliveries still queued are given up
+
+Neither the web app nor the API can undo a deletion.

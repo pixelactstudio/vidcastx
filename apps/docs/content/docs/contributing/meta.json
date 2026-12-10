@@ -2,5 +2,5 @@
   "title": "Contributing",
   "description": "Work on VidcastX itself",
   "root": true,
-  "pages": ["index", "commands", "testing", "worktrees"]
+  "pages": ["index", "local-development", "commands", "testing", "worktrees", "writing-docs"]
 }

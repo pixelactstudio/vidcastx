@@ -1,0 +1,186 @@
+---
+title: Go live with OBS
+description: Create a live stream through the API, publish to it from OBS, watch it in a browser, end it, and find its recording in the library.
+---
+
+This guide takes a live stream from nothing to a finished recording: you create the stream, point OBS at it, watch it, end the session, and get the recording as an ordinary video. For FFmpeg, SRT and the encoder settings in depth, see [Going live with an encoder](/docs/live/going-live).
+
+## Before you start
+
+You need:
+
+- A VidcastX install with live streaming on: `LIVE_ENABLED=true` and the `live` Compose profile, which runs MediaMTX and the live worker. See [Live streaming setup](/docs/self-hosting/live). Without it, every live stream route answers `404`.
+- An organization API key (`vcx_live_…`), or the web app's **Live streams** page, which does every step below with buttons.
+- [OBS Studio](https://obsproject.com), and a network that lets OBS reach the ingest server on port 1935 (TCP).
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+<Steps>
+<Step>
+
+### Create a live stream
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Friday town hall", "visibility": "public" }'
+```
+
+```json
+{
+  "id": "ls_V1StGXR8Z5jdHi6BmyT2a",
+  "name": "Friday town hall",
+  "visibility": "public",
+  "status": "idle",
+  "mode": "standard",
+  "latency": "standard",
+  "playbackId": "pb_8LmQ2xR7kTz4VnYc1WdJp",
+  "playbackPolicy": "public",
+  "reconnectWindowSeconds": 60,
+  "dvrWindowSeconds": 0,
+  "recordingEnabled": true,
+  "playbackUrl": "https://videos.example.com/api/v1/playback/pb_8LmQ2xR7kTz4VnYc1WdJp/master.m3u8",
+  "ingest": {
+    "serverId": "default",
+    "rtmpUrl": "rtmp://live.example.com:1935/live",
+    "rtmpsUrl": null,
+    "srtUrl": "srt://live.example.com:8890"
+  },
+  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+  "publish": {
+    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+    "rtmpsPublishUrl": null,
+    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0"
+  }
+}
+```
+
+The response is shortened. The `streamKey` and the `publish` settings appear only here and after a key reset, so keep them somewhere safe. This example makes the stream `public` so you can watch it without a token; streams are `private` by default.
+
+Useful settings at creation (all can change later with `PATCH`, and apply from the next session):
+
+| Field                    | Default    | Description                                                                                            |
+| ------------------------ | ---------- | ------------------------------------------------------------------------------------------------------ |
+| `latency`                | `standard` | `standard` puts viewers about 6 to 10 seconds behind; `low` about 2 to 4. See [Low latency](/docs/live/low-latency). |
+| `reconnectWindowSeconds` | `60`       | How long OBS may be gone before the session ends, 0 to 1,800.                                          |
+| `recordingEnabled`       | `true`     | Save each session as a video.                                                                          |
+| `folderId`               | none       | The folder recordings go into.                                                                         |
+| `dvrWindowSeconds`       | `0`        | How far viewers can seek back while live.                                                              |
+
+</Step>
+<Step>
+
+### Point OBS at it
+
+1. In OBS, open **Settings**, then **Stream**, and pick the service **Custom...**.
+2. Set **Server** to `ingest.rtmpUrl`, for example `rtmp://live.example.com:1935/live`.
+3. Set **Stream Key** to `publish.obsStreamKey`: `<stream id>?pass=<stream key>`.
+4. In **Settings**, **Output**, set **Output Mode** to **Advanced**. On the **Streaming** tab, choose an H.264 encoder (x264 or your GPU's), rate control **CBR**, a bitrate your upload can carry (3,000 kbps for 720p30 is a safe start) and a **Keyframe Interval** of 2 seconds.
+
+</Step>
+<Step>
+
+### Go live
+
+Click **Start Streaming**. The stream's `status` moves from `idle` to `connected` (OBS is in, no video out yet) and then to `active` (viewers can watch):
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+`GET /api/v1/live-streams/{id}/health` reports what OBS really sends a few seconds later: resolution, frame rate, video bitrate and keyframe interval. See [Stream health](/docs/live/health).
+
+</Step>
+<Step>
+
+### Watch it
+
+Open the web app's watch page for the stream's playback ID:
+
+```text
+https://videos.example.com/v/pb_8LmQ2xR7kTz4VnYc1WdJp
+```
+
+The page waits for the stream while it is `idle` and starts playing once it is `active`. The [embed](/docs/guides/embed-the-player) at `/embed/{playbackId}` works the same way. For your own player, `GET /api/v1/playback/{playbackId}` returns `"live": true`, the `liveStatus`, and a `playbackUrl` while the stream is `active` or reconnecting; see [Play with hls.js](/docs/guides/play-with-hls-js). A private stream needs a token from `POST /api/v1/live-streams/{id}/playback-token`.
+
+</Step>
+<Step>
+
+### End the session
+
+Click **Stop Streaming** in OBS. The stream goes to `disconnected` and waits `reconnectWindowSeconds` (60 by default) in case OBS comes back, then the session ends and the stream returns to `idle`. To end it at once instead:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/complete" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+This answers `409` when the stream is not live.
+
+</Step>
+<Step>
+
+### Find the recording
+
+When the session ends, VidcastX creates a video for its recording, titled after the stream and the session's start, such as `Friday town hall · 2026-12-12 16:00 UTC`, in the stream's folder and with its visibility. The live worker joins the recorded segments without re-encoding and the video goes through transcoding like an upload. The sessions list links each session to its video:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "sessions": [
+    {
+      "id": "lss_Zp4Qm8Rk2XtL7nVc9WyJd",
+      "liveStreamId": "ls_V1StGXR8Z5jdHi6BmyT2a",
+      "startedAt": "2026-12-12T16:00:04.000Z",
+      "endedAt": "2026-12-12T17:02:31.000Z",
+      "endReason": "disconnected",
+      "latency": "standard",
+      "recordingVideoId": "vid_K9tR3mXq7LpZ2nWc4VyBd"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+`GET /api/v1/videos/{recordingVideoId}` shows the recording's status; it plays once it is `ready`, under its own playback ID. With webhooks, `live_session.ended` carries the `recordingVideoId` and `video.ready` follows when the recording plays.
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+- The stream went `idle`, `connected`, `active` while OBS started, and back to `idle` after the session ended.
+- The watch page played the stream with a delay of a few seconds.
+- The library has the recording, and it plays.
+
+| `endReason`    | Why the session ended                                       |
+| -------------- | ----------------------------------------------------------- |
+| `disconnected` | OBS stopped and did not come back within the reconnect window. |
+| `completed`    | You called `complete`.                                      |
+| `disabled`     | The stream was disabled while live.                         |
+| `deleted`      | The stream was deleted while live.                          |
+| `error`        | The session failed on the server.                           |
+
+## Common problems
+
+| Symptom                                                         | Cause and fix                                                                                                                                                                                  |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OBS says it failed to connect                                   | The server address is wrong or port 1935 is blocked, or the key is wrong. Copy `ingest.rtmpUrl` and `publish.obsStreamKey` again; reset the key if you lost it (`POST /api/v1/live-streams/{id}/reset-stream-key`). |
+| OBS connects and is dropped right away                          | The stream is `disabled`, already live from another encoder, bound to another ingest server, or the recordings volume is nearly full. The API log has a `[live] Refused publish on live/ls_…` line with the reason. |
+| `404` on every live stream route                                | Live streaming is off on the install (`LIVE_ENABLED`).                                                                                                                                        |
+| `409 This organization already has the maximum of 10 live streams` | The organization reached `LIVE_MAX_STREAMS_PER_ORG`. Delete a stream you no longer use.                                                                                                     |
+| The stream stays `connected` and never turns `active`           | The live worker is not producing output. Check that it runs and read its log.                                                                                                                  |
+| Viewers see long stalls                                         | The keyframe interval is too long or the bitrate too high for the upload. Check `health`, and set a 2-second keyframe interval.                                                               |
+| No recording                                                    | `recordingEnabled` was `false` for that session.                                                                                                                                              |
+
+After 10 refused attempts within a minute from one IP address, the ingest refuses that address until the minute has passed, so fix the key before retrying in a loop. For more, see [Live streams](/docs/live) and [Recordings](/docs/live/recordings).

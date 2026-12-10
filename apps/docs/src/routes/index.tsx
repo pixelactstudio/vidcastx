@@ -122,7 +122,7 @@ const SECTIONS: { icon: Icon; title: string; body: string; href: string }[] = [
     icon: LayersIcon,
     title: "Architecture",
     body: "The services, the video pipeline, storage layout and the live worker.",
-    href: "/docs/architecture",
+    href: "/docs/architecture/overview",
   },
   {
     icon: GitPullRequestIcon,

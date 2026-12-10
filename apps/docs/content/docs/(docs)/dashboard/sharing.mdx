@@ -1,0 +1,65 @@
+---
+title: Watch page and embed
+description: What viewers see when you share a VidcastX video, how the watch page and the embed behave, and the link options for start times and signed links.
+---
+
+Every video has two public pages on the web app that need no sign-in: a watch page to send people to, and an embed page to put inside another site. You get their addresses from the **Share** card on the [video page](/docs/dashboard/video-page#sharing). This page shows them as viewers see them. For the player and playback in depth, see [Player, watch page and embed](/docs/video/player) and [Playback](/docs/video/playback).
+
+## The watch page
+
+![The public watch page with the player, the title, the date and a share card with the link and embed code](/images/dashboard/watch-page.webp)
+
+The watch page lives at `/v/` followed by the playback ID, for example `https://videos.example.com/v/pb_…`. It shows the player, the title, the duration and upload date, the description, and the **Chapters** when the video has any; clicking a chapter jumps to it.
+
+Below, a **Share** card lets viewers pass the video on: **Link** with a copy button, the **Embed code** with **Copy embed code**, and the **Web component** snippet with **Copy web component**. A watch page opened from a signed link has no share card, since the link only works with its token.
+
+The player counts a view when playback starts. See [View counts](/docs/video/views).
+
+## The embed
+
+![The embed page: only the player, filling the frame](/images/dashboard/embed.webp)
+
+The embed page, at `/embed/` followed by the playback ID, is only the player, filling the frame. Any site may frame it, and search engines are asked not to index it. The **Embed code** from the share card is an `<iframe>` of it:
+
+```html
+<iframe src="https://videos.example.com/embed/pb_…" width="640" height="360" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+```
+
+The **Web component** snippet puts the player straight into your page instead of a frame. It loads the player from a CDN and points it at the API:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_…" api-url="https://videos.example.com"></vidcastx-player>
+```
+
+See [Player](/docs/video/player) for the player's options.
+
+## Link options
+
+Both pages read two options from the address:
+
+| Option   | Example                         | Effect                                                                                                    |
+| -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `t`      | `?t=90`, `?t=1m30s`, `?t=1:30`  | Starts the video at that point. A value that is not a time is ignored and the video starts from the top.  |
+| `token`  | `?token=eyJ…`                   | A playback token for a private video. The dashboard's signed links carry one. See [Signed playback](/docs/video/signed-playback). |
+
+Combine them with `&`, for example `?token=eyJ…&t=90`.
+
+## Link previews
+
+When someone posts the watch link of a public video in a chat or social app, the page gives that app a title, a description and the poster as the image, and a player card pointing at the embed. The web app also answers [oEmbed](https://oembed.com) requests at `/oembed?url=` followed by the watch or embed link, which some sites use to embed a video from its link alone. A private video gets no player card and no oEmbed answer.
+
+## When a video cannot play
+
+| Message                          | Why                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| **Video not found**              | The video does not exist, is in the trash, or is not ready yet.                      |
+| **This video is private**        | The video is private and the link has no token. Ask for a link that includes access. |
+| **This link has expired**        | The link's token expired or is not valid. Ask for a new link.                        |
+| **Could not load the video**     | Something went wrong between the web app and the API. Try again in a moment.         |
+
+A page showing one of these messages is kept out of search engines.
+
+## Live streams
+
+The same pages take a live stream's playback ID, shown in the stream's **Settings** card. While the stream is not live, the player shows a waiting or ended screen, and it starts on its own when the stream goes live. See [Live streams in the dashboard](/docs/dashboard/live).

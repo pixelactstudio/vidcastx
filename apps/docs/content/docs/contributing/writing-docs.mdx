@@ -1,0 +1,163 @@
+---
+title: Writing docs
+description: How the documentation site is built, where pages live, which MDX components you can use, and the style every page follows.
+---
+
+The documentation lives in `apps/docs`: a [Fumadocs](https://fumadocs.dev) site on TanStack Start. It builds to static files and runs offline, with no server and no outside service.
+
+## Run the site
+
+```bash
+pnpm dev:docs
+```
+
+The site runs at [http://localhost:4002](http://localhost:4002) and reloads as you edit. `pnpm dev` starts it too.
+
+## Where pages live
+
+Pages are MDX files under `apps/docs/content/docs`. Each top-level folder with `"root": true` in its `meta.json` is a tab at the top of the site, with its own sidebar.
+
+<Files>
+  <Folder name="apps/docs/content" defaultOpen>
+    <File name="openapi.json" />
+    <Folder name="docs" defaultOpen>
+      <Folder name="(docs)" />
+      <Folder name="api-reference" />
+      <Folder name="architecture" />
+      <Folder name="contributing" />
+      <Folder name="guides" />
+      <Folder name="self-hosting" />
+    </Folder>
+  </Folder>
+</Files>
+
+| Folder          | Tab           | URL                    |
+| --------------- | ------------- | ---------------------- |
+| `(docs)`        | Documentation | `/docs`                |
+| `api-reference` | API reference | `/docs/api-reference`  |
+| `guides`        | Guides        | `/docs/guides`         |
+| `self-hosting`  | Self-hosting  | `/docs/self-hosting`   |
+| `architecture`  | Architecture  | `/docs/architecture`   |
+| `contributing`  | Contributing  | `/docs/contributing`   |
+
+A file's path gives its URL: `self-hosting/storage.mdx` is `/docs/self-hosting/storage`, and an `index.mdx` serves its folder. A folder in parentheses groups files without taking part in the URL, so `(docs)/video/uploads.mdx` is `/docs/video/uploads`.
+
+### Front matter
+
+Every page starts with a `title` and a `description`. The description shows under the title, in search results and on the page's social image.
+
+```mdx title="contributing/writing-docs.mdx"
+---
+title: Writing docs
+description: How the documentation site is built, where pages live, which MDX components you can use, and the style every page follows.
+---
+```
+
+### Sidebars
+
+A folder's `meta.json` sets its sidebar. Add a new page to `pages`, or it does not show.
+
+```json title="contributing/meta.json"
+{
+  "title": "Contributing",
+  "description": "Work on VidcastX itself",
+  "root": true,
+  "pages": ["index", "local-development", "commands", "testing", "worktrees", "writing-docs"]
+}
+```
+
+| Entry       | Effect                                                                 |
+| ----------- | ---------------------------------------------------------------------- |
+| `"name"`    | A page (`name.mdx`) or a subfolder.                                    |
+| `"---Video---"` | A section label in the sidebar.                                    |
+| `"...video"` | The subfolder's pages, inline, instead of a collapsible folder.       |
+
+## Components
+
+Pages use these components without an import. `src/components/mdx.tsx` registers them.
+
+| Component                       | Use it for                                                       |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `Callout`                       | A note or warning the reader must not miss. `type="warn"` for warnings. |
+| `Cards`, `Card`                 | Links to other pages, on index pages.                            |
+| `Steps`, `Step`                 | A procedure the reader follows in order.                         |
+| `Tabs`, `Tab`                   | The same thing in several forms, such as curl and TypeScript.    |
+| `Accordions`, `Accordion`       | Questions and details most readers skip.                         |
+| `Files`, `Folder`, `File`       | A directory tree.                                                |
+| `TypeTable`                     | The fields of an object, with types and defaults.                |
+| `Mermaid`                       | A diagram, drawn in the browser.                                 |
+
+````mdx
+<Callout type="warn" title="Keep the bucket private">
+  Playback goes through the API, which signs every segment.
+</Callout>
+
+<Mermaid
+  chart={`
+flowchart LR
+  Client --> API --> Storage
+`}
+/>
+````
+
+Mermaid loads only on pages that have a diagram and redraws when the reader switches to dark mode. The source stays in the page as text until then.
+
+### Images
+
+Put images under `apps/docs/public/images/` and reference them by absolute path. Every image opens full size on click.
+
+```mdx
+![The library's home page](/images/dashboard/home.webp)
+```
+
+## API reference
+
+The API reference comes from `apps/docs/content/openapi.json`. `fumadocs-openapi` renders one page per operation, in a folder per tag, both named from the operation's summary and tag: `/docs/api-reference/videos/create-a-video`. Two pages are hand-written: `api-reference/index.mdx` and `api-reference/verifying-webhooks.mdx`. `api-reference/meta.json` lists the tag folders in sidebar order, so a new tag needs an entry there.
+
+Never edit `openapi.json` by hand. It is the API's own OpenAPI document. When a route's schema, summary or tags change, CI's Autofix job runs `pnpm --filter api openapi:export` and commits the new file as `docs: regenerate the API reference`. To change an operation's page, change the route in `apps/api`. See [Commands](/docs/contributing/commands#api-reference).
+
+## The build
+
+`pnpm --filter docs build` runs `vite build`, then `node scripts/og-images.ts`. CI runs it in the Checks job. TanStack Start prerenders the whole site: every page it reaches by following links, plus the pages `scripts/site-pages.ts` lists, which are every content page, its markdown twin and every API operation. A page that fails to render fails the build. `dist/client` is the finished static site.
+
+| Output                         | What it is                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `/docs/...`                    | The pages, with the data client-side navigation reads saved as files.                          |
+| `/docs/<page>.md`              | Each page's markdown twin.                                                                     |
+| `/api/search.json`             | The search index. The search dialog downloads it once and searches in the browser.             |
+| `/og/docs/<page>/image.png`    | Each page's social image, drawn after the build by `scripts/og-images.ts` from its title and description. |
+| `/sitemap.xml`, `/robots.txt`  | The sitemap, and robots.txt pointing at it.                                                    |
+| `/llms.txt`, `/llms-full.txt`  | An index of the pages, and every page as text.                                                 |
+| `/openapi.json`                | The API's OpenAPI document.                                                                    |
+
+## Style
+
+Every page follows the same voice.
+
+- Write plain, direct, short sentences in the present tense, and address the reader as "you".
+- Lead with what the reader does. Skip introductions such as "In this guide", recaps and conclusions.
+- Avoid marketing words, rhetorical questions, em and en dashes, and bold labels at the start of list items.
+- Use sentence case and US English. A `title` is 2 to 6 words; a `description` is 70 to 160 characters and does not start with "Learn" or "This page".
+- Use `##` and `###` headings only, each unique, without numbers or a trailing colon.
+- Name the language of every code block, and give a file's code block a `title`.
+- Use tables for fields, environment variables and statuses.
+- Use the ID prefixes the code uses, such as `vid_` and `pb_`, and the example hosts `https://videos.example.com` and `https://videos.example.com`.
+- Write only what the code does. If you cannot point to the code, leave it out.
+
+## Links
+
+Link to other pages by absolute path (`/docs/architecture/storage-layout`), and to a section by its heading's anchor (`/docs/architecture/storage-layout#access`). A heading's anchor is its text in lowercase, without punctuation, with hyphens between the words; repeated headings get `-1`, `-2` and so on. Give a heading a fixed anchor with `[#id]` at its end. Link to an API operation by its page URL. Don't add a "Next steps" section of links, except on index pages.
+
+## Tests
+
+The tests in `apps/docs/scripts` run in CI like every other workspace's.
+
+| File                              | Project     | What it checks                                                                                                     |
+| --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `docs-links.test.ts`              | unit        | Page URLs, link and heading extraction, and broken link detection.                                                 |
+| `site-pages.test.ts`              | unit        | The list of pages to prerender and the API page URLs.                                                              |
+| `og-images.test.ts`               | unit        | Reading a built page's meta tags for its social image.                                                             |
+| `docs-links.integration.test.ts`  | integration | The committed content: no link to a page or heading that does not exist, and every `meta.json` lists only pages and folders that exist. |
+| `site.integration.test.ts`        | integration | A real build: every page renders under its own title, a page for every API operation, a canonical URL, description, markdown twin and social image for every page, the sitemap and robots.txt, the search index and page data as files, and no link to a missing page, heading or file. |
+
+A broken link, a page missing from the build or a `meta.json` entry for a page that does not exist fails the Tests job.

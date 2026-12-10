@@ -1,0 +1,159 @@
+---
+title: Data model
+description: The main PostgreSQL tables of VidcastX and how they relate, with ID prefixes, statuses, soft delete and how migrations are made.
+---
+
+VidcastX stores its state in PostgreSQL through Drizzle ORM. The schema lives in `packages/database/src/schema/`, one file per area, and the migrations in `packages/database/drizzle/`. This page describes the tables that matter when you read or change the code. Only the API writes to the database; the workers report through its internal endpoints (see [Architecture overview](/docs/architecture/overview)).
+
+## Core tables
+
+Every resource belongs to an organization, and deleting an organization row cascades to everything it owns.
+
+<Mermaid
+  chart={`
+erDiagram
+  organization ||--o{ member : has
+  user ||--o{ member : "is"
+  organization ||--o{ folder : owns
+  folder ||--o{ folder : contains
+  organization ||--o{ video : owns
+  folder |o--o{ video : holds
+  video ||--o{ asset : has
+  video ||--o{ caption_track : has
+  organization ||--o{ upload : owns
+  upload }o--o| video : creates
+  organization ||--o{ live_stream : owns
+  live_stream ||--o{ live_session : has
+  live_session }o--o| video : "records to"
+  organization ||--o{ api_key : owns
+  organization ||--o{ webhook : owns
+  webhook ||--o{ webhook_delivery : logs
+  video {
+    text id PK "vid_"
+    text org_id FK
+    text folder_id FK
+    text uploader_id FK
+    video_status status
+    visibility visibility
+    text playback_id "pb_, unique"
+    text playback_policy "generated"
+    text master_access_url "raw key"
+    timestamp deleted_at "trash"
+  }
+  asset {
+    text id PK "ast_"
+    text video_id FK
+    asset_type type "unique per video"
+    text storage_key
+  }
+  live_stream {
+    text id PK "ls_"
+    text org_id FK
+    text playback_id "pb_, unique"
+    live_stream_status status
+    text stream_key_hash
+  }
+  live_session {
+    text id PK "lss_"
+    text live_stream_id FK
+    text recording_video_id FK
+    timestamp ended_at
+  }
+`}
+/>
+
+## Tables by schema file
+
+| File                     | Tables                                                                                     | Notes                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth-schema.ts`         | `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`        | Better Auth's tables. `member.role` is `owner`, `admin` or `member`. `user` and `organization` add `deletedAt`.                               |
+| `video-schema.ts`        | `video`, `asset`                                                                            | One `asset` row per type per video, unique on (`videoId`, `type`).                                                                           |
+| `folder-schema.ts`       | `folder`                                                                                    | Nested through `parentId`. Deleting a folder deletes its subfolders; its videos stay, with `folderId` set to null.                           |
+| `caption-schema.ts`      | `caption_track`                                                                             | One track per video and language. `source` is `generated`, `translated` or `uploaded`. `storageKey` points at the WebVTT file.              |
+| `transcript-schema.ts`   | `transcript`, `transcript_embedding`, `video_chapter`, `video_summary`                      | The AI output. `transcript_embedding.embedding` is a `vector(1536)` with an HNSW index on cosine distance.                                    |
+| `ai-schema.ts`           | `ai_job`                                                                                    | One row per AI stage of a run (a translation row per language), with its status, provider, tokens used and run time. Planning a new run replaces the video's rows. |
+| `upload-schema.ts`       | `upload`                                                                                    | Direct uploads: the hashed token, `corsOrigin`, `timeoutSeconds`, `expiresAt` and the video it created.                                     |
+| `api-key-schema.ts`      | `api_key`                                                                                   | A SHA-256 `hash` of each key and its first 15 characters (`prefix`) for display. `revokedAt` disables a key.                                |
+| `webhook-schema.ts`      | `webhook`, `webhook_delivery`                                                               | An endpoint's `events` array filters what it receives (empty means every event). One delivery row per event and endpoint.                   |
+| `live-stream-schema.ts`  | `live_stream`, `live_session`, `simulcast_target`                                           | A stream stores only a hash of its stream key. A unique index allows one open session (no `endedAt`) per stream.                            |
+
+## IDs
+
+Tables that VidcastX owns use `generateId(prefix)` from `packages/database/src/utils/id.ts`: the prefix, an underscore and 21 characters from `0-9A-Za-z`, for example `vid_V1StGXR8Z5jdHi6B4fNe2`.
+
+| Prefix  | Table                  | Prefix  | Table                  |
+| ------- | ---------------------- | ------- | ---------------------- |
+| `vid_`  | `video`                | `upl_`  | `upload`               |
+| `ast_`  | `asset`                | `key_`  | `api_key`              |
+| `pb_`   | `video.playbackId`, `live_stream.playbackId` | `wh_`   | `webhook`              |
+| `fld_`  | `folder`               | `whd_`  | `webhook_delivery`     |
+| `cap_`  | `caption_track`        | `ls_`   | `live_stream`          |
+| `trn_`  | `transcript`           | `lss_`  | `live_session`         |
+| `te_`   | `transcript_embedding` | `sct_`  | `simulcast_target`     |
+| `chp_`  | `video_chapter`        | `job_`  | `ai_job`               |
+| `vsu_`  | `video_summary`        | `evt_`  | Webhook event IDs (`webhook_delivery.eventId`) |
+
+Better Auth generates the IDs of its own tables (`user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`), which carry no prefix.
+
+A playback ID is the public handle of a video or a live stream in playback URLs. It is separate from the resource ID, so a playback URL never reveals the `vid_` or `ls_` ID, and it never changes.
+
+## The video row
+
+| Column           | Meaning                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`         | `draft`, `uploaded`, `queued`, `dispatched`, `processing`, `ready` or `failed`. [Video pipeline](/docs/architecture/video-pipeline) shows every transition. |
+| `errorReason`    | Why a video failed. The API turns it into a client-safe reason before it leaves.                                                                              |
+| `requeueCount`   | How many times the stale-job reaper put the video back in the queue.                                                                                          |
+| `visibility`     | `public` or `private`, `private` by default.                                                                                                                  |
+| `playbackPolicy` | A generated column: `public` when `visibility` is `public`, `signed` otherwise, so it can never drift from the visibility.                                    |
+| `masterAccessUrl` | The storage key of the original in `raw/`. Internal only.                                                                                                    |
+| `externalId`, `passthrough` | The caller's own ID and opaque data, stored and returned as they are. `externalId` is not unique.                                                  |
+| `views`          | Deduplicated plays counted by [`POST /api/v1/playback/{playbackId}/views`](/docs/api-reference/playback/count-a-view).                                         |
+| `metadata`       | A JSONB blob. Internal only.                                                                                                                                  |
+| `deletedAt`      | Set when the video moves to the trash. Null otherwise.                                                                                                        |
+
+Responses are built from explicit allowlists, so `orgId`, `uploaderId`, `errorReason`, `masterAccessUrl` and `metadata` never leave the API.
+
+## Statuses
+
+| Table              | Column      | Values                                                                              |
+| ------------------ | ----------- | ----------------------------------------------------------------------------------- |
+| `video`            | `status`    | `draft`, `uploaded`, `queued`, `dispatched`, `processing`, `ready`, `failed`        |
+| `asset`            | `type`      | `hls_playlist`, `thumbnail`, `preview_gif`, `audio`, `storyboard`. The enum also has `audio_track`, `subtitle_track`, `source_file` and the legacy `captions`, which nothing writes. |
+| `upload`           | `status`    | `waiting`, `completed`, `cancelled`, `timed_out`, `errored`                         |
+| `ai_job`           | `status`    | `pending`, `processing`, `completed`, `failed`                                      |
+| `webhook_delivery` | `status`    | `pending`, `succeeded`, `failed`                                                    |
+| `live_stream`      | `status`    | `idle`, `connected`, `active`, `disconnected`, `disabled`                           |
+| `live_session`     | `endReason` | `disconnected`, `completed`, `disabled`, `deleted`, `error`                          |
+| `simulcast_target` | `status`    | `idle`, `starting`, `live`, `retrying`, `failed`                                    |
+
+## Soft delete
+
+Three tables keep a row after a delete, with different meanings for `deletedAt`:
+
+| Table          | `deletedAt` holds                                                    | Effect                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `video`        | When the video moved to the trash                                    | Hidden from the library, still restorable. The `trash-purge` job deletes it for good 30 days later. See [Folders and trash](/docs/video/folders-and-trash).                               |
+| `user`         | The date 30 days after the user asked to delete their account        | Better Auth's delete is aborted and the row kept. Every session is revoked at once, and the user cannot sign in again.                                                                     |
+| `organization` | The date 30 days after the organization was deleted                  | Better Auth's delete is aborted and the row kept. Nobody can switch into the organization, and a session whose active organization is deleted is refused.                                  |
+
+[Storage layout](/docs/architecture/storage-layout#deletion) lists what a permanent video delete removes from the bucket.
+
+## Foreign keys
+
+Most references cascade from the organization down. A few use `set null` so that history survives the deletion of what it points at:
+
+| Column                                                             | On delete of the target |
+| ------------------------------------------------------------------ | ----------------------- |
+| `video.uploaderId`, `api_key.createdBy`, `live_stream.createdBy`, `folder.createdById` | Set to null (the user) |
+| `video.folderId`, `live_stream.folderId`                           | Set to null (the folder) |
+| `upload.videoId`, `live_session.recordingVideoId`, `ai_job.videoId` | Set to null (the video) |
+| `asset`, `caption_track`, `transcript`, `transcript_embedding`, `video_chapter`, `video_summary` | Deleted with the video |
+| `live_session`, `simulcast_target`                                 | Deleted with the stream |
+| `webhook_delivery`                                                 | Deleted with the endpoint |
+
+## Migrations
+
+Migrations are plain SQL files in `packages/database/drizzle/`, numbered in order (`0000_...`, `0001_...`), with drizzle-kit's journal in `drizzle/meta/`. Nobody writes or generates one by hand: you change the schema, push, and CI's Autofix job runs `drizzle-kit generate` and commits the migration on your branch, named after it. CI then checks that existing migrations are unchanged and in order, runs Squawk on the new SQL and replays every migration on an empty database. `pnpm db:push` is never used.
+
+In production the one-shot `migrate` service runs `packages/database/src/migrate.ts` (bundled in the API image as `/app/migrate`) before the API starts. Locally, `pnpm db:migrate` applies the committed migrations. See [Contributing](/docs/contributing) for the workflow.

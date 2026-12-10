@@ -1,71 +1,86 @@
 ---
-title: Email
-description: Connect an SMTP server for verification, password-reset and invitation emails.
+title: Sending email
+description: Connect an SMTP server so VidcastX can send address verification, password reset and organization invitation emails.
 ---
 
-VidcastX sends three kinds of email, through any SMTP server:
+VidcastX sends three emails, through any SMTP server you point it at. Email is optional: without an SMTP server everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
 
-| Email                   | Sent when                                | The link is valid for |
-| ----------------------- | ---------------------------------------- | --------------------- |
-| Address verification    | Someone signs up with email and password | 24 hours              |
-| Password reset          | Someone asks to reset a password         | 1 hour                |
-| Organization invitation | An owner or admin invites a member       | 48 hours              |
+| Email                   | Subject                                            | Sent when                                                                    | Link valid for |
+| ----------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- | -------------- |
+| Address verification    | Verify your email for VidcastX                     | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
+| Password reset          | Reset your VidcastX password                       | Someone asks for a reset with **Forgot your password?** on the sign-in page    | 1 hour         |
+| Organization invitation | `<name>` invited you to `<organization>` on VidcastX | An owner or admin invites a member                                         | 48 hours       |
 
-Email is optional. Without an SMTP server everything works except that nothing is delivered.
+Opening a verification link signs the person in. A password reset ends every session of that account. Invitation links point at your web app, at the first origin in `TRUSTED_ORIGINS` (`APP_URL` in the Compose install), so set `APP_URL` before you invite anyone.
 
-## Variables
+## Settings
 
-Set these on the API (in `prod.env` for [self-hosting](/docs/self-hosting), in `.env` for development).
+| Variable                      | Default                         | Notes                                                                                                         |
+| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `SMTP_HOST`                   | empty                           | The SMTP server. Empty means log mode: nothing is sent.                                                       |
+| `SMTP_PORT`                   | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                |
+| `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS when the server offers it.             |
+| `SMTP_USER`                   | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                         |
+| `SMTP_PASSWORD`               | empty                           | One of the two without the other stops the API at startup.                                                    |
+| `EMAIL_FROM`                  | `VidcastX <no-reply@localhost>` | The `From` header. Use an address your provider lets you send from. `prod.env.example` has `VidcastX <no-reply@example.com>`. |
+| `EMAIL_VERIFICATION_REQUIRED` | empty                           | Whether email and password accounts must verify their address. See below.                                     |
 
-| Variable                      | Default                         | Notes                                                                                                      |
-| ----------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `SMTP_HOST`                   | empty                           | The SMTP server. Empty means **log mode**: no email is sent.                                               |
-| `SMTP_PORT`                   | `587`                           | `587` or `25` for STARTTLS, `465` for implicit TLS.                                                        |
-| `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (usually port 465). `false` upgrades with STARTTLS when the server offers it. |
-| `SMTP_USER`, `SMTP_PASSWORD`  | empty                           | Set both, or neither for a server without login. Setting only one is an error at startup.                  |
-| `EMAIL_FROM`                  | `VidcastX <no-reply@localhost>` | The `From` header. Use an address your SMTP provider is allowed to send from.                              |
-| `EMAIL_VERIFICATION_REQUIRED` | empty                           | See below.                                                                                                 |
+Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`, which recreates the API.
 
-## Email verification
+## A provider
 
-`EMAIL_VERIFICATION_REQUIRED` decides whether people who sign up with email and password must click the emailed link before they can sign in.
+Take the SMTP settings from your provider (Amazon SES, Postmark, Mailgun, Resend, your own mail server). With TLS from the first byte:
 
-- **Empty (the default):** required when `SMTP_HOST` is set, off otherwise. A self-host without SMTP can still sign up.
-- **`true` or `false`:** overrides the default.
+```bash title="prod.env"
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=vidcastx
+SMTP_PASSWORD=your-smtp-password
+EMAIL_FROM="VidcastX <no-reply@videos.example.com>"
+```
+
+With STARTTLS on port 587, set `SMTP_PORT=587` and `SMTP_SECURE=false`. Verify the sending domain with your provider (its SPF and DKIM records), or receiving servers will file the emails as spam or refuse them.
+
+The API gives the server 15 seconds each to connect, to greet and to answer. Emails go out in the background: a slow or failing server never delays or fails the request that triggered them, and the response does not reveal whether an account exists.
+
+## Address verification
+
+`EMAIL_VERIFICATION_REQUIRED` decides whether someone who signs up with email and password must open the emailed link before they can sign in.
+
+| Value           | Verification required                                  |
+| --------------- | ------------------------------------------------------ |
+| empty (default) | When `SMTP_HOST` is set. Off without an SMTP server.   |
+| `true`          | Always.                                                |
+| `false`         | Never.                                                 |
+
+The default lets an install without SMTP sign people up. GitHub and Discord sign-in never need an emailed link.
 
 <Callout type="warn" title="Do not require verification without SMTP">
-  With `EMAIL_VERIFICATION_REQUIRED=true` and no SMTP server, the verification link only reaches the API log, and new
-  users are locked out. Sign-in through GitHub or Discord does not need an emailed link.
+  With `EMAIL_VERIFICATION_REQUIRED=true` and no SMTP server, the verification link never leaves the API, and new users
+  cannot sign in.
 </Callout>
 
 ## Log mode
 
-With `SMTP_HOST` empty, the API logs that an email was not sent. Only when it runs in development (`NODE_ENV=development`) does it also print the message body, which contains the one-time link. Production logs never contain those links.
+With `SMTP_HOST` empty, the API writes one line per email instead of sending it:
 
-## Local development with Mailpit
-
-`docker compose up -d` starts [Mailpit](https://mailpit.axllent.org), a mail catcher that accepts any message and shows it in a web inbox. Point the API at it:
-
-```bash
-SMTP_HOST=localhost
-SMTP_PORT=1025
+```text
+[email] SMTP is not configured, so this email was not sent: "Reset your VidcastX password"
 ```
 
-Restart the API and open [http://localhost:8025](http://localhost:8025) to read the emails. Mailpit needs no login and no TLS, so leave `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_SECURE` unset.
+Only with `NODE_ENV=development` does it also print the recipient and the body, which holds the one-time link. The Compose install runs with `NODE_ENV=production`, so its logs never contain those links.
 
-## A real provider
+## Check delivery
 
-Take the SMTP settings from your provider (Amazon SES, Postmark, Mailgun, your own server) and set them. For example, with implicit TLS:
+Trigger an email and read the API log:
 
 ```bash
-SMTP_HOST=smtp.example.com
-SMTP_PORT=465
-SMTP_SECURE=true
-SMTP_USER=…
-SMTP_PASSWORD=…
-EMAIL_FROM="VidcastX <no-reply@your-domain.example>"
+docker compose -f docker-compose.prod.yml --env-file prod.env logs -f api | grep '\[email\]'
 ```
 
-The API gives each SMTP connection 15 seconds to connect, greet and respond. If delivery fails, the error is logged by the API.
+Use **Forgot your password?** on the sign-in page with your own address. A failed delivery logs `[email] failed to send "<subject>"` followed by the SMTP error: a refused login, a timeout, a certificate problem or a rejected sender address. No line at all with SMTP set means the email went out; check the recipient's spam folder and your provider's logs. More in [Troubleshooting](/docs/self-hosting/troubleshooting#emails-are-not-sent).
 
-Invitation emails link to your web app, using the first address in `TRUSTED_ORIGINS` (set from `APP_URL` in the compose file).
+## In development
+
+The development stack (`docker compose up -d` from the repository root) includes Mailpit, a mail catcher with a web inbox at `http://localhost:8025`. Point the API at it with `SMTP_HOST=localhost` and `SMTP_PORT=1025`, and leave the login and TLS settings empty. See [Local development](/docs/contributing/local-development).

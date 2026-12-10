@@ -1,131 +1,290 @@
 ---
 title: Quickstart
-description: Run VidcastX on your machine for development.
+description: Run VidcastX on one machine with Docker Compose, upload a video through the API, wait for it to transcode and play it back.
 ---
 
-This page sets up a development environment: the infrastructure runs in Docker, and the API, web app and worker run from source with hot reload. To run VidcastX as a service, see [Self-hosting](/docs/self-hosting).
-
-## Prerequisites
-
-- **Node.js 24** (`.node-version` pins the version CI and the images use)
-- **pnpm 11**: the root `package.json` pins `pnpm@11.15.0`; `corepack enable` picks it up
-- **Bun**: the API runs on Bun
-- **Docker** with Docker Compose, for PostgreSQL, Redis, MinIO and Mailpit
-- **FFmpeg** with `ffprobe` on your `PATH`. The worker spawns both. Your build needs `libx264`, `libvpx-vp9` (hover preview) and `libmp3lame` (speech track); most builds include them.
-
-## Setup
+This page takes you from an empty machine to a video playing from your own VidcastX. It runs the production stack (`docker-compose.prod.yml`) with the default `localhost` addresses, so everything happens on the machine you type the commands on. To install on a server with a domain and TLS, follow [Install with Docker Compose](/docs/self-hosting/install) afterwards. To work on the VidcastX code itself, see [Local development](/docs/contributing/local-development).
 
 <Steps>
 <Step>
 
-### Clone and configure
+### Check the requirements
+
+You need:
+
+- Docker Engine with the Compose v2 plugin (`docker compose version` prints a version). Docker Desktop works too.
+- `git`, `openssl`, `curl` and `jq`.
+- An `amd64` or `arm64` processor. The images are published for both.
+- Ports 4000 (web app), 4001 (API) and 9000 (storage) free on the machine.
+- A short video file. Any MP4, MOV, WebM or MKV works. If you have FFmpeg, this makes a 20-second test clip:
+
+  ```bash
+  ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
+    -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac clip.mp4
+  ```
+
+Transcoding runs on the CPU. A machine with more cores finishes sooner, and no GPU is needed.
+
+</Step>
+<Step>
+
+### Clone the repository
+
+The repository holds the Compose file and the configuration template. The VidcastX images themselves are pulled from the GitHub Container Registry, so nothing is built.
 
 ```bash
 git clone https://github.com/pixelactstudio/vidcastx.git
 cd vidcastx
-cp .env.example .env
-```
-
-The defaults in `.env.example` line up with `docker-compose.yml`, so the stack runs without edits. They are local-only placeholders: never reuse them on a shared machine.
-
-</Step>
-<Step>
-
-### Install dependencies
-
-```bash
-pnpm install
 ```
 
 </Step>
 <Step>
 
-### Start the infrastructure
+### Configure the secrets
+
+Copy the template and fill in its seven secrets with random values:
 
 ```bash
-docker compose up -d
+cp prod.env.example prod.env
+
+for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
+  sed -i.bak "s/^$name=$/$name=$(openssl rand -hex 24)/" prod.env
+done
+for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do
+  sed -i.bak "s/^$name=$/$name=$(openssl rand -hex 32)/" prod.env
+done
+rm prod.env.bak
 ```
 
-This starts PostgreSQL 16 with pgvector, Redis, MinIO, Mailpit, and a one-shot container that creates the private bucket `vidcastx-bucket`.
+Nothing else needs to change for this page. The public addresses in `prod.env` already point at this machine:
+
+| Variable             | Value in the template   | What it is                                                                                    |
+| -------------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
+| `APP_URL`            | `http://localhost:4000` | The web app. The API accepts the web app's requests from this origin only.                   |
+| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs point here.                                                            |
+| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | The storage (MinIO) as a browser or `curl` reaches it. Presigned upload and segment URLs use it. |
+
+`SMTP_HOST` stays empty, so no email is sent and signing up needs no email verification. Live streaming and AI stay off.
+
+<Callout type="warn" title="Running it on another machine">
+  If Docker runs on a server and you browse from your laptop, `localhost` points at the laptop. Set `APP_URL`,
+  `API_PUBLIC_URL` and `S3_PUBLIC_ENDPOINT` to addresses the laptop can reach, such as `http://192.168.1.20:4000`,
+  `http://192.168.1.20:4001` and `http://192.168.1.20:9000`, before you start.
+</Callout>
 
 </Step>
 <Step>
 
-### Apply database migrations
+### Start the stack
 
 ```bash
-pnpm db:migrate
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+The first start pulls the images. The containers start in order: PostgreSQL and Redis, then the `migrate` job (database migrations) and the bucket setup, then the API, then the web app and the transcoder worker. Check that they are up:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env ps
+curl http://localhost:4001/ready
+```
+
+`ps` lists `api`, `app` and `worker` as `healthy`, and `/ready` answers once the API can reach PostgreSQL and Redis:
+
+```json
+{ "status": "ok", "checks": { "postgres": "up", "redis": "up" } }
 ```
 
 </Step>
 <Step>
 
-### Start everything
+### Create your account and organization
+
+Open [http://localhost:4000](http://localhost:4000). It shows the sign-in page: follow **Sign up**, enter a name, an email address and a password of 8 to 32 characters, and choose **Create account**. The web app then asks for an organization: give it a name and choose **Create organization**. You are its owner.
+
+Everything you upload belongs to that organization. [Organizations and members](/docs/organizations) explains how to invite other people.
+
+</Step>
+<Step>
+
+### Create an API key
+
+In the sidebar, open **Developers → API keys** and choose **Create key**. Name it, for example `quickstart`, and copy the secret it shows. It starts with `vcx_live_`, and this is the only time you see it.
+
+![The API keys page, listing two keys with their prefix, creation date, last use and a Revoke action](/images/dashboard/api-keys.webp)
+
+Put the API address and the key in your shell:
 
 ```bash
-pnpm dev
+export VIDCASTX_URL="http://localhost:4001"
+export VIDCASTX_API_KEY="vcx_live_…"
 ```
 
-Turbo runs the `dev` script of every workspace: the API, the web app, the transcoder worker, Drizzle Studio and these docs.
+The key acts as an admin of your organization. Keep it on servers and in scripts, never in a web page. [Authentication](/docs/authentication) covers what a key may do.
+
+</Step>
+<Step>
+
+### Upload a video
+
+<Tabs items={["Upload a file", "From a URL"]}>
+<Tab value="Upload a file">
+
+A file goes from your machine straight to storage in parts, through presigned URLs. The API only creates the video and signs the URLs. The script below sends the whole file as one part, which suits a short clip; [Uploads](/docs/video/uploads) shows how to send a large file in several parts.
+
+```bash
+# 1. Create the video. "public" lets it play without a token.
+VIDEO=$(curl -sS -X POST "$VIDCASTX_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "clip.mp4", "title": "My first video", "visibility": "public"}')
+VIDEO_ID=$(echo "$VIDEO" | jq -r .data.id)
+PLAYBACK_ID=$(echo "$VIDEO" | jq -r .data.playbackId)
+
+# 2. Start a multipart upload. The content type must start with video/.
+UPLOAD_ID=$(curl -sS -X POST "$VIDCASTX_URL/api/v1/videos/$VIDEO_ID/multipart/init" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"contentType": "video/mp4"}' | jq -r .uploadId)
+
+# 3. Get a presigned URL for part 1, then PUT the file to it and keep the ETag.
+PART_URL=$(curl -sS -G "$VIDCASTX_URL/api/v1/videos/$VIDEO_ID/multipart/sign-part" \
+  --data-urlencode "uploadId=$UPLOAD_ID" -d partNumber=1 \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" | jq -r .url)
+ETAG=$(curl -sS -X PUT "$PART_URL" -H "Content-Type: video/mp4" --upload-file clip.mp4 -D - -o /dev/null \
+  | grep -i '^etag:' | cut -d' ' -f2 | tr -d '\r')
+
+# 4. Complete the upload. The video is queued for transcoding.
+curl -sS -X POST "$VIDCASTX_URL/api/v1/videos/$VIDEO_ID/multipart/complete" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg uploadId "$UPLOAD_ID" --arg etag "$ETAG" \
+    '{uploadId: $uploadId, parts: [{ETag: $etag, PartNumber: 1}]}')"
+```
+
+The last call answers `{"status":"success","videoId":"vid_…"}`. The `PUT` must send the same `Content-Type` that `init` started the upload with: storage refuses the part otherwise.
+
+</Tab>
+<Tab value="From a URL">
+
+When the file is already online, send its URL as `input.url` and the API downloads it into storage for you:
+
+```bash
+VIDEO=$(curl -sS -X POST "$VIDCASTX_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input": {"url": "https://files.example.com/clip.mp4"}, "title": "My first video", "visibility": "public"}')
+VIDEO_ID=$(echo "$VIDEO" | jq -r .data.id)
+PLAYBACK_ID=$(echo "$VIDEO" | jq -r .data.playbackId)
+```
+
+Replace the URL with a video file reachable over `http` or `https`. It must answer with a `video/*` or `application/octet-stream` content type. Addresses on private networks, such as `127.0.0.1` or `192.168.x.x`, are refused unless you set `INGEST_ALLOW_PRIVATE_URLS=true`. The video stays `draft` while the API fetches the file, then moves on like an upload.
+
+</Tab>
+</Tabs>
+
+Either way, the response to `POST /api/v1/videos` is the new draft video:
+
+```json
+{
+  "status": "created",
+  "data": {
+    "id": "vid_8fK2mQx7LpR4tW9zA3cBn",
+    "title": "My first video",
+    "status": "draft",
+    "visibility": "public",
+    "playbackId": "pb_Vt3nX8qL2rK9mW5cZ7hJa",
+    "playbackPolicy": "public",
+    "playbackUrl": null
+  }
+}
+```
+
+The response has more fields than shown here; [Create a video](/docs/api-reference/videos/create-a-video) lists them. [Uploads](/docs/video/uploads) covers resumable uploads with several parts, and direct uploads from a browser.
+
+</Step>
+<Step>
+
+### Wait until it is ready
+
+The API's scheduler hands queued videos to the transcoder every 5 seconds. Poll the video until its status is `ready`:
+
+```bash
+while true; do
+  STATUS=$(curl -sS "$VIDCASTX_URL/api/v1/videos/$VIDEO_ID" \
+    -H "Authorization: Bearer $VIDCASTX_API_KEY" | jq -r .status)
+  echo "$STATUS"
+  case "$STATUS" in ready|failed) break ;; esac
+  sleep 5
+done
+```
+
+It goes `queued`, `dispatched`, `processing`, then `ready`. How long `processing` takes depends on the length of the video and the CPU. A video in the dashboard's library shows the same progress.
+
+In an application, subscribe to the `video.ready` and `video.failed` [webhooks](/docs/integrations/webhooks) instead of polling. Webhook URLs must be public addresses, so a receiver on your own machine needs a tunnel (or `WEBHOOKS_ALLOW_PRIVATE_URLS=true` while you test).
+
+</Step>
+<Step>
+
+### Play it
+
+A ready video has three ways to play:
+
+```bash
+echo "Watch page: http://localhost:4000/v/$PLAYBACK_ID"
+echo "Embed:      http://localhost:4000/embed/$PLAYBACK_ID"
+echo "HLS:        $VIDCASTX_URL/api/v1/playback/$PLAYBACK_ID/master.m3u8"
+```
+
+Open the watch page in a browser to see the player. The embed page is the same player without the page around it, for an `<iframe>`:
+
+```html
+<iframe
+  src="http://localhost:4000/embed/pb_Vt3nX8qL2rK9mW5cZ7hJa"
+  width="640"
+  height="360"
+  allow="autoplay; fullscreen; picture-in-picture"
+  allowfullscreen
+></iframe>
+```
+
+The HLS URL is the video's `playbackUrl`. Give it to any HLS player: Safari, VLC, `ffplay`, hls.js, or the [VidcastX player](/docs/video/player).
+
+This video is `public`, so its playback ID is enough. Videos are `private` unless you ask otherwise, and a private video has the `signed` playback policy: every playback URL needs a token that your server creates with its API key.
+
+```bash
+TOKEN=$(curl -sS -X POST "$VIDCASTX_URL/api/v1/videos/$VIDEO_ID/playback-token" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ttlSeconds": 3600}' | jq -r .token)
+echo "http://localhost:4000/v/$PLAYBACK_ID?token=$TOKEN"
+```
+
+[Signed playback](/docs/video/signed-playback) explains the tokens.
 
 </Step>
 </Steps>
 
-Open [http://localhost:4000](http://localhost:4000), sign up, create an organization and upload a video. The worker logs FFmpeg progress in its terminal, and the video moves to `ready` when it is done.
+## If something goes wrong
 
-## Local endpoints
+| Symptom                                                                 | Cause and fix                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker compose up` stops and names a variable, such as `POSTGRES_PASSWORD` | That secret is empty in `prod.env`. Run the configuration step again, or fill it in by hand.                                                                                                                         |
+| Signing up fails in the browser                                         | The page is open on another address than `APP_URL`, such as `http://127.0.0.1:4000`. The API accepts the web app's requests from `APP_URL` only. Open `http://localhost:4000`.                                       |
+| The `PUT` of the part fails or `ETAG` is empty                          | `curl` cannot reach `S3_PUBLIC_ENDPOINT`, or the `Content-Type` of the `PUT` differs from the one sent to `init`. Check that port 9000 is open and both say `video/mp4`.                                             |
+| `{"error":"Unauthorized"}`                                              | `VIDCASTX_API_KEY` is empty, mistyped or revoked.                                                                                                                                                                   |
+| The video ends `failed`                                                 | `failureReason` says which step failed. The transcoder's log has the details: `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker`.                                                           |
+| The watch page says "This video is private"                             | The video's visibility is `private`. Add a token as in the last step, or make it public with `PATCH /api/v1/videos/{id}` and `{"visibility": "public"}`.                                                             |
 
-| Service            | Address                         | Defined in                                       |
-| ------------------ | ------------------------------- | ------------------------------------------------ |
-| Web app            | `http://localhost:4000`         | `apps/app/package.json` (`vite dev --port 4000`) |
-| API                | `http://localhost:4001`         | `PORT` in `.env`                                 |
-| OpenAPI viewer     | `http://localhost:4001/openapi` | `apps/api/src/index.ts`                          |
-| Docs               | `http://localhost:4002`         | `apps/docs/package.json`                         |
-| PostgreSQL         | `localhost:5432`                | `docker-compose.yml`                             |
-| Redis              | `localhost:6380`                | `docker-compose.yml` (container port 6379)       |
-| MinIO S3 API       | `http://localhost:9000`         | `docker-compose.yml`                             |
-| MinIO console      | `http://localhost:9001`         | `docker-compose.yml`                             |
-| Mailpit SMTP / web | `localhost:1025` / `:8025`      | `docker-compose.yml`                             |
+[Troubleshooting](/docs/self-hosting/troubleshooting) covers more cases.
 
-<Callout title="Redis is on 6380, not 6379">
-  Compose maps Redis to host port 6380 so it does not collide with a Redis you may already run on 6379. `.env.example`
-  sets `REDIS_PORT=6380` to match.
-</Callout>
-
-## Email in development
-
-With `SMTP_HOST` empty (the default in `.env.example`), VidcastX writes emails to the API log, and sign-up needs no email verification. To see real emails, point the API at Mailpit in `.env`:
+## Stop or remove the stack
 
 ```bash
-SMTP_HOST=localhost
-SMTP_PORT=1025
+# Stop the containers. The volumes, and with them your videos and accounts, stay.
+docker compose -f docker-compose.prod.yml --env-file prod.env down
+
+# Stop and delete every volume: the database, the bucket and Redis. This cannot be undone.
+docker compose -f docker-compose.prod.yml --env-file prod.env down -v
 ```
 
-Restart the API. Verification, password-reset and invitation emails then show up in the Mailpit inbox at [http://localhost:8025](http://localhost:8025). See [Email](/docs/configuration/email).
-
-## Running one piece at a time
-
-```bash
-pnpm dev:app    # web app and the packages it depends on
-pnpm dev:api    # API and the packages it depends on
-pnpm dev:docs   # this documentation site
-```
-
-The worker has no root shortcut. Run it with `pnpm --filter transcoder dev`.
-
-## AI features
-
-AI is off until you set provider keys in `.env`. See [AI setup](/docs/configuration/ai).
-
-## Hardware encoding
-
-The worker encodes with `libx264` on the CPU. To use a GPU encoder, set `HW_ENCODER` in `.env`:
-
-| Value               | Hardware      |
-| ------------------- | ------------- |
-| `libx264`           | CPU (default) |
-| `h264_nvenc`        | NVIDIA        |
-| `h264_videotoolbox` | Apple Silicon |
-| `h264_amf`          | AMD           |
-
-Your FFmpeg build must include the encoder you pick. See [Transcoding](/docs/architecture/transcoding) for how the choice changes rate control.
+To keep the install and put it on a real domain, continue with [Install with Docker Compose](/docs/self-hosting/install) and [Domains, reverse proxy and TLS](/docs/self-hosting/domains-and-tls). To learn what happened behind each step, read [How VidcastX works](/docs/how-it-works).

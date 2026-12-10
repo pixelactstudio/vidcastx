@@ -5,11 +5,18 @@
   "pages": [
     "index",
     "quickstart",
+    "how-it-works",
+    "authentication",
+    "organizations",
     "---Video---",
     "...video",
     "---Live streaming---",
     "...live",
     "---Integrations---",
-    "...integrations"
+    "...integrations",
+    "---Dashboard---",
+    "...dashboard",
+    "---Help---",
+    "faq"
   ]
 }
