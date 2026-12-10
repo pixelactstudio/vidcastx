@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
 /**
  * True when a build step (such as the OpenAPI export) imports the package without settings:
  * the clients are then created unconnected instead of failing on the missing host.
@@ -30,7 +32,7 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: envValidationSkipped,
 });

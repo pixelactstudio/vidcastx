@@ -4,24 +4,18 @@
  * and a one-shot container runs it before the API starts.
  */
 import { fileURLToPath } from "node:url";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
 
 import { env } from "./env";
 import { migrationPoolConfig } from "./pool";
+import { runMigrations } from "./run-migrations";
 
 const migrationsFolder = env.MIGRATIONS_FOLDER ?? fileURLToPath(new URL("../drizzle", import.meta.url));
 
-const pool = new Pool(migrationPoolConfig(env));
-
 try {
   console.warn(`[migrate] applying migrations from ${migrationsFolder}`);
-  await migrate(drizzle(pool), { migrationsFolder });
+  await runMigrations(migrationPoolConfig(env), migrationsFolder);
   console.warn("[migrate] database is up to date");
 } catch (error) {
   console.error("[migrate] failed", error);
   process.exitCode = 1;
-} finally {
-  await pool.end();
 }
