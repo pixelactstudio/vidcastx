@@ -1,4 +1,4 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -6,7 +6,7 @@ import { initAuth } from "@vidcastx/auth";
 import { resetDatabase } from "@vidcastx/testing/fixtures";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 
-const silentMailer: Mailer = { mode: "log", send: () => Promise.resolve() };
+const silentMailer: MailSender = { send: () => Promise.resolve() };
 const GOOD_ANSWER = "solved-by-a-person";
 
 let verifier: FetchServer;

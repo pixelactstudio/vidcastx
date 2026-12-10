@@ -1,11 +1,11 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 import { AUTH_CLIENT_IP_HEADER, stampAuthClientIp } from "@server/auth/client-ip";
 import { auth as apiAuth } from "@server/auth/server";
 import { describe, expect, it } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
 
-const silentMailer: Mailer = { mode: "log", send: () => Promise.resolve() };
+const silentMailer: MailSender = { send: () => Promise.resolve() };
 
 const auth = initAuth({
   baseURL: "http://localhost:4001",

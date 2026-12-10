@@ -1,9 +1,11 @@
-import type { MockInstance } from "vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
-import type { MailMessage } from "../../src/email";
+import type { Mailer, MailMessage, MailSender } from "../../src/email";
 import type { FakeSmtpServer } from "../helpers/fake-smtp-server";
-import { createAuthEmails, createMailer, verificationEmail } from "../../src/email";
+import { createAuthEmails, createMailer, DEFAULT_BRANDING, parseMailbox, verificationEmail } from "../../src/email";
 import { startFakeSmtpServer } from "../helpers/fake-smtp-server";
 
 const FROM = "Vidcastx <no-reply@example.com>";
@@ -21,12 +23,36 @@ afterEach(async () => {
   smtp = null;
 });
 
-function mailerFor(server: FakeSmtpServer, auth: { user: string; pass: string } | null = null, from: string = FROM) {
+function smtpTo(host: string, port: number, auth: { user: string; pass: string } | null = null) {
+  return {
+    provider: "smtp" as const,
+    host,
+    port,
+    secure: false,
+    // The fake server offers no STARTTLS; a real one with a login must (`requireTls` defaults on then).
+    requireTls: false,
+    rejectUnauthorized: true,
+    caFile: null,
+    auth,
+  };
+}
+
+function mailerFor(server: FakeSmtpServer, auth: { user: string; pass: string } | null = null) {
   return createMailer({
-    smtp: { host: server.host, port: server.port, secure: false, auth },
-    from,
+    transport: smtpTo(server.host, server.port, auth),
+    from: parseMailbox(FROM, "EMAIL_FROM"),
+    replyTo: null,
     logMessageBodies: false,
   });
+}
+
+/** Hands messages straight to the mailer, as the API's email worker does. */
+function directSender(mailer: Mailer): MailSender {
+  return {
+    send: async (message) => {
+      await mailer.send(message);
+    },
+  };
 }
 
 async function failureOf(promise: Promise<unknown>): Promise<unknown> {
@@ -63,7 +89,7 @@ describe("delivering through SMTP", () => {
     smtp = await startFakeSmtpServer();
     const mailer = mailerFor(smtp);
     const content = verificationEmail({
-      appName: "Vidcastx",
+      brand: DEFAULT_BRANDING,
       userName: "Zoë Müller",
       url: "https://example.com/v?t=1",
       expiresInSeconds: 86_400,
@@ -115,29 +141,55 @@ describe("delivering through SMTP", () => {
     const { host, port } = closed;
     await closed.close();
     const mailer = createMailer({
-      smtp: { host, port, secure: false, auth: null },
-      from: FROM,
+      transport: smtpTo(host, port),
+      from: parseMailbox(FROM, "EMAIL_FROM"),
+      replyTo: null,
       logMessageBodies: false,
     });
 
     expect(await failureOf(mailer.send(MESSAGE))).toBeInstanceOf(Error);
+    expect(await failureOf(mailer.verify())).toBeInstanceOf(Error);
+  });
+});
+
+describe("SMTP TLS (CFGP-06)", () => {
+  it("reads a private CA from SMTP_CA_FILE and still delivers", async () => {
+    smtp = await startFakeSmtpServer();
+    const directory = await mkdtemp(path.join(tmpdir(), "smtp-ca-"));
+    const caFile = path.join(directory, "ca.pem");
+    await writeFile(caFile, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n");
+    const mailer = createMailer({
+      transport: { ...smtpTo(smtp.host, smtp.port), caFile },
+      from: parseMailbox(FROM, "EMAIL_FROM"),
+      replyTo: null,
+      logMessageBodies: false,
+    });
+
+    await mailer.send(MESSAGE);
+
+    expect(smtp.messages).toHaveLength(1);
+    await rm(directory, { recursive: true });
+  });
+
+  it("with requireTls, refuses to log in to a server that does not upgrade with STARTTLS", async () => {
+    smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
+    const mailer = createMailer({
+      transport: { ...smtpTo(smtp.host, smtp.port, { user: "mailer", pass: "right" }), requireTls: true },
+      from: parseMailbox(FROM, "EMAIL_FROM"),
+      replyTo: null,
+      logMessageBodies: false,
+    });
+
+    expect(await failureOf(mailer.send(MESSAGE))).toBeInstanceOf(Error);
+    expect(smtp.messages).toEqual([]);
   });
 });
 
 describe("the emails Better-Auth asks for", () => {
-  let error: MockInstance<Console["error"]>;
-  beforeEach(() => {
-    error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  });
-  afterEach(() => {
-    error.mockRestore();
-  });
-
   it("arrive through SMTP: a verification link, a reset link and an invitation", async () => {
     smtp = await startFakeSmtpServer();
     const emails = createAuthEmails({
-      mailer: mailerFor(smtp),
-      appName: "Vidcastx",
+      mailer: directSender(mailerFor(smtp)),
       appUrl: "https://app.example.com",
     });
 
@@ -167,21 +219,24 @@ describe("the emails Better-Auth asks for", () => {
     expect(invitation?.parts[0]?.body).toContain("https://app.example.com/accept-invitation/inv%201%2F2");
   });
 
-  it("never fail the request when the mail server is down; the failure is only logged", async () => {
-    const closed = await startFakeSmtpServer();
-    const { host, port } = closed;
-    await closed.close();
+  it("reject when the message cannot be handed over, so the caller knows no email will come", async () => {
     const emails = createAuthEmails({
-      mailer: createMailer({ smtp: { host, port, secure: false, auth: null }, from: FROM, logMessageBodies: false }),
-      appName: "Vidcastx",
+      mailer: { send: () => Promise.reject(new Error("Redis is unreachable")) },
       appUrl: "https://app.example.com",
     });
 
     await expect(
       emails.sendVerificationEmail({ user: { email: "ada@example.com" }, url: "https://api.example.com/verify?t=1" }),
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow("Redis is unreachable");
+  });
 
-    await expect.poll(() => error.mock.calls.length).toBe(1);
-    expect(error.mock.calls[0]?.[0]).toBe('[email] failed to send "Verify your email for Vidcastx"');
+  it("verify the connection and the login without sending", async () => {
+    smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
+
+    expect(await mailerFor(smtp, { user: "mailer", pass: "right" }).verify()).toBe("verified");
+    expect(await failureOf(mailerFor(smtp, { user: "mailer", pass: "wrong" }).verify())).toMatchObject({
+      responseCode: 535,
+    });
+    expect(smtp.messages).toEqual([]);
   });
 });

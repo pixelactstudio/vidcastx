@@ -4,7 +4,7 @@ import { Elysia, t } from "elysia";
 import { SIGN_UP_MODES, socialProviders } from "@vidcastx/auth";
 
 import { captchaSettings } from "../../auth/captcha";
-import { emailSettings } from "../../auth/server";
+import { emailSettings } from "../../email/mailer";
 import { env } from "../../env";
 
 type ProviderCredentials = Parameters<typeof socialProviders>[0];
@@ -40,7 +40,8 @@ const envSettings: AuthPageSettings = {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)
   signUp: env.SIGN_UP_MODE ?? "open",
   captcha: captchaSettings ? { provider: captchaSettings.provider, siteKey: captchaSettings.siteKey } : null,
-  emailDelivery: emailSettings.smtp ? "smtp" : "log",
+  // "smtp": email is delivered (any provider); "log": it is only logged.
+  emailDelivery: emailSettings.transport.provider === "log" ? "log" : "smtp",
 };
 
 /**

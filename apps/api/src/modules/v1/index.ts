@@ -6,6 +6,7 @@ import { liveStreamController } from "./live-streams";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { searchController } from "./search";
+import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
 import { webhookController } from "./webhooks";
@@ -30,6 +31,7 @@ const v1Router = new Elysia({
   .use(apiKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
-  .use(whipController);
+  .use(whipController)
+  .use(systemController);
 
 export default v1Router;
