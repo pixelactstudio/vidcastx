@@ -1,0 +1,35 @@
+---
+title: Data
+description: Export everything an organization holds as one JSON file, with links to the original videos.
+---
+
+**Data** (sidebar, **Settings**) is for owners and admins. Members see **Owners and admins only**.
+
+## Export the organization
+
+**Export everything** queues an export. It is usually ready within minutes, and the person who asked gets an email with a link back to this page. Only one export runs at a time: the button waits until the current one is done.
+
+The file is JSON and holds:
+
+| Section            | Contents                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `organization`     | Name, slug, creation date.                                                                                |
+| `members`          | Name, email address, role and join date of each member.                                                   |
+| `invitations`      | Email address, role and status of each invitation.                                                        |
+| `folders`          | Name, parent, description and visibility.                                                                 |
+| `videos`           | Every video, trashed ones included, with its transcripts, captions, chapters and summaries.               |
+| `liveStreams`      | Name, mode, visibility and status. Stream keys are left out.                                              |
+| `webhookEndpoints` | URL, description, events and whether it is on. Signing secrets are left out.                              |
+| `apiKeys`          | Name, prefix, scopes and dates. The keys themselves are never stored, so they cannot be exported.         |
+
+Each video's `original.downloadUrl`, and each caption's `downloadUrl`, is a link to the file. The links work for 7 days from the export.
+
+## Download and expiry
+
+A ready export shows its size, its number of videos and the date it is deleted, with **Download**. The file is deleted after `EXPORT_RETENTION_DAYS` (7 by default, at most 7). A failed export says why; start another.
+
+The same exports are available to API keys: `POST /v1/organization/exports`, then `GET /v1/organization/exports` until it is `ready`, and `GET /v1/organization/exports/{id}/download` for a link to the file.
+
+## Your own data
+
+Every person can export their own account, whatever their role: see [Account settings](/docs/dashboard/account#export-your-data).

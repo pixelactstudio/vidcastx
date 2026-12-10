@@ -57,9 +57,27 @@ const LAPTOP: SessionFixture = {
 function fakeAccountServer({ providers = ["credential"] }: { providers?: string[] } = {}) {
   const sessions = [CURRENT, LAPTOP];
   const accounts = [...providers];
+  const exports: unknown[] = [];
   const notifications = { videoFailed: true, videoReady: false, recordingReady: true, memberJoined: true };
   return installFakeApi()
     .on("GET", "/api/v1/me/notifications", () => reply(notifications))
+    .on("GET", "/api/v1/me/exports", () => reply({ data: exports }))
+    .on("POST", "/api/v1/me/exports", () => {
+      const queued = {
+        id: "exp_mine",
+        kind: "account",
+        query: null,
+        status: "queued",
+        byteSize: null,
+        videoCount: null,
+        error: null,
+        createdAt: "2026-12-10T08:00:00.000Z",
+        completedAt: null,
+        expiresAt: null,
+      };
+      exports.push(queued);
+      return reply(queued, 202);
+    })
     .on("PATCH", "/api/v1/me/notifications", ({ body }) => {
       Object.assign(notifications, z.record(z.string(), z.boolean()).parse(body));
       return reply(notifications);
@@ -266,6 +284,19 @@ describe("Account settings page", () => {
     expect(api.requestsTo("PATCH", "/api/v1/me/notifications").map((request) => request.body)).toEqual([
       { videoReady: true },
     ]);
+  });
+
+  test("exports the person's own data", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Export my data" }));
+
+    const list = within(await screen.findByRole("list", { name: "Your exports" }));
+    expect(list.getByText("Your data")).toBeVisible();
+    expect(list.getByText("Queued")).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/me/exports")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Export my data" })).toBeDisabled();
   });
 
   test("asks for the phrase and the password before deleting the account", async () => {

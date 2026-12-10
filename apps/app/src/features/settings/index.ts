@@ -3,3 +3,4 @@ export { OrganizationSettingsPage } from "./components/organization-settings-pag
 export { OrganizationDefaultsPage } from "./components/organization-defaults-page";
 export { SystemStatusPage } from "./components/system-status-page";
 export { systemStatusQueryOptions } from "./api/system-status";
+export { DataSettingsPage } from "./components/data-settings-page";

@@ -16,6 +16,7 @@ import {
   Users,
   Webhook,
   CloudUpload,
+  Database,
 } from "lucide-react";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
@@ -65,6 +66,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Organization", icon: Building2, to: "/settings/organization" },
       { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
+      { label: "Data", icon: Database, to: "/settings/data" },
       { label: "Members", icon: Users, to: "/members" },
       { label: "Account", icon: UserRound, to: "/settings/account" },
       { label: "System", icon: Activity, to: "/settings/system" },
