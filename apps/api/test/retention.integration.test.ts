@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { daysAgo } from "@vidcastx/testing/fixtures";
@@ -45,5 +46,18 @@ describe("retention (AI-03, DATA-17)", () => {
       .from(webhookDeliveries)
       .where(eq(webhookDeliveries.endpointId, endpoint.id));
     expect(left.map((row) => row.status).toSorted()).toEqual(["pending", "succeeded"]);
+  });
+
+  it("prunes audit events older than the window (MKT-15)", async () => {
+    const orgId = await createOrganization();
+    const event = { orgId, actorType: "system" as const, actorLabel: "Vidcastx", action: "member.joined", targetType: "member" };
+    await db.insert(auditEvents).values([
+      { ...event, createdAt: daysAgo(400) },
+      { ...event, createdAt: daysAgo(10) },
+    ]);
+
+    const pruned = await applyRetention(new Date(), { ...DEFAULT_RETENTION, auditEventDays: 365 });
+    expect(pruned.auditEvents).toBe(1);
+    expect(await db.select({ id: auditEvents.id }).from(auditEvents)).toHaveLength(1);
   });
 });

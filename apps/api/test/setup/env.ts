@@ -54,6 +54,8 @@ applyTestEnv({
     AI_EMBEDDINGS_BASE_URL: "",
     AI_EMBEDDINGS_API_KEY: "",
     AI_CAPTION_LANGUAGES: "",
+    // The instance administrator the admin suites sign in as (DATA-20).
+    INSTANCE_ADMIN_EMAILS: "operator@test.vidcastx.dev",
     // No real mail from tests; verification stays off (the default without SMTP).
     SMTP_HOST: "",
     EMAIL_VERIFICATION_REQUIRED: "",
