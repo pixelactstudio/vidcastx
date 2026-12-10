@@ -52,7 +52,7 @@ const captionListController = new Elysia({ prefix: "/:id/captions", name: "capti
   .use(accessControl)
   .guard({ principal: true, params: VideoIdParam })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -139,7 +139,7 @@ const captionTrackController = new Elysia({ prefix: "/:id/captions/:language", n
   .use(accessControl)
   .guard({ principal: true, params: CaptionTrackParams })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })

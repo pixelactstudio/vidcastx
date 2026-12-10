@@ -1,3 +1,4 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -14,6 +15,11 @@ import {
 } from "./model";
 import { ApiKeyService } from "./service";
 
+/** An audit entry about an API key: its name and visible prefix, never the secret (MKT-15). */
+function keyChange(orgId: string, key: { id: string; name: string; prefix: string }, action: string) {
+  return { orgId, action, targetType: "api_key", targetId: key.id, targetLabel: `${key.name} (${key.prefix}…)` };
+}
+
 /**
  * Org API keys. Owners and admins manage them from a signed-in session;
  * an API key itself can never create, list or revoke keys.
@@ -27,8 +33,10 @@ export const apiKeyController = new Elysia({
 
   .post(
     "/",
-    async function createApiKey({ body, principal }) {
-      return ApiKeyService.create(principal.orgId, principal.userId, body.name);
+    async function createApiKey({ body, principal, request }) {
+      const created = await ApiKeyService.create(principal.orgId, principal.userId, body.name);
+      await recordAudit(principal, request, keyChange(principal.orgId, created, "api_key.created"));
+      return created;
     },
     {
       requireManager: true,
@@ -58,9 +66,10 @@ export const apiKeyController = new Elysia({
 
   .patch(
     "/:id",
-    async function renameApiKey({ params, body, principal, status }) {
+    async function renameApiKey({ params, body, principal, request, status }) {
       const key = await ApiKeyService.rename(principal.orgId, params.id, body.name);
       if (!key) return status(404, { error: "API key not found" });
+      await recordAudit(principal, request, keyChange(principal.orgId, key, "api_key.renamed"));
       return key;
     },
     {
@@ -78,9 +87,15 @@ export const apiKeyController = new Elysia({
 
   .delete(
     "/:id",
-    async function revokeApiKey({ params, principal, status }) {
+    async function revokeApiKey({ params, principal, request, status }) {
       const revoked = await ApiKeyService.revoke(principal.orgId, params.id);
       if (!revoked) return status(404, { error: "API key not found" });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "api_key.revoked",
+        targetType: "api_key",
+        targetId: params.id,
+      });
       return { status: "revoked" as const, id: params.id };
     },
     {

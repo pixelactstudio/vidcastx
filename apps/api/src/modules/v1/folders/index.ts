@@ -1,4 +1,5 @@
 import { accessControl } from "@server/auth";
+import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -25,7 +26,8 @@ const folderItemController = new Elysia({
   .guard({ principal: true, params: FolderIdParam })
   .resolve(async ({ params, principal, status }) => {
     const folder = await FolderService.getByIdIfOwner(params.id, principal.orgId);
-    if (!folder) return status(404, { error: "Folder not found" });
+    // A folder outside the caller's folders is "not found", never "forbidden" (MKT-16).
+    if (!folder || !inFolderScope(principal.folderIds, folder.id)) return status(404, { error: "Folder not found" });
     return { folder };
   })
 
@@ -37,6 +39,9 @@ const folderItemController = new Elysia({
   .patch(
     "/",
     async ({ folder, body, principal, status }) => {
+      if (body.parentId !== undefined && !inFolderScope(principal.folderIds, body.parentId)) {
+        return status(400, { error: OUTSIDE_FOLDER_SCOPE });
+      }
       const result = await FolderService.update(folder.id, principal.orgId, body);
       if (!result) return status(404, { error: "Folder not found" });
       if (!result.ok) return status(400, { error: result.error });
@@ -90,13 +95,19 @@ export const folderController = new Elysia({
       const sort = query.sort ?? "newest";
       const cursor = query.cursor === undefined ? undefined : decodeBrowseCursor(query.cursor, sort);
       if (cursor === null) return status(400, { error: "Invalid cursor" });
-      return await FolderService.browse(principal.orgId, query.parentId ?? null, {
+      const parentId = query.parentId ?? null;
+      const scope = principal.folderIds;
+      // Someone limited to some folders starts from those folders, and sees nothing outside them (MKT-16).
+      if (scope !== null && parentId === null) return await FolderService.browseScopeRoot(principal.orgId, scope);
+      if (!inFolderScope(scope, parentId)) return status(404, { error: "Folder not found" });
+      const result = await FolderService.browse(principal.orgId, parentId, {
         limit: query.limit ?? 50,
         sort,
         status: query.status ?? "all",
         q: query.q,
         cursor,
       });
+      return scope === null ? result : { ...result, ancestors: result.ancestors.filter((a) => scope.includes(a.id)) };
     },
     {
       detail: operation("Folders", "Browse the library", {
@@ -104,13 +115,14 @@ export const folderController = new Elysia({
           "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors. Videos come a page at a time (`limit`, 50 by default), pinned first and then by `sort`; pass `nextCursor` as `cursor` for the next page. `videoCount` counts every video the filters match.",
       }),
       query: BrowseQuery,
-      response: { 200: BrowseResponse, 400: ErrorResponse },
+      response: { 200: BrowseResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
 
   .post(
     "/",
     async ({ body, principal, status }) => {
+      if (!inFolderScope(principal.folderIds, body.parentId ?? null)) return status(400, { error: OUTSIDE_FOLDER_SCOPE });
       const result = await FolderService.create(principal.orgId, principal.userId, body);
       if (!result.ok) return status(400, { error: result.error });
       return presentFolder(result.folder);

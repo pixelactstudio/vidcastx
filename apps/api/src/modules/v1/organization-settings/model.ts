@@ -69,6 +69,10 @@ const fields = {
   liveRecordingVisibility: t.Union([t.Literal("private"), t.Literal("public"), t.Null()], {
     description: "Visibility of the video a session's recording becomes. `null`: the stream's own.",
   }),
+  requireTwoFactor: t.Boolean({
+    description:
+      "Members must turn on two-factor authentication before they can use the organization from a browser; until then every request answers 403. API keys are not affected. The person turning it on must have it on already.",
+  }),
   brandName: t.Nullable(
     t.String({ minLength: 1, maxLength: 100, description: "Display name for branded pages. Stored for later use." }),
   ),
@@ -104,6 +108,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "liveRecordingEnabled",
     "liveReconnectWindowSeconds",
     "liveRecordingVisibility",
+    "requireTwoFactor",
     "brandName",
     "brandAccentColor",
     "brandLogoUrl",

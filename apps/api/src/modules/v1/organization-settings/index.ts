@@ -1,3 +1,4 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -26,6 +27,7 @@ function presentSettings(row: OrganizationSettingsRow) {
     liveRecordingEnabled: row.liveRecordingEnabled,
     liveReconnectWindowSeconds: row.liveReconnectWindowSeconds,
     liveRecordingVisibility: row.liveRecordingVisibility,
+    requireTwoFactor: row.requireTwoFactor,
     brandName: row.brandName,
     brandAccentColor: row.brandAccentColor,
     brandLogoUrl: row.brandLogoUrl,
@@ -62,9 +64,16 @@ export const organizationSettingsController = new Elysia({
 
   .patch(
     "/",
-    async function updateOrganizationSettings({ body, principal, status }) {
-      const result = await OrganizationSettingsService.update(principal.orgId, body);
+    async function updateOrganizationSettings({ body, principal, request, status }) {
+      const result = await OrganizationSettingsService.update(principal.orgId, body, principal);
       if (!result.ok) return status(400, { error: result.error });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "organization.settings_changed",
+        targetType: "organization",
+        targetId: principal.orgId,
+        details: { changed: Object.keys(body).toSorted().join(",") },
+      });
       return presentSettings(result.settings);
     },
     {
