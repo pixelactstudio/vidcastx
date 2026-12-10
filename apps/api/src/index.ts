@@ -11,6 +11,7 @@ import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
 import { env } from "./env";
 import { createIngestWorker } from "./ingest/worker";
+import { checkConfig, reportConfigCheck } from "./lib/config-check";
 import { createErrorReporter } from "./lib/error-reporting";
 import { requestLogger, routeConsoleToLogger } from "./lib/request-logger";
 import { API_ROLES, parseApiRoles } from "./lib/roles";
@@ -27,6 +28,12 @@ routeConsoleToLogger({
   settings: logSettings,
   onError: createErrorReporter({ dsn: env.ERROR_REPORTING_DSN, environment: env.NODE_ENV }),
 });
+
+// Settings that contradict each other stop the API here, with one clear line each, instead of
+// surfacing later as a sign-in loop or users who can never verify their address.
+if (!reportConfigCheck(checkConfig(env))) {
+  throw new Error("Invalid configuration: see the [config] lines above");
+}
 
 const server = new Elysia({ name: "api-server" })
   .use(opentelemetry())

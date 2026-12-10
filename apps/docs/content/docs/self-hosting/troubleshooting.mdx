@@ -21,6 +21,7 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs --since 30m a
 | The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai). |
 | `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                |
 | The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                 |
+| `[config] ...` lines, then `Invalid configuration` from the API          | Two settings contradict each other, such as an `APP_URL` missing from `TRUSTED_ORIGINS` or `EMAIL_VERIFICATION_REQUIRED=true` without `SMTP_HOST`. Each line names the settings and why. `[config]` warnings, such as different host names for the app and the API or `http://` in production, do not stop the API. |
 
 ## Migrations fail
 
