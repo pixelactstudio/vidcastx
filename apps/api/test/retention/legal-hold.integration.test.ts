@@ -1,6 +1,6 @@
 import { runQueuedExports } from "@server/exports/service";
-import { applyRetention, DEFAULT_RETENTION } from "@server/modules/internal/retention";
 import { purgeDeletedOrganizations } from "@server/modules/internal/account-purge";
+import { applyRetention, DEFAULT_RETENTION } from "@server/modules/internal/retention";
 import { applyVideoRetention } from "@server/modules/v1/retention/service";
 import { purgeExpiredTrash } from "@server/modules/v1/videos/trash";
 import { describe, expect, it } from "vitest";
