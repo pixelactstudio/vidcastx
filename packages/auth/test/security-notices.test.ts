@@ -2,9 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { previousEmail, sendNotice, signedOutOtherSessions } from "../src/security-notices";
 
+function part(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
 /** An unsigned token with these claims; the hook only runs once `/verify-email` has checked the signature. */
 function token(claims: Record<string, string>): string {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return `${part({ alg: "HS256" })}.${part(claims)}.signature`;
 }
 

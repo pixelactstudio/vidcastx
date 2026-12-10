@@ -92,8 +92,11 @@ describe("security notices (DATA-27)", () => {
 
     await auth.api.changeEmail({ body: { newEmail: "bob@newco.example" }, headers: bob.headers });
 
-    expect(sent.map((message) => message.to)).toEqual(["bob@example.com"]);
-    expect(sent[0]?.text).toContain("bob@newco.example");
+    // The new address also gets its verification link.
+    const notice = sent.find((message) => message.to === "bob@example.com");
+    expect(notice?.subject).toBe("The email address of your Vidcastx account was changed");
+    expect(notice?.text).toContain("bob@newco.example");
+    expect(sent.map((message) => message.to).toSorted()).toEqual(["bob@example.com", "bob@newco.example"]);
   });
 
   it("tells the old address once the new one is verified, not before", async () => {
