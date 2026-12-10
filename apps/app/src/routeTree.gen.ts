@@ -34,6 +34,7 @@ import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
+import { Route as AuthenticatedAppSettingsSystemRouteImport } from './routes/_authenticated/_app/settings/system'
 import { Route as AuthenticatedAppSettingsDefaultsRouteImport } from './routes/_authenticated/_app/settings/defaults'
 import { Route as AuthenticatedAppSettingsOrganizationRouteImport } from './routes/_authenticated/_app/settings/organization'
 import { Route as AuthenticatedAppVideosIndexRouteImport } from './routes/_authenticated/_app/videos/index'
@@ -171,6 +172,12 @@ const AuthenticatedAppSettingsAccountRoute =
     path: '/settings/account',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppSettingsSystemRoute =
+  AuthenticatedAppSettingsSystemRouteImport.update({
+    id: '/settings/system',
+    path: '/settings/system',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppSettingsDefaultsRoute =
   AuthenticatedAppSettingsDefaultsRouteImport.update({
     id: '/settings/defaults',
@@ -225,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
@@ -254,6 +262,7 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
@@ -287,6 +296,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/_authenticated/_app/settings/system': typeof AuthenticatedAppSettingsSystemRoute
   '/_authenticated/_app/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/_authenticated/_app/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
@@ -318,6 +328,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/system'
     | '/settings/defaults'
     | '/settings/organization'
     | '/videos/$videoId'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/system'
     | '/settings/defaults'
     | '/settings/organization'
     | '/videos/$videoId'
@@ -379,6 +391,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/settings/account'
+    | '/_authenticated/_app/settings/system'
     | '/_authenticated/_app/settings/defaults'
     | '/_authenticated/_app/settings/organization'
     | '/_authenticated/_app/videos/$videoId'
@@ -574,6 +587,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/settings/system': {
+      id: '/_authenticated/_app/settings/system'
+      path: '/settings/system'
+      fullPath: '/settings/system'
+      preLoaderRoute: typeof AuthenticatedAppSettingsSystemRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/settings/defaults': {
       id: '/_authenticated/_app/settings/defaults'
       path: '/settings/defaults'
@@ -625,6 +645,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
+  AuthenticatedAppSettingsSystemRoute: typeof AuthenticatedAppSettingsSystemRoute
   AuthenticatedAppSettingsDefaultsRoute: typeof AuthenticatedAppSettingsDefaultsRoute
   AuthenticatedAppSettingsOrganizationRoute: typeof AuthenticatedAppSettingsOrganizationRoute
   AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
@@ -649,6 +670,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
+  AuthenticatedAppSettingsSystemRoute: AuthenticatedAppSettingsSystemRoute,
   AuthenticatedAppSettingsDefaultsRoute: AuthenticatedAppSettingsDefaultsRoute,
   AuthenticatedAppSettingsOrganizationRoute:
     AuthenticatedAppSettingsOrganizationRoute,

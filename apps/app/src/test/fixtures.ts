@@ -1,4 +1,5 @@
 import type { LiveStream, LiveStreamWithKey } from "#app/features/live-streams/api/live-stream-queries";
+import type { SystemStatus } from "#app/features/settings/api/system-status";
 import type { VideoDetail } from "#app/features/videos/types";
 
 /** A ready, private video as `GET /v1/videos/:id` returns it. */
@@ -85,5 +86,31 @@ export function liveStreamWithKey(overrides: Partial<LiveStream> = {}, streamKey
       rtmpsPublishUrl: null,
       srtPublishUrl: `${stream.ingest.srtUrl}?streamid=publish:live/${stream.id}::${streamKey}`,
     },
+  };
+}
+
+/** The server's status as `GET /v1/system/status` returns it: healthy and fully configured unless overridden. */
+export function systemStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
+  return {
+    version: "1.4.0",
+    revision: "abcdef1234567",
+    maintenance: "off",
+    checks: { postgres: "up", redis: "up", storage: "up" },
+    queues: {
+      "video-transcode": { waiting: 0, active: 1, delayed: 0, failed: 0, workers: 2 },
+      email: { waiting: 0, active: 0, delayed: 0, failed: 0, workers: 1 },
+    },
+    services: {
+      ai: { transcription: true, insights: true, embeddings: true, translation: true, autoTranslation: false },
+      email: { provider: "smtp", delivering: true },
+      live: { enabled: false },
+      delivery: "presigned",
+      webhooks: true,
+      mcp: true,
+      urlIngest: true,
+    },
+    issues: [],
+    checkedAt: new Date("2026-12-11T10:00:00Z"),
+    ...overrides,
   };
 }

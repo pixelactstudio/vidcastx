@@ -1,6 +1,7 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   Building2,
   Clapperboard,
   FileKey,
@@ -66,6 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
       { label: "Members", icon: Users, to: "/members" },
       { label: "Account", icon: UserRound, to: "/settings/account" },
+      { label: "System", icon: Activity, to: "/settings/system" },
     ],
   },
 ];

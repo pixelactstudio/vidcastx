@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { HomePage } from "#app/features/home/components/home-page";
 import { CreateActionsProvider } from "#app/features/shell";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
-import { liveStream, videoDetail } from "#app/test/fixtures";
+import { liveStream, systemStatus, videoDetail } from "#app/test/fixtures";
 import { renderInApp, TEST_ORG } from "#app/test/render";
 
 const ROUTES = [
@@ -16,11 +16,15 @@ const ROUTES = [
   "/developers/api-keys",
   "/developers/webhooks",
   "/members",
+  "/settings/system",
 ];
 
 const COUNTS: Record<string, number> = { all: 12, ready: 9, queued: 1, processing: 1, failed: 1 };
 
-function fakeHomeServer({ liveOff = false }: { liveOff?: boolean } = {}) {
+function fakeHomeServer({
+  liveOff = false,
+  issues = [],
+}: { liveOff?: boolean; issues?: ReturnType<typeof systemStatus>["issues"] } = {}) {
   const recent = [
     videoDetail({ id: "vid_1", title: "Quarterly review" }),
     videoDetail({ id: "vid_2", title: "Onboarding walkthrough", status: "processing" }),
@@ -33,6 +37,7 @@ function fakeHomeServer({ liveOff = false }: { liveOff?: boolean } = {}) {
     })
     .on("GET", "/api/v1/api-keys", reply({ keys: [] }))
     .on("GET", "/api/v1/webhooks", reply({ webhooks: [] }))
+    .on("GET", "/api/v1/system/status", reply(systemStatus({ issues })))
     .on("GET", "/api/auth/organization/list-members", reply({ members: [{ id: "mem_1" }], total: 1 }));
   if (liveOff) api.on("GET", "/api/v1/live-streams", failure(404, "Not found"));
   else
@@ -91,10 +96,30 @@ describe("Home page", () => {
     fakeHomeServer();
     await renderHome();
 
-    expect(await screen.findByText("2 of 5 done")).toBeVisible();
+    expect(await screen.findByText("3 of 6 done")).toBeVisible();
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", "/developers/api-keys");
     expect(screen.getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/members");
     expect(screen.queryByRole("button", { name: "Upload your first video" })).not.toBeInTheDocument();
+  });
+
+  test("sends an owner to the System page when the server needs attention (WEB-32)", async () => {
+    fakeHomeServer({
+      issues: [
+        {
+          id: "email-off",
+          severity: "warning",
+          message: "Email is not configured.",
+          docsPath: "/docs/self-hosting/email",
+        },
+      ],
+    });
+    await renderHome();
+
+    expect(await screen.findByRole("link", { name: "Fix the server's setup" })).toHaveAttribute(
+      "href",
+      "/settings/system",
+    );
+    expect(screen.getByText("2 of 6 done")).toBeVisible();
   });
 
   test("says when live streaming is off on the server", async () => {

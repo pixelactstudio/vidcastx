@@ -12,6 +12,7 @@ import { apiKeysQueryOptions, webhooksQueryOptions } from "#app/features/develop
 import { setupSteps } from "#app/features/home/utils/checklist";
 import { membersQueryOptions } from "#app/features/members";
 import { useActiveOrg } from "#app/features/organizations";
+import { systemStatusQueryOptions } from "#app/features/settings";
 import { useCreateActions } from "#app/features/shell";
 
 interface GettingStartedCardProps {
@@ -24,12 +25,21 @@ interface GettingStartedCardProps {
 }
 
 const COPY = {
+  system: { title: "Fix the server's setup", description: "Something on this server needs attention." },
   upload: { title: "Upload your first video", description: "Drop a file or import one from a link." },
   "api-key": { title: "Create an API key", description: "Call the API from your own servers." },
   webhook: { title: "Add a webhook endpoint", description: "Hear the moment a video is ready." },
   invite: { title: "Invite a teammate", description: "Share the library with your team." },
   live: { title: "Create a live stream", description: "Go live from OBS or the browser." },
 } as const satisfies Record<SetupStepId, { title: string; description: string }>;
+
+/** Where the steps that are pages lead. */
+const STEP_LINKS = {
+  system: "/settings/system",
+  "api-key": "/developers/api-keys",
+  webhook: "/developers/webhooks",
+  invite: "/members",
+} as const;
 
 const STEP_ACTION = "text-muted-foreground hover:text-foreground after:absolute after:inset-0";
 
@@ -51,9 +61,8 @@ function StepAction({ id }: { id: SetupStepId }): ReactNode {
       </button>
     );
   }
-  const to = id === "api-key" ? "/developers/api-keys" : id === "webhook" ? "/developers/webhooks" : "/members";
   return (
-    <Link to={to} aria-label={COPY[id].title} className={STEP_ACTION}>
+    <Link to={STEP_LINKS[id]} aria-label={COPY[id].title} className={STEP_ACTION}>
       {label}
     </Link>
   );
@@ -61,7 +70,8 @@ function StepAction({ id }: { id: SetupStepId }): ReactNode {
 
 /** The first things to set up, ticked off from what the organization already has; gone once all are done. */
 export function GettingStartedCard({ videos, canManage, liveOff, streams }: GettingStartedCardProps) {
-  const { id: orgId } = useActiveOrg();
+  const { id: orgId, role } = useActiveOrg();
+  const system = useQuery({ ...systemStatusQueryOptions(orgId), enabled: role === "owner", retry: false });
   const keys = useQuery({ ...apiKeysQueryOptions(orgId), enabled: canManage });
   const hooks = useQuery({ ...webhooksQueryOptions(orgId), enabled: canManage });
   const members = useQuery(membersQueryOptions(orgId));
@@ -72,6 +82,10 @@ export function GettingStartedCard({ videos, canManage, liveOff, streams }: Gett
     webhooks: canManage ? (hooks.data?.length ?? null) : null,
     members: members.data?.length ?? null,
     liveStreams: liveOff ? null : streams,
+    systemIssues:
+      role === "owner" && system.data
+        ? system.data.issues.filter((issue) => issue.severity !== "info").length
+        : null,
   });
   const done = steps.filter((step) => step.done).length;
   if (steps.length === 0 || done === steps.length) return null;
