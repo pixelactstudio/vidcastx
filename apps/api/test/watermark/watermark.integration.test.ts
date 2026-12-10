@@ -90,7 +90,12 @@ describe("a video's own watermark (MKT-37)", () => {
     const setCustom = await api.v1
       .videos({ id: custom.id })
       .watermark.put({ mode: "custom", text: "For Jane Doe" }, { headers: owner.headers });
-    expect(setCustom.data).toEqual({ mode: "custom", text: "For Jane Doe", appliedText: "For Jane Doe", editable: true });
+    expect(setCustom.data).toEqual({
+      mode: "custom",
+      text: "For Jane Doe",
+      appliedText: "For Jane Doe",
+      editable: true,
+    });
     const setOff = await api.v1.videos({ id: off.id }).watermark.put({ mode: "off" }, { headers: owner.headers });
     expect(setOff.data).toMatchObject({ mode: "off", appliedText: null });
 

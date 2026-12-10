@@ -16,10 +16,10 @@ curl -X PATCH "$API/v1/organization/watermark" \
   -d '{"text": "Acme confidential", "position": "bottom-right", "opacity": 60}'
 ```
 
-| Field      | What it does                                                                                    |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| `text`     | One line, up to 100 characters. Line breaks become spaces. `null` or blank: no watermark.       |
-| `position` | `top-left`, `top-right`, `bottom-left`, `bottom-right` (the default) or `center`.               |
+| Field      | What it does                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| `text`     | One line, up to 100 characters. Line breaks become spaces. `null` or blank: no watermark.            |
+| `position` | `top-left`, `top-right`, `bottom-left`, `bottom-right` (the default) or `center`.                    |
 | `opacity`  | 10 to 100 percent. 60 by default. The text is white with a dark outline, so it reads on any picture. |
 
 The text is sized by each rendition's short side (about 4.5 % of it), so it looks the same on a phone and on a TV.
@@ -37,11 +37,11 @@ curl -X PUT "$API/v1/videos/$VIDEO_ID/watermark" \
   -d '{"mode": "custom", "text": "Made for Jane Doe"}'
 ```
 
-| `mode`         | Watermark                       |
-| -------------- | ------------------------------- |
-| `organization` | The organization's, if it has one. |
+| `mode`         | Watermark                                           |
+| -------------- | --------------------------------------------------- |
+| `organization` | The organization's, if it has one.                  |
 | `custom`       | `text`, at the organization's position and opacity. |
-| `off`          | None.                           |
+| `off`          | None.                                               |
 
 Once the video is processing or ready, the answer is 409: its renditions are already made. `GET /v1/videos/{id}/watermark` shows the choice, the text that applies, and `editable`.
 

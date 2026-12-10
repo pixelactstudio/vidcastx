@@ -29,7 +29,10 @@ export type VideoWatermarkMode = "organization" | "custom" | "off";
  */
 export function cleanWatermarkText(text: string): string | null {
   // oxlint-disable-next-line no-control-regex -- removing control characters is the point
-  const cleaned = text.replaceAll(/[\u0000-\u001F\u007F-\u009F]+/g, " ").replaceAll(/\s+/g, " ").trim();
+  const cleaned = text
+    .replaceAll(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
   return cleaned === "" ? null : cleaned.slice(0, MAX_WATERMARK_TEXT);
 }
 

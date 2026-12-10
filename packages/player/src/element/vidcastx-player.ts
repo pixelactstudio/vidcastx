@@ -15,6 +15,7 @@ import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
+import type { WatchMeter } from "../core/watch-meter";
 import type { WhepSession } from "../core/whep";
 import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
@@ -58,9 +59,8 @@ import { pickResume, sourceKey } from "../core/resume";
 import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
-import type { WatchMeter } from "../core/watch-meter";
-import { createWatchMeter, watchUrl } from "../core/watch-meter";
 import { browserViewerId, pageViewerId } from "../core/viewer-id";
+import { createWatchMeter, watchUrl } from "../core/watch-meter";
 import { startWhep, supportsWebRtc, WhepError } from "../core/whep";
 import {
   VidcastxCallToActionEvent,

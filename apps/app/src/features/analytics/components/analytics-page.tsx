@@ -23,8 +23,8 @@ function TopVideos({ videos }: { videos: OrganizationAnalytics["topVideos"] }) {
             {video.title}
           </Link>
           <span className="text-muted-foreground shrink-0 tabular-nums">
-            {formatCount(video.views)} views · {formatWatchTime(video.watchSeconds)} · {formatRate(video.completionRate)}{" "}
-            completed
+            {formatCount(video.views)} views · {formatWatchTime(video.watchSeconds)} ·{" "}
+            {formatRate(video.completionRate)} completed
           </span>
         </li>
       ))}
@@ -33,7 +33,13 @@ function TopVideos({ videos }: { videos: OrganizationAnalytics["topVideos"] }) {
 }
 
 /** The organization's viewer analytics (MKT-01): totals, days, devices, sites and its most viewed videos. */
-export function AnalyticsPage({ days, onDaysChange }: { days: AnalyticsWindow; onDaysChange: (days: AnalyticsWindow) => void }) {
+export function AnalyticsPage({
+  days,
+  onDaysChange,
+}: {
+  days: AnalyticsWindow;
+  onDaysChange: (days: AnalyticsWindow) => void;
+}) {
   const { id: orgId } = useActiveOrg();
   const report = useQuery(organizationAnalyticsQueryOptions(orgId, days));
 

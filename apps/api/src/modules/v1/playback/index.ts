@@ -83,7 +83,11 @@ const ViewResponse = t.Object({ counted: t.Boolean() });
 
 const WatchBody = t.Object({
   viewerId: ViewerId,
-  seconds: t.Number({ minimum: 0, maximum: 3600, description: "Seconds played since the last report; at most 60 count." }),
+  seconds: t.Number({
+    minimum: 0,
+    maximum: 3600,
+    description: "Seconds played since the last report; at most 60 count.",
+  }),
   position: t.Optional(t.Number({ minimum: 0, description: "The playhead, in seconds." })),
   duration: t.Optional(t.Number({ minimum: 0, description: "The video's length as the player sees it." })),
   ended: t.Optional(t.Boolean({ description: "Playback reached the end." })),
@@ -595,7 +599,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Report watch time", {
         auth: "public",
         description:
-          "Call every 15 seconds or so while the video plays, on pause, at the end (`ended: true`) and when the page closes, with the seconds played since the last report (seeks excluded). It counts only for a `viewerId` whose view was counted, or who reported, in the last 30 minutes; at most 60 seconds count per report. Feeds the video's analytics: watch time, and completions once per viewer and view window. Live streams answer `{ \"counted\": false }`. Signed videos need `?token=`.",
+          'Call every 15 seconds or so while the video plays, on pause, at the end (`ended: true`) and when the page closes, with the seconds played since the last report (seeks excluded). It counts only for a `viewerId` whose view was counted, or who reported, in the last 30 minutes; at most 60 seconds count per report. Feeds the video\'s analytics: watch time, and completions once per viewer and view window. Live streams answer `{ "counted": false }`. Signed videos need `?token=`.',
       }),
       body: WatchBody,
       response: {

@@ -1,6 +1,5 @@
-import { t } from "elysia";
-
 import { MAX_ANALYTICS_DAYS } from "@server/analytics/report";
+import { t } from "elysia";
 
 export const ErrorResponse = t.Object({ error: t.String() });
 

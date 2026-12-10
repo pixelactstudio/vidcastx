@@ -98,7 +98,10 @@ export function variantEncodeArgs(variant: StreamVariant, idx: number, options: 
     `-bufsize:v:${idx}`,
     `${Math.round(variant.bitrate * 1.5)}k`,
     `-filter:v:${idx}`,
-    [pictureFilterChain(picture, [rungScale(variant)], toneMapping), ...(options.overlayFilter ? [options.overlayFilter(variant)] : [])].join(","),
+    [
+      pictureFilterChain(picture, [rungScale(variant)], toneMapping),
+      ...(options.overlayFilter ? [options.overlayFilter(variant)] : []),
+    ].join(","),
     `-r:v:${idx}`,
     variant.frameRate ?? `${variant.fps}`,
     // 8-bit 4:2:0 is the only pixel format every browser/TV decodes for H.264.
