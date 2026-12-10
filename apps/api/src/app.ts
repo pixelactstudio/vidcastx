@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 
 import { unstorableTextState } from "@vidcastx/database/utils/errors";
 
+import { stampAuthClientIp } from "./auth/client-ip";
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
@@ -18,6 +19,10 @@ import { apiRouter } from "./router";
  * `index.ts` wraps it for production; tests drive it via `app.handle()`.
  */
 export const app = new Elysia({ name: "api-app" })
+  // Better Auth rate-limits sign-in on this address; a client cannot choose it.
+  .onRequest((context) => {
+    stampAuthClientIp(context);
+  })
   // Before CORS: public view reporting and WebRTC playback answer their preflight for every origin.
   .onRequest(answerPlaybackPreflight)
   // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.

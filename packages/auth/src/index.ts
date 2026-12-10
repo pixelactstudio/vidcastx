@@ -82,6 +82,14 @@ export interface InitAuthOptions {
   /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). The provider is on only when both are set. */
   discordClientId?: string | undefined;
   discordClientSecret?: string | undefined;
+  /**
+   * The request header that carries the client's address, written by the
+   * consumer from the socket or its trusted proxy. Better Auth keys sign-in
+   * rate limits on it and ignores `X-Forwarded-For`, which a client can forge.
+   */
+  clientIpHeader?: string | undefined;
+  /** Rate limit the auth routes. Defaults to on in production only (Better Auth's default). */
+  rateLimitEnabled?: boolean | undefined;
   /** Transactional email: how it is delivered and whether sign-in waits for verification. */
   email: {
     mailer: Mailer;
@@ -491,10 +499,10 @@ export function initAuth(options: InitAuthOptions) {
     // Logging
     // -------------------------------------------------------------------------
     //
-    // NOTE: `disabled: true` means Better Auth's internal logs are silenced.
-    // The mailer logs on its own. Flip to `false` when debugging auth flows in dev.
+    // Warnings and errors only, such as a request whose client address
+    // could not be resolved. The mailer logs on its own.
     logger: {
-      disabled: true,
+      disabled: false,
       disableColors: false,
       level: "warn",
       log: (level, message, ...args: unknown[]) => {
@@ -557,6 +565,14 @@ export function initAuth(options: InitAuthOptions) {
       database: {
         joins: true,
       },
+      ...(options.clientIpHeader ? { ipAddress: { ipAddressHeaders: [options.clientIpHeader] } } : {}),
+    },
+
+    // Sign-in and sign-up: 3 attempts per 10 seconds per client address
+    // (Better Auth's rules), counted in Redis so every API process shares them.
+    rateLimit: {
+      ...(options.rateLimitEnabled === undefined ? {} : { enabled: options.rateLimitEnabled }),
+      storage: "secondary-storage",
     },
   } satisfies BetterAuthOptions;
 
