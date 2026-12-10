@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EmbedSearchSchema, playerOptionsFromSearch } from "./embed-options";
+import { appPlayerOptions, EmbedSearchSchema, playerOptionsFromSearch } from "./embed-options";
 
 function options(search: Record<string, unknown>) {
   return playerOptionsFromSearch(EmbedSearchSchema.parse(search));
@@ -61,5 +61,26 @@ describe("embed and watch URL parameters (WEB-10, MKT-23)", () => {
 
   it("ignores an end time before the start", () => {
     expect(options({ start: "60", end: "30" })).toEqual({ startTime: 60 });
+  });
+});
+
+describe("appPlayerOptions", () => {
+  it("maps the link's options onto the player's", () => {
+    expect(
+      appPlayerOptions(
+        options({ autoplay: "1", muted: "1", loop: "1", controls: "0", captions: "en", color: "f06", end: "30", dnt: "1" }),
+      ),
+    ).toEqual({
+      autoplay: true,
+      muted: true,
+      loop: true,
+      noControls: true,
+      defaultCaptions: "en",
+      accentColor: "#f06",
+      endTime: 30,
+      disableTracking: true,
+      disableViewerId: true,
+    });
+    expect(appPlayerOptions(options({ controls: "1" }))).toEqual({});
   });
 });

@@ -42,12 +42,7 @@ These pages carry `noindex`. A page that plays is not marked `noindex`.
 
 The embed page is only the player, filling the frame. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, and it is marked `noindex` so search engines index the watch page instead.
 
-Both pages accept two query parameters, and no others:
-
-| Parameter | Value                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------- |
-| `token`   | A [playback token](/docs/video/signed-playback) for a `signed` video. Up to 4,096 characters. |
-| `t`       | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`). At most one day.         |
+Both pages accept `token` (a [playback token](/docs/video/signed-playback) for a `signed` video, up to 4,096 characters) and the player options `start` (or `t`), `end`, `autoplay`, `muted`, `loop`, `controls`, `captions`, `color`, `preload`, `quality`, `speed` and `dnt`. [Embed the player](/docs/guides/embed-the-player#set-the-options) describes each one, and the embed's postMessage API for controlling it from the framing page.
 
 ```html
 <iframe src="https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=1m30s&token=eyJhbGciOiJIUzI1NiJ9.…"></iframe>
@@ -130,8 +125,17 @@ For a `signed` video, set the `token` attribute. When the token expires, the pla
 | `muted`       | Start muted.                                                                                       |
 | `loop`        | Start again at the end.                                                                            |
 | `poster`      | An image URL that replaces the video's poster.                                                     |
+| `end-time`    | Where to pause, in the same forms as `start-time`. Pauses once; seeking back before it arms it again. |
+| `default-captions` | A caption language to turn on when the video loads (`en`; `pt-br` also finds `pt`), or `off`. Without it, the stream's default track decides. |
+| `accent-color` | The controls' accent colour, as hex (`#ff0066`). The same as setting `--media-accent-color`.      |
+| `no-controls` | Hide the controls (background loops, decorative video).                                            |
+| `preload`     | What a video loads before play: `none`, `metadata` or `auto`. Live streams always load in full.    |
+| `max-resolution` | The highest rendition automatic quality picks, such as `720`. The viewer can still choose a higher one. |
+| `playback-rate` | The speed to start at, from `0.25` to `4`.                                                       |
+| `disable-tracking` | Count no view.                                                                                |
+| `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).         |
 
-Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
+Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions` and `accentColor`; the others are read from the attribute.
 
 ### Control it from JavaScript
 
@@ -140,6 +144,8 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `a
 | `play()`, `pause()`         | Start and pause playback.                                                               |
 | `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.                                |
 | `currentTime`               | The playhead in seconds. Setting it seeks.                                              |
+| `volume`, `muted`           | Volume from 0 to 1, and mute. Both can be set.                                          |
+| `playbackRate`              | The speed. Can be set.                                                                  |
 | `duration`, `paused`        | Read-only state. `duration` is `Infinity` for a live stream.                            |
 | `metadata`                  | The loaded playback metadata, or `null`.                                                |
 | `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.                     |
@@ -151,6 +157,11 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `a
 | `play`, `pause`   | Playback starts or pauses.                                                                       |
 | `ended`           | Playback reaches the end.                                                                        |
 | `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
+| `seeking`, `seeked` | A jump to another time starts and ends.                                                        |
+| `waiting`, `playing` | Playback stops to buffer, and runs again.                                                     |
+| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                        |
+| `qualitychange`   | The picture switched rendition. `event.width` and `event.height` are its size in pixels.         |
+| `milestone`       | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`. |
 | `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
 | `error`           | Nothing can play. `event.code` says why and `event.message` is the text the player shows.        |
 | `livestatechange` | A live stream changed state. `event.state` is the new one.                                       |
@@ -191,7 +202,7 @@ export function Lesson({ token }: { token?: string }) {
 }
 ```
 
-The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError` and `onLiveStateChange`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
+The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)` and `onQualityChange({ width, height })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
 
 ### Theme it
 
@@ -265,4 +276,4 @@ The `master.m3u8` URL plays in any HLS player, with captions as subtitle tracks.
 
 ## Privacy
 
-The watch page and the embed load no third-party scripts, fonts or trackers. To count views, the player keeps a random ID (a UUID) in the browser's local storage under `vidcastx:viewer-id`, and sends it with one `POST /views` per page load, without cookies or credentials. When local storage is blocked, it makes a new ID for each page load. The API stores neither the ID nor the viewer's IP address; it keeps the ID in Redis for 30 minutes to skip repeat counts, and only the total reaches the database. The playback routes do not read cookies: the player calls them without credentials.
+The watch page and the embed load no third-party scripts, fonts or trackers. To count views, the player keeps a random ID (a UUID) in the browser's local storage under `vidcastx:viewer-id`, and sends it with one `POST /views` per page load, without cookies or credentials. When local storage is blocked, it makes a new ID for each page load. With `disable-viewer-id` the player stores nothing and uses an ID that lasts only as long as the page; with `disable-tracking` (or `dnt=1` on the embed and watch page) it counts no view at all. The API stores neither the ID nor the viewer's IP address; it keeps the ID in Redis for 30 minutes to skip repeat counts, and only the total reaches the database. The playback routes do not read cookies: the player calls them without credentials.

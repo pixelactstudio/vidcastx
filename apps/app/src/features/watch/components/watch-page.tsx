@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
+import type { AppPlayerOptions } from "#app/components/app-player";
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";
 import { CopyField } from "#app/components/copy-field";
@@ -17,9 +18,18 @@ interface WatchPageProps {
   load: PlaybackLoad;
   token: string | undefined;
   startAt: number | undefined;
+  options?: AppPlayerOptions;
 }
 
-function ShareSection({ playbackId }: { playbackId: string }) {
+function ShareSection({
+  playbackId,
+  title,
+  aspectRatio,
+}: {
+  playbackId: string;
+  title: string;
+  aspectRatio: string | null;
+}) {
   const { watchUrl } = buildShareLinks(env.VITE_APP_URL, playbackId);
   return (
     <Card>
@@ -29,7 +39,7 @@ function ShareSection({ playbackId }: { playbackId: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <CopyField id="watch-link" label="Link" value={watchUrl} />
-        <EmbedSnippets playbackId={playbackId} />
+        <EmbedSnippets playbackId={playbackId} title={title} aspectRatio={aspectRatio} />
       </CardContent>
     </Card>
   );
@@ -39,6 +49,7 @@ function WatchContent({
   playback,
   token,
   startAt,
+  options,
 }: { playback: Extract<PlaybackLoad, { ok: true }>["playback"] } & Omit<WatchPageProps, "load">) {
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -50,6 +61,7 @@ function WatchContent({
         playback={playback}
         token={token}
         startAt={startAt}
+        options={options}
         handle={playerHandle}
         onTimeUpdate={(seconds) => {
           setCurrentTime(Math.floor(seconds));
@@ -76,18 +88,20 @@ function WatchContent({
         </section>
       ) : null}
       {/* A signed video's link only works with its token, so there is nothing safe to hand out. */}
-      {token ? null : <ShareSection playbackId={playback.playbackId} />}
+      {token ? null : (
+        <ShareSection playbackId={playback.playbackId} title={playback.title} aspectRatio={playback.aspectRatio} />
+      )}
     </article>
   );
 }
 
 /** The public watch page: no sign-in, no app shell. */
-export function WatchPage({ load, token, startAt }: WatchPageProps) {
+export function WatchPage({ load, token, startAt, options }: WatchPageProps) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6">
       <p className="text-muted-foreground text-xs font-medium tracking-wide">Vidcastx</p>
       {load.ok ? (
-        <WatchContent playback={load.playback} token={token} startAt={startAt} />
+        <WatchContent playback={load.playback} token={token} startAt={startAt} options={options} />
       ) : (
         <PlaybackUnavailable failure={load.failure} />
       )}
