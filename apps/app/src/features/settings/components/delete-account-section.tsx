@@ -24,10 +24,10 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
       <SettingsSection
         danger
         title="Delete account"
-        description="Signs you out everywhere and removes your account after 30 days."
+        description="Signs you out everywhere and erases your account after 30 days. Signing in again before then cancels it."
         footer={
           <>
-            <SectionHint>This cannot be undone once the 30 days are over.</SectionHint>
+            <SectionHint>If you are the only owner of an organization, make someone else an owner or delete it first.</SectionHint>
             <Button
               variant="destructive"
               size="sm"
@@ -47,7 +47,7 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
           setOpen(next);
         }}
         title="Delete your account?"
-        description="You are signed out on every device right away, and the account is removed for good after 30 days."
+        description="You are signed out on every device right away. After 30 days your account, sessions and sign-in methods are erased for good; sign in before then to cancel."
         phrase={PHRASE}
         confirmLabel="Delete account"
         pending={remove.isPending}

@@ -29,6 +29,7 @@ import { redis } from "@vidcastx/redis";
 
 import type { Mailer } from "./email";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -50,6 +51,11 @@ function computeSoftDeleteScheduledAt(): Date {
   const date = new Date();
   date.setDate(date.getDate() + SOFT_DELETE_GRACE_DAYS);
   return date;
+}
+
+/** Whether a soft-deleted record's grace period is over (its purge is due). */
+function isPastGracePeriod(scheduledAt: Date): boolean {
+  return scheduledAt.getTime() <= Date.now();
 }
 
 function authNotInitialised(): Promise<void> {
@@ -276,6 +282,16 @@ export function initAuth(options: InitAuthOptions) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
+          // 0. The only owner of an organization must hand it over or delete
+          //    it first: nobody else could ever promote an owner again.
+          const stranded = await organizationsOnlyOwnedBy(user.id);
+          if (stranded.length > 0) {
+            throw new APIError("BAD_REQUEST", {
+              code: "SOLE_OWNER",
+              message: `You are the only owner of ${stranded.join(", ")}. Make someone else an owner or delete the organization first.`,
+            });
+          }
+
           // 1. Mark the user as deleted (but keep the row).
           await db
             .update(userTable)
@@ -328,9 +344,14 @@ export function initAuth(options: InitAuthOptions) {
             }
 
             if (userData.deletedAt) {
-              throw new APIError("FORBIDDEN", {
-                message: "Account disabled or scheduled for deletion",
-              });
+              // Signing in during the grace period cancels the deletion.
+              if (!isPastGracePeriod(userData.deletedAt)) {
+                await db.update(userTable).set({ deletedAt: null }).where(eq(userTable.id, userData.id));
+              } else {
+                throw new APIError("FORBIDDEN", {
+                  message: "Account disabled or scheduled for deletion",
+                });
+              }
             }
 
             let activeOrganizationId = userData.lastActiveOrganizationId;
