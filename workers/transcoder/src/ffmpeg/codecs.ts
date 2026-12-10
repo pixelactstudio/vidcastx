@@ -177,6 +177,15 @@ function variantArgs(options: CodecLadderOptions, variant: StreamVariant, idx: n
 }
 
 /**
+ * The init section's file name. FFmpeg fills in `%v` there only when the run
+ * has two or more variants, so a single rendition gets its name spelled out.
+ */
+function initFilename(codec: ExtraCodec, variants: CodecLadderOptions["variants"]): string {
+  const [only, ...rest] = variants;
+  return only !== undefined && rest.length === 0 ? `${codecVariantName(codec, only)}_init.mp4` : "%v_init.mp4";
+}
+
+/**
  * FFmpeg arguments for one extra codec's ladder: the same rungs as the H.264
  * one, as fMP4 HLS (`<codec>_<rung>_playlist.m3u8`, an `_init.mp4` and
  * `.m4s` segments per rendition) in `outputDir`. FFmpeg's own master playlist
@@ -205,7 +214,7 @@ export function buildCodecLadderArgs(options: CodecLadderOptions): string[] {
     "-hls_segment_type",
     "fmp4",
     "-hls_fmp4_init_filename",
-    "%v_init.mp4",
+    initFilename(codec, variants),
     "-hls_segment_filename",
     path.join(outputDir, "%v_segment%03d.m4s"),
     "-master_pl_name",

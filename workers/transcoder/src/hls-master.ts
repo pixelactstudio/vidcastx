@@ -31,11 +31,6 @@ export function playlistSegments(playlist: string): PlaylistSegment[] {
   return segments;
 }
 
-/** The `#EXT-X-MAP` init section a fMP4 media playlist names, or null. */
-export function initSegmentUri(playlist: string): string | null {
-  return /#EXT-X-MAP:URI="([^"]+)"/.exec(playlist)?.[1] ?? null;
-}
-
 /** Peak and average bits per second of a rendition, from its segments' sizes. */
 export function measuredBandwidth(
   segments: readonly PlaylistSegment[],
@@ -110,6 +105,10 @@ export function appendMasterVariants(master: string, variants: readonly MasterVa
   return `${body}${added.join("\n")}\n`;
 }
 
+function even(value: number): number {
+  return Math.max(2, Math.round(value / 2) * 2);
+}
+
 /** The size of a rendition of `rung` for a source of `width` × `height`: the short side is the rung, even sizes. */
 export function renditionSize(
   sourceWidth: number,
@@ -117,7 +116,6 @@ export function renditionSize(
   rung: number,
   portrait: boolean,
 ): { width: number; height: number } {
-  const even = (value: number): number => Math.max(2, Math.round(value / 2) * 2);
   if (portrait) return { width: rung, height: even((sourceHeight * rung) / Math.max(1, sourceWidth)) };
   return { width: even((sourceWidth * rung) / Math.max(1, sourceHeight)), height: rung };
 }

@@ -26,6 +26,10 @@ describe("audio HLS (TX-30, MKT-09)", () => {
   it("packages an audio-only source as one AAC rendition with a master playlist", () => {
     const args = buildAudioLadderArgs({ inputPath: "/in", outputDir: "/out", bitrateKbps: 128, segmentSeconds: 6 });
     expect(args).toContain("-vn");
+    // One stream type per option: `-c:a:a:0` makes FFmpeg refuse the whole run.
+    expect(valueAfter(args, "-c:a:0")).toBe("aac");
+    expect(valueAfter(args, "-b:a:0")).toBe("128k");
+    expect(args.some((arg) => arg.includes(":a:a:"))).toBe(false);
     expect(valueAfter(args, "-var_stream_map")).toBe("a:0,name:audio");
     expect(valueAfter(args, "-master_pl_name")).toBe("master.m3u8");
     expect(args).not.toContain("-hls_key_info_file");

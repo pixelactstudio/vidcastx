@@ -633,6 +633,7 @@ describe("a 360p clip without an audio track", () => {
         previewKey: `previews/${ORG_ID}/${upload.videoId}.webm`,
         storyboardKey: storyboardKey(upload),
         duration: 4,
+        hasVideo: true,
         resolution: "360p",
       },
     ]);
@@ -1132,7 +1133,7 @@ async function renderWith(name: string, args: string[]): Promise<Uint8Array> {
 /** A 640x360 clip with two audio tracks: English, and a Spanish audio description. */
 function twoTrackClip(seconds: number): Promise<Uint8Array> {
   const duration = String(seconds);
-  return renderWith("two-tracks.mp4", [
+  return renderWith("two-tracks.mkv", [
     "-f",
     "lavfi",
     "-i",
@@ -1264,8 +1265,8 @@ describe("a video with its own outputs", () => {
     const mp4Key = `downloads/${ORG_ID}/${upload.videoId}/highest.mp4`;
     const m4aKey = `downloads/${ORG_ID}/${upload.videoId}/audio.m4a`;
     expect(ready?.staticRenditions).toEqual([
-      { name: "highest.mp4", status: "ready", key: mp4Key, bytes: expect.any(Number), width: 640, height: 360 },
-      { name: "audio.m4a", status: "ready", key: m4aKey, bytes: expect.any(Number) },
+      { name: "highest.mp4", status: "ready", key: mp4Key, bytes: expect.any(Number) as number, width: 640, height: 360 },
+      { name: "audio.m4a", status: "ready", key: m4aKey, bytes: expect.any(Number) as number },
     ]);
     const mp4 = await storedBytes(mp4Key);
     expect(mp4.contentType).toBe("video/mp4");
@@ -1357,7 +1358,7 @@ describe("a downloads-only job (MKT-07)", () => {
               name: "audio.m4a",
               status: "ready",
               key: `downloads/${ORG_ID}/${upload.videoId}/audio.m4a`,
-              bytes: expect.any(Number),
+              bytes: expect.any(Number) as number,
             },
           ],
         },

@@ -6,7 +6,11 @@ import path from "node:path";
  * (TX-30, MKT-09), each an AAC playlist of its own.
  */
 
-/** Every audio rendition: AAC stereo at 48 kHz, like the audio muxed into the video renditions. */
+/**
+ * Every audio rendition: AAC stereo at 48 kHz, like the audio muxed into the
+ * video renditions. `spec` is the output stream index part after the option's
+ * own type (`":0"` gives `-c:a:0`), or empty for every audio stream.
+ */
 function aacArgs(spec: string, bitrateKbps: number): string[] {
   return [`-c:a${spec}`, "aac", `-b:a${spec}`, `${String(bitrateKbps)}k`, `-ac${spec}`, "2", `-ar${spec}`, "48000"];
 }
@@ -52,7 +56,7 @@ export function buildAudioLadderArgs(options: AudioLadderOptions): string[] {
     "-dn",
     "-map",
     "0:a:0",
-    ...aacArgs(":a:0", options.bitrateKbps),
+    ...aacArgs(":0", options.bitrateKbps),
     ...(options.audioFilter === undefined ? [] : ["-filter:a:0", options.audioFilter]),
     ...hlsArgs(options.segmentSeconds, options.keyInfoPath),
     "-hls_segment_filename",
