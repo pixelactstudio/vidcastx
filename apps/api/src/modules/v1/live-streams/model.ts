@@ -73,6 +73,7 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "startedAt",
   "endedAt",
   "endReason",
+  "endMessage",
   "latency",
   "recordingVideoId",
 ]);

@@ -16,7 +16,7 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { liveQueue, Worker } from "@vidcastx/queue";
-import { LIVE_ENDED_CHANNEL, liveEndedKey, liveJobId, QUEUES } from "@vidcastx/queue/types";
+import { LIVE_ENDED_CHANNEL, liveCapacityKey, liveEndedKey, liveJobId, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { api, useTestApp } from "../helpers/app";
@@ -872,11 +872,11 @@ describe("live worker capacity (LIVE-02)", () => {
   /** A live worker's report of its session slots, as `workers/live/src/capacity.ts` writes it. */
   async function reportCapacity(workerId: string, slots: number, busy: number): Promise<void> {
     const report = { slots, busy, reportedAt: new Date().toISOString() };
-    await redis.set(`live:capacity:${workerId}`, JSON.stringify(report), "EX", 30);
+    await redis.set(liveCapacityKey(workerId), JSON.stringify(report), "EX", 30);
   }
 
   afterEach(async () => {
-    await redis.del("live:capacity:worker-a", "live:capacity:worker-b");
+    await redis.del(liveCapacityKey("worker-a"), liveCapacityKey("worker-b"));
   });
 
   it("refuses a new session while every live worker is full, and says why", async () => {

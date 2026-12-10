@@ -118,12 +118,12 @@ Watch for `live_stream.disconnected` followed by `live_stream.connected` webhook
 
 The stream turns `active` once the live worker has written the first segments. If it stays `connected`:
 
-- No live worker is running, or every worker already runs its maximum number of sessions (`LIVE_MAX_STREAMS_PER_WORKER`, 4 by default). The session waits for a free worker. The server's owner checks the live worker or adds one ([Scaling](/docs/self-hosting/scaling)).
+- No live worker is running, or every worker already runs its maximum number of sessions (`LIVE_MAX_STREAMS_PER_WORKER`, 4 by default). While every worker is full, new sessions are refused outright. A session that still waits longer than `LIVE_START_TIMEOUT_SECONDS` (2 minutes by default) ends with `endReason: "error"` and `endMessage: "No live worker started the stream in time"`, and the encoder is disconnected. The server's owner checks the live worker or adds one ([Scaling](/docs/self-hosting/scaling)).
 - The worker cannot read or encode the input, and keeps restarting FFmpeg. Its log says why. Send H.264 video and AAC audio.
 
 ### Sessions that end with error
 
-The live worker restarts FFmpeg when it exits while the session is still on: after 1 second, then 2, 4 and so on, up to 15 seconds. After 5 failures in a row it gives up: the session ends with `endReason: "error"` and the stream goes back to `idle`. A run of 30 seconds resets the count, so an occasional crash does not end a broadcast. Repeated failures usually mean the input is something FFmpeg cannot handle; the live worker's log has FFmpeg's error.
+The live worker restarts FFmpeg when it exits while the session is still on: after 1 second, then 2, 4 and so on, up to 15 seconds. After 5 failures in a row it gives up: the session ends with `endReason: "error"`, `endMessage: "The live worker could not process the stream"`, and the stream goes back to `idle`. A run of 30 seconds resets the count, so an occasional crash does not end a broadcast. Repeated failures usually mean the input is something FFmpeg cannot handle; the live worker's log has FFmpeg's error.
 
 ### Viewers get 503
 

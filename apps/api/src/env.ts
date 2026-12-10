@@ -51,6 +51,8 @@ export const env = createEnv({
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
     LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
+    // Seconds a published stream may wait for a live worker to start it before its session ends with an error.
+    LIVE_START_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(3600).default(120),
     // Longest DVR window a live stream may ask for, in seconds (default 4 h). 0 turns DVR off for every stream.
     // The live worker keeps that much of each stream on disk: plan for its bitrate times this.
     LIVE_DVR_MAX_SECONDS: z.coerce

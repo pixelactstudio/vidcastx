@@ -10,6 +10,7 @@ import { deleteFile, uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
+import { SessionSlots, startCapacityReporter } from "./capacity";
 import { createTranscriber, resolveSttConfig } from "./captions/stt";
 import { env, internalBaseUrl } from "./env";
 import { ingestHlsUrlOf, ingestHostOf, liveInputUrl, liveRenditionUrl, redactSecret } from "./ffmpeg/live-args";
@@ -47,9 +48,10 @@ const health = new StreamHealthMonitor({
   redact: (text) => redactSecret(redactSecret(text, env.LIVE_READ_SECRET), encodeURIComponent(env.LIVE_READ_SECRET)),
 });
 
-const liveWorker = new Worker<LiveJobData>(
-  QUEUES.LIVE,
-  createLiveProcessor({
+// The session slots ingest checks before it lets a new encoder in (LIVE-02).
+const slots = new SessionSlots(env.LIVE_MAX_STREAMS_PER_WORKER);
+
+const processLive = createLiveProcessor({
     api,
     redis,
     announcements,
@@ -78,7 +80,11 @@ const liveWorker = new Worker<LiveJobData>(
       }),
     },
     transcribe: stt ? createTranscriber(stt) : undefined,
-  }),
+});
+
+const liveWorker = new Worker<LiveJobData>(
+  QUEUES.LIVE,
+  (job) => slots.hold(() => processLive(job)),
   // A session runs for hours: concurrency is the number of streams, not throughput.
   { connection: redis, concurrency: env.LIVE_MAX_STREAMS_PER_WORKER },
 );
@@ -116,6 +122,8 @@ const stopDiskReporter = startDiskReporter({
   key: liveRecordingDiskKey(env.LIVE_INGEST_SERVER_ID),
 });
 
+const stopCapacityReporter = startCapacityReporter({ redis, workerId: internalBaseUrl(), slots });
+
 // A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.
 process.once("exit", killAllFfmpeg);
 
@@ -149,7 +157,12 @@ registerWorkerShutdown(
   {
     name: "live",
     close: async (force?: boolean) => {
-      await Promise.all([liveWorker.close(force), recordingWorker.close(force), stopDiskReporter()]);
+      await Promise.all([
+        stopCapacityReporter(),
+        liveWorker.close(force),
+        recordingWorker.close(force),
+        stopDiskReporter(),
+      ]);
     },
   },
   { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 },

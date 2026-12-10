@@ -84,6 +84,11 @@ export const liveStreams = pgTable(
       .notNull()
       .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     status: liveStreamStatusEnum("status").default("idle").notNull(),
+    /**
+     * When `status` last changed (set by the status move, not by other edits): the reconnect window
+     * and the live worker's start timeout count from it.
+     */
+    statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
     mode: liveStreamModeEnum("mode").default("standard").notNull(),
     /** Applies from the next session: a session keeps the latency it started with (`live_session.latency`). */
     latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
@@ -150,6 +155,8 @@ export const liveSessions = pgTable(
     startedAt: timestamp("started_at").defaultNow().notNull(),
     endedAt: timestamp("ended_at"),
     endReason: liveSessionEndReasonEnum("end_reason"),
+    /** A short public explanation of an `error` end (no internal detail), null otherwise. */
+    endMessage: text("end_message"),
     /** The stream's latency when the session opened: what the live worker and playback use for it. */
     latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
     /**

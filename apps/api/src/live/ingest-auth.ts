@@ -4,6 +4,7 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
+import { liveWorkersFull } from "./capacity";
 import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { ingestServerOf } from "./placement";
 import { verifyPublishToken } from "./publish-token";
@@ -74,7 +75,8 @@ type PublishingStream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
  * stream's ingest server, and the stream is neither disabled nor already live
  * (a stream inside its reconnect window, `disconnected`, takes its encoder
  * back). A new session is refused while the recordings volume is nearly full
- * (the live worker reports it); a reconnect continues its session and is let in.
+ * (the live worker reports it), or while every live worker is full (LIVE-02);
+ * a reconnect continues its session and is let in.
  */
 async function checkPublishable(
   liveStreamId: string,
@@ -93,6 +95,10 @@ async function checkPublishable(
   // The recordings volume that fills up is the one next to the stream's ingest server.
   if (stream.status === "idle" && (await recordingStorageFull(ingestServerOf(stream).id))) {
     return { allowed: false, status: 403, error: "Recording storage is nearly full" };
+  }
+  if (stream.status === "idle" && (await liveWorkersFull())) {
+    console.warn("[live] Refused a new session of %s: every live worker is full", liveStreamId);
+    return { allowed: false, status: 403, error: "No live worker is free to process the stream" };
   }
   return { allowed: true, liveStreamId };
 }

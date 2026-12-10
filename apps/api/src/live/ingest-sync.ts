@@ -4,6 +4,8 @@ import type { LiveJobData, LiveJobIngest } from "@vidcastx/queue/types";
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { liveQueue } from "@vidcastx/queue";
+import { liveJobId } from "@vidcastx/queue/types";
 
 import type { IngestServer } from "./ingest-servers";
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
@@ -49,6 +51,7 @@ const STREAM_COLUMNS = {
   liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   dvrWindowSeconds: liveStreams.dvrWindowSeconds,
   updatedAt: liveStreams.updatedAt,
+  statusChangedAt: liveStreams.statusChangedAt,
   ingestServerId: liveStreams.ingestServerId,
 };
 
@@ -62,6 +65,7 @@ interface SyncedStream {
   liveCaptionsLanguage: string;
   dvrWindowSeconds: number;
   updatedAt: Date;
+  statusChangedAt: Date;
   ingestServerId: string | null;
 }
 
@@ -156,7 +160,13 @@ async function applyRecording(server: IngestServer, liveStreamId: string, sessio
  * session), the session's connection is queued, and MediaMTX records the path
  * when the session records.
  */
-async function goOnline(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+async function goOnline(
+  stream: SyncedStream,
+  server: IngestServer,
+  path: IngestPath,
+  now: Date,
+): Promise<SyncOutcome> {
+  if (stream.status === "connected" && startTimedOut(stream, now)) return giveUpStart(stream, server, path);
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
     const session = await openSession(stream.id);
@@ -175,6 +185,49 @@ async function goOnline(stream: SyncedStream, server: IngestServer, path: Ingest
   await queueSession(stream, server, session, path);
   await applyRecording(server, stream.id, session);
   return "connected";
+}
+
+/** The message a session ended by the start timeout carries (`endMessage`). */
+export const START_TIMEOUT_MESSAGE = "No live worker started the stream in time";
+
+/** Whether the stream has been `connected` (published, but no worker output) longer than the start timeout. */
+function startTimedOut(stream: SyncedStream, now: Date): boolean {
+  return now.getTime() - stream.statusChangedAt.getTime() >= liveSettings.startTimeoutSeconds * 1000;
+}
+
+/** Remove the connection's job if it is still waiting for a worker: no worker should pick it up now. */
+async function dropWaitingJob(session: OpenSession): Promise<void> {
+  const job = await liveQueue.getJob(liveJobId(session.id, session.connections));
+  if (!job) return;
+  const state = await job.getState();
+  if (state === "waiting" || state === "delayed" || state === "prioritized") await job.remove();
+}
+
+/**
+ * No live worker took the session within `LIVE_START_TIMEOUT_SECONDS` (all
+ * busy, or none running): end it with the reason `error` and a message that
+ * says why, so the webhooks and the API tell the customer, and disconnect the
+ * encoder instead of leaving it publishing to a stream nobody can watch (LIVE-02).
+ */
+async function giveUpStart(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+  const session = await openSession(stream.id);
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "error",
+    endMessage: START_TIMEOUT_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.error(
+    "[live] No live worker started %s within %ss: the session ended",
+    stream.id,
+    String(liveSettings.startTimeoutSeconds),
+  );
+  if (session !== null) {
+    const [, error] = await tryCatch(dropWaitingJob(session));
+    if (error) console.error("[live] Could not remove the waiting job of session %s", session.id, error);
+  }
+  await kick(mediaMtxFor(server), path);
+  return "idle";
 }
 
 /** What a move expects of the stream: exactly the row the caller read (LIVE-01). */
@@ -255,7 +308,7 @@ export async function syncLiveStream(
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return path && online ? goOnline(stream, server, path) : goOffline(stream, now);
+  return path && online ? goOnline(stream, server, path, now) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
@@ -279,7 +332,7 @@ async function reconcileOnlinePath(
   if (!stream || stream.status === "disabled") return kick(client, path);
   // Published on a server that is not the stream's: ingest refused it, or the stream moved.
   if (ingestServerOf(stream).id !== server.id) return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path, now);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
   if (!onlineLongEnough(path, now)) return "unchanged";
   // The pass's reading may be old: a hook may have brought the stream online since. Read it again.

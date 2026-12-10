@@ -161,5 +161,6 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs api | grep '\
 | `The live stream is already live`                    | Another encoder publishes with the same key. Stop it first.                                           |
 | `The live stream publishes to another ingest server` | With several servers, the encoder uses the wrong address. Use the stream's own `rtmpUrl` or `srtUrl`. |
 | `Recording storage is nearly full`                   | The recordings volume is below `LIVE_RECORDING_MIN_FREE_MB`. Free space on that machine.              |
+| `No live worker is free to process the stream`       | Every live worker runs `LIVE_MAX_STREAMS_PER_WORKER` sessions. Add a worker or raise the limit.       |
 
 After 10 refused attempts in a minute, the API logs `[live] Ingest auth rate limit exceeded` and refuses further attempts from that address for up to a minute. No `Refused` line at all means the connection never reached the API: check the ports, then the `mediamtx` log. [Live streaming](/docs/self-hosting/live) covers the setup.

@@ -19,7 +19,7 @@ One MediaMTX and one live worker carry a handful of streams. For more streams, o
 
 Any number of live workers take sessions from the same queue, as transcoders do. Each job names the ingest server the stream is on, and the worker reads from that MediaMTX, so any worker may run any stream. The worker that runs a session registers itself in Redis, and the API proxies the stream's playlists and segments from that worker: viewers use the same playback URL whichever worker runs the stream.
 
-`LIVE_MAX_STREAMS_PER_WORKER` (default `4`) caps the sessions of each worker. Add workers when streams wait in `connected` for a free one.
+`LIVE_MAX_STREAMS_PER_WORKER` (default `4`) caps the sessions of each worker. Add workers when new sessions are refused with `No live worker is free to process the stream`.
 
 `docker-compose.live-node.yml` passes no speech-to-text settings to its worker, so a session that worker takes runs without [live captions](/docs/live/live-captions), and the worker logs `[live] Live captions off (no AI_STT_* settings)` when it starts. To caption every stream, give each node's worker the same `AI_STT_BASE_URL`, `AI_STT_API_KEY` and `AI_STT_MODEL` as the main machine with an override file.
 

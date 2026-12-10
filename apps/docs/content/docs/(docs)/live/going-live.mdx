@@ -188,6 +188,7 @@ MediaMTX closes the connection when the API says no. The encoder only sees a fai
 | `The live stream publishes to another ingest server` | The encoder connected to an ingest server the stream does not belong to. Use the addresses in the stream's `ingest` object.                           |
 | `Recording storage is nearly full`                   | The server's recordings disk is low, so new sessions are refused. The server's owner frees space; see [Recordings](/docs/live/recordings#disk-space). |
 | `Live streaming is off`                              | The server's owner has not turned live on; see [Live streaming setup](/docs/self-hosting/live).                                                       |
+| `No live worker is free to process the stream`       | Every live worker already runs its maximum number of sessions. Try again when another stream ends, or ask the server's owner to add capacity.         |
 
 Ten refused attempts in a minute from one encoder address make the API answer `429` to that address until the oldest refusal is a minute old, even with the right key. An encoder retrying with a wrong key locks itself out this way, so fix the key, then wait a minute.
 

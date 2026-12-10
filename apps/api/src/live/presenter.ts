@@ -62,6 +62,8 @@ export function presentLiveSession(session: LiveSession) {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     endReason: session.endReason,
+    // Why an `error` end happened, in words the customer can act on.
+    endMessage: session.endMessage,
     latency: session.latency,
     recordingVideoId: session.recordingVideoId,
   };

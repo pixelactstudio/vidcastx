@@ -66,7 +66,8 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | `LIVE_ENABLED`                | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                                                               |
 | `LIVE_READ_SECRET`            | empty                    | The live worker's password, the only reader MediaMTX lets in (as user `live-worker`), and MediaMTX's HLS secret. At least 32 characters.                                         |
 | `LIVE_MAX_STREAMS_PER_ORG`    | `10`                     | Live streams one organization may have.                                                                                                                                          |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                      | Sessions one live worker runs at once.                                                                                                                                           |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                      | Sessions one live worker runs at once. While every worker is full, new sessions are refused with `No live worker is free to process the stream`.                                 |
+| `LIVE_START_TIMEOUT_SECONDS`  | `120`                    | How long a published stream may wait for a live worker. After that its session ends with the reason `error` and the message `No live worker started the stream in time`.        |
 | `LIVE_RTMP_URL`               | `rtmp://<API host>:1935` | The RTMP address shown with every stream.                                                                                                                                        |
 | `LIVE_SRT_URL`                | `srt://<API host>:8890`  | The SRT address shown with every stream.                                                                                                                                         |
 | `LIVE_RTMPS_URL`              | empty                    | The RTMPS address, such as `rtmps://live.example.com:1936`. Empty, none is shown.                                                                                                |
@@ -90,7 +91,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 
 ## CPU
 
-Each live session runs one FFmpeg process in the live worker. A `standard` stream is encoded into the rendition ladder in real time with preset `veryfast`, so its CPU use grows with the source's resolution and frame rate. A `passthrough` stream copies the encoder's video into HLS and needs far less. A worker runs at most `LIVE_MAX_STREAMS_PER_WORKER` sessions; streams beyond that wait in `connected` until one is free. To carry more, add live workers or machines: see [Live on several servers](/docs/self-hosting/live-servers).
+Each live session runs one FFmpeg process in the live worker. A `standard` stream is encoded into the rendition ladder in real time with preset `veryfast`, so its CPU use grows with the source's resolution and frame rate. A `passthrough` stream copies the encoder's video into HLS and needs far less. A worker runs at most `LIVE_MAX_STREAMS_PER_WORKER` sessions. Each worker reports its free slots every 5 seconds, and while every worker is full, new sessions are refused (an encoder reconnecting within its window still gets in). A stream that waits in `connected` longer than `LIVE_START_TIMEOUT_SECONDS` (no worker running, or a race for the last slot) is ended with the reason `error`, and the encoder is disconnected. To carry more, add live workers or machines: see [Live on several servers](/docs/self-hosting/live-servers).
 
 ## Recordings
 

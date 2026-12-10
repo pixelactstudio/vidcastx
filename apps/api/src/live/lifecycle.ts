@@ -89,22 +89,27 @@ export async function closeOpenSession(
   tx: Transaction,
   liveStreamId: string,
   endReason: LiveSessionEndReason,
+  endMessage: string | null = null,
 ): Promise<LiveSession | null> {
   const [ended] = await tx
     .update(liveSessions)
-    .set({ endedAt: new Date(), endReason })
+    .set({ endedAt: new Date(), endReason, endMessage })
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)))
     .returning();
   return ended ?? null;
 }
 
-async function applyMove(
-  liveStreamId: string,
-  to: LiveStreamStatus,
-  endReason: LiveSessionEndReason,
-  orgId: string | undefined,
-  expected: MoveExpectation,
-): Promise<MoveResult> {
+/** How a move is made: see `moveLiveStream`. */
+export interface MoveOptions {
+  endReason?: LiveSessionEndReason;
+  /** A short public explanation recorded on the session a move closes with `endReason` `error`. */
+  endMessage?: string;
+  orgId?: string;
+  expected?: MoveExpectation;
+}
+
+async function applyMove(liveStreamId: string, to: LiveStreamStatus, options: MoveOptions): Promise<MoveResult> {
+  const { orgId, expected = {} } = options;
   return db.transaction(async (tx) => {
     // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
     const [current] = await tx
@@ -133,7 +138,11 @@ async function applyMove(
       return { ok: false as const, reason: "invalid_transition" as const, current: current.status };
     }
 
-    await tx.update(liveStreams).set({ status: to }).where(eq(liveStreams.id, liveStreamId));
+    // The reconnect window and the start timeout count from the status change, not from other edits.
+    await tx
+      .update(liveStreams)
+      .set({ status: to, statusChangedAt: new Date() })
+      .where(eq(liveStreams.id, liveStreamId));
 
     const effect = sessionEffect(current.status, to);
     let openedSession: LiveSession | null = null;
@@ -155,7 +164,12 @@ async function applyMove(
         .returning();
       openedSession = opened ?? null;
     } else if (effect === "close") {
-      const closed = await closeOpenSession(tx, liveStreamId, endReason);
+      const closed = await closeOpenSession(
+        tx,
+        liveStreamId,
+        options.endReason ?? "disconnected",
+        options.endMessage ?? null,
+      );
       // The recording's video exists before `live_session.ended` goes out, so the event carries its ID.
       endedSession = closed ? await attachRecordingVideo(tx, closed, current) : null;
     }
@@ -185,15 +199,9 @@ async function applyMove(
 export async function moveLiveStream(
   liveStreamId: string,
   to: LiveStreamStatus,
-  options: { endReason?: LiveSessionEndReason; orgId?: string; expected?: MoveExpectation } = {},
+  options: MoveOptions = {},
 ): Promise<MoveResult> {
-  const result = await applyMove(
-    liveStreamId,
-    to,
-    options.endReason ?? "disconnected",
-    options.orgId,
-    options.expected ?? {},
-  );
+  const result = await applyMove(liveStreamId, to, options);
   if (!result.ok) return result;
 
   // Viewers see the new status (and the playback URL appear or go) at once, not after the cache expires.

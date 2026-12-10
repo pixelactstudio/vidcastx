@@ -45,7 +45,12 @@ export async function markSessionErrored(sessionId: string, reason: string): Pro
 
   console.error(`[live] Session ${sessionId} of ${session.liveStreamId} failed in the live worker: ${reason}`);
   // A failure of this session never ends a newer one the stream has opened since.
-  const moved = await moveLiveStream(session.liveStreamId, "idle", { endReason: "error", expected: { sessionId } });
+  const moved = await moveLiveStream(session.liveStreamId, "idle", {
+    endReason: "error",
+    // Public: FFmpeg's own error (which may name internal hosts) stays in the log above.
+    endMessage: "The live worker could not process the stream",
+    expected: { sessionId },
+  });
   if (moved.ok) return { ok: true, changed: true };
   if (moved.reason === "not_found") return SESSION_NOT_FOUND;
   return { ok: true, changed: false };
