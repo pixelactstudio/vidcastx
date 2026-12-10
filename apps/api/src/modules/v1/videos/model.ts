@@ -319,7 +319,13 @@ export const UpdateCaptionsBody = t.Object(
     label: t.Optional(
       t.String({ minLength: 1, maxLength: 100, description: "What players show in their captions menu" }),
     ),
-    kind: t.Optional(t.UnionEnum(CAPTION_KINDS, { description: "`subtitles`, or `captions` for SDH" })),
+    // Not t.UnionEnum: it defaults to its first value, so leaving kind out would reset it to subtitles.
+    kind: t.Optional(
+      t.Union(
+        CAPTION_KINDS.map((kind) => t.Literal(kind)),
+        { description: "`subtitles`, or `captions` for SDH" },
+      ),
+    ),
     default: t.Optional(
       t.Boolean({ description: "Make this the video's default track; `true` clears the flag on the others" }),
     ),
