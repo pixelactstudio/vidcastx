@@ -1,14 +1,21 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { Badge } from "@vidcastx/ui/components/badge";
+import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { ErrorState } from "#app/components/error-state";
-import { liveSessionsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
+import { Spinner } from "#app/components/spinner";
+import {
+  liveSessionsQueryOptions,
+  SESSIONS_MAX,
+  SESSIONS_PAGE,
+} from "#app/features/live-streams/api/live-stream-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDuration } from "#app/lib/format";
 
@@ -84,14 +91,17 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
 /** Each time the stream went live, newest first, with the video its recording became. */
 export function SessionsCard({ stream }: { stream: LiveStream }) {
   const { id: orgId } = useActiveOrg();
-  const sessions = useQuery(liveSessionsQueryOptions(orgId, stream.id));
+  const [limit, setLimit] = useState(SESSIONS_PAGE);
+  const sessions = useQuery(liveSessionsQueryOptions(orgId, stream.id, limit));
+  // A full page means the stream went live more often than what is shown.
+  const full = sessions.data?.length === limit;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Sessions</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
         {sessions.isPending ? <Skeleton className="h-24 w-full" /> : null}
         {sessions.isError ? (
           <ErrorState
@@ -109,6 +119,23 @@ export function SessionsCard({ stream }: { stream: LiveStream }) {
         ) : null}
         {sessions.data && sessions.data.length > 0 ? (
           <SessionsTable sessions={sessions.data} recordingEnabled={stream.recordingEnabled} />
+        ) : null}
+        {full && limit < SESSIONS_MAX ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-center"
+            disabled={sessions.isFetching}
+            onClick={() => {
+              setLimit(SESSIONS_MAX);
+            }}
+          >
+            {sessions.isFetching ? <Spinner /> : null}
+            Show older sessions
+          </Button>
+        ) : null}
+        {full && limit >= SESSIONS_MAX ? (
+          <p className="text-muted-foreground text-center text-xs">Showing the latest {SESSIONS_MAX} sessions.</p>
         ) : null}
       </CardContent>
     </Card>

@@ -1,5 +1,5 @@
 /** Where signed-in users land by default. */
-export const DEFAULT_REDIRECT = "/library";
+export const DEFAULT_REDIRECT = "/home";
 
 /**
  * A post-sign-in redirect that stays on this site. Anything that is not a

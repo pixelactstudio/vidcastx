@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 
 import {
@@ -26,17 +27,20 @@ export function FolderBreadcrumbs({ ancestors }: { ancestors: Crumb[] }) {
         </BreadcrumbItem>
         {ancestors.map((crumb, index) => {
           const last = index === ancestors.length - 1;
+          // The separator is its own <li>, so it sits beside the item, never inside it.
           return (
-            <BreadcrumbItem key={crumb.id}>
+            <Fragment key={crumb.id}>
               <BreadcrumbSeparator />
-              {last ? (
-                <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-              ) : (
-                <BreadcrumbLink render={<Link to="/library" search={{ folder: crumb.id }} />}>
-                  {crumb.name}
-                </BreadcrumbLink>
-              )}
-            </BreadcrumbItem>
+              <BreadcrumbItem>
+                {last ? (
+                  <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink render={<Link to="/library" search={{ folder: crumb.id }} />}>
+                    {crumb.name}
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
           );
         })}
       </BreadcrumbList>

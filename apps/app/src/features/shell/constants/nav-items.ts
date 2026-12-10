@@ -1,27 +1,50 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { KeyRound, Library, Radio, Search, Trash2, Users, Webhook } from "lucide-react";
+import {
+  Building2,
+  Clapperboard,
+  House,
+  KeyRound,
+  Library,
+  Radio,
+  Search,
+  Trash2,
+  UserRound,
+  Users,
+  Webhook,
+} from "lucide-react";
+
+export type NavTarget = Exclude<LinkProps["to"], undefined>;
 
 export interface NavItem {
   label: string;
   icon: LucideIcon;
-  /** The route to open. `null` marks a screen that is not built yet. */
-  to: Exclude<LinkProps["to"], undefined> | null;
+  to: NavTarget;
+  /** Other paths that count as this entry, e.g. `/live` for a live stream's own page. */
+  matches?: readonly string[];
 }
 
 export interface NavGroup {
-  label: string;
+  /** `null` for the top group, which has no heading. */
+  label: string | null;
   items: NavItem[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
+    label: null,
+    items: [
+      { label: "Home", icon: House, to: "/home" },
+      { label: "Search", icon: Search, to: "/search" },
+    ],
+  },
+  {
     label: "Media",
     items: [
       { label: "Library", icon: Library, to: "/library" },
+      { label: "All videos", icon: Clapperboard, to: "/videos" },
+      { label: "Live streams", icon: Radio, to: "/live/streams", matches: ["/live"] },
       { label: "Trash", icon: Trash2, to: "/trash" },
-      { label: "Search", icon: Search, to: "/search" },
-      { label: "Live streams", icon: Radio, to: "/live/streams" },
     ],
   },
   {
@@ -32,7 +55,11 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Organization",
-    items: [{ label: "Members", icon: Users, to: "/members" }],
+    label: "Settings",
+    items: [
+      { label: "Organization", icon: Building2, to: "/settings/organization" },
+      { label: "Members", icon: Users, to: "/members" },
+      { label: "Account", icon: UserRound, to: "/settings/account" },
+    ],
   },
 ];

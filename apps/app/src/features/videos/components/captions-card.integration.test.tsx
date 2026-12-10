@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
@@ -24,6 +25,16 @@ function vttFile(name = "captions.vtt", body = "WEBVTT\n\n00:00.000 --> 00:02.00
   return new File([body], name, { type: "text/vtt" });
 }
 
+/**
+ * Chooses a file the way the browser's file picker does. The drop zone's native input is hidden (people
+ * press "Choose file" or drop), so the pointer check that would refuse a hidden element is off.
+ */
+async function chooseVtt(file = vttFile()) {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("The captions form has no file input");
+  await userEvent.setup({ pointerEventsCheck: 0, applyAccept: false }).upload(input, file);
+}
+
 describe("Captions card", () => {
   test("lists the tracks with their source", async () => {
     installFakeApi().on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }));
@@ -42,7 +53,8 @@ describe("Captions card", () => {
 
     expect(await screen.findByText("No caption tracks yet.")).toBeVisible();
     await user.type(screen.getByLabelText("Language"), "es");
-    await user.upload(screen.getByLabelText("WebVTT file"), vttFile());
+    await chooseVtt();
+    expect(await screen.findByText("captions.vtt")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Upload captions" }));
 
     await waitFor(() => {
@@ -64,7 +76,7 @@ describe("Captions card", () => {
 
     await user.clear(screen.getByLabelText("Language"));
     await user.type(screen.getByLabelText("Language"), "Spanish");
-    await user.upload(screen.getByLabelText("WebVTT file"), vttFile());
+    await chooseVtt();
     await user.click(screen.getByRole("button", { name: "Upload captions" }));
     expect(await screen.findByText("Use a language code such as en or pt-BR")).toBeVisible();
     expect(api.requestsTo("POST", CAPTIONS)).toHaveLength(0);
@@ -91,7 +103,7 @@ describe("Captions card", () => {
 
     expect(await screen.findByText("Only owners and admins can upload, translate or delete captions.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Delete English captions" })).toBeNull();
-    expect(screen.queryByLabelText("WebVTT file")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose file" })).toBeNull();
     expect(screen.queryByLabelText("Translate into")).toBeNull();
   });
 

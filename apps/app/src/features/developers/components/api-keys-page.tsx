@@ -24,42 +24,57 @@ import { canManageDeveloperTools } from "#app/lib/permissions";
 
 function KeysTable({ keys, onRevoke }: { keys: ApiKeyItem[]; onRevoke: (key: ApiKeyItem) => void }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Key</TableHead>
-          <TableHead>Created</TableHead>
-          <TableHead>Last used</TableHead>
-          <TableHead className="w-0" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {keys.map((key) => (
-          <TableRow key={key.id}>
-            <TableCell className="font-medium">{key.name}</TableCell>
-            <TableCell className="font-mono text-xs">{key.prefix}…</TableCell>
-            <TableCell>{formatDate(key.createdAt)}</TableCell>
-            <TableCell>{key.lastUsedAt ? formatDate(key.lastUsedAt) : "Never"}</TableCell>
-            <TableCell className="text-right">
-              {key.revokedAt ? (
-                <Badge variant="outline">Revoked</Badge>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    onRevoke(key);
-                  }}
-                >
-                  Revoke
-                </Button>
-              )}
-            </TableCell>
+    <div className="border">
+      <Table>
+        <TableHeader className="bg-muted/40">
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Key</TableHead>
+            <TableHead className="hidden sm:table-cell">Created</TableHead>
+            <TableHead className="hidden sm:table-cell">Last used</TableHead>
+            <TableHead className="w-0">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {keys.map((key) => (
+            <TableRow key={key.id}>
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center">
+                    <KeyRound className="size-3.5" aria-hidden />
+                  </span>
+                  <span className="truncate font-medium">{key.name}</span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(key.createdAt)}</TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                {key.lastUsedAt ? formatDate(key.lastUsedAt) : "Never"}
+              </TableCell>
+              <TableCell className="text-right">
+                {key.revokedAt ? (
+                  <Badge variant="outline">Revoked</Badge>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      onRevoke(key);
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -90,7 +105,7 @@ function ApiKeysContent() {
       />
       <DocsNote />
 
-      {keys.isPending ? <Skeleton className="h-32 w-full max-w-3xl" /> : null}
+      {keys.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {keys.isError ? (
         <ErrorState
           title="Could not load the API keys"

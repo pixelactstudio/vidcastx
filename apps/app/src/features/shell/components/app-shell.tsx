@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-import { Separator } from "@vidcastx/ui/components/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@vidcastx/ui/components/sidebar";
+import { SidebarInset, SidebarProvider } from "@vidcastx/ui/components/sidebar";
 
 import { AppSidebar } from "#app/features/shell/components/app-sidebar";
+import { AppTopbar } from "#app/features/shell/components/app-topbar";
+import { CreateActionsProvider } from "#app/features/shell/components/create-actions-provider";
 import { UploadsTray } from "#app/features/uploads";
 
 interface AppShellProps {
@@ -11,20 +12,18 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-/** Sidebar layout around every signed-in screen. */
+/** Sidebar layout around every signed-in screen, with the top bar and the app-wide create dialogs. */
 export function AppShell({ user, children }: AppShellProps) {
   return (
     <SidebarProvider>
-      <AppSidebar user={user} />
-      <SidebarInset>
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 md:hidden">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-4" />
-          <span className="text-sm font-medium">VidcastX</span>
-        </header>
-        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>
-      </SidebarInset>
-      <UploadsTray />
+      <CreateActionsProvider>
+        <AppSidebar user={user} />
+        <SidebarInset>
+          <AppTopbar />
+          <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 md:p-6 lg:px-8">{children}</div>
+        </SidebarInset>
+        <UploadsTray />
+      </CreateActionsProvider>
     </SidebarProvider>
   );
 }

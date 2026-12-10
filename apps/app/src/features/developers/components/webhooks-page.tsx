@@ -50,8 +50,11 @@ function EndpointCard({
 }) {
   return (
     <Card>
-      <CardContent className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
+      <CardContent className="flex items-start gap-3">
+        <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center">
+          <Webhook className="size-3.5" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="truncate font-mono text-xs font-medium" title={endpoint.url}>
             {endpoint.url}
           </p>
@@ -140,7 +143,7 @@ function WebhooksContent() {
       />
       <DocsNote />
 
-      {webhooks.isPending ? <Skeleton className="h-24 w-full max-w-3xl" /> : null}
+      {webhooks.isPending ? <Skeleton className="h-24 w-full" /> : null}
       {webhooks.isError ? (
         <ErrorState
           title="Could not load the webhooks"
@@ -157,7 +160,7 @@ function WebhooksContent() {
           description="Add an endpoint to be told when a video is ready."
         />
       ) : null}
-      <div className="flex max-w-3xl flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {webhooks.data?.map((endpoint) => (
           <EndpointCard
             key={endpoint.id}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
 import type { BrowseResult } from "#app/features/library/types";
@@ -43,8 +44,21 @@ function fakeUploadServer() {
     .on("DELETE", `${VIDEO}/permanent`, reply({ status: "deleted", videoId: "vid_new" }));
 }
 
-function renderDialog(folderId: string | null = null) {
-  return renderInApp(<UploadDialog open onOpenChange={vi.fn()} folderId={folderId} />, { paths: ROUTES });
+function renderDialog(folderId: string | null = null, onOpenChange = vi.fn()) {
+  return renderInApp(<UploadDialog open onOpenChange={onOpenChange} folderId={folderId} />, { paths: ROUTES });
+}
+
+/**
+ * Chooses files the way the browser's file picker does. The drop zone's native input is hidden (people
+ * press "Choose files" or drop), so the pointer check that would refuse a hidden element is off.
+ */
+async function choose(...files: File[]) {
+  const input = await waitFor(() => {
+    const found = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!found) throw new Error("The dialog has no file input yet");
+    return found;
+  });
+  await userEvent.setup({ pointerEventsCheck: 0, applyAccept: false }).upload(input, files);
 }
 
 describe("Upload dialog", () => {
@@ -52,12 +66,13 @@ describe("Upload dialog", () => {
     fakeUploadServer();
     const { user } = await renderDialog();
 
-    await user.upload(await screen.findByLabelText("Video file"), clip("Team sync.final.mp4"));
+    await choose(clip("Team sync.final.mp4"));
     expect(screen.getByLabelText("Title")).toHaveValue("Team sync.final");
 
     await user.clear(screen.getByLabelText("Title"));
     await user.type(screen.getByLabelText("Title"), "Q4 all-hands");
-    await user.upload(screen.getByLabelText("Video file"), clip("other.mp4"));
+    await user.click(screen.getByRole("button", { name: "Remove Team sync.final.mp4" }));
+    await choose(clip("other.mp4"));
     expect(screen.getByLabelText("Title")).toHaveValue("Q4 all-hands");
   });
 
@@ -75,13 +90,10 @@ describe("Upload dialog", () => {
     const api = fakeUploadServer();
     const { user } = await renderDialog();
 
-    await user.upload(
-      await screen.findByLabelText("Video file"),
-      new File(["notes"], "notes.txt", { type: "text/plain" }),
-    );
+    await choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByText(/Choose a video file \(MP4, MOV, WebM/)).toBeVisible();
+    expect(await screen.findByText(/notes\.txt: Choose a video file \(MP4, MOV, WebM/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
@@ -90,7 +102,7 @@ describe("Upload dialog", () => {
     const s3 = installFakeS3();
     const { user } = await renderDialog("fld_marketing");
 
-    await user.upload(await screen.findByLabelText("Video file"), clip());
+    await choose(clip());
     await user.selectOptions(screen.getByLabelText("Visibility"), "Public (anyone with the link)");
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
@@ -125,7 +137,7 @@ describe("Upload dialog", () => {
     const s3 = installFakeS3();
     const { user } = await renderDialog();
 
-    await user.upload(await screen.findByLabelText("Video file"), clip());
+    await choose(clip());
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
     expect(await screen.findByText("The organization is out of storage")).toBeVisible();
@@ -138,7 +150,7 @@ describe("Upload dialog", () => {
     installFakeS3({ hold: true });
     const { user } = await renderDialog();
 
-    await user.upload(await screen.findByLabelText("Video file"), clip());
+    await choose(clip());
     await user.click(screen.getByRole("button", { name: "Upload" }));
     await user.click(await screen.findByRole("button", { name: "Cancel upload" }));
 
@@ -148,5 +160,90 @@ describe("Upload dialog", () => {
     });
     expect(api.requestsTo("DELETE", `${VIDEO}/multipart/abort`)).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Cancel upload" })).not.toBeInTheDocument();
+  });
+
+  test("sends the description, external ID and passthrough from More options", async () => {
+    const api = fakeUploadServer();
+    installFakeS3({ hold: true });
+    const { user } = await renderDialog();
+
+    await choose(clip());
+    await user.click(screen.getByRole("button", { name: "More options" }));
+    await user.type(await screen.findByLabelText("Description"), "Quarterly numbers");
+    await user.type(screen.getByLabelText("External ID"), "rec_4821");
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(1);
+    });
+    expect(api.requestsTo("POST", "/api/v1/videos")[0]?.body).toMatchObject({
+      title: "Team sync.final",
+      description: "Quarterly numbers",
+      externalId: "rec_4821",
+    });
+  });
+
+  test("uploads several files at once, each named after its file, and hands them to the tray", async () => {
+    const api = fakeUploadServer();
+    installFakeS3({ hold: true });
+    const onOpenChange = vi.fn();
+    const { user } = await renderDialog("fld_marketing", onOpenChange);
+
+    await choose(clip("Intro.mp4"), clip("Outro.mov"));
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Upload 2 videos" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("GET", `${VIDEO}/multipart/sign-part`)).toHaveLength(2);
+    });
+    expect(api.requestsTo("POST", "/api/v1/videos").map((request) => request.body)).toEqual([
+      expect.objectContaining({ filename: "Intro.mp4", title: "Intro", folderId: "fld_marketing" }),
+      expect.objectContaining({ filename: "Outro.mov", title: "Outro", folderId: "fld_marketing" }),
+    ]);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  test("imports a video from a link and offers to open it", async () => {
+    const api = fakeUploadServer().on(
+      "POST",
+      "/api/v1/videos",
+      reply({ status: "created", data: videoDetail({ id: "vid_new", title: "Keynote", status: "queued" }) }),
+    );
+    const { user } = await renderDialog();
+
+    await user.click(await screen.findByRole("radio", { name: "From a URL" }));
+    await user.type(screen.getByLabelText("Video URL"), "https://media.example.test/keynote.mp4");
+    await user.type(screen.getByLabelText("Title"), "Keynote");
+    await user.click(screen.getByRole("button", { name: "Import video" }));
+
+    expect(await screen.findByText(/Import started/)).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/videos").map((request) => request.body)).toEqual([
+      { input: { url: "https://media.example.test/keynote.mp4" }, title: "Keynote", visibility: "private" },
+    ]);
+    expect(screen.getByRole("link", { name: "Open video" })).toHaveAttribute("href", "/videos/vid_new");
+  });
+
+  test("only imports http and https links", async () => {
+    const api = fakeUploadServer();
+    const { user } = await renderDialog();
+
+    await user.click(await screen.findByRole("radio", { name: "From a URL" }));
+    await user.type(screen.getByLabelText("Video URL"), "ftp://media.example.test/keynote.mp4");
+    await user.click(screen.getByRole("button", { name: "Import video" }));
+
+    expect(await screen.findByText("Use a link that starts with http:// or https://")).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
+  });
+
+  test("keeps the link and shows why an import was refused", async () => {
+    fakeUploadServer().on("POST", "/api/v1/videos", failure(400, "The link did not answer with a video"));
+    const { user } = await renderDialog();
+
+    await user.click(await screen.findByRole("radio", { name: "From a URL" }));
+    await user.type(screen.getByLabelText("Video URL"), "https://media.example.test/page.html");
+    await user.click(screen.getByRole("button", { name: "Import video" }));
+
+    expect(await screen.findAllByText("The link did not answer with a video")).not.toHaveLength(0);
+    expect(screen.getByLabelText("Video URL")).toHaveValue("https://media.example.test/page.html");
   });
 });

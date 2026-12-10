@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as GuestRouteImport } from './routes/_guest'
+import { Route as OembedRouteImport } from './routes/oembed'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/_app'
 import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_authenticated/create-organization'
@@ -19,19 +20,22 @@ import { Route as GuestForgotPasswordRouteImport } from './routes/_guest/forgot-
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
 import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation.$invitationId'
-import { Route as OembedRouteImport } from './routes/oembed'
 import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
 import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
+import { Route as AuthenticatedAppHomeRouteImport } from './routes/_authenticated/_app/home'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
 import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
 import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authenticated/_app/search'
 import { Route as AuthenticatedAppTrashRouteImport } from './routes/_authenticated/_app/trash'
 import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/_authenticated/_app/developers/api-keys'
 import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes/_authenticated/_app/developers/webhooks'
-import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
-import { Route as AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport } from './routes/_authenticated/_app/live/$liveStreamId_.broadcast'
+import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
+import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
+import { Route as AuthenticatedAppSettingsOrganizationRouteImport } from './routes/_authenticated/_app/settings/organization'
+import { Route as AuthenticatedAppVideosIndexRouteImport } from './routes/_authenticated/_app/videos/index'
 import { Route as AuthenticatedAppVideosVideoIdRouteImport } from './routes/_authenticated/_app/videos/$videoId'
+import { Route as AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport } from './routes/_authenticated/_app/live/$liveStreamId_.broadcast'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -44,6 +48,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 } as any)
 const GuestRoute = GuestRouteImport.update({
   id: '/_guest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OembedRoute = OembedRouteImport.update({
+  id: '/oembed',
+  path: '/oembed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -82,11 +91,6 @@ const AcceptInvitationInvitationIdRoute =
     path: '/accept-invitation/$invitationId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const OembedRoute = OembedRouteImport.update({
-  id: '/oembed',
-  path: '/oembed',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmbedPlaybackIdRoute = EmbedPlaybackIdRouteImport.update({
   id: '/embed/$playbackId',
   path: '/embed/$playbackId',
@@ -96,6 +100,11 @@ const VPlaybackIdRoute = VPlaybackIdRouteImport.update({
   id: '/v/$playbackId',
   path: '/v/$playbackId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAppHomeRoute = AuthenticatedAppHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => AuthenticatedAppRoute,
 } as any)
 const AuthenticatedAppLibraryRoute = AuthenticatedAppLibraryRouteImport.update({
   id: '/library',
@@ -129,22 +138,34 @@ const AuthenticatedAppDevelopersWebhooksRoute =
     path: '/developers/webhooks',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppLiveStreamsRoute =
-  AuthenticatedAppLiveStreamsRouteImport.update({
-    id: '/live/streams',
-    path: '/live/streams',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
 const AuthenticatedAppLiveLiveStreamIdRoute =
   AuthenticatedAppLiveLiveStreamIdRouteImport.update({
     id: '/live/$liveStreamId',
     path: '/live/$liveStreamId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppLiveLiveStreamIdBroadcastRoute =
-  AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport.update({
-    id: '/live/$liveStreamId_/broadcast',
-    path: '/live/$liveStreamId/broadcast',
+const AuthenticatedAppLiveStreamsRoute =
+  AuthenticatedAppLiveStreamsRouteImport.update({
+    id: '/live/streams',
+    path: '/live/streams',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsAccountRoute =
+  AuthenticatedAppSettingsAccountRouteImport.update({
+    id: '/settings/account',
+    path: '/settings/account',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsOrganizationRoute =
+  AuthenticatedAppSettingsOrganizationRouteImport.update({
+    id: '/settings/organization',
+    path: '/settings/organization',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppVideosIndexRoute =
+  AuthenticatedAppVideosIndexRouteImport.update({
+    id: '/videos/',
+    path: '/videos/',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppVideosVideoIdRoute =
@@ -153,9 +174,16 @@ const AuthenticatedAppVideosVideoIdRoute =
     path: '/videos/$videoId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppLiveLiveStreamIdBroadcastRoute =
+  AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport.update({
+    id: '/live/$liveStreamId_/broadcast',
+    path: '/live/$liveStreamId/broadcast',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
   '/forgot-password': typeof GuestForgotPasswordRoute
@@ -163,8 +191,8 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof GuestSignUpRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
-  '/oembed': typeof OembedRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
+  '/home': typeof AuthenticatedAppHomeRoute
   '/library': typeof AuthenticatedAppLibraryRoute
   '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
@@ -173,11 +201,15 @@ export interface FileRoutesByFullPath {
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
+  '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/videos/': typeof AuthenticatedAppVideosIndexRoute
   '/live/$liveStreamId/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
   '/forgot-password': typeof GuestForgotPasswordRoute
@@ -185,8 +217,8 @@ export interface FileRoutesByTo {
   '/sign-up': typeof GuestSignUpRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
-  '/oembed': typeof OembedRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
+  '/home': typeof AuthenticatedAppHomeRoute
   '/library': typeof AuthenticatedAppLibraryRoute
   '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
@@ -195,7 +227,10 @@ export interface FileRoutesByTo {
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
+  '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/videos': typeof AuthenticatedAppVideosIndexRoute
   '/live/$liveStreamId/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRoutesById {
@@ -203,6 +238,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
+  '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/_app': typeof AuthenticatedAppRouteWithChildren
   '/_authenticated/create-organization': typeof AuthenticatedCreateOrganizationRoute
@@ -211,8 +247,8 @@ export interface FileRoutesById {
   '/_guest/sign-up': typeof GuestSignUpRoute
   '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
-  '/oembed': typeof OembedRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
+  '/_authenticated/_app/home': typeof AuthenticatedAppHomeRoute
   '/_authenticated/_app/library': typeof AuthenticatedAppLibraryRoute
   '/_authenticated/_app/members': typeof AuthenticatedAppMembersRoute
   '/_authenticated/_app/search': typeof AuthenticatedAppSearchRoute
@@ -221,13 +257,17 @@ export interface FileRoutesById {
   '/_authenticated/_app/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
+  '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/_authenticated/_app/settings/organization': typeof AuthenticatedAppSettingsOrganizationRoute
   '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/_authenticated/_app/videos/': typeof AuthenticatedAppVideosIndexRoute
   '/_authenticated/_app/live/$liveStreamId_/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/oembed'
     | '/reset-password'
     | '/create-organization'
     | '/forgot-password'
@@ -235,8 +275,8 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
-    | '/oembed'
     | '/v/$playbackId'
+    | '/home'
     | '/library'
     | '/members'
     | '/search'
@@ -245,11 +285,15 @@ export interface FileRouteTypes {
     | '/developers/webhooks'
     | '/live/$liveStreamId'
     | '/live/streams'
+    | '/settings/account'
+    | '/settings/organization'
     | '/videos/$videoId'
+    | '/videos/'
     | '/live/$liveStreamId/broadcast'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/oembed'
     | '/reset-password'
     | '/create-organization'
     | '/forgot-password'
@@ -257,8 +301,8 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
-    | '/oembed'
     | '/v/$playbackId'
+    | '/home'
     | '/library'
     | '/members'
     | '/search'
@@ -267,13 +311,17 @@ export interface FileRouteTypes {
     | '/developers/webhooks'
     | '/live/$liveStreamId'
     | '/live/streams'
+    | '/settings/account'
+    | '/settings/organization'
     | '/videos/$videoId'
+    | '/videos'
     | '/live/$liveStreamId/broadcast'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/_guest'
+    | '/oembed'
     | '/reset-password'
     | '/_authenticated/_app'
     | '/_authenticated/create-organization'
@@ -282,8 +330,8 @@ export interface FileRouteTypes {
     | '/_guest/sign-up'
     | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
-    | '/oembed'
     | '/v/$playbackId'
+    | '/_authenticated/_app/home'
     | '/_authenticated/_app/library'
     | '/_authenticated/_app/members'
     | '/_authenticated/_app/search'
@@ -292,7 +340,10 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/developers/webhooks'
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
+    | '/_authenticated/_app/settings/account'
+    | '/_authenticated/_app/settings/organization'
     | '/_authenticated/_app/videos/$videoId'
+    | '/_authenticated/_app/videos/'
     | '/_authenticated/_app/live/$liveStreamId_/broadcast'
   fileRoutesById: FileRoutesById
 }
@@ -300,10 +351,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   GuestRoute: typeof GuestRouteWithChildren
+  OembedRoute: typeof OembedRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AcceptInvitationInvitationIdRoute: typeof AcceptInvitationInvitationIdRoute
   EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
-  OembedRoute: typeof OembedRoute
   VPlaybackIdRoute: typeof VPlaybackIdRoute
 }
 
@@ -328,6 +379,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof GuestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oembed': {
+      id: '/oembed'
+      path: '/oembed'
+      fullPath: '/oembed'
+      preLoaderRoute: typeof OembedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -379,13 +437,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcceptInvitationInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oembed': {
-      id: '/oembed'
-      path: '/oembed'
-      fullPath: '/oembed'
-      preLoaderRoute: typeof OembedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/embed/$playbackId': {
       id: '/embed/$playbackId'
       path: '/embed/$playbackId'
@@ -399,6 +450,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/v/$playbackId'
       preLoaderRoute: typeof VPlaybackIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_app/home': {
+      id: '/_authenticated/_app/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AuthenticatedAppHomeRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/_app/library': {
       id: '/_authenticated/_app/library'
@@ -442,13 +500,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppDevelopersWebhooksRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/_app/live/streams': {
-      id: '/_authenticated/_app/live/streams'
-      path: '/live/streams'
-      fullPath: '/live/streams'
-      preLoaderRoute: typeof AuthenticatedAppLiveStreamsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
     '/_authenticated/_app/live/$liveStreamId': {
       id: '/_authenticated/_app/live/$liveStreamId'
       path: '/live/$liveStreamId'
@@ -456,11 +507,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/_app/live/$liveStreamId_/broadcast': {
-      id: '/_authenticated/_app/live/$liveStreamId_/broadcast'
-      path: '/live/$liveStreamId/broadcast'
-      fullPath: '/live/$liveStreamId/broadcast'
-      preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport
+    '/_authenticated/_app/live/streams': {
+      id: '/_authenticated/_app/live/streams'
+      path: '/live/streams'
+      fullPath: '/live/streams'
+      preLoaderRoute: typeof AuthenticatedAppLiveStreamsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/settings/account': {
+      id: '/_authenticated/_app/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/settings/organization': {
+      id: '/_authenticated/_app/settings/organization'
+      path: '/settings/organization'
+      fullPath: '/settings/organization'
+      preLoaderRoute: typeof AuthenticatedAppSettingsOrganizationRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/videos/': {
+      id: '/_authenticated/_app/videos/'
+      path: '/videos'
+      fullPath: '/videos/'
+      preLoaderRoute: typeof AuthenticatedAppVideosIndexRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/_app/videos/$videoId': {
@@ -470,10 +542,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppVideosVideoIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/live/$liveStreamId_/broadcast': {
+      id: '/_authenticated/_app/live/$liveStreamId_/broadcast'
+      path: '/live/$liveStreamId/broadcast'
+      fullPath: '/live/$liveStreamId/broadcast'
+      preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
   }
 }
 
 interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppHomeRoute: typeof AuthenticatedAppHomeRoute
   AuthenticatedAppLibraryRoute: typeof AuthenticatedAppLibraryRoute
   AuthenticatedAppMembersRoute: typeof AuthenticatedAppMembersRoute
   AuthenticatedAppSearchRoute: typeof AuthenticatedAppSearchRoute
@@ -482,11 +562,15 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppDevelopersWebhooksRoute: typeof AuthenticatedAppDevelopersWebhooksRoute
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
+  AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
+  AuthenticatedAppSettingsOrganizationRoute: typeof AuthenticatedAppSettingsOrganizationRoute
   AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
+  AuthenticatedAppVideosIndexRoute: typeof AuthenticatedAppVideosIndexRoute
   AuthenticatedAppLiveLiveStreamIdBroadcastRoute: typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppHomeRoute: AuthenticatedAppHomeRoute,
   AuthenticatedAppLibraryRoute: AuthenticatedAppLibraryRoute,
   AuthenticatedAppMembersRoute: AuthenticatedAppMembersRoute,
   AuthenticatedAppSearchRoute: AuthenticatedAppSearchRoute,
@@ -497,7 +581,11 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppDevelopersWebhooksRoute,
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
+  AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
+  AuthenticatedAppSettingsOrganizationRoute:
+    AuthenticatedAppSettingsOrganizationRoute,
   AuthenticatedAppVideosVideoIdRoute: AuthenticatedAppVideosVideoIdRoute,
+  AuthenticatedAppVideosIndexRoute: AuthenticatedAppVideosIndexRoute,
   AuthenticatedAppLiveLiveStreamIdBroadcastRoute:
     AuthenticatedAppLiveLiveStreamIdBroadcastRoute,
 }
@@ -537,10 +625,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   GuestRoute: GuestRouteWithChildren,
+  OembedRoute: OembedRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AcceptInvitationInvitationIdRoute: AcceptInvitationInvitationIdRoute,
   EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
-  OembedRoute: OembedRoute,
   VPlaybackIdRoute: VPlaybackIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -33,3 +33,8 @@ export function buildPlayerSnippet(apiUrl: string, playbackId: string): string {
     `<vidcastx-player playback-id="${encodeURIComponent(playbackId)}" api-url="${api}"></vidcastx-player>`,
   ].join("\n");
 }
+
+/** A watch or embed URL that carries a playback token, for a private video. */
+export function withToken(url: string, token: string): string {
+  return `${url}?token=${encodeURIComponent(token)}`;
+}

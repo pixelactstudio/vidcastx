@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { UserPlus } from "lucide-react";
+import { Mail, UserPlus } from "lucide-react";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -23,6 +24,7 @@ import { InviteMemberDialog } from "#app/features/members/components/invite-memb
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDate } from "#app/lib/format";
+import { initialsOf } from "#app/lib/initials";
 import { assignableRoles, canManageMembers, canModifyMember, parseOrgRole } from "#app/lib/permissions";
 
 type MemberRow = NonNullable<ReturnType<typeof useMembersData>["data"]>[number];
@@ -69,51 +71,67 @@ function MembersTable({
   onRemove: (member: MemberRow) => void;
 }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Member</TableHead>
-          <TableHead>Role</TableHead>
-          <TableHead>Joined</TableHead>
-          <TableHead className="w-0" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {members.map((member) => {
-          const isSelf = member.userId === currentUserId;
-          const targetRole = parseOrgRole(member.role) ?? "member";
-          const editable = canModifyMember({ actor: actorRole, target: targetRole, isSelf });
-          return (
-            <TableRow key={member.id}>
-              <TableCell>
-                <p className="font-medium">
-                  {member.user.name}
-                  {isSelf ? <span className="text-muted-foreground font-normal"> (you)</span> : null}
-                </p>
-                <p className="text-muted-foreground text-xs">{member.user.email}</p>
-              </TableCell>
-              <TableCell>
-                <RoleCell member={member} actorRole={actorRole} editable={editable} />
-              </TableCell>
-              <TableCell>{formatDate(member.createdAt)}</TableCell>
-              <TableCell className="text-right">
-                {editable ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      onRemove(member);
-                    }}
-                  >
-                    Remove
-                  </Button>
-                ) : null}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <div className="border">
+      <Table>
+        <TableHeader className="bg-muted/40">
+          <TableRow>
+            <TableHead>Member</TableHead>
+            <TableHead className="w-44">Role</TableHead>
+            <TableHead className="hidden w-40 sm:table-cell">Joined</TableHead>
+            <TableHead className="w-0">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {members.map((member) => {
+            const isSelf = member.userId === currentUserId;
+            const targetRole = parseOrgRole(member.role) ?? "member";
+            const editable = canModifyMember({ actor: actorRole, target: targetRole, isSelf });
+            return (
+              <TableRow key={member.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      {member.user.image ? <AvatarImage src={member.user.image} alt="" /> : null}
+                      <AvatarFallback className="text-xs">
+                        {initialsOf(member.user.name || member.user.email)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {member.user.name}
+                        {isSelf ? <span className="text-muted-foreground font-normal"> (you)</span> : null}
+                      </p>
+                      <p className="text-muted-foreground truncate text-xs">{member.user.email}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <RoleCell member={member} actorRole={actorRole} editable={editable} />
+                </TableCell>
+                <TableCell className="text-muted-foreground hidden sm:table-cell">
+                  {formatDate(member.createdAt)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {editable ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        onRemove(member);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -125,40 +143,53 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
 
   return (
     <section className="flex flex-col gap-3" aria-label="Pending invitations">
-      <h2 className="text-muted-foreground text-xs font-medium">Pending invitations</h2>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Email</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Expires</TableHead>
-            <TableHead className="w-0" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {invitations.data.map((invitation) => (
-            <TableRow key={invitation.id}>
-              <TableCell>{invitation.email}</TableCell>
-              <TableCell>
-                <Badge variant="secondary">{ROLE_LABELS[parseOrgRole(invitation.role) ?? "member"]}</Badge>
-              </TableCell>
-              <TableCell>{formatDate(invitation.expiresAt)}</TableCell>
-              <TableCell className="text-right">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={cancel.isPending}
-                  onClick={() => {
-                    cancel.mutate(invitation.id);
-                  }}
-                >
-                  Cancel
-                </Button>
-              </TableCell>
+      <h2 className="text-sm font-medium">Pending invitations</h2>
+      <div className="border">
+        <Table>
+          <TableHeader className="bg-muted/40">
+            <TableRow>
+              <TableHead>Email</TableHead>
+              <TableHead className="w-44">Role</TableHead>
+              <TableHead className="hidden w-40 sm:table-cell">Expires</TableHead>
+              <TableHead className="w-0">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {invitations.data.map((invitation) => (
+              <TableRow key={invitation.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                      <Mail className="size-3.5" aria-hidden />
+                    </span>
+                    <span className="truncate">{invitation.email}</span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="secondary">{ROLE_LABELS[parseOrgRole(invitation.role) ?? "member"]}</Badge>
+                </TableCell>
+                <TableCell className="text-muted-foreground hidden sm:table-cell">
+                  {formatDate(invitation.expiresAt)}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={cancel.isPending}
+                    onClick={() => {
+                      cancel.mutate(invitation.id);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </section>
   );
 }
@@ -173,7 +204,7 @@ export function MembersPage({ currentUserId }: { currentUserId: string }) {
   const canManage = canManageMembers(role);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Members"
         description={

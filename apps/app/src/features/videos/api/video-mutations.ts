@@ -13,6 +13,19 @@ export interface VideoPatch {
   visibility?: "private" | "public";
   folderId?: string | null;
   pinned?: boolean;
+  externalId?: string | null;
+  passthrough?: string | null;
+}
+
+/** `POST /v1/videos` with `input.url`: the API fetches the file itself. */
+export interface ImportVideoBody {
+  input: { url: string };
+  title?: string;
+  folderId?: string;
+  visibility: "private" | "public";
+  description?: string;
+  externalId?: string;
+  passthrough?: string;
 }
 
 /** Refresh everything that shows videos: the library, the trash and single-video reads. */
@@ -40,6 +53,31 @@ export function useUpdateVideo(videoId: string) {
     mutationFn: async (patch: VideoPatch) => unwrap(await api.api.v1.videos({ id: videoId }).patch(patch)),
     onSuccess: invalidate,
     onError: reportFailure("Could not save the video"),
+  });
+}
+
+/** Creates a video from a public link; resolves with the new video, which the API then fetches and processes. */
+export function useImportVideo() {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (body: ImportVideoBody) => unwrap(await api.api.v1.videos.post(body)).data,
+    onSuccess: invalidate,
+    onError: reportFailure("Could not import the video"),
+  });
+}
+
+/** Pins any video to the top of its folder, or unpins it. */
+export function usePinVideo() {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { videoId: string; pinned: boolean }) =>
+      unwrap(await api.api.v1.videos({ id: input.videoId }).patch({ pinned: input.pinned })),
+    // The API answers with a status, not the video: the toast follows what was asked.
+    onSuccess: async (_result, input) => {
+      toast.success(input.pinned ? "Pinned to the top" : "Unpinned");
+      await invalidate();
+    },
+    onError: reportFailure("Could not change the pin"),
   });
 }
 
@@ -143,5 +181,25 @@ export function useDeleteCaptions(videoId: string) {
       await invalidate();
     },
     onError: reportFailure("Could not delete the caption track"),
+  });
+}
+
+/** Mints a playback token for a private video, to share a link that works until it expires. */
+export function useCreateShareToken(videoId: string) {
+  return useMutation({
+    mutationFn: async (ttlSeconds: number) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["playback-token"].post({ ttlSeconds })),
+    onError: reportFailure("Could not create the link"),
+  });
+}
+
+/** Queues a scrub-preview storyboard for a video transcoded before storyboards existed. */
+export function useGenerateStoryboard(videoId: string) {
+  return useMutation({
+    mutationFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).storyboard.post()),
+    onSuccess: () => {
+      toast.success("Storyboard queued. The video keeps playing meanwhile.");
+    },
+    onError: reportFailure("Could not queue the storyboard"),
   });
 }

@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { pollWhileProcessing } from "#app/features/videos/utils/video-status";
@@ -54,6 +54,46 @@ export function playbackTokenQueryOptions(orgId: string, videoId: string, enable
     // Ask again well before the token expires; never reuse one across sessions.
     staleTime: (PLAYBACK_TOKEN_TTL_SECONDS * 1000) / 2,
     gcTime: 0,
+  });
+}
+
+/** Filters of `GET /v1/videos` the UI uses; unset ones are left out of the request. */
+export interface VideoListFilters {
+  page: number;
+  limit: number;
+  status?: VideoStatus | undefined;
+  createdAfter?: string | undefined;
+  createdBefore?: string | undefined;
+  externalId?: string | undefined;
+}
+
+function listQuery(filters: VideoListFilters) {
+  return {
+    page: filters.page,
+    limit: filters.limit,
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
+    ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
+    ...(filters.externalId ? { externalId: filters.externalId } : {}),
+  };
+}
+
+/** One page of the organization's videos, newest first, across every folder. */
+export function videoListQueryOptions(orgId: string, filters: VideoListFilters) {
+  return queryOptions({
+    // Under the library key, so every change to videos (upload, move, trash) refreshes it.
+    queryKey: [...queryKeys.library(orgId), "videos", filters] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos.get({ query: listQuery(filters) })),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => pollWhileProcessing(query.state.data?.videos.map((video) => video.status)),
+  });
+}
+
+/** How many videos the organization has, optionally only those in one status. */
+export function videoCountQueryOptions(orgId: string, status?: VideoStatus) {
+  return queryOptions({
+    queryKey: [...queryKeys.library(orgId), "count", status ?? "all"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos.get({ query: listQuery({ page: 1, limit: 1, status }) })).total,
   });
 }
 

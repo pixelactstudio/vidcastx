@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 
@@ -66,6 +68,33 @@ export function VideoDetailsForm({ video }: { video: VideoDetail }) {
           </Field>
         )}
       </form.Field>
+      <Collapsible defaultOpen={video.externalId !== null || video.passthrough !== null}>
+        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-xs font-medium">
+          <ChevronDown className="size-3.5 transition-transform group-data-panel-open/dev:rotate-180" />
+          Developer fields
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-4 pt-4">
+          <form.AppField name="externalId">
+            {(field) => (
+              <field.TextField
+                label="External ID"
+                placeholder="post_1234"
+                description="Your own ID for this video, such as a record ID in your app. Filter the list by it."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="passthrough">
+            {(field) => (
+              <field.TextField
+                label="Passthrough"
+                multiline
+                placeholder='{"campaign":"launch"}'
+                description="Up to 1,000 characters of your own data, returned untouched in the API and webhooks."
+              />
+            )}
+          </form.AppField>
+        </CollapsibleContent>
+      </Collapsible>
       <FormError message={submitError} />
       <form.AppForm>
         <form.Subscribe selector={(state) => state.isDirty}>

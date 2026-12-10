@@ -11,3 +11,8 @@ export const ROOT_LABEL = "Library";
 
 /** Where a folder id lives in the URL (`/library?folder=…`). */
 export const FOLDER_ID_PATTERN = /^fld_[\w-]+$/;
+
+/** `1 video`, `3 folders`. */
+export function countLabel(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}

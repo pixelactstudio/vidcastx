@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPlayerSnippet, buildShareLinks, PLAYER_SCRIPT_URL } from "./share-links";
+import { buildPlayerSnippet, buildShareLinks, PLAYER_SCRIPT_URL, withToken } from "./share-links";
 
 describe("buildShareLinks", () => {
   it("builds the watch link, embed link and iframe", () => {
@@ -33,5 +33,11 @@ describe("buildPlayerSnippet", () => {
     expect(PLAYER_SCRIPT_URL).toMatch(
       /^https:\/\/cdn\.jsdelivr\.net\/npm\/@vidcastx\/player@\d+\/dist\/cdn\/vidcastx-player\.js$/,
     );
+  });
+});
+
+describe("withToken", () => {
+  it("adds the token as a query parameter, encoded", () => {
+    expect(withToken("https://app.example.test/v/pb_1", "a.b+c")).toBe("https://app.example.test/v/pb_1?token=a.b%2Bc");
   });
 });

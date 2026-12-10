@@ -110,18 +110,18 @@ describe("signed-out screens", () => {
     expect(router.state.matches.find((match) => match.routeId === "/_guest/sign-in")?.loaderData).toEqual(["github"]);
   });
 
-  test("send someone who is already signed in to the library", async () => {
+  test("send someone who is already signed in home", async () => {
     vi.mocked(getSession).mockResolvedValue(session());
 
-    expect((await visit("/sign-in")).state.location.pathname).toBe("/library");
-    expect((await visit("/sign-up")).state.location.pathname).toBe("/library");
+    expect((await visit("/sign-in")).state.location.pathname).toBe("/home");
+    expect((await visit("/sign-up")).state.location.pathname).toBe("/home");
   });
 
-  test("lead the front door to the library or to sign in", async () => {
+  test("lead the front door home or to sign in", async () => {
     expect((await visit("/")).state.location.pathname).toBe("/sign-in");
 
     vi.mocked(getSession).mockResolvedValue(session());
-    expect((await visit("/")).state.location.pathname).toBe("/library");
+    expect((await visit("/")).state.location.pathname).toBe("/home");
   });
 
   test("keep invitation links open to visitors without a session", async () => {
