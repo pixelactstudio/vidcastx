@@ -295,6 +295,15 @@ export function initAuth(options: InitAuthOptions) {
     // add/remove fields here, regenerate the schema via `pnpm --filter
     // @vidcastx/auth generate` (or mirror them by hand).
     user: {
+      // People may move their account to another address. A verified account
+      // gets a verification link at the new address and keeps the old one
+      // until it is opened (Better Auth answers the same whether or not the
+      // new address is taken). An unverified account, on a server that does
+      // not verify, changes at once, as it signed up.
+      changeEmail: {
+        enabled: true,
+        updateEmailWithoutVerification: !options.email.verificationRequired,
+      },
       additionalFields: {
         firstName: { type: "string", required: false },
         lastName: { type: "string", required: false },

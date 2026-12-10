@@ -14,7 +14,12 @@ function AccountSettingsRoute() {
   const { providers } = Route.useLoaderData();
   return (
     <AccountSettingsPage
-      user={{ id: session.user.id, name: session.user.name, email: session.user.email }}
+      user={{
+        id: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
+        emailVerified: session.user.emailVerified,
+      }}
       currentSessionId={session.session.id}
       socialProviders={providers}
     />

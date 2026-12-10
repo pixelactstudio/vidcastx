@@ -5,6 +5,11 @@ export const ProfileSchema = z.object({
 });
 export type ProfileValues = z.infer<typeof ProfileSchema>;
 
+export const ChangeEmailSchema = z.object({
+  newEmail: z.string().trim().min(1, "Enter an email address").pipe(z.email("Enter a valid email address")),
+});
+export type ChangeEmailValues = z.infer<typeof ChangeEmailSchema>;
+
 export const ChangePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Enter your current password"),
