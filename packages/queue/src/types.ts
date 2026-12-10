@@ -27,6 +27,15 @@ export interface TranscodeJobData {
   kind?: TranscodeJobKind;
 }
 
+/**
+ * BullMQ job id of a video's full transcode: one per dispatch round
+ * (`requeueCount`), so adding the same round twice is a no-op and the API can
+ * find, check or cancel the job a video is waiting on.
+ */
+export function transcodeJobId(videoId: string, requeueCount: number): string {
+  return `${videoId}-transcode-${String(requeueCount)}`;
+}
+
 /** Run the AI stages (transcript, captions, chapters, summary, embeddings, translations) planned for a video. */
 export interface VideoAiJobData {
   videoId: string;

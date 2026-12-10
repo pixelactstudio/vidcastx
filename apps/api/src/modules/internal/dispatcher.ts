@@ -1,4 +1,5 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { transcodeJobId } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { tryCatch } from "@server/utils/try-catch";
 
@@ -11,9 +12,10 @@ import { redis } from "@vidcastx/redis";
 const DISPATCHER_LOCK = "dispatcher:lock";
 
 /** Puts one transcode job on the queue. Injected so the dispatch rules can be tested without BullMQ. */
-export type EnqueueTranscode = (job: TranscodeJobData) => Promise<unknown>;
+export type EnqueueTranscode = (job: TranscodeJobData, jobId: string) => Promise<unknown>;
 
-const enqueueOnBullMq: EnqueueTranscode = (job) => transcodeQueue.add("process-video", job);
+// A fixed job id per dispatch round: BullMQ ignores a second add of the same id, so a video never runs twice.
+const enqueueOnBullMq: EnqueueTranscode = (job, jobId) => transcodeQueue.add("process-video", job, { jobId });
 
 /**
  * Fairness rule: each organization may have `maxPerOrg` transcodes active
@@ -63,7 +65,10 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
   if (!claimed) return;
 
   const [, enqueueError] = await tryCatch(
-    enqueue({ videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl }),
+    enqueue(
+      { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl },
+      transcodeJobId(video.id, video.requeueCount),
+    ),
   );
   if (enqueueError) {
     console.error(`[Dispatcher] Could not queue video ${video.id}, returning it to the queue:`, enqueueError);
