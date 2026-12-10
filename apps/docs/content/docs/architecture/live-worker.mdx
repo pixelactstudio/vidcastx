@@ -99,8 +99,11 @@ FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweep
 Playback goes through the API, which proxies to the worker that runs the stream. It reads the owner from Redis on each request, so a stream that moves to another worker plays on from there. Each worker registers itself for every stream it runs:
 
 ```text
-live:owner:<stream id> = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
+live:owner:<stream id>     = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
+live:owner:<stream id>:run = <a token unique to this run of the job>
 ```
+
+The newest run of a session's job takes the stream. A run refreshes the keys only while the token is still its own; when another run has claimed the stream (a stalled job run again), it stops its FFmpeg and simulcast, so one stream never has two writers.
 
 The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On that address, on the internal network only (compose never publishes port 4200), the worker serves:
 
