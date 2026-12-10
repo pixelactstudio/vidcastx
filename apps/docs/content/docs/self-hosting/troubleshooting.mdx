@@ -91,7 +91,9 @@ The dispatcher in the API moves `queued` videos to the transcode queue every 5 s
 
 ## Videos stay processing
 
-A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines.
+A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines. A `dispatched` video whose job is still waiting in the queue for a free worker is left alone: it is in line, not lost.
+
+Once the cause is fixed, retry a failed video with **Retry** on its page or `POST /api/v1/videos/{id}/retry`.
 
 When the worker log shows `could not report to the API; retrying` or `API request failed` lines, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
 
@@ -119,13 +121,13 @@ The worker logs JSON lines; filter them by video with `docker compose -f docker-
 
 ## The workers cannot reach the API
 
-The transcoder and the live worker ask the API for a token with `TRANSCODER_SECRET`. A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
+The transcoder asks the API for a token with `TRANSCODER_SECRET`, the live worker with `LIVE_WORKER_SECRET` (or `TRANSCODER_SECRET` when the API has none). A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
 
-| Status                        | Cause and fix                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401`                         | The worker's `TRANSCODER_SECRET` differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
-| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                             |
-| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                                         |
+| Status                        | Cause and fix                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`                         | The worker's secret differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
+| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                |
+| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                            |
 
 After a change of `JWT_SECRET`, restart every worker so it fetches a new token.
 

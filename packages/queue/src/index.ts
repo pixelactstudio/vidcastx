@@ -13,7 +13,7 @@ import type {
   WebhookDeliveryJobData,
 } from "./types";
 import { EMAIL_JOB_OPTIONS } from "./email";
-import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES } from "./types";
+import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES, transcodeJobId } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
 /**
@@ -36,6 +36,46 @@ const defaultOptions: QueueOptions = {
 };
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);
+
+/**
+ * How far the running transcode of dispatch round `round` is (0 to 100), as
+ * its worker reports it on the job, or null when no job reports any.
+ */
+export async function transcodeProgress(videoId: string, round: number): Promise<number | null> {
+  const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+  const progress = job?.progress;
+  return typeof progress === "number" ? Math.min(Math.max(Math.round(progress), 0), 100) : null;
+}
+
+/** States in which BullMQ still holds a transcode job that no worker has taken. */
+const UNSTARTED_JOB_STATES = new Set(["waiting", "delayed", "prioritized", "waiting-children"]);
+
+/**
+ * Remove the transcode job of dispatch round `round` if no worker has taken
+ * it yet. Returns whether one was removed; a running job cannot be removed
+ * (its worker holds the lock) and stops at its next report instead.
+ */
+export async function cancelPendingTranscodeJob(videoId: string, round: number): Promise<boolean> {
+  const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+  if (!job || !UNSTARTED_JOB_STATES.has(await job.getState())) return false;
+  await job.remove();
+  return true;
+}
+
+/**
+ * Remove a video's finished (failed or completed) transcode jobs of rounds
+ * 0 to `lastRound` (`transcodeJobId`), so the video can be dispatched again
+ * from round 0. BullMQ keeps failed jobs, and a new job with the id of a kept
+ * one would never be added. Pending jobs are left alone.
+ */
+export async function removeFinishedTranscodeJobs(videoId: string, lastRound: number): Promise<void> {
+  for (let round = 0; round <= lastRound; round += 1) {
+    const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+    if (!job) continue;
+    const state = await job.getState();
+    if (state === "failed" || state === "completed") await job.remove();
+  }
+}
 
 export const webhookDeliveryQueue = new Queue<WebhookDeliveryJobData>(QUEUES.WEBHOOK_DELIVERY, {
   connection: redis,

@@ -3,6 +3,7 @@ import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
 import {
   abortMultipartUpload,
+  abortOpenMultipartUploads,
   completeMultipartUpload,
   deleteFile,
   deleteFolder,
@@ -58,6 +59,8 @@ export interface ObjectStorage {
   ) => Promise<void>;
   listParts: (key: string, uploadId: string) => Promise<UploadedPart[]>;
   abortMultipartUpload: (key: string, uploadId: string) => Promise<void>;
+  /** Abort every multipart session still open on `key`; returns how many. */
+  abortOpenMultipartUploads: (key: string) => Promise<number>;
   objectExists: (key: string) => Promise<boolean>;
   deleteObject: (key: string) => Promise<void>;
   /** Delete every object whose key starts with `prefix`. */
@@ -83,6 +86,7 @@ export const s3ObjectStorage: ObjectStorage = {
   async abortMultipartUpload(key, uploadId) {
     await abortMultipartUpload(key, uploadId);
   },
+  abortOpenMultipartUploads,
   objectExists,
   async deleteObject(key) {
     await deleteFile(key);

@@ -1,21 +1,26 @@
+import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
+import { env } from "@server/env";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
+import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { enqueueDeliveries } from "@server/webhooks/emit";
+import { tryCatch } from "@server/utils/try-catch";
 
-import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
+import { videoFileExtension } from "@vidcastx/media-formats";
+import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
 import type { OrgDefaults } from "../organization-settings/service";
 import type { ListCursor } from "./list-cursor";
 import { resolveOrgDefaults } from "../organization-settings/service";
-import { stageVideoEvent } from "./events";
-import { videoFileExtension } from "./file-extension";
+import { failVideo, stageVideoEvent } from "./events";
 import { encodeListCursor } from "./list-cursor";
-import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { presentVideo, UPLOAD_ABORTED_REASON, UPLOAD_TOO_LARGE_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
@@ -44,16 +49,25 @@ export interface DraftSettings {
   aiLanguage?: string | null;
 }
 
+/**
+ * Trashing cancels a transcode: a dispatched or processing video goes back to
+ * `queued` in a new dispatch round, so its waiting job is dropped, a running
+ * worker's reports are refused (it stops at its next report) and the
+ * dispatcher skips it while it is in the trash. Restored, it transcodes again.
+ */
+async function stopTranscodeOfTrashed(videoId: string): Promise<void> {
+  const [stopped] = await db
+    .update(videos)
+    .set({ status: "queued", requeueCount: sql`${videos.requeueCount} + 1` })
+    .where(and(eq(videos.id, videoId), inArray(videos.status, ["dispatched", "processing"])))
+    .returning({ requeueCount: videos.requeueCount });
+  if (!stopped) return;
+  await cancelPendingTranscodeJob(videoId, stopped.requeueCount - 1);
+  console.warn(`[VideoService] Stopped the transcode of trashed video ${videoId}`);
+}
+
 /** Title of a draft created without a title or a file name. */
 const UNTITLED_VIDEO = "Untitled video";
-/** Storage keys a transcode job reports when the video is ready. */
-interface ProcessingAssetKeys {
-  thumbnailKey?: string;
-  previewKey?: string;
-  playbackKey?: string;
-  audioKey?: string;
-  storyboardKey?: string;
-}
 
 /** Where every file of a video's storyboard lives (the transcoder writes nothing else there). */
 export function storyboardPrefix(orgId: string, videoId: string): string {
@@ -129,6 +143,11 @@ function resolveSource(source: DraftSource): ResolvedSource {
 /** Drop the cached playback lookup of every changed video (see `playback/cache.ts`). */
 async function invalidateAll(changed: { playbackId: string }[]): Promise<void> {
   await Promise.all(changed.map(async ({ playbackId }) => invalidatePlayable(playbackId)));
+}
+
+/** A retry the video's state does not allow. */
+function refuseRetry(error: string) {
+  return { ok: false as const, code: 409 as const, error };
 }
 
 export const VideoService = {
@@ -258,6 +277,7 @@ export const VideoService = {
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)))
       .returning({ playbackId: videos.playbackId });
     await invalidateAll(moved);
+    if (moved.length > 0) await stopTranscodeOfTrashed(videoId);
     return moved.length > 0;
   },
 
@@ -354,11 +374,15 @@ export const VideoService = {
   },
 
   /**
-   * Start the Multipart Upload on S3. The content type is kept on the video:
-   * every part URL is signed for it, so storage refuses any other.
+   * Start the Multipart Upload on S3, aborting any session started before.
+   * The content type is kept on the video: every part URL is signed for it,
+   * so storage refuses any other.
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
+    // Starting again abandons the earlier session: abort it, or its parts keep using storage.
+    const aborted = await objectStorage().abortOpenMultipartUploads(video.masterAccessUrl);
+    if (aborted > 0) console.warn(`[VideoService] Aborted ${String(aborted)} earlier upload session(s) of ${video.id}`);
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
     await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
@@ -390,7 +414,12 @@ export const VideoService = {
    * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
    * conditional updates, so a concurrent second `complete` cannot re-queue.
    */
-  async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
+  async completeMultipart(
+    video: Video,
+    uploadId: string,
+    parts: { ETag: string; PartNumber: number }[],
+    maxBytes: number = env.MAX_UPLOAD_BYTES,
+  ) {
     if (video.status !== "draft") {
       return notDraft();
     }
@@ -399,6 +428,13 @@ export const VideoService = {
     await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
     if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
+    }
+    // The browser checks the size first, but only the stored object is proof.
+    const stored = await objectStorage().stat(video.masterAccessUrl);
+    if (stored && stored.size > maxBytes) {
+      await objectStorage().deleteObject(video.masterAccessUrl);
+      await failVideo(video.id, UPLOAD_TOO_LARGE_REASON, eq(videos.status, "draft"));
+      return { ok: false as const, code: 413 as const, error: `The file is larger than ${String(maxBytes)} bytes` };
     }
 
     const [uploaded] = await db
@@ -436,11 +472,11 @@ export const VideoService = {
     if (video.status !== "draft") return notDraft();
     await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    const [aborted] = await db
-      .update(videos)
-      .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
-      .where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId), eq(videos.status, "draft")))
-      .returning({ id: videos.id });
+    const aborted = await failVideo(
+      video.id,
+      UPLOAD_ABORTED_REASON,
+      and(eq(videos.orgId, video.orgId), eq(videos.status, "draft")),
+    );
     if (!aborted) return notDraft();
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);
@@ -468,7 +504,7 @@ export const VideoService = {
     const outcome = await db.transaction(async (tx) => {
       // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
       const [existing] = await tx
-        .select({ status: videos.status, playbackId: videos.playbackId })
+        .select({ status: videos.status, playbackId: videos.playbackId, orgId: videos.orgId })
         .from(videos)
         .where(eq(videos.id, videoId))
         .for("update");
@@ -476,6 +512,9 @@ export const VideoService = {
       if (!WORKER_ACTIVE_STATUSES.has(existing.status)) {
         return { ok: false as const, current: existing.status };
       }
+      // A worker token must not point a video at media outside its own folders (another org's, its raw source).
+      const misplaced = data?.assets ? misplacedAssetKey(data.assets, existing.orgId, videoId) : null;
+      if (misplaced) return { ok: false as const, misplaced };
       await tx
         .update(videos)
         .set({
@@ -494,6 +533,12 @@ export const VideoService = {
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    if (!outcome.ok && "misplaced" in outcome) {
+      console.error(
+        `[Internal API] Refused a ${status} report for video ${videoId}: ${outcome.misplaced} is outside its folders`,
+      );
+      return { ok: false as const, code: 400 as const, error: `${outcome.misplaced} is outside the video's folders` };
+    }
     if (!outcome.ok) {
       console.warn(`[Internal API] Ignored ${status} report for video ${videoId}: it is already ${outcome.current}`);
       return { ok: false as const, code: 409 as const, error: `Video is ${outcome.current}, not being processed` };
@@ -513,6 +558,46 @@ export const VideoService = {
    * tells the worker its result is no longer wanted. The cached playback
    * lookup is dropped, so `storyboardUrl` shows on the next request.
    */
+  /**
+   * How far the video's running transcode is (0 to 100), read from its BullMQ
+   * job, where the worker reports it. Null when the queue cannot say: the
+   * video still shows as processing without a percentage.
+   */
+  async transcodeProgress(video: Pick<Video, "id" | "requeueCount">): Promise<number | null> {
+    const [progress, error] = await tryCatch(transcodeProgress(video.id, video.requeueCount));
+    if (error) {
+      console.error(`[VideoService] Could not read the transcode progress of ${video.id}`, error);
+      return null;
+    }
+    return progress;
+  },
+
+  /**
+   * Queue a failed video again from the source file its upload kept. Its
+   * re-queue budget starts over and its old jobs are cleared, so the
+   * dispatcher runs it as a new video. Refused (409) for a video that is not
+   * failed, is in the trash, or whose source is gone (an aborted upload).
+   */
+  async retry(video: Video) {
+    if (video.deletedAt) return refuseRetry("The video is in the trash");
+    if (video.status !== "failed") return refuseRetry(`The video is ${video.status}, not failed`);
+    const source = video.masterAccessUrl;
+    if (!source || !(await objectStorage().objectExists(source))) {
+      return refuseRetry("The video's source file is no longer stored");
+    }
+
+    await removeFinishedTranscodeJobs(video.id, video.requeueCount);
+    const [queued] = await db
+      .update(videos)
+      .set({ status: "queued", errorReason: null, requeueCount: 0 })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "failed"), isNull(videos.deletedAt)))
+      .returning({ id: videos.id });
+    if (!queued) return refuseRetry("The video changed meanwhile; try again");
+
+    console.warn(`[VideoService] Retrying failed video ${video.id}`);
+    return { ok: true as const };
+  },
+
   async recordStoryboard(videoId: string, storyboardKey: string) {
     const video = await db.query.videos.findFirst({
       columns: { id: true, orgId: true, status: true, playbackId: true },

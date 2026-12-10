@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
@@ -61,7 +61,9 @@ describe("Share card", () => {
 describe("Processing card", () => {
   test("marks the steps done, the current one, and those still to come", async () => {
     installFakeApi();
-    await renderInApp(<ProcessingCard status="processing" failureReason={null} />);
+    await renderInApp(
+      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={null} canRetry />,
+    );
 
     const steps = within(screen.getByRole("list", { name: "Processing steps" })).getAllByRole("listitem");
     expect(steps.map((step) => state(step))).toEqual(["complete", "complete", "current", "upcoming"]);
@@ -75,9 +77,49 @@ describe("Processing card", () => {
 
   test("puts the failure reason on the step that failed", async () => {
     installFakeApi();
-    await renderInApp(<ProcessingCard status="failed" failureReason="The file has no video stream." />);
+    await renderInApp(
+      <ProcessingCard
+        videoId="vid_1"
+        status="failed"
+        failureReason="The file has no video stream."
+        progress={null}
+        canRetry={false}
+      />,
+    );
 
     expect(screen.getByText("Processing failed")).toBeVisible();
     expect(screen.getByText("The file has no video stream.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  test("retries a failed video from its kept source (TX-06)", async () => {
+    const api = installFakeApi().on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_1" }));
+    const { user } = await renderInApp(
+      <ProcessingCard videoId="vid_1" status="failed" failureReason="Processing timed out" progress={null} canRetry />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    await vi.waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/videos/:id/retry")).toHaveLength(1);
+    });
+  });
+
+  test("shows how far the transcode is (TX-19)", async () => {
+    installFakeApi();
+    await renderInApp(
+      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={42} canRetry />,
+    );
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+  });
+
+  test("offers no retry while the video is still processing", async () => {
+    installFakeApi();
+    await renderInApp(
+      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={null} canRetry />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

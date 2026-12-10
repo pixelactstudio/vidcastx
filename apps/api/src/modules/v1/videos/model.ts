@@ -75,6 +75,17 @@ export const AiLanguage = t.String({
 });
 
 // Create draft video — filename, contentType and input are API-only, not stored in DB.
+/**
+ * The type a source upload may declare: any `video/*`, or the generic types
+ * browsers give MXF and other broadcast containers. The file's extension is
+ * what decides whether it is accepted (`@vidcastx/media-formats`); no other
+ * type (HTML, scripts) can ever be stored as a source.
+ */
+const SourceContentType = t.String({
+  pattern: "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+  maxLength: 255,
+});
+
 // Either `filename` (then upload with the multipart routes) or `input.url` (the API fetches it).
 export const CreateVideoBody = t.Object({
   filename: t.Optional(
@@ -84,7 +95,7 @@ export const CreateVideoBody = t.Object({
       description: "Name of the file you will upload; omit it when you send `input`",
     }),
   ),
-  contentType: t.Optional(t.String({ pattern: "^video/" })),
+  contentType: t.Optional(SourceContentType),
   input: t.Optional(
     t.Object(
       {
@@ -157,7 +168,7 @@ export const VideoIdParam = t.Object({
 
 // Multipart upload init
 export const MultipartInitBody = t.Object({
-  contentType: t.String({ pattern: "^video/" }),
+  contentType: SourceContentType,
 });
 
 // Multipart sign part
@@ -325,6 +336,20 @@ export const AiRerunBody = t.Optional(
     ),
   }),
 );
+
+/** One video as `GET /v1/videos/:id` returns it: the video, and how far its transcode is. */
+export const VideoDetailResponse = t.Composite([
+  VideoResponse,
+  t.Object({
+    // Percent of the running transcode (0 to 100) while `processing`; null otherwise.
+    progress: t.Nullable(t.Integer({ minimum: 0, maximum: 100 })),
+  }),
+]);
+
+export const RetryVideoResponse = t.Object({
+  status: t.Literal("queued"),
+  videoId: t.String(),
+});
 
 export const AiRerunResponse = t.Object({
   status: t.Literal("queued"),

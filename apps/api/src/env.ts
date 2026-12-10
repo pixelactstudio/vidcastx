@@ -21,9 +21,16 @@ export const env = createEnv({
 
   server: {
     PORT: z.coerce.number().default(3001),
+    // Signs the workers' tokens for /internal (openssl rand -hex 32; at least 32 characters in production).
     JWT_SECRET: signingSecret(production),
-    // Shared secret the internal workers (transcoder, live worker) use to authenticate against /internal.
+    // Secret the transcoder uses to get a token for /internal (openssl rand -hex 32).
     TRANSCODER_SECRET: signingSecret(production),
+    // Secret the live worker uses to get a token for /internal. Unset: it shares TRANSCODER_SECRET. Set it
+    // when the live worker runs on another machine, so that machine never holds the transcoder's secret.
+    LIVE_WORKER_SECRET: signingSecret(production).optional(),
+    // Refuse /api/internal (worker tokens and reports, MediaMTX hooks) from public addresses. Turn off only
+    // when a worker must reach the API over the internet; then keep TRANSCODER_SECRET long and private.
+    INTERNAL_PRIVATE_ONLY: z.stringbool().default(true),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
     // Public base URL of the web app (no trailing slash), used for watch links handed out by the MCP server.
@@ -74,6 +81,16 @@ export const env = createEnv({
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // Attempts of a transcode job before the video fails, and the first retry's delay in seconds (each next
+    // retry waits twice as long). Errors in the source itself are not retried.
+    TRANSCODE_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(3),
+    TRANSCODE_RETRY_BASE_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
+    // Largest upload in bytes (default 50 GiB, as the web app checks). A larger completed upload is deleted and its
+    // video failed.
+    MAX_UPLOAD_BYTES: z.coerce.number().int().min(1).default(53_687_091_200),
+    // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
+    // multipart sessions. Direct uploads keep their own timeout.
+    DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.

@@ -39,7 +39,7 @@ Vidcastx stores each payload in PostgreSQL as `jsonb`, which reorders object key
 | `video.updated`          | A video's editable fields changed through `PATCH /api/v1/videos/{id}` or the MCP server's `update_video`: title, description, visibility, folder, pin, schedule, `externalId` or `passthrough`.                                                                                                                                                                         |
 | `video.processing`       | The transcoder reported that it started on the video. Sent on the first report of a processing run, not on the progress reports that follow. A video put back in the queue and processed again sends it again.                                                                                                                                                          |
 | `video.ready`            | Transcoding finished. The video can play.                                                                                                                                                                                                                                                                                                                               |
-| `video.failed`           | The transcoder gave up after its retries, the API could not fetch a video created from a URL, or a live session's recording could not be saved. `failureReason` says which.                                                                                                                                                                                             |
+| `video.failed` | The transcoder gave up after its retries, the API could not fetch a video created from a URL, its upload was aborted, it stopped reporting progress (the stale-job reaper), its source file is missing, or a live session's recording could not be saved. `failureReason` says which. |
 | `video.trashed`          | The video was moved to the [trash](/docs/video/folders-and-trash) with `DELETE /api/v1/videos/{id}`.                                                                                                                                                                                                                                                                    |
 | `video.restored`         | The video was restored from the trash with `POST /api/v1/videos/{id}/restore`.                                                                                                                                                                                                                                                                                          |
 | `video.deleted`          | The video and its files were removed for good: deleted permanently, purged from the trash after 30 days, or the draft of a cancelled or expired direct upload, or an unsaved recording of a deleted live stream.                                                                                                                                                        |
@@ -469,7 +469,11 @@ These follow a [direct upload](/docs/video/uploads): an upload URL your server c
 | `upload.cancelled` | Your server cancelled the waiting upload with `POST /api/v1/uploads/{id}/cancel`. Its draft was deleted, which sent `video.deleted` first.                                           |
 | `upload.timed_out` | The upload was still waiting when it expired. A job checks once a minute, so this arrives within about a minute of `expiresAt`. Its draft was deleted, with a `video.deleted` first. |
 
-A browser that aborts the upload makes it `errored` and its video `failed`; that sends no event.
+A browser that aborts the upload makes it `errored` and its video `failed`: that sends `video.failed`, then `upload.errored`.
+
+| Event            | When                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `upload.errored` | The browser aborted the upload. Its video is `failed` and sent `video.failed` first. |
 
 ### The upload object
 
@@ -1290,7 +1294,7 @@ The table lists the events each flow emits, in the order Vidcastx emits them. De
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Upload a file through the API      | `video.created`, `video.processing`, `video.ready`. With AI set up, then one `video.captions.ready` per track and `video.ai.ready`.                                                                                                                                                      |
 | Create a video from a URL          | `video.created`, then `video.processing` and `video.ready`, or `video.failed` if the file cannot be fetched.                                                                                                                                                                             |
-| Direct upload                      | `upload.created`, `upload.completed`, `video.processing`, `video.ready`.                                                                                                                                                                                                                 |
+| Direct upload                      | `upload.created` and `video.created`, then `upload.completed`, `video.processing`, `video.ready`.                                                                                                                                                                                        |
 | Direct upload cancelled or expired | `upload.created`, then `video.deleted` and `upload.cancelled` or `upload.timed_out`.                                                                                                                                                                                                     |
 | Go live and stop                   | `live_stream.connected`, `live_stream.active`. When the encoder stops, `live_stream.disconnected`, and when the reconnect window is over, `video.created` for the recording, `live_session.ended` and `live_stream.idle`. The recording then sends `video.processing` and `video.ready`. |
 | Delete a video                     | `video.trashed`, then `video.deleted` when the trash is purged 30 days later, or at once when it is deleted permanently.                                                                                                                                                                 |
@@ -1301,8 +1305,6 @@ Some changes have no event. If you depend on one of these, read the state from t
 
 - A video passing through `uploaded`, `queued` and `dispatched`. The first event after `video.created` is `video.processing`.
 - Completing a multipart upload with `POST /api/v1/videos/{id}/multipart/complete`. (A direct upload sends `upload.completed`.)
-- Aborting a multipart upload. The video becomes `failed` with `Upload was cancelled`, without `video.failed`.
-- A video that the stale-job reaper fails after it stopped reporting progress, or that the dispatcher fails because its source file is missing. Both become `failed` without `video.failed`.
 - Generating a storyboard.
 - Resetting a live stream's stream key.
 - Deleting a folder moves its live streams to the root of the library without `live_stream.updated`. Its videos, and those of its subfolders, each send `video.updated` with `folderId` null.

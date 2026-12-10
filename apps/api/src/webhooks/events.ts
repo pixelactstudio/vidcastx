@@ -44,6 +44,8 @@ export interface WebhookEventData {
   "upload.cancelled": PublicUpload;
   /** A direct upload was not finished in time; its draft was deleted. */
   "upload.timed_out": PublicUpload;
+  /** The browser aborted a direct upload; its video failed (`video.failed`). */
+  "upload.errored": PublicUpload;
   /** A live stream was created. */
   "live_stream.created": PublicLiveStream;
   /** A live stream's settings changed through `PATCH /v1/live-streams/:id`. */
@@ -100,6 +102,7 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "upload.completed",
   "upload.cancelled",
   "upload.timed_out",
+  "upload.errored",
   "live_stream.created",
   "live_stream.updated",
   "live_stream.connected",

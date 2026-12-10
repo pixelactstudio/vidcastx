@@ -5,19 +5,19 @@ import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
 import { VideoService } from "../v1/videos/service";
+import { cleanUpAfterDeletedTranscode } from "../v1/videos/trash";
 import { requestClientIp } from "./client-ip";
-import { checkWorkerCredentials } from "./credentials";
+import { checkWorkerCredentials, TRANSCODER_WORKER_ID, workerSecrets } from "./credentials";
 import { internalLiveController } from "./live";
 import { LIVE_WORKER_ID } from "./live-sessions";
 import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
 import { tokenRateLimiter } from "./rate-limiter";
 import { M2M_TOKEN_TTL_SECONDS, signM2MToken, verifyM2MToken } from "./token";
 
-// Allowed workers and their shared secrets. Every internal worker uses TRANSCODER_SECRET; each has its own ID.
-const VALID_WORKERS: Readonly<Record<string, string>> = {
-  "worker-transcoder": env.TRANSCODER_SECRET,
-  [LIVE_WORKER_ID]: env.TRANSCODER_SECRET,
-};
+// Allowed workers and their secrets: the transcoder's TRANSCODER_SECRET, the live worker's LIVE_WORKER_SECRET.
+const VALID_WORKERS = workerSecrets(env, LIVE_WORKER_ID);
+
+const ONLY_TRANSCODER = "Only the transcoder reports on videos";
 
 /**
  * Internal Controller: Strictly for inter-service communication (M2M).
@@ -26,8 +26,8 @@ const VALID_WORKERS: Readonly<Record<string, string>> = {
  * Endpoints:
  * - POST /internal/token — OAuth2 Client Credentials (rate-limited per socket IP)
  * - POST /internal/live/auth, /internal/live/events — MediaMTX ingest (./live.ts)
- * - PATCH /internal/videos/:id/status — Status updates (requires M2M bearer token)
- * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (requires M2M bearer token)
+ * - PATCH /internal/videos/:id/status — Status updates (transcoder token only)
+ * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (transcoder token only)
  */
 export default new Elysia({
   prefix: "/internal",
@@ -93,6 +93,7 @@ export default new Elysia({
   .patch(
     "/videos/:id/status",
     async function updateVideoStatus({ params, body, machine, status }) {
+      if (machine !== TRANSCODER_WORKER_ID) return status(403, { error: ONLY_TRANSCODER });
       console.warn(`[M2M] Status update from ${machine} for video ${params.id}`);
       const result = await VideoService.updateProcessingStatus(params.id, body.status, {
         errorReason: body.errorReason,
@@ -107,7 +108,13 @@ export default new Elysia({
         },
       });
       // The status change recorded its webhook event in the same transaction.
-      if (!result.ok) return status(result.code, { error: result.error });
+      if (!result.ok) {
+        if (result.code === 404) {
+          const [, cleanupError] = await tryCatch(cleanUpAfterDeletedTranscode(params.id, body.status));
+          if (cleanupError) console.error(`[M2M] Could not clean up after deleted video ${params.id}`, cleanupError);
+        }
+        return status(result.code, { error: result.error });
+      }
       if (body.status === "ready") {
         // AI is optional: a failure to plan it never fails the transcoder's report.
         const [, error] = await tryCatch(scheduleVideoAi(params.id, { trigger: "auto" }));
@@ -119,6 +126,7 @@ export default new Elysia({
       body: InternalModel.updateProcessingStatus,
       response: {
         200: UpdateStatusResponse,
+        400: ErrorResponse,
         401: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,
@@ -131,6 +139,7 @@ export default new Elysia({
   .put(
     "/videos/:id/storyboard",
     async function recordVideoStoryboard({ params, body, machine, status }) {
+      if (machine !== TRANSCODER_WORKER_ID) return status(403, { error: ONLY_TRANSCODER });
       console.warn(`[M2M] Storyboard from ${machine} for video ${params.id}`);
       const result = await VideoService.recordStoryboard(params.id, body.storyboardKey);
       if (!result.ok) return status(result.code, { error: result.error });

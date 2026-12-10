@@ -21,7 +21,7 @@ applyTestEnv({
   overrides: {
     NODE_ENV: "test",
     JWT_SECRET: "test-jwt-secret-for-testing-only-32chars!",
-    TRANSCODER_SECRET: "test-transcoder-secret",
+    TRANSCODER_SECRET: "test-transcoder-secret-at-least-32-characters",
     BETTER_AUTH_SECRET: "test-better-auth-secret-at-least-32-characters",
     BETTER_AUTH_URL: "http://localhost:4001",
     TRUSTED_ORIGINS: "http://localhost:4000",

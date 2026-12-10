@@ -10,6 +10,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   NoSuchKey,
@@ -378,6 +379,30 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
       UploadId: uploadId,
     }),
   );
+}
+
+/**
+ * Aborts every multipart upload still open on `key` (their parts use storage
+ * until aborted), whoever started them. Returns how many were aborted.
+ * @param key - The S3 key.
+ * @param pageSize - Sessions listed per request (S3's maximum is 1000).
+ */
+export async function abortOpenMultipartUploads(key: string, pageSize = 1000): Promise<number> {
+  // Aborted sessions leave the listing, so each pass lists from the start again instead of paging with
+  // markers (which not every S3-compatible server pages the same way within one key). `key` sorts before
+  // every longer key it prefixes, so its sessions always come first.
+  let aborted = 0;
+  for (;;) {
+    const page = await s3Client.send(
+      new ListMultipartUploadsCommand({ Bucket: BUCKET_NAME, Prefix: key, MaxUploads: pageSize }),
+    );
+    const open = (page.Uploads ?? []).flatMap((upload) =>
+      upload.Key === key && upload.UploadId ? [upload.UploadId] : [],
+    );
+    if (open.length === 0) return aborted;
+    for (const uploadId of open) await abortMultipartUpload(key, uploadId);
+    aborted += open.length;
+  }
 }
 
 /**

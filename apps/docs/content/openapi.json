@@ -23,7 +23,7 @@
     },
     {
       "name": "Search",
-      "description": "Find videos and moments across the library by text and by meaning."
+      "description": "Find moments across the library by meaning or by text."
     },
     {
       "name": "Playback",
@@ -297,8 +297,6 @@
                           "createdAt",
                           "updatedAt",
                           "deletedAt",
-                          "aiEnabled",
-                          "aiLanguage",
                           "failureReason",
                           "thumbnailUrl",
                           "previewUrl",
@@ -415,22 +413,6 @@
                             ],
                             "format": "date-time"
                           },
-                          "aiEnabled": {
-                            "nullable": true,
-                            "description": "Whether AI (transcript, captions, chapters, summary, search) may process the video. Null follows the organization's default.",
-                            "type": [
-                              "boolean",
-                              "null"
-                            ]
-                          },
-                          "aiLanguage": {
-                            "nullable": true,
-                            "description": "Spoken language given for speech-to-text (BCP 47); null lets the model detect it",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
                           "failureReason": {
                             "nullable": true,
                             "type": [
@@ -516,7 +498,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -572,23 +555,6 @@
                     "nullable": true,
                     "maxLength": 1000,
                     "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
                     "type": [
                       "string",
                       "null"
@@ -608,7 +574,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -664,23 +631,6 @@
                     "nullable": true,
                     "maxLength": 1000,
                     "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
                     "type": [
                       "string",
                       "null"
@@ -700,7 +650,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -756,23 +707,6 @@
                     "nullable": true,
                     "maxLength": 1000,
                     "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
                     "type": [
                       "string",
                       "null"
@@ -822,8 +756,6 @@
                         "createdAt",
                         "updatedAt",
                         "deletedAt",
-                        "aiEnabled",
-                        "aiLanguage",
                         "failureReason",
                         "thumbnailUrl",
                         "previewUrl",
@@ -940,22 +872,6 @@
                           ],
                           "format": "date-time"
                         },
-                        "aiEnabled": {
-                          "nullable": true,
-                          "description": "Whether AI (transcript, captions, chapters, summary, search) may process the video. Null follows the organization's default.",
-                          "type": [
-                            "boolean",
-                            "null"
-                          ]
-                        },
-                        "aiLanguage": {
-                          "nullable": true,
-                          "description": "Spoken language given for speech-to-text (BCP 47); null lets the model detect it",
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "failureReason": {
                           "nullable": true,
                           "type": [
@@ -1019,6 +935,7 @@
           "Videos"
         ],
         "summary": "Get a video",
+        "description": "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
         "security": [
           {
             "apiKey": []
@@ -1066,12 +983,11 @@
                     "createdAt",
                     "updatedAt",
                     "deletedAt",
-                    "aiEnabled",
-                    "aiLanguage",
                     "failureReason",
                     "thumbnailUrl",
                     "previewUrl",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "progress"
                   ],
                   "properties": {
                     "id": {
@@ -1184,22 +1100,6 @@
                       ],
                       "format": "date-time"
                     },
-                    "aiEnabled": {
-                      "nullable": true,
-                      "description": "Whether AI (transcript, captions, chapters, summary, search) may process the video. Null follows the organization's default.",
-                      "type": [
-                        "boolean",
-                        "null"
-                      ]
-                    },
-                    "aiLanguage": {
-                      "nullable": true,
-                      "description": "Spoken language given for speech-to-text (BCP 47); null lets the model detect it",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "failureReason": {
                       "nullable": true,
                       "type": [
@@ -1226,6 +1126,30 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "progress": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 100,
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   }
@@ -1259,7 +1183,7 @@
           "Videos"
         ],
         "summary": "Update a video",
-        "description": "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`.",
+        "description": "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
         "security": [
           {
             "apiKey": []
@@ -1336,23 +1260,6 @@
                       "string",
                       "null"
                     ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   }
                 }
               }
@@ -1411,23 +1318,6 @@
                       "string",
                       "null"
                     ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   }
                 }
               }
@@ -1482,23 +1372,6 @@
                     "nullable": true,
                     "maxLength": 1000,
                     "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "aiEnabled": {
-                    "nullable": true,
-                    "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
-                  "aiLanguage": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
                     "type": [
                       "string",
                       "null"
@@ -1984,7 +1857,7 @@
           "Videos"
         ],
         "summary": "Re-run AI processing",
-        "description": "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Pass `stages` to redo only some (`embed` re-indexes search without transcribing again) and `language` to transcribe as a given spoken language. Refused with 409 for a video whose AI is turned off (`aiEnabled: false`). Needs an owner or admin role (API keys qualify).",
+        "description": "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -2004,104 +1877,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "stages": {
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "transcribe",
-                        "generate_metadata",
-                        "embed",
-                        "translate"
-                      ]
-                    }
-                  },
-                  "language": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "Transcribe as this spoken language (BCP 47) instead of detecting it; saved on the video for later runs. Null goes back to detection.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "stages": {
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "transcribe",
-                        "generate_metadata",
-                        "embed",
-                        "translate"
-                      ]
-                    }
-                  },
-                  "language": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "Transcribe as this spoken language (BCP 47) instead of detecting it; saved on the video for later runs. Null goes back to detection.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "stages": {
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "transcribe",
-                        "generate_metadata",
-                        "embed",
-                        "translate"
-                      ]
-                    }
-                  },
-                  "language": {
-                    "nullable": true,
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                    "description": "Transcribe as this spoken language (BCP 47) instead of detecting it; saved on the video for later runs. Null goes back to detection.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Response for status 200",
@@ -2313,6 +2088,114 @@
           }
         },
         "operationId": "postApiV1VideosByIdStoryboard"
+      }
+    },
+    "/api/v1/videos/{id}/retry": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Retry a failed video",
+        "description": "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdRetry"
       }
     },
     "/api/v1/videos/{id}/playback-token": {
@@ -2675,7 +2558,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2689,7 +2573,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2703,7 +2588,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2905,7 +2791,7 @@
           "Videos"
         ],
         "summary": "Complete a multipart upload",
-        "description": "Stitches the uploaded parts together and queues the video for transcoding.",
+        "description": "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit (50 GiB by default) is deleted and the video failed, with 413.",
         "security": [
           {
             "apiKey": []
@@ -3096,6 +2982,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -4450,23 +4354,6 @@
                           "string",
                           "null"
                         ]
-                      },
-                      "aiEnabled": {
-                        "nullable": true,
-                        "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
-                      },
-                      "aiLanguage": {
-                        "nullable": true,
-                        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                        "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     }
                   }
@@ -4548,23 +4435,6 @@
                           "string",
                           "null"
                         ]
-                      },
-                      "aiEnabled": {
-                        "nullable": true,
-                        "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
-                      },
-                      "aiLanguage": {
-                        "nullable": true,
-                        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                        "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     }
                   }
@@ -4642,23 +4512,6 @@
                         "nullable": true,
                         "maxLength": 1000,
                         "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "aiEnabled": {
-                        "nullable": true,
-                        "description": "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
-                      },
-                      "aiLanguage": {
-                        "nullable": true,
-                        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                        "description": "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
                         "type": [
                           "string",
                           "null"
@@ -5176,7 +5029,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -5190,7 +5044,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -5204,7 +5059,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -5912,6 +5768,24 @@
           },
           "410": {
             "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -9035,7 +8909,7 @@
           "Search"
         ],
         "summary": "Search the library",
-        "description": "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
+        "description": "Finds moments in the organization's videos (trash excluded). With embeddings configured, results are transcript passages ranked by meaning, each with the second to jump to; otherwise titles and transcripts are matched as text.",
         "security": [
           {
             "apiKey": []
@@ -9078,59 +8952,6 @@
                 }
               ]
             }
-          },
-          {
-            "name": "folderId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "pattern": "^fld_",
-              "description": "Only videos in this folder",
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdAfter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "format": "date-time",
-              "description": "Only videos created strictly after this time (ISO 8601).",
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdBefore",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "format": "date-time",
-              "description": "Only videos created strictly before this time (ISO 8601).",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupBy",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "passage",
-                "video"
-              ]
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "minLength": 1,
-              "maxLength": 64,
-              "description": "`nextCursor` from the previous page",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -9142,14 +8963,13 @@
                   "type": "object",
                   "required": [
                     "mode",
-                    "results",
-                    "nextCursor"
+                    "results"
                   ],
                   "properties": {
                     "mode": {
                       "type": "string",
                       "enum": [
-                        "hybrid",
+                        "semantic",
                         "text"
                       ]
                     },
@@ -9189,7 +9009,7 @@
                           },
                           "snippet": {
                             "nullable": true,
-                            "description": "The matching transcript text; null for a title or description match",
+                            "description": "The matching transcript text; null for a title match",
                             "type": [
                               "string",
                               "null"
@@ -9197,7 +9017,7 @@
                           },
                           "score": {
                             "nullable": true,
-                            "description": "Cosine similarity when the passage matched by meaning, else null",
+                            "description": "Cosine similarity, semantic mode only",
                             "type": [
                               "number",
                               "null"
@@ -9205,14 +9025,6 @@
                           }
                         }
                       }
-                    },
-                    "nextCursor": {
-                      "nullable": true,
-                      "description": "Pass as `cursor` for the next page; null on the last one",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     }
                   }
                 }
@@ -9254,221 +9066,9 @@
                 }
               }
             }
-          },
-          "429": {
-            "description": "Response for status 429",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "operationId": "getApiV1Search"
-      }
-    },
-    "/api/v1/ai/backfill": {
-      "post": {
-        "tags": [
-          "Videos"
-        ],
-        "summary": "Run AI on the existing library",
-        "description": "Queues AI (transcript, captions, chapters, summary, search index) for ready videos that have no transcript yet, oldest first, such as videos uploaded before AI was configured. Videos whose AI is turned off are skipped. The AI worker works through the queue at its own pace; call again while `more` is true. Needs an owner or admin role (API keys qualify).",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "limit": {
-                    "minimum": 1,
-                    "maximum": 500,
-                    "default": 100,
-                    "description": "Most videos to queue in this call",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 500,
-                        "default": 100,
-                        "description": "Most videos to queue in this call",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "limit": {
-                    "minimum": 1,
-                    "maximum": 500,
-                    "default": 100,
-                    "description": "Most videos to queue in this call",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 500,
-                        "default": 100,
-                        "description": "Most videos to queue in this call",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "limit": {
-                    "minimum": 1,
-                    "maximum": 500,
-                    "default": 100,
-                    "description": "Most videos to queue in this call",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 500,
-                        "default": 100,
-                        "description": "Most videos to queue in this call",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "queued",
-                    "more"
-                  ],
-                  "properties": {
-                    "queued": {
-                      "description": "Videos queued by this call",
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "description": "Videos queued by this call",
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "more": {
-                      "description": "More videos are waiting: call again once these are processed",
-                      "type": "boolean"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Response for status 409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postApiV1AiBackfill"
       }
     },
     "/api/v1/live-streams": {
@@ -14741,54 +14341,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -14820,54 +14409,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -14899,54 +14477,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -14967,9 +14534,6 @@
                     "url",
                     "description",
                     "enabled",
-                    "consecutiveFailures",
-                    "failingSince",
-                    "disabledReason",
                     "createdAt",
                     "updatedAt",
                     "events",
@@ -14990,22 +14554,6 @@
                     },
                     "enabled": {
                       "type": "boolean"
-                    },
-                    "consecutiveFailures": {
-                      "type": "number"
-                    },
-                    "failingSince": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "disabledReason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     },
                     "createdAt": {
                       "type": "Date"
@@ -15080,24 +14628,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "Response for status 409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
           }
         },
         "operationId": "postApiV1Webhooks"
@@ -15135,9 +14665,6 @@
                           "url",
                           "description",
                           "enabled",
-                          "consecutiveFailures",
-                          "failingSince",
-                          "disabledReason",
                           "createdAt",
                           "updatedAt",
                           "events"
@@ -15157,22 +14684,6 @@
                           },
                           "enabled": {
                             "type": "boolean"
-                          },
-                          "consecutiveFailures": {
-                            "type": "number"
-                          },
-                          "failingSince": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "format": "date-time"
-                          },
-                          "disabledReason": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
                           },
                           "createdAt": {
                             "type": "Date"
@@ -15271,9 +14782,6 @@
                     "url",
                     "description",
                     "enabled",
-                    "consecutiveFailures",
-                    "failingSince",
-                    "disabledReason",
                     "createdAt",
                     "updatedAt",
                     "events"
@@ -15293,22 +14801,6 @@
                     },
                     "enabled": {
                       "type": "boolean"
-                    },
-                    "consecutiveFailures": {
-                      "type": "number"
-                    },
-                    "failingSince": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "disabledReason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     },
                     "createdAt": {
                       "type": "Date"
@@ -15433,54 +14925,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -15509,54 +14990,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -15585,54 +15055,43 @@
                   },
                   "events": {
                     "uniqueItems": true,
-                    "description": "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "anyOf": [
-                        {
-                          "default": "video.created",
-                          "type": "string",
-                          "enum": [
-                            "video.created",
-                            "video.updated",
-                            "video.processing",
-                            "video.ready",
-                            "video.failed",
-                            "video.trashed",
-                            "video.restored",
-                            "video.deleted",
-                            "video.ai.ready",
-                            "video.ai.failed",
-                            "video.captions.ready",
-                            "video.captions.deleted",
-                            "upload.created",
-                            "upload.completed",
-                            "upload.cancelled",
-                            "upload.timed_out",
-                            "live_stream.created",
-                            "live_stream.updated",
-                            "live_stream.connected",
-                            "live_stream.active",
-                            "live_stream.disconnected",
-                            "live_stream.idle",
-                            "live_stream.disabled",
-                            "live_stream.deleted",
-                            "live_session.ended",
-                            "simulcast_target.created",
-                            "simulcast_target.updated",
-                            "simulcast_target.deleted",
-                            "simulcast_target.starting",
-                            "simulcast_target.live",
-                            "simulcast_target.retrying",
-                            "simulcast_target.failed",
-                            "simulcast_target.idle"
-                          ]
-                        },
-                        {
-                          "pattern": "^[a-z_]+(\\.[a-z_]+)*\\.\\*$",
-                          "description": "Every event under a prefix, e.g. `video.*`",
-                          "type": "string"
-                        }
+                      "default": "video.created",
+                      "type": "string",
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready",
+                        "video.captions.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out",
+                        "upload.errored",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -15653,9 +15112,6 @@
                     "url",
                     "description",
                     "enabled",
-                    "consecutiveFailures",
-                    "failingSince",
-                    "disabledReason",
                     "createdAt",
                     "updatedAt",
                     "events"
@@ -15675,22 +15131,6 @@
                     },
                     "enabled": {
                       "type": "boolean"
-                    },
-                    "consecutiveFailures": {
-                      "type": "number"
-                    },
-                    "failingSince": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "disabledReason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     },
                     "createdAt": {
                       "type": "Date"
@@ -15896,7 +15336,7 @@
           "Webhooks"
         ],
         "summary": "Rotate the signing secret",
-        "description": "Issues a new signing secret, shown only in this response. The old one stops signing at once, or with `expiresInSeconds` keeps signing next to the new one for that long: each delivery then carries two `v1=` signatures, so receivers can switch secrets without rejecting events.",
+        "description": "Issues a new signing secret; the old one stops verifying immediately. The secret is shown only in this response.",
         "security": [
           {
             "apiKey": []
@@ -15916,86 +15356,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "expiresInSeconds": {
-                    "minimum": 0,
-                    "maximum": 604800,
-                    "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 0,
-                        "maximum": 604800,
-                        "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "expiresInSeconds": {
-                    "minimum": 0,
-                    "maximum": 604800,
-                    "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 0,
-                        "maximum": 604800,
-                        "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "expiresInSeconds": {
-                    "minimum": 0,
-                    "maximum": 604800,
-                    "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 0,
-                        "maximum": 604800,
-                        "description": "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
-                        "type": "integer"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Response for status 200",
@@ -16079,7 +15439,7 @@
           "Webhooks"
         ],
         "summary": "List deliveries",
-        "description": "The delivery log of one endpoint, newest first: status, attempts, the last error and the start of the receiver's last response. Filter by `status`, `eventType` and `since`; page with `nextCursor`.",
+        "description": "The delivery log of one endpoint, newest first: status, attempts and the last error.",
         "security": [
           {
             "apiKey": []
@@ -16120,48 +15480,6 @@
                 }
               ]
             }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "succeeded",
-                "failed"
-              ]
-            }
-          },
-          {
-            "name": "eventType",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "maxLength": 100,
-              "type": "string"
-            }
-          },
-          {
-            "name": "since",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "format": "date-time",
-              "description": "Only deliveries created at or after this time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "maxLength": 200,
-              "description": "`nextCursor` of the previous page",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -16172,8 +15490,7 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "deliveries",
-                    "nextCursor"
+                    "deliveries"
                   ],
                   "properties": {
                     "deliveries": {
@@ -16187,7 +15504,6 @@
                           "status",
                           "attemptCount",
                           "lastResponseCode",
-                          "lastResponseBody",
                           "lastError",
                           "nextAttemptAt",
                           "deliveredAt",
@@ -16221,12 +15537,6 @@
                               "null"
                             ]
                           },
-                          "lastResponseBody": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
                           "lastError": {
                             "type": [
                               "string",
@@ -16253,13 +15563,6 @@
                           "payload": {}
                         }
                       }
-                    },
-                    "nextCursor": {
-                      "nullable": true,
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     }
                   }
                 }
@@ -16322,437 +15625,6 @@
           }
         },
         "operationId": "getApiV1WebhooksByIdDeliveries"
-      }
-    },
-    "/api/v1/webhooks/{id}/deliveries/retry-failed": {
-      "post": {
-        "tags": [
-          "Webhooks"
-        ],
-        "summary": "Resend failed deliveries",
-        "description": "Sends again every event whose delivery to this endpoint failed since `since` (at most 1000), unless it was delivered since. Each is a new delivery of the same event, with the same event id.",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^wh_",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "since"
-                ],
-                "properties": {
-                  "since": {
-                    "format": "date-time",
-                    "description": "Resend failed deliveries created at or after this time",
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "since"
-                ],
-                "properties": {
-                  "since": {
-                    "format": "date-time",
-                    "description": "Resend failed deliveries created at or after this time",
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "since"
-                ],
-                "properties": {
-                  "since": {
-                    "format": "date-time",
-                    "description": "Resend failed deliveries created at or after this time",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "queued"
-                  ],
-                  "properties": {
-                    "queued": {
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postApiV1WebhooksByIdDeliveriesRetry-failed"
-      }
-    },
-    "/api/v1/webhooks/{id}/deliveries/{deliveryId}": {
-      "get": {
-        "tags": [
-          "Webhooks"
-        ],
-        "summary": "Get a delivery",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^wh_",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "eventId",
-                    "eventType",
-                    "status",
-                    "attemptCount",
-                    "lastResponseCode",
-                    "lastResponseBody",
-                    "lastError",
-                    "nextAttemptAt",
-                    "deliveredAt",
-                    "createdAt",
-                    "payload"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "eventId": {
-                      "type": "string"
-                    },
-                    "eventType": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "succeeded",
-                        "failed"
-                      ]
-                    },
-                    "attemptCount": {
-                      "type": "number"
-                    },
-                    "lastResponseCode": {
-                      "type": [
-                        "number",
-                        "null"
-                      ]
-                    },
-                    "lastResponseBody": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "lastError": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "nextAttemptAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "deliveredAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "createdAt": {
-                      "type": "Date"
-                    },
-                    "payload": {}
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1WebhooksByIdDeliveriesByDeliveryId"
-      }
-    },
-    "/api/v1/webhooks/{id}/deliveries/{deliveryId}/retry": {
-      "post": {
-        "tags": [
-          "Webhooks"
-        ],
-        "summary": "Resend a delivery",
-        "description": "Sends the delivery's event again as a new delivery (same event id, fresh attempts), whatever its status.",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^wh_",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "deliveryId"
-                  ],
-                  "properties": {
-                    "deliveryId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postApiV1WebhooksByIdDeliveriesByDeliveryIdRetry"
       }
     },
     "/api/v1/webhooks/{id}/test": {
@@ -17174,7 +16046,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -17184,7 +16056,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                             "type": "integer"
                           }
                         ]
@@ -17372,7 +16244,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -17382,7 +16254,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                             "type": "integer"
                           }
                         ]
@@ -17570,7 +16442,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -17580,7 +16452,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
                             "type": "integer"
                           }
                         ]

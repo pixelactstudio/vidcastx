@@ -107,7 +107,7 @@ services:
       REDIS_TLS: ${REDIS_TLS:-false}
       API_URL: ${VIDCASTX_API_URL}
       LIVE_WORKER_ID: worker-live
-      LIVE_WORKER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
+      LIVE_WORKER_SECRET: ${LIVE_WORKER_SECRET:?set LIVE_WORKER_SECRET}
       LIVE_READ_SECRET: ${LIVE_READ_SECRET:?set LIVE_READ_SECRET}
       # Jobs name the ingest server to read from; this one serves jobs that name none.
       MEDIAMTX_HOST: mediamtx

@@ -30,6 +30,7 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     thumbnailUrl: "https://cdn.example.test/weekly.jpg",
     previewUrl: null,
     playbackUrl: null,
+    progress: null,
     ...overrides,
   };
 }

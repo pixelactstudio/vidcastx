@@ -33,6 +33,8 @@ Requests that a browser sends carry an `Origin` header. The server refuses any r
 | `create_video_from_url` | `url` (public `http` or `https` URL of a video file), `title` (optional, defaults to the file name)                                               | The new video, a `draft` until the file is fetched.                                                                                                                        |
 | `update_video`          | `videoId`, and at least one of `title` (1 to 200 characters), `description` (up to 5,000, `null` clears it), `visibility` (`public` or `private`) | The updated video.                                                                                                                                                         |
 
+| `retry_video` | `videoId` of a `failed` video whose source file is still stored | The video, now `queued`. Owners, admins and API keys can retry any video; a member only the videos they uploaded. |
+
 No tool moves a video to the trash or deletes anything.
 
 `search_videos` ranks transcript passages by meaning when embeddings are set up (`mode: "semantic"`), and matches titles and transcripts as text otherwise (`mode: "text"`). It falls back to text matching if the embeddings provider fails. `snippet` is null for a title match, and `score` is set in semantic mode only. See [Search](/docs/video/search).

@@ -27,6 +27,7 @@
     "@vidcastx/auth": "workspace:^",
     "@vidcastx/database": "workspace:*",
     "@vidcastx/env-files": "workspace:*",
+    "@vidcastx/media-formats": "workspace:*",
     "@vidcastx/queue": "workspace:^",
     "@vidcastx/redis": "workspace:^",
     "@vidcastx/storage": "workspace:^",

@@ -11,7 +11,8 @@ import { createSession } from "./helpers/auth";
 const attempt = (index: number) =>
   api.internal.token.post(
     { clientId: "worker-transcoder", clientSecret: "wrong" },
-    { headers: { "x-forwarded-for": `198.51.100.${String(index)}` } },
+    // Private addresses: a public one is refused before the rate limiter (INTERNAL_PRIVATE_ONLY).
+    { headers: { "x-forwarded-for": `10.0.0.${String(index)}` } },
   );
 
 describe("internal endpoints", () => {
@@ -41,5 +42,14 @@ describe("internal endpoints", () => {
 
     expect(statuses.slice(0, 10).every((code) => code === 401)).toBe(true);
     expect(statuses.slice(10)).toEqual([429, 429]);
+  });
+
+  it("refuses an internal call forwarded for a public address (TX-05)", async () => {
+    const { status } = await api.internal.token.post(
+      { clientId: "worker-transcoder", clientSecret: env.TRANSCODER_SECRET },
+      { headers: { "x-forwarded-for": "198.51.100.7" } },
+    );
+
+    expect(status).toBe(403);
   });
 });
