@@ -178,7 +178,7 @@ export const OrganizationSettingsService = {
   get: loadOrganizationSettings,
 
   /** Apply a partial change. Fails when the folder is not the organization's or a value is over the instance's limit. */
-  async update(orgId: string, patch: OrganizationSettingsPatch, caller: { userId: string | null } = { userId: null }) {
+  async update(orgId: string, patch: OrganizationSettingsPatch, caller: { userId: string | null }) {
     const error = await patchError(orgId, patch, caller);
     if (error) return { ok: false as const, error };
     const current = await loadOrganizationSettings(orgId);
