@@ -1,4 +1,4 @@
-# VidcastX: nginx as a caching CDN in front of the API.
+# Vidcastx: nginx as a caching CDN in front of the API.
 #
 # API settings:   PLAYBACK_DELIVERY=cdn   PLAYBACK_CDN_URL=<this server's address>   PLAYBACK_CDN_EDGE_AUTH=token
 #

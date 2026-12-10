@@ -1,4 +1,14 @@
 {
   "title": "Architecture",
-  "pages": ["overview", "video-pipeline", "transcoding", "live-worker"]
+  "description": "How the services fit together",
+  "root": true,
+  "pages": [
+    "overview",
+    "video-pipeline",
+    "transcoding",
+    "live-worker",
+    "storage-layout",
+    "data-model",
+    "security-model"
+  ]
 }

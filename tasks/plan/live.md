@@ -1,8 +1,8 @@
-# VidcastX live streaming: decision Q6, batches L1–L14
+# Vidcastx live streaming: decision Q6, batches L1–L14
 
 Approved 2026-12-08. Live streaming is now in scope: a developer creates a live stream through the API, streams to it from OBS (or FFmpeg, or later a browser), viewers watch it through the same playback URLs and player as on-demand videos, and when the stream ends its recording becomes a normal video.
 
-Live comes after the feature batches it reuses (B1 for `externalId` and `passthrough`, B8 for the player) and, like every batch, it is built test-first at the seams agreed in Q5 and is done only when its unit, integration and system tests pass in CI. Test suite and CI plan: see the document "VidcastX test suite and CI: decisions Q4–Q5, batches T1–T8".
+Live comes after the feature batches it reuses (B1 for `externalId` and `passthrough`, B8 for the player) and, like every batch, it is built test-first at the seams agreed in Q5 and is done only when its unit, integration and system tests pass in CI. Test suite and CI plan: see the document "Vidcastx test suite and CI: decisions Q4–Q5, batches T1–T8".
 
 Each section is ready to become one issue once the workspace has room under Linear's free-plan issue limit.
 
@@ -38,7 +38,7 @@ Each section is ready to become one issue once the workspace has room under Line
  stream ends -> recording -> raw/ in S3 -> existing transcode pipeline -> video
 ```
 
-**Why MediaMTX:** MIT licensed (VidcastX is MIT), a single binary, and it speaks RTMP, SRT, WebRTC (WHIP and WHEP) and LL-HLS. It handles ingest and recording; the quality ladder stays in our FFmpeg worker so live and on-demand output look the same. Rejected: OvenMediaEngine (AGPL-3.0). Fallback if MediaMTX falls short: SRS (MIT).
+**Why MediaMTX:** MIT licensed (Vidcastx is MIT), a single binary, and it speaks RTMP, SRT, WebRTC (WHIP and WHEP) and LL-HLS. It handles ingest and recording; the quality ladder stays in our FFmpeg worker so live and on-demand output look the same. Rejected: OvenMediaEngine (AGPL-3.0). Fallback if MediaMTX falls short: SRS (MIT).
 
 **Off by default.** Live runs as a `live` profile in the compose files: self-hosters who don't need it run nothing extra. It opens public ports (RTMP 1935/tcp, SRT 8890/udp, later WebRTC), which the self-hosting docs must explain.
 

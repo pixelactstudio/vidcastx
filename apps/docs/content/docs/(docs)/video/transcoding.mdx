@@ -1,0 +1,90 @@
+---
+title: Renditions and transcoding
+description: What the transcoder makes from an upload, the HLS ladder, poster, preview, storyboard and speech track, and why a video fails.
+---
+
+Once a video is `queued`, a transcoder worker downloads the source file, reads it with ffprobe and runs FFmpeg. It produces an adaptive HLS stream plus a few smaller files the player and the AI stages use. The source file stays in the bucket next to them until the video is permanently deleted.
+
+| Output         | Format                                         | Used by                                                                  |
+| -------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
+| HLS renditions | H.264 and AAC in 6-second MPEG-TS segments     | Every player, through the [playback routes](/docs/video/playback).       |
+| Poster         | JPEG, 1280 pixels wide                         | `thumbnailUrl`, `/thumbnail.jpg`, link previews, the player before play. |
+| Hover preview  | WebM (VP9), 6 seconds, 480 pixels wide, silent | `previewUrl`, `/preview.webm`, the library cards on hover.               |
+| Storyboard     | JPEG sprite sheets and a WebVTT index          | The player's thumbnails while you scrub the timeline.                    |
+| Speech track   | MP3, 16 kHz mono, 24 kb/s                      | [AI](/docs/video/ai) transcription. Never served to viewers.             |
+
+## The rendition ladder
+
+The worker encodes every rung that is not taller than the source, so it never upscales. Each rung's height is fixed and its width follows the source's aspect ratio.
+
+| Rung    | Height | Video bitrate |
+| ------- | ------ | ------------- |
+| `1080p` | 1080   | 5,000 kb/s    |
+| `720p`  | 720    | 2,800 kb/s    |
+| `480p`  | 480    | 1,400 kb/s    |
+
+A 4K source gets all three rungs; 1080p is the top. A 720p source gets `720p` and `480p`. The `resolution` field on the video still reports the source's own height, such as `2160p`.
+
+A source shorter than 480 pixels gets a single rung at its own height (rounded down to an even number), with the bitrate scaled to its pixel count: 1,400 × (height ÷ 480)², at least 100 kb/s. A 360p source gets one `360p` rung at 788 kb/s.
+
+### Frame rates
+
+Every rung runs at the source's frame rate, capped at 30. High-frame-rate sources get extra rungs at 720p and 1080p, so viewers on fast connections keep the motion and slower ones still have a 30 fps stream:
+
+| Source frame rate | Extra rungs at 720p and 1080p | Bitrate               |
+| ----------------- | ----------------------------- | --------------------- |
+| 58 fps or more    | 60 fps (`720p60`, `1080p60`)  | 1.5 × the rung's base |
+| 115 to 139 fps    | 120 fps (`720p120`, …)        | 2.4 × the rung's base |
+| 140 fps or more   | 144 fps (`720p144`, …)        | 3 × the rung's base   |
+
+A 1080p source at 60 fps therefore gets five renditions: `1080p`, `1080p60`, `720p`, `720p60` and `480p`. Frame rates are never interpolated: a 25 fps source stays 25 fps.
+
+### Encoding settings
+
+| Setting   | Value                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Video     | H.264, `yuv420p`, with the encoder named in `HW_ENCODER` (`libx264` in the example configuration).                                                             |
+| Quality   | With `libx264`: constant quality (CRF 23, preset `fast`), capped at 1.05 × the rung's bitrate with a 1.5 × buffer. With any other encoder: the rung's bitrate. |
+| Keyframes | Every 2 seconds, with no extra keyframes at scene cuts, so every segment starts on one.                                                                        |
+| Audio     | AAC, 128 kb/s, stereo, in every rendition. A source without audio gives silent renditions with no audio track.                                                 |
+| Packaging | HLS, 6-second segments, VOD playlists: `master.m3u8` plus one playlist per rendition.                                                                          |
+
+The CRF cap means simple footage (slides, screen recordings) often comes out well under the rung's bitrate, while busy footage stays near it. [Transcoding](/docs/architecture/transcoding) explains how the worker runs FFmpeg.
+
+## Poster, preview, storyboard and speech track
+
+The poster and the hover preview start at the same point: 3 seconds in, or a quarter of the way through a clip shorter than 12 seconds. When ffprobe cannot read the duration, they start at the first frame.
+
+| File          | Details                                                                                                                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Poster        | One frame, scaled to 1280 pixels wide, as JPEG.                                                                                                                                                                                                    |
+| Hover preview | 6 seconds, 480 pixels wide, 15 fps, VP9 at 400 kb/s, no sound.                                                                                                                                                                                     |
+| Storyboard    | Tiles 160 pixels wide, one every 2 seconds. A video longer than 400 seconds is sampled more sparsely so it never has more than 200 tiles. Tiles are packed into sheets of up to 10 × 10, with a WebVTT file that maps each time range to its tile. |
+| Speech track  | The first audio stream, as 16 kHz mono MP3 at 24 kb/s: about 21 MB for a two-hour video. Made only when the source has audio.                                                                                                                      |
+
+These four are best effort. If one fails, the worker logs it and the video still becomes `ready` without it: no storyboard means no scrub thumbnails, and no speech track means no AI run. The poster and the hover preview are made together, so a failure in either leaves the video with neither (`thumbnailUrl` and `previewUrl` stay `null`).
+
+Videos transcoded before Vidcastx made storyboards have none. For such a video, an owner or admin can call `POST /api/v1/videos/{id}/storyboard`. It queues a storyboard-only job from the kept source file; the video stays `ready` and playable meanwhile, and the playback metadata gets a `storyboardUrl` when it is done. It answers `409` when the video is not ready, is in the trash, or no longer has its source, and `503` when the job cannot be queued. Request details: [Generate a storyboard](/docs/api-reference/videos/generate-a-storyboard).
+
+## How long it takes
+
+A queued video waits for a free slot first: each organization can have `MAX_TRANSCODES_PER_ORG` (default 2) videos transcoding at once, and each worker runs `CONCURRENT_JOBS` (default 2) jobs. The [fair queuing](/docs/video/videos#fair-queuing) rules decide who goes next.
+
+The transcode itself encodes every rung in one FFmpeg run. Its time grows with the length of the video, the number of rungs (a high-frame-rate 1080p source has the most) and the speed of the encoder and CPU. The API does not report a percentage. The video stays `processing` until every rendition, the poster and the other files are uploaded, then turns `ready` and sends `video.ready`.
+
+To transcode more at once, run more workers or raise `CONCURRENT_JOBS` on machines with spare cores. [Scaling](/docs/self-hosting/scaling) covers running more workers.
+
+## Why a video fails
+
+| Cause                                                               | What happens                                                                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| ffprobe finds no video stream (an audio file, a broken file)        | The attempt fails.                                                                                                  |
+| FFmpeg exits with an error (an unsupported codec, a truncated file) | The attempt fails.                                                                                                  |
+| The worker cannot download the source                               | The attempt fails.                                                                                                  |
+| The worker stops reporting (crash, out of memory, killed)           | After `STALE_JOB_TIMEOUT_MINUTES` the API re-queues the video, up to `STALE_JOB_MAX_REQUEUES` times, then fails it. |
+
+A failed attempt is retried: a job gets three attempts, with an exponential delay between them. Only after the last one does the video become `failed`, with `failureReason` `Processing failed`, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
+
+## Processing a video again
+
+There is no re-transcode endpoint. A `ready` video keeps its renditions, and a `failed` one stays failed. To process a file again, for example after you fix a broken source, create a new video and upload the file to it. The storyboard backfill above is the only job that can run again on an existing video.

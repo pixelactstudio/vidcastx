@@ -40,7 +40,7 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURE: "false"
-      EMAIL_FROM: VidcastX <no-reply@system.test>
+      EMAIL_FROM: Vidcastx <no-reply@system.test>
       # The suites sign up without opening a verification email first.
       EMAIL_VERIFICATION_REQUIRED: "false"
       WEBHOOKS_ALLOW_PRIVATE_URLS: "true"

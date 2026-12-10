@@ -38,7 +38,7 @@ const find = (meta: Record<string, string>[], key: string, value: string) =>
 describe("watchHead", () => {
   it("titles the page and uses the poster as the social image", () => {
     const { meta } = watchHead(ready());
-    expect(meta[0]).toEqual({ title: "Launch keynote · VidcastX" });
+    expect(meta[0]).toEqual({ title: "Launch keynote · Vidcastx" });
     expect(find(meta, "property", "og:title")).toBe("Launch keynote");
     expect(find(meta, "property", "og:image")).toBe("https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg");
     expect(find(meta, "name", "twitter:card")).toBe("summary_large_image");
@@ -47,7 +47,7 @@ describe("watchHead", () => {
   it("describes the video, falling back to its title", () => {
     expect(find(watchHead(ready()).meta, "property", "og:description")).toBe("The whole story.");
     expect(find(watchHead(ready({ description: null })).meta, "property", "og:description")).toBe(
-      "Watch Launch keynote on VidcastX",
+      "Watch Launch keynote on Vidcastx",
     );
   });
 
@@ -64,7 +64,7 @@ describe("watchHead", () => {
 
   it("keeps unavailable videos out of search engines", () => {
     const { meta } = watchHead({ ok: false, failure: "not-found" });
-    expect(meta[0]).toEqual({ title: "Video not found · VidcastX" });
+    expect(meta[0]).toEqual({ title: "Video not found · Vidcastx" });
     expect(find(meta, "name", "robots")).toBe("noindex");
   });
 

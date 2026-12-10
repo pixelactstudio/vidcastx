@@ -1,0 +1,159 @@
+---
+title: Authentication
+description: Call the Vidcastx API with an organization API key or a signed-in session, and what each role and credential is allowed to do.
+---
+
+Every call to `/api/v1` acts for one organization. The API works out which one from the credential: an API key belongs to a single organization, and a signed-in session acts for the organization its user has active. Your servers use API keys. The web app uses sessions. Playback, direct uploads and browser streaming have short-lived credentials of their own, listed at the end of this page.
+
+## API keys
+
+A key is `vcx_live_` followed by 32 random characters. Send it as a Bearer token:
+
+<Tabs items={["curl", "TypeScript"]}>
+<Tab value="curl">
+
+```bash
+curl "$VIDCASTX_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+</Tab>
+<Tab value="TypeScript">
+
+```ts
+const response = await fetch(`${process.env.VIDCASTX_URL}/api/v1/videos`, {
+  headers: { Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}` },
+});
+if (!response.ok) {
+  throw new Error(`Vidcastx answered ${response.status}: ${await response.text()}`);
+}
+const { videos } = await response.json();
+```
+
+</Tab>
+</Tabs>
+
+The [MCP server](/docs/integrations/mcp#authentication) takes the same header.
+
+### What a key can do
+
+A key acts as an admin of its organization. It can call every `/api/v1` route an owner or admin can, including deleting videos, live streams and webhooks. There are three limits:
+
+- It cannot create, list or revoke API keys. Those routes answer `403` to a key, so a leaked key cannot make more keys.
+- It cannot manage the organization itself. Members, invitations, roles and organization settings live under `/api/auth` and need a person signed in.
+- It works in its own organization only. There is no header to pick another one.
+
+A key belongs to the organization, not to the person who created it, so it keeps working after that person leaves. Vidcastx stores only a SHA-256 hash of the key and cannot show it again.
+
+Keep keys on your servers. Never put one in a web page, a mobile app or a repository. When a browser needs to do something, your server hands it a narrower credential instead: a [direct upload](/docs/video/uploads#direct-uploads-from-a-browser) URL, a [playback token](/docs/video/signed-playback) or a [publish token](/docs/live/going-live-from-the-browser).
+
+### Create a key
+
+Owners and admins create keys in the web app under **Developers → API keys → Create key**. Give the key a name that says where it is used. The next dialog shows the key once: copy it then.
+
+![The API keys page in the web app: two keys, each with its name, the start of the key, when it was created and last used, and a Revoke button](/images/dashboard/api-keys.webp)
+
+The same page lists every key with its `prefix` (the first 15 characters, enough to tell keys apart) and when it was last used. The API behind it is [Create an API key](/docs/api-reference/api-keys/create-an-api-key), which needs a signed-in session:
+
+```json
+{
+  "id": "key_V1StGXR8Z5jdHi6BmyT2a",
+  "name": "Production server",
+  "prefix": "vcx_live_Xq3k9P",
+  "lastUsedAt": null,
+  "revokedAt": null,
+  "createdAt": "2026-12-10T12:00:00.000Z",
+  "secret": "vcx_live_…"
+}
+```
+
+`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields.
+
+### Rotate a key
+
+There is no rotate action, and none is needed, because an organization can have as many keys as it likes:
+
+1. Create a new key.
+2. Deploy it everywhere the old one is used.
+3. Watch the old key's last use in the list. It is updated at most once a minute, so when it stops moving, nothing uses the key any more.
+4. Revoke the old key.
+
+### Revoke a key
+
+Choose **Revoke** next to the key, or call [Revoke an API key](/docs/api-reference/api-keys/revoke-an-api-key) (`DELETE /api/v1/api-keys/{id}`) from a signed-in session:
+
+```json
+{ "status": "revoked", "id": "key_V1StGXR8Z5jdHi6BmyT2a" }
+```
+
+The API looks every key up in the database on every request, so a revoked key fails on its very next call with `401`. A revoked key stays in the list with its `revokedAt` time and cannot be restored. Revoking it again changes nothing. A key ID from another organization answers `404`.
+
+## Signed-in sessions
+
+People sign in to the web app with an email address and a password, or with GitHub or Discord when the install [configures them](/docs/self-hosting/sign-in-providers). Sign-in runs on [Better Auth](https://www.better-auth.com), mounted at `/api/auth` on the API. When the install has [SMTP](/docs/self-hosting/email), new accounts confirm their email address before they can sign in, unless `EMAIL_VERIFICATION_REQUIRED` is `false`.
+
+The session is a cookie. It lasts 7 days and is extended while it is in use. The web app sends it to `/api/v1` like any other client, and the API accepts cookie requests only from the origins in `TRUSTED_ORIGINS`.
+
+A session acts for one organization at a time, with the user's role in it. On sign-in that is the organization the user last had active, or else the oldest one they belong to. [Switching organizations](/docs/organizations#switch-organizations) changes it.
+
+If a request carries both an API key and a session cookie, the key wins. A Bearer token that does not start with `vcx_live_` is not treated as a key: the API looks for a session instead.
+
+## Roles
+
+Each member of an organization has one role: `owner`, `admin` or `member`. The creator of an organization is its owner. Members see the organization's videos and live streams and add to them. Owners and admins can also delete, manage webhooks and keys, and manage people.
+
+| Action                                                                                | Member                          | Admin | Owner | API key |
+| ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ----- | ------- |
+| See videos, folders, live streams, captions, transcripts and summaries; search        | Yes                             | Yes   | Yes   | Yes     |
+| Create videos, upload files, upload from a URL, create and cancel direct uploads      | Yes                             | Yes   | Yes   | Yes     |
+| Edit videos, restore them from the trash, create and edit folders                     | Yes                             | Yes   | Yes   | Yes     |
+| Create and edit live streams, read their health and sessions                          | Yes                             | Yes   | Yes   | Yes     |
+| Create playback tokens                                                                | Yes                             | Yes   | Yes   | Yes     |
+| Move videos to the trash, delete them permanently                                     | Only their own unfinished draft | Yes   | Yes   | Yes     |
+| Delete folders                                                                        | No                              | Yes   | Yes   | Yes     |
+| Upload, translate and delete caption tracks; re-run AI; generate a storyboard         | No                              | Yes   | Yes   | Yes     |
+| Publish tokens, reset the stream key, disable, enable, end a session, delete a stream | No                              | Yes   | Yes   | Yes     |
+| Add, change and delete simulcast targets                                              | No                              | Yes   | Yes   | Yes     |
+| Webhooks: list, create, change, test, rotate the secret, read deliveries              | No                              | Yes   | Yes   | Yes     |
+| Create, list and revoke API keys                                                      | No                              | Yes   | Yes   | No      |
+| Invite people, cancel invitations, change and remove members and admins               | No                              | Yes   | Yes   | No      |
+| Make someone an owner, change or remove an owner                                      | No                              | No    | Yes   | No      |
+| Change the organization's name and slug                                               | No                              | Yes   | Yes   | No      |
+| Delete the organization                                                               | No                              | No    | Yes   | No      |
+
+The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
+
+## Other credentials
+
+These credentials each allow one narrow thing, so they can go where an API key must not.
+
+| Credential             | Minted by                                                                                                                      | Used by                                                                                    | Lifetime                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Playback token         | [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token), and the same for live streams | A player, as `?token=` on playback URLs of a private video or live stream                  | 60 seconds to 7 days; 1 hour by default             |
+| Direct upload URL      | [`POST /api/v1/uploads`](/docs/api-reference/uploads/create-a-direct-upload)                                                   | One browser, to upload one file                                                            | 60 seconds to 7 days; 1 hour by default             |
+| Publish token          | [`POST /api/v1/live-streams/{id}/publish-token`](/docs/api-reference/live-streams/create-a-publish-token)                      | A browser or WHIP encoder, to go live over WebRTC                                          | 30 seconds to 1 hour to start; 5 minutes by default |
+| Stream key             | Created with the live stream, replaced by resetting it                                                                         | An encoder, over RTMP, RTMPS or SRT                                                        | Until it is reset                                   |
+| Webhook signing secret | Created with the webhook endpoint                                                                                              | You, to [verify](/docs/api-reference/verifying-webhooks) that a request came from Vidcastx | Until it is rotated                                 |
+
+Playback itself needs no API key or session. A `public` video plays with its playback ID alone. See [Signed playback tokens](/docs/video/signed-playback).
+
+## Errors
+
+Authentication errors have the same `{ "error": "…" }` body as every other API error:
+
+| Status | `error`                                                        | When                                                                                                                       |
+| ------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion. |
+| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                              |
+| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                    |
+| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                  |
+| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                             |
+| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                           |
+
+For example:
+
+```json
+{ "error": "This action requires an owner or admin role" }
+```
+
+The other status codes are in the [API reference](/docs/api-reference#errors).

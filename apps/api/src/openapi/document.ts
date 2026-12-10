@@ -25,7 +25,7 @@ export function openApiOptions(): ElysiaOpenAPIConfig {
   return {
     documentation: {
       info: {
-        title: "VidcastX API",
+        title: "Vidcastx API",
         version: "1.0.0",
         description:
           "Video infrastructure: upload, transcode, play back and share video. " +

@@ -14,7 +14,7 @@ const EventSchema = z.object({
 export interface ReceivedEvent {
   /** The raw request body, exactly as the API sent it. */
   body: string;
-  /** The `VidcastX-Signature` header. */
+  /** The `Vidcastx-Signature` header. */
   signature: string | null;
   event: z.infer<typeof EventSchema>;
 }
@@ -40,7 +40,7 @@ export async function waitForEvent(type: string, subjectId: string, timeoutMs = 
 }
 
 /**
- * Checks a `VidcastX-Signature` header the way the webhook docs tell receivers to:
+ * Checks a `Vidcastx-Signature` header the way the webhook docs tell receivers to:
  * `t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`, at most five minutes old.
  */
 export function signatureIsValid(secret: string, body: string, header: string): boolean {

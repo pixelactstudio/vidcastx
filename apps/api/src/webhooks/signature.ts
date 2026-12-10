@@ -3,13 +3,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /**
  * Webhook signatures, Stripe-style. Every delivery carries
  *
- *   VidcastX-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+ *   Vidcastx-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
  *
  * Receivers recompute the HMAC over the raw request body and reject stale
  * timestamps to stop replays. `verifyWebhookSignature` is the reference
  * implementation the docs point to.
  */
-export const SIGNATURE_HEADER = "VidcastX-Signature";
+export const SIGNATURE_HEADER = "Vidcastx-Signature";
 export const DEFAULT_TOLERANCE_SECONDS = 300;
 
 function hmacHex(secret: string, timestamp: number, body: string): string {
@@ -18,7 +18,7 @@ function hmacHex(secret: string, timestamp: number, body: string): string {
     .digest("hex");
 }
 
-/** The `VidcastX-Signature` header value for `body` sent at `now`. */
+/** The `Vidcastx-Signature` header value for `body` sent at `now`. */
 export function signWebhookPayload(secret: string, body: string, now: Date = new Date()): string {
   const timestamp = Math.floor(now.getTime() / 1000);
   return `t=${String(timestamp)},v1=${hmacHex(secret, timestamp, body)}`;

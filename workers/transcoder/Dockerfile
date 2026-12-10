@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# VidcastX transcoder worker: Node + FFmpeg from the distro, one bundled file.
+# Vidcastx transcoder worker: Node + FFmpeg from the distro, one bundled file.
 # Build from the repository root:
 #   docker build -f workers/transcoder/Dockerfile -t vidcastx-transcoder .
 

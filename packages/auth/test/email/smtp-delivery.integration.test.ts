@@ -6,7 +6,7 @@ import type { FakeSmtpServer } from "../helpers/fake-smtp-server";
 import { createAuthEmails, createMailer, verificationEmail } from "../../src/email";
 import { startFakeSmtpServer } from "../helpers/fake-smtp-server";
 
-const FROM = "VidcastX <no-reply@example.com>";
+const FROM = "Vidcastx <no-reply@example.com>";
 const MESSAGE: MailMessage = {
   to: "ada@example.com",
   subject: "Verify your email",
@@ -63,7 +63,7 @@ describe("delivering through SMTP", () => {
     smtp = await startFakeSmtpServer();
     const mailer = mailerFor(smtp);
     const content = verificationEmail({
-      appName: "VidcastX",
+      appName: "Vidcastx",
       userName: "Zoë Müller",
       url: "https://example.com/v?t=1",
       expiresInSeconds: 86_400,
@@ -137,7 +137,7 @@ describe("the emails Better-Auth asks for", () => {
     smtp = await startFakeSmtpServer();
     const emails = createAuthEmails({
       mailer: mailerFor(smtp),
-      appName: "VidcastX",
+      appName: "Vidcastx",
       appUrl: "https://app.example.com",
     });
 
@@ -156,13 +156,13 @@ describe("the emails Better-Auth asks for", () => {
 
     await expect.poll(() => smtp?.messages.length).toBe(3);
     const bySubject = new Map(smtp.messages.map((message) => [message.headers.subject, message] as const));
-    expect(bySubject.get("Verify your email for VidcastX")?.parts[0]?.body).toContain(
+    expect(bySubject.get("Verify your email for Vidcastx")?.parts[0]?.body).toContain(
       "https://api.example.com/verify?t=1",
     );
-    expect(bySubject.get("Reset your VidcastX password")?.parts[0]?.body).toContain(
+    expect(bySubject.get("Reset your Vidcastx password")?.parts[0]?.body).toContain(
       "https://app.example.com/reset/xyz",
     );
-    const invitation = bySubject.get("Ada invited you to Acme on VidcastX");
+    const invitation = bySubject.get("Ada invited you to Acme on Vidcastx");
     expect(invitation?.recipients).toEqual(["grace@example.com"]);
     expect(invitation?.parts[0]?.body).toContain("https://app.example.com/accept-invitation/inv%201%2F2");
   });
@@ -173,7 +173,7 @@ describe("the emails Better-Auth asks for", () => {
     await closed.close();
     const emails = createAuthEmails({
       mailer: createMailer({ smtp: { host, port, secure: false, auth: null }, from: FROM, logMessageBodies: false }),
-      appName: "VidcastX",
+      appName: "Vidcastx",
       appUrl: "https://app.example.com",
     });
 
@@ -182,6 +182,6 @@ describe("the emails Better-Auth asks for", () => {
     ).resolves.toBeUndefined();
 
     await expect.poll(() => error.mock.calls.length).toBe(1);
-    expect(error.mock.calls[0]?.[0]).toBe('[email] failed to send "Verify your email for VidcastX"');
+    expect(error.mock.calls[0]?.[0]).toBe('[email] failed to send "Verify your email for Vidcastx"');
   });
 });

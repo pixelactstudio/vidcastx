@@ -1,0 +1,96 @@
+---
+title: Folders and trash
+description: Organize an organization's videos in nested folders, and how the trash, restore, permanent delete and the purge job work.
+---
+
+Folders arrange an organization's library as a tree, as deep as you like. A video is in at most one folder, or at the top level when its `folderId` is `null`. Deleting a video moves it to the trash first, where it waits 30 days before it is deleted for good.
+
+## Folders
+
+```json
+{
+  "id": "fld_Q7nT2kPz9LmW4xRb8cVd1",
+  "name": "Customer interviews",
+  "parentId": null,
+  "visibility": "private",
+  "color": "#2563eb",
+  "coverImageUrl": null,
+  "description": "Recorded calls from the Q4 research round.",
+  "pinned": false,
+  "defaultVideoPrivate": true,
+  "createdAt": "2026-11-02T08:15:00.000Z",
+  "updatedAt": "2026-11-02T08:15:00.000Z"
+}
+```
+
+| Field                               | Description                                        |
+| ----------------------------------- | -------------------------------------------------- |
+| `id`                                | `fld_…`.                                           |
+| `name`                              | 1 to 60 characters.                                |
+| `parentId`                          | The folder it is in, or `null` at the top level.   |
+| `color`                             | A hex color, `#RRGGBB`.                            |
+| `coverImageUrl`                     | An image URL for the folder's card, or `null`.     |
+| `description`                       | Up to 280 characters, or `null`.                   |
+| `pinned`                            | Shown first in its parent folder.                  |
+| `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet. |
+
+Folders change only how the library is arranged. They do not affect who can play a video; that is each video's [visibility](/docs/video/playback#playback-policies).
+
+| Request                       | Does                                                                                              | Who            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
+| `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member     |
+| `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
+| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes.                         | Any member     |
+| `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                                                    | Owner or admin |
+
+```bash
+curl -X POST https://videos.example.com/api/v1/folders \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Customer interviews","parentId":null,"visibility":"private","color":"#2563eb","pinned":false,"defaultVideoPrivate":true}'
+```
+
+Moving a folder checks the tree. A folder cannot be its own parent (`400 Folder cannot be its own parent`), cannot move into one of its own subfolders (`400 Cannot move folder into its own descendant`), and its parent must be a folder of the same organization (`400 Parent folder not found`).
+
+Deleting a folder deletes every folder below it too. The videos in all of them are kept and move to the top level. Request details: [Create a folder](/docs/api-reference/folders/create-a-folder), [Update a folder](/docs/api-reference/folders/update-a-folder), [Delete a folder](/docs/api-reference/folders/delete-a-folder).
+
+### Browse a folder
+
+`GET /api/v1/folders/browse?parentId=fld_…` returns one level of the tree; leave out `parentId` for the top level.
+
+| Field                           | Holds                                                                                                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folder`                        | The folder you opened, or `null` at the top level.                                                                                                    |
+| `ancestors`                     | The path from the top level down, as `{ id, name, parentId }`, for a breadcrumb.                                                                      |
+| `folders`                       | The folders directly inside it, each with `videoCount` and `subfolderCount`.                                                                          |
+| `videos`                        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
+| `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`.                                                         |
+
+Videos in the trash are left out. Browse does not page; to page through a large folder, use `GET /api/v1/videos?folderId=fld_…` instead. Request details: [Browse the library](/docs/api-reference/folders/browse-the-library).
+
+### Move videos
+
+Set a video's folder with `PATCH /api/v1/videos/{id}` and `{ "folderId": "fld_…" }`, or `{ "folderId": null }` for the top level. You can also choose the folder when you create the video or the direct upload. Pin a video to the top of its folder with `{ "pinned": true }`.
+
+## Trash
+
+`DELETE /api/v1/videos/{id}` moves a video to the trash. Nothing is removed yet. While it is there, the video:
+
+- answers `404` on every playback route, so links and embeds stop working at once
+- is left out of the video list, browse and search
+- is not sent to a transcoder if it was still `queued`
+- refuses caption uploads and AI runs (`409`)
+
+It sends `video.trashed`, and the video's `deletedAt` is set. Trashing needs an owner or admin role (API keys have it). Trashing a video that is already in the trash changes nothing and sends nothing.
+
+`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Any member can restore, and a restore sends no webhook.
+
+### Permanent delete
+
+`DELETE /api/v1/videos/{id}/permanent` deletes a video for good, from the trash or straight from the library. It removes every stored file (the source upload, every HLS rendition, captions, the storyboard, the poster, the hover preview and the speech track), then the video's row with its transcript, chapters and search index. It sends `video.deleted`, without URLs since the files are gone. If removing the files fails, the row stays, so you can call it again.
+
+Permanent deletes need an owner or admin role. One exception: a member can permanently delete their own `draft`, an upload they started and never finished.
+
+### The purge job
+
+A job in the API runs every hour, at 17 minutes past, and permanently deletes every video that has been in the trash for more than 30 days, the same way as above, with `video.deleted` for each. The 30 days are fixed. A Redis lock makes sure only one API instance runs the job at a time.

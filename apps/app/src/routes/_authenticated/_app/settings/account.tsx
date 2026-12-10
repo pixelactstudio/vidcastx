@@ -5,7 +5,7 @@ import { getSocialProviders } from "#app/lib/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/account")({
   loader: () => getSocialProviders(),
-  head: () => ({ meta: [{ title: "Account settings · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Account settings · Vidcastx" }] }),
   component: AccountSettingsRoute,
 });
 

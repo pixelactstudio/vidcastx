@@ -85,7 +85,7 @@ function WatchContent({
 export function WatchPage({ load, token, startAt }: WatchPageProps) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6">
-      <p className="text-muted-foreground text-xs font-medium tracking-wide">VidcastX</p>
+      <p className="text-muted-foreground text-xs font-medium tracking-wide">Vidcastx</p>
       {load.ok ? (
         <WatchContent playback={load.playback} token={token} startAt={startAt} />
       ) : (

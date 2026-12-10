@@ -13,7 +13,7 @@ export function messageFromErrorValue(value: unknown, fallback = "Something went
   return fallback;
 }
 
-/** An error response from the VidcastX API. */
+/** An error response from the Vidcastx API. */
 export class ApiError extends Error {
   readonly status: number;
 

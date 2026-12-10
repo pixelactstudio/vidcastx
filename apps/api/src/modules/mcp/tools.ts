@@ -33,7 +33,7 @@ export interface McpTool {
 interface ToolHints {
   readOnlyHint: boolean;
   idempotentHint: boolean;
-  /** True when the tool reaches outside VidcastX (fetching a URL). */
+  /** True when the tool reaches outside Vidcastx (fetching a URL). */
   openWorldHint: boolean;
 }
 

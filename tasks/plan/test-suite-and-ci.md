@@ -1,6 +1,6 @@
-# VidcastX test suite and CI: decisions Q4–Q5, batches T1–T8
+# Vidcastx test suite and CI: decisions Q4–Q5, batches T1–T8
 
-Approved 2026-12-08. Every part of VidcastX is tested at three levels, and all of it runs in GitHub Actions on every pull request. The CI is modelled on `pixelactstudio/pixelactstudio` (local clone: `~/code/pixelactstudio`). These batches come before the feature batches (B) and the live batches (L), which are built test-first on top of them.
+Approved 2026-12-08. Every part of Vidcastx is tested at three levels, and all of it runs in GitHub Actions on every pull request. The CI is modelled on `pixelactstudio/pixelactstudio` (local clone: `~/code/pixelactstudio`). These batches come before the feature batches (B) and the live batches (L), which are built test-first on top of them.
 
 Like the other plan document, each section is ready to become one issue once the workspace has room under Linear's free-plan issue limit.
 
@@ -40,7 +40,7 @@ Like the other plan document, each section is ready to become one issue once the
 
 **Labels:** wayfinder:grilling. **Assignee:** owner. **Unblocks:** T1, T2.
 
-Today VidcastX lints with ESLint 9, formats with Prettier 3, runs hooks with Husky and lint-staged, and tests the API with `bun test` and everything else with Vitest. pixelactstudio uses Vite+ (`vp`) for all of it.
+Today Vidcastx lints with ESLint 9, formats with Prettier 3, runs hooks with Husky and lint-staged, and tests the API with `bun test` and everything else with Vitest. pixelactstudio uses Vite+ (`vp`) for all of it.
 
 **Options**
 

@@ -66,7 +66,7 @@ describe("with email verification required", () => {
 
     expect(token).toBeNull();
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]).toMatchObject({ to: "ada@example.com", subject: "Verify your email for VidcastX" });
+    expect(mailer.sent[0]).toMatchObject({ to: "ada@example.com", subject: "Verify your email for Vidcastx" });
     expect(linkIn(mailer.sent[0])).toContain("/api/auth/verify-email?token=");
     expect(mailer.sent[0]?.text).toContain("expires in 24 hours");
   });
@@ -110,7 +110,7 @@ describe("password reset", () => {
     });
 
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]).toMatchObject({ to: "ada@example.com", subject: "Reset your VidcastX password" });
+    expect(mailer.sent[0]).toMatchObject({ to: "ada@example.com", subject: "Reset your Vidcastx password" });
     expect(mailer.sent[0]?.text).toContain("expires in 1 hour");
 
     const token = new URL(linkIn(mailer.sent[0])).pathname.split("/").at(-1);
@@ -156,7 +156,7 @@ describe("organization invitations", () => {
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0]).toMatchObject({
       to: "ada@example.com",
-      subject: "Grace invited you to Acme on VidcastX",
+      subject: "Grace invited you to Acme on Vidcastx",
     });
     expect(linkIn(mailer.sent[0])).toBe(`${APP_URL}/accept-invitation/${created.id}`);
     expect(mailer.sent[0]?.text).toContain("expires in 48 hours");

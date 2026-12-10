@@ -1,0 +1,213 @@
+---
+title: Going live with an encoder
+description: Publish to a Vidcastx live stream from OBS, FFmpeg or any RTMP, RTMPS or SRT encoder, with the settings that give viewers a smooth stream.
+---
+
+An encoder publishes to a live stream with the stream's ingest address and its stream key. Vidcastx takes RTMP, RTMPS (when the server has a certificate) and SRT. Any software or hardware encoder that speaks one of them works; this page shows OBS and FFmpeg. To go live from a browser tab without an encoder, see [Going live from the browser](/docs/live/going-live-from-the-browser).
+
+You need a [live stream](/docs/live) and its stream key. The key is in the create response and in the response of a key reset, and nowhere else.
+
+## Where to connect
+
+The create and reset responses carry a `publish` object with every setting below already filled in. Every response carries the `ingest` object, which has the server addresses without the key:
+
+```json
+{
+  "id": "ls_V1StGXR8Z5jdHi6BmyT2a",
+  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_…",
+  "ingest": {
+    "serverId": "default",
+    "rtmpUrl": "rtmp://live.example.com:1935/live",
+    "rtmpsUrl": null,
+    "srtUrl": "srt://live.example.com:8890"
+  },
+  "publish": {
+    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…",
+    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…",
+    "rtmpsPublishUrl": null,
+    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_…"
+  }
+}
+```
+
+| Field                     | Use it for                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ingest.rtmpUrl`          | The **Server** field of OBS and other encoders that ask for a server and a key separately.        |
+| `ingest.rtmpsUrl`         | The same over TLS. `null` when the server has no RTMPS certificate.                               |
+| `publish.obsStreamKey`    | The **Stream Key** field that goes with `rtmpUrl` or `rtmpsUrl`: `<stream id>?pass=<stream key>`. |
+| `publish.rtmpPublishUrl`  | One URL with everything in it, for FFmpeg and encoders that take a full RTMP URL.                 |
+| `publish.rtmpsPublishUrl` | The same over RTMPS, or `null`.                                                                   |
+| `publish.srtPublishUrl`   | One SRT URL with everything in it.                                                                |
+
+Each stream publishes to the path `live/<stream id>`, and the whole stream key is the connection's password: `pass=` over RTMP, the part after `::` in the SRT stream ID. The default ports are 1935 for RTMP (TCP), 1936 for RTMPS (TCP) and 8890 for SRT (UDP). The server's owner may have set other addresses, so copy them from the response rather than building them.
+
+On a server with several ingest servers, each stream belongs to one of them and its `ingest` addresses point there. An encoder that connects to another ingest server is refused. [Live servers](/docs/self-hosting/live-servers) covers that setup.
+
+## OBS
+
+<Steps>
+<Step>
+
+Open **Settings**, then **Stream**, and pick the service **Custom...**.
+
+</Step>
+<Step>
+
+Set **Server** to `ingest.rtmpUrl`, for example `rtmp://live.example.com:1935/live`, or to `ingest.rtmpsUrl` when the server has RTMPS.
+
+</Step>
+<Step>
+
+Set **Stream Key** to `publish.obsStreamKey`. OBS joins the server and the key with a `/`, which gives `rtmpPublishUrl`.
+
+</Step>
+<Step>
+
+Open **Settings**, then **Output**, set **Output Mode** to **Advanced** and enter these values on the **Streaming** tab:
+
+| Setting           | Value                                                             |
+| ----------------- | ----------------------------------------------------------------- |
+| Video encoder     | x264, or your GPU's H.264 encoder                                 |
+| Rate control      | CBR                                                               |
+| Bitrate           | 6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30 |
+| Keyframe interval | 2 s                                                               |
+| Audio             | AAC, 160 kbps, 48 kHz                                             |
+
+</Step>
+<Step>
+
+Click **Start Streaming**. The stream turns `connected`, then `active` once viewers can watch.
+
+</Step>
+</Steps>
+
+OBS can also publish over SRT: pick **Custom...**, set **Server** to `publish.srtPublishUrl` and leave **Stream Key** empty, since the key is already in the URL.
+
+The stream's page in the dashboard shows these settings next to the encoder addresses, with a **Copy OBS settings** button. The key itself appears only right after you create the stream or reset its key.
+
+![The Connect your encoder card: RTMP and SRT servers, a hidden stream key with a Reset key button, and the OBS settings](/images/dashboard/live-stream.webp)
+
+## FFmpeg
+
+Put the publish URL in a shell variable, with single quotes so the shell leaves the `?` and `&` alone:
+
+```bash
+RTMP_PUBLISH_URL='rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…'
+```
+
+Stream a file over RTMP, as if it were live (`-re` reads it at its real speed):
+
+```bash
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k \
+  -g 60 -keyint_min 60 -sc_threshold 0 \
+  -c:a aac -b:a 160k -ar 48000 \
+  -f flv "$RTMP_PUBLISH_URL"
+```
+
+Over SRT, send MPEG-TS in 1316-byte packets, which is what MediaMTX expects. The publish URL already has a `?`, so add `pkt_size` with `&`:
+
+```bash
+SRT_PUBLISH_URL='srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_…'
+
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k \
+  -g 60 -keyint_min 60 -sc_threshold 0 \
+  -c:a aac -b:a 160k -ar 48000 \
+  -f mpegts "$SRT_PUBLISH_URL&pkt_size=1316"
+```
+
+To test a stream without a camera or a file, send FFmpeg's test pattern and a tone:
+
+```bash
+ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 \
+  -f lavfi -i sine=frequency=440:sample_rate=48000 \
+  -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 2500k \
+  -g 60 -keyint_min 60 -sc_threshold 0 \
+  -c:a aac -b:a 128k \
+  -f flv "$RTMP_PUBLISH_URL"
+```
+
+`-g 60 -keyint_min 60` puts a keyframe every 60 frames, which is every 2 seconds at 30 frames per second; use twice your frame rate. `-sc_threshold 0` stops x264 from adding keyframes at scene cuts, so the interval stays regular.
+
+## Encoder settings
+
+Send H.264 video and AAC audio with a keyframe every 2 seconds. Vidcastx packages live video into 2-second HLS segments, and a segment can only start on a keyframe:
+
+- In `passthrough` mode, Vidcastx copies your video as it is, so your keyframes decide where segments are cut. A longer interval makes longer segments, which adds delay and makes players stall more.
+- In `standard` mode, the live worker re-encodes with its own keyframe every 2 seconds, so the output is regular whatever you send. [Simulcast targets](/docs/live/simulcast) still get your stream as you sent it, keyframes included.
+
+Use constant bitrate (CBR) and leave headroom in your upload speed. The bitrates in the OBS table are a starting point:
+
+| Picture       | Video bitrate |
+| ------------- | ------------- |
+| 1080p, 30 fps | 6,000 kbps    |
+| 720p, 60 fps  | 4,500 kbps    |
+| 720p, 30 fps  | 3,000 kbps    |
+
+In `standard` mode the worker builds the quality ladder from your input: 1080p, 720p and 480p, never higher than your picture. If you send 58 frames per second or more, viewers also get 60 fps versions of the 720p and 1080p renditions; the worker caps frame rate at 60. In `passthrough` mode viewers get exactly the resolution, frame rate and bitrate you send, so send something every viewer's connection can carry.
+
+[Stream health](/docs/live/health) shows what the encoder actually sends: bitrate, frame rate, resolution and keyframe interval.
+
+## What happens when you start
+
+<Mermaid
+  chart={`
+sequenceDiagram
+  participant E as Encoder
+  participant M as MediaMTX
+  participant A as API
+  participant W as Live worker
+  E->>M: connect with the stream key
+  M->>A: may this key publish to live/ls_...?
+  A-->>M: yes
+  M->>A: the path is online
+  A->>A: status connected, session opens
+  A->>W: run the session
+  W->>M: read the stream
+  W->>A: first segments are written
+  A->>A: status active
+`}
+/>
+
+1. MediaMTX, the ingest server, asks the API whether the key may publish to the stream. The API checks the key against the stored hash and the stream's state.
+2. The stream turns `connected` and a session opens. You get `live_stream.connected`. When the stream records, MediaMTX starts writing the recording.
+3. The live worker reads the stream from MediaMTX and starts writing HLS segments. When the first ones are ready, the stream turns `active` and you get `live_stream.active`. Viewers can watch from then on.
+
+A stream that stays `connected` and never turns `active` usually means the worker cannot read or encode the input; see [Stream health](/docs/live/health#a-stream-that-stays-connected).
+
+## When the encoder is refused
+
+MediaMTX closes the connection when the API says no. The encoder only sees a failed connection; the reason is in the API's log, as a line like `[live] Refused publish on live/ls_V1StGXR8Z5jdHi6BmyT2a from 203.0.113.7: The live stream is disabled`.
+
+| Reason in the log                                    | Cause and fix                                                                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Invalid stream key`                                 | The key is wrong or was reset. Copy it again, or [reset it](/docs/live#stream-keys) and use the new one.                                              |
+| `The live stream is disabled`                        | [Enable](/docs/api-reference/live-streams/enable-a-live-stream) the stream.                                                                           |
+| `The live stream is already live`                    | Another encoder is publishing to it. One stream takes one encoder at a time; stop the other one.                                                      |
+| `The live stream publishes to another ingest server` | The encoder connected to an ingest server the stream does not belong to. Use the addresses in the stream's `ingest` object.                           |
+| `Recording storage is nearly full`                   | The server's recordings disk is low, so new sessions are refused. The server's owner frees space; see [Recordings](/docs/live/recordings#disk-space). |
+| `Live streaming is off`                              | The server's owner has not turned live on; see [Live streaming setup](/docs/self-hosting/live).                                                       |
+
+Ten refused attempts in a minute from one encoder address make the API answer `429` to that address until the oldest refusal is a minute old, even with the right key. An encoder retrying with a wrong key locks itself out this way, so fix the key, then wait a minute.
+
+## Drops and reconnects
+
+If the encoder drops, the stream turns `disconnected` and the session stays open for the stream's reconnect window, 60 seconds unless you set `reconnectWindowSeconds` (up to 1,800). Players keep the stream's URL and wait. Reconnect within the window and the same session continues: the stream goes back to `connected`, then `active`, and the recording continues in the same video. After the window, the session ends with the reason `disconnected` and the stream turns `idle`.
+
+A `disconnected` stream takes its encoder back even when the recordings disk is low, so a dropped broadcast can always resume.
+
+OBS reconnects on its own by default (**Settings**, **Advanced**, **Automatically Reconnect**). With FFmpeg, wrap the command in a loop that restarts it.
+
+## Stopping
+
+Stop the encoder. The stream turns `disconnected`, and the session ends when the reconnect window runs out. To end the session at once, call [End the current session](/docs/api-reference/live-streams/end-the-current-session) after you stop the encoder:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/complete \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+If the encoder is still sending when you call it, the API disconnects it about 10 seconds later. An encoder that reconnects on its own then starts a new session, so stop the encoder first, or [disable](/docs/api-reference/live-streams/disable-a-live-stream) the stream to keep it off the air.
+
+When the session ends, its [recording](/docs/live/recordings) becomes a video.

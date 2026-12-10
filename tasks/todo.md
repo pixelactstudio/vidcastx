@@ -1,6 +1,6 @@
-# VidcastX — closing plan (v1.0)
+# Vidcastx — closing plan (v1.0)
 
-**Goal:** finish VidcastX as a complete, self-hostable video platform. Upload → transcode → secure playback → share/embed → AI insights, driven by a clean REST API and runnable anywhere with `docker compose up`.
+**Goal:** finish Vidcastx as a complete, self-hostable video platform. Upload → transcode → secure playback → share/embed → AI insights, driven by a clean REST API and runnable anywhere with `docker compose up`.
 
 **Priority:** the API, the workers and the packages first, fully wired and tested. The UI is a basic, functional layer on top, to be redesigned later in Figma.
 
@@ -191,6 +191,40 @@ Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged in
 - [x] L14 More than one live server (#153)
 
 **Fixes found on the way:** heartbeat race in the transcoder (#123); sign-up forms under Better-Auth's 429 (#138); NUL bytes in string fields answer 400 (#146); `exact-mirror` pinned to the 0.2 line Elysia is built for, which restores field stripping on unions (#159); a lint rule that fought the formatter (#160); a test fixture after B13 (#161); live ingest and placement tests no longer run the cron schedules (#162); the player starts HLS at the seek target when leaving WebRTC for the DVR window (#163).
+
+# Documentation site (2026-12-10)
+
+The owner asked for documentation that covers everything Vidcastx does, looks good and ranks in search. It is the only thing hosted: a static site at `vidcastx.damnlabs.com`, which says plainly that there is no hosted app. Vidcastx stays open source (MIT). One pull request into `dev` (`feat/docs`); nested pull requests merge into it. The prose follows the [humanizer](https://github.com/blader/humanizer) skill, used for this work only, not installed.
+
+- [x] Foundation: Fumadocs 16.20, a static build (search index and page data written at build time), SEO (canonical URLs, sitemap, robots, Open Graph and Twitter tags, an image per page, structured data), Geist and the brand colours, a landing page, sidebar tabs (#169). No redirects from the old URLs: the site was never published, so nothing links to them.
+- [x] API reference with `fumadocs-openapi`: a page per operation (81), code samples, the playground; CI keeps `openapi.json` current (#169)
+- [x] References: every environment variable on the configuration page, checked against the `env.ts` schemas by a test; the webhook event catalog (#170)
+- [x] Get started, Video, Live, Integrations (#170)
+- [x] Dashboard guide (with screenshots), Self-hosting and operations (#170)
+- [x] Guides, Architecture, Contributing, FAQ and troubleshooting (#170)
+- [x] Tests: the site build test covers the sitemap, the search index, every operation page and every page's title, description, canonical URL and social image
+- [x] Brand pass (owner's review): the name is spelled Vidcastx everywhere (the webhook header is now `Vidcastx-Signature`; header names are case-insensitive); the original mark from the first sign-in screen (an orange squircle with a ring and a dot) is the favicon, the app icons and the docs logo; the app and the docs take its orange (`#ff4d00`) as the primary colour; the docs sidebar folds its sections; the quickstart shows every API call in cURL, Node.js and Python, one step at a time; a new home hero and a footer naming Damn Labs and Pixelact Studio; the dashboard screenshots retaken
+
+**Dependencies (owner-approved 2026-12-10):** `fumadocs-openapi`, Fumadocs 16.20 (`fumadocs-core`, `fumadocs-ui`, `fumadocs-mdx` 15.6), `@tanstack/start-static-server-functions` (static page data), `@fontsource-variable/geist` and `geist-mono`, `takumi-js` (page images), `mermaid` (diagrams).
+
+## Review: documentation site
+
+166 pages: 85 written pages and 81 generated API operation pages. They build to static files with a search index, a sitemap, a social image per page, `llms.txt` and a Markdown copy of every page. The dashboard and live pages describe the UI from #167, so #167 should reach `dev` first.
+
+The writers documented the code as it is. They found these gaps, which the docs state plainly and which need their own fixes:
+
+- **The app and the API must share one host name.** Better Auth sets a host-only cookie, and the app forwards its own cookie to the API. `prod.env.example` and the Compose comments suggest a separate API host such as `api.video.example.com`, which breaks sign-in. The docs use one host.
+- `video.failed` is not sent when the dispatcher or the stale-job reaper fails a video. An aborted multipart upload sends no event. A direct upload sends `upload.created` but no `video.created`.
+- Multipart init returns the raw storage `key` (`response-hygiene.md`).
+- Deleting an organization or an account only sets `deletedAt`: no job purges the data, and a deleted organization's videos still play.
+- No webhook redelivery, and delivery rows are never pruned.
+- Simulcast: sending an unchanged URL again does not reconnect a failed target.
+- Folder `visibility` and `defaultVideoPrivate` are stored but change nothing.
+- `MAX_TRANSCODES_PER_ORG` defaults to 2; CLAUDE.md says one job per organization.
+- `docker-compose.live-node.yml` has no `AI_STT_*` settings, so live captions cannot run on a separate live node. The live Compose instructions use `--build`.
+- `@vidcastx/player` is not on npm yet; the docs say so.
+- `.github/pull_request_template.md` and `scripts/worktree.sh` tell contributors to run checks locally.
+- CLAUDE.md mentions `org_xxx` IDs and schema files that do not exist, and IDEA.md still lists live streaming as out of scope.
 
 ## Review: open items for the owner
 

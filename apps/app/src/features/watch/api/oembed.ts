@@ -2,7 +2,7 @@ import { loadPlayback } from "#app/features/watch/api/playback.functions";
 import { embedSize } from "#app/features/watch/utils/embed-size";
 import { buildShareLinks } from "#app/lib/share-links";
 
-const PROVIDER_NAME = "VidcastX";
+const PROVIDER_NAME = "Vidcastx";
 // Only the watch and embed pages of a playback ID are links this endpoint answers for.
 const LINK_PATH = /^\/(?:v|embed)\/(pb_[A-Za-z0-9]+)\/?$/;
 

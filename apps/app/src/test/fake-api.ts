@@ -26,7 +26,7 @@ export function reply(body: unknown, status = 200): FakeReply {
   return { status, body };
 }
 
-/** An error answer in the shape every VidcastX endpoint uses: `{ error }`. */
+/** An error answer in the shape every Vidcastx endpoint uses: `{ error }`. */
 export function failure(status: number, message: string): FakeReply {
   return { status, body: { error: message } };
 }
@@ -65,7 +65,7 @@ function urlOf(input: RequestInfo | URL): URL {
 }
 
 /**
- * A fake VidcastX server installed at the `fetch` boundary: the real Eden and
+ * A fake Vidcastx server installed at the `fetch` boundary: the real Eden and
  * Better-Auth clients, hooks and components run unchanged, and every request
  * ends up here. Routes answer in the API's own shapes; a request nobody
  * registered a route for fails the test.

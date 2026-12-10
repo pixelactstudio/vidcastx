@@ -12,7 +12,7 @@ export interface CaptionTrackEvent {
 }
 
 /**
- * Every event VidcastX sends, mapped to its `data`. Video, upload and live
+ * Every event Vidcastx sends, mapped to its `data`. Video, upload and live
  * stream events carry the same public shapes the API returns.
  */
 export interface WebhookEventData {

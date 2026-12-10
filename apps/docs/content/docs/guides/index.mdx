@@ -1,0 +1,103 @@
+---
+title: Guides
+description: Task-by-task recipes for Vidcastx, from uploading and playing a video to going live and moving a library over from Mux.
+---
+
+Each guide takes one task from start to finish: what you need first, the steps with complete code, how to check that it worked, and what usually goes wrong. The code calls the [REST API](/docs/api-reference) of your own Vidcastx install. Examples use `https://videos.example.com` for the API and `https://videos.example.com` for the web app; replace them with your addresses.
+
+Most guides need an organization API key. Create one in the web app under **Developers → API keys**, or see [Authentication](/docs/authentication). TypeScript examples run on Node 22 or later and use the built-in `fetch`.
+
+## Uploading
+
+<Cards>
+  <Card
+    title="Upload from your server"
+    href="/docs/guides/upload-from-your-server"
+    description="Send a file from a Node backend in parts, with retries, progress and resume."
+  />
+  <Card
+    title="Upload from the browser"
+    href="/docs/guides/upload-from-the-browser"
+    description="Let users upload with Uppy straight to storage while your API key stays on your server."
+  />
+  <Card
+    title="Import from a URL"
+    href="/docs/guides/import-from-a-url"
+    description="Have Vidcastx fetch a video file from a public http or https URL."
+  />
+</Cards>
+
+## Playback
+
+<Cards>
+  <Card
+    title="Play with hls.js"
+    href="/docs/guides/play-with-hls-js"
+    description="Your own video element, with a Safari fallback, a poster, captions and error handling."
+  />
+  <Card
+    title="Embed the player"
+    href="/docs/guides/embed-the-player"
+    description="Put the embed iframe on any site, size it responsively and support oEmbed."
+  />
+  <Card
+    title="Protect videos with signed playback"
+    href="/docs/guides/protect-videos-with-signed-playback"
+    description="Play private videos only for signed-in users, with tokens your server mints."
+  />
+  <Card
+    title="Add captions"
+    href="/docs/guides/add-captions"
+    description="Upload WebVTT files, generate captions with AI and translate them."
+  />
+</Cards>
+
+## Integrations
+
+<Cards>
+  <Card
+    title="React to webhooks"
+    href="/docs/guides/react-to-webhooks"
+    description="Verify signed events and update your database when a video is ready or fails."
+  />
+  <Card
+    title="Build video search"
+    href="/docs/guides/build-video-search"
+    description="Search your library by meaning from your own app and jump to the moment that matches."
+  />
+  <Card
+    title="Organize with folders"
+    href="/docs/guides/organize-with-folders"
+    description="Create folders, move videos, browse the tree and map videos to your own records."
+  />
+</Cards>
+
+## Live streaming
+
+<Cards>
+  <Card
+    title="Go live with OBS"
+    href="/docs/guides/go-live-with-obs"
+    description="Create a live stream, set up OBS, watch it and keep the recording."
+  />
+  <Card
+    title="Stream from the browser"
+    href="/docs/guides/stream-from-the-browser"
+    description="Publish a camera or a screen over WebRTC (WHIP) from a web page."
+  />
+  <Card
+    title="Simulcast to YouTube and Twitch"
+    href="/docs/guides/simulcast-to-youtube-and-twitch"
+    description="Forward a live stream to other platforms while it plays on Vidcastx."
+  />
+</Cards>
+
+## Migrating
+
+<Cards>
+  <Card
+    title="Migrate from Mux"
+    href="/docs/guides/migrate-from-mux"
+    description="Map Mux assets, playback IDs, tokens, webhooks and live streams, then move the files."
+  />
+</Cards>

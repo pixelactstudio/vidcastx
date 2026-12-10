@@ -1,0 +1,165 @@
+---
+title: Troubleshooting common problems
+description: Find and fix the common problems of a Vidcastx install, from a stack that will not start to stuck videos, failed uploads, sign-in loops and encoders.
+---
+
+Most problems show up in a log line or a status before anyone reports them. Start with `ps` and the logs of the service involved, then find the symptom below. The commands run on the machine, from the root of the checkout.
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env ps -a
+docker compose -f docker-compose.prod.yml --env-file prod.env logs --since 30m api worker
+```
+
+[Monitoring](/docs/self-hosting/monitoring) lists the health endpoints, the log prefixes and the queries used here.
+
+## The stack does not start
+
+| What you see                                                              | Cause and fix                                                                                                                                                               |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required variable POSTGRES_PASSWORD is missing a value` from Compose     | A required setting in `prod.env` is empty. Fill it in, as in [Install](/docs/self-hosting/install). The message names the setting.                                          |
+| The API exits with `❌ Invalid environment variables:` and a list         | A setting has the wrong format, such as a URL without a scheme or a `PLAYBACK_SIGNING_SECRET` shorter than 32 characters. The list names each one.                          |
+| The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai). |
+| `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                |
+| The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                 |
+
+## Migrations fail
+
+The migrate job's log has the cause:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env logs migrate
+```
+
+It ends with `[migrate] failed` and the database error. Each run applies its migrations in one transaction, so a failed run changes nothing.
+
+| Error                                     | Cause and fix                                                                                                                                                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `password authentication failed for user` | `POSTGRES_PASSWORD` changed after the `postgres_data` volume was created. Postgres keeps its first password: put the old value back, or change it in the database as in [Security](/docs/self-hosting/security#rotate-a-secret). |
+| `extension "vector" is not available`     | The database is not the `pgvector/pgvector` image, or a managed Postgres without pgvector. Use one that has it.                                                                                                                  |
+| Anything else after an upgrade            | Restore the backup taken before the upgrade and report the error with the release numbers. See [Upgrading](/docs/self-hosting/upgrading#roll-back).                                                                              |
+
+## Sign-in returns to the sign-in page
+
+You sign in, the page changes, and you land on the sign-in page again. The session cookie is set on the API's host name, and the web app reads it when it renders a page. When `APP_URL` and `API_PUBLIC_URL` use different host names, the app never sees the cookie.
+
+Serve both from one host name, the API under `/api`, as in [One host name for the app and the API](/docs/self-hosting/domains-and-tls#one-host-name-for-the-app-and-the-api). Ports may differ, so `http://localhost:4000` and `http://localhost:4001` work, but `localhost` and `127.0.0.1` count as different names.
+
+A `403` with `Invalid origin` on sign-in means the page's origin is not `APP_URL`. The scheme, host and port must match what the browser shows, so open the app at exactly `APP_URL`.
+
+## Emails are not sent
+
+Read the API log for `[email]` lines while you trigger an email, such as **Forgot your password?** on the sign-in page:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env logs -f api | grep '\[email\]'
+```
+
+| Log line                                                     | Cause and fix                                                                                                                                                                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[email] SMTP is not configured, so this email was not sent` | `SMTP_HOST` is empty. Set it and the other `SMTP_*` settings, then run `up -d`.                                                                                                                       |
+| `[email] failed to send "<subject>"` and an SMTP error       | The server refused the mail. Check `SMTP_USER` and `SMTP_PASSWORD`, use `SMTP_PORT=465` with `SMTP_SECURE=true` or `587` with `false`, and send from an address your provider allows in `EMAIL_FROM`. |
+| No `[email]` line                                            | The email left the API. Check the recipient's spam folder and your provider's sending log.                                                                                                            |
+
+With `EMAIL_VERIFICATION_REQUIRED=true` and no working SMTP, new accounts cannot sign in. [Email](/docs/self-hosting/email) covers the settings.
+
+## Uploads fail with a CORS error
+
+The browser uploads each part straight to the bucket at `S3_PUBLIC_ENDPOINT`. Open the browser's developer tools, then the network tab, and look at the first failed `PUT`:
+
+| What the network tab shows                                     | Cause and fix                                                                                                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The request goes to `http://minio:9000` or another inside name | `S3_PUBLIC_ENDPOINT` is not set to an address the browser can reach. Set it and run `up -d`.                                                                          |
+| `Mixed Content` and the request is blocked                     | The app is on HTTPS and `S3_PUBLIC_ENDPOINT` on HTTP. Put the bucket behind TLS too.                                                                                  |
+| A CORS error, with a bucket on another provider                | The bucket has no CORS rule for `APP_URL`, or does not expose `ETag`. Add the rules in [CORS rules](/docs/self-hosting/storage#cors-rules).                           |
+| `403` with `SignatureDoesNotMatch` in the response             | Your proxy changes the `Host` header on the way to MinIO. Pass the original host, as in [Domains and TLS](/docs/self-hosting/domains-and-tls#what-the-proxy-must-do). |
+| `413`                                                          | Your proxy limits the request body. Parts are at least 5 MiB: remove the limit for the bucket's host.                                                                 |
+
+For direct uploads from your own site, the upload's `corsOrigin` must be that site's origin, and an outside bucket needs that origin in its upload rule too.
+
+## Videos do not start processing
+
+The dispatcher in the API moves `queued` videos to the transcode queue every 5 seconds, and marks them `dispatched`. Each organization gets `MAX_TRANSCODES_PER_ORG` at a time. A worker that takes a job marks the video `processing`.
+
+| Check                                                                                  | What it means                                                                                                                                |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Videos stay `dispatched`, and `ps` shows no running `worker`                           | Nothing takes the jobs. Start the worker, and read its log if it exits.                                                                      |
+| Videos stay `dispatched`, and the worker log shows token errors                        | See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                                                   |
+| Videos stay `queued` while others of the organization are `dispatched` or `processing` | Those hold its slots. The rest wait their turn, or for the reaper if those are stuck. See [Videos stay processing](#videos-stay-processing). |
+| `[Dispatcher]` errors in the API log                                                   | The API cannot reach Redis or Postgres. Check `/ready`.                                                                                      |
+
+## Videos stay processing
+
+A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines.
+
+When the worker log shows `[Worker API] Network error notifying API`, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+
+## A video failed
+
+The API shows only `Processing failed`. The cause is in the database:
+
+```sql
+SELECT id, error_reason, updated_at FROM video WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
+```
+
+| `error_reason`               | Cause                                                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `Source file is missing`     | The video reached the queue with no source file recorded.                                                              |
+| `Processing timed out`       | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                         |
+| An FFmpeg or storage message | The transcode failed on its last attempt. The worker log has each attempt as `[Job <id>] Failed:` with the full error. |
+
+A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
+
+## The workers cannot reach the API
+
+The transcoder and the live worker ask the API for a token with `TRANSCODER_SECRET`. A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
+
+| Status                        | Cause and fix                                                                                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`                         | The worker's `TRANSCODER_SECRET` differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
+| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                             |
+| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                                         |
+
+After a change of `JWT_SECRET`, restart every worker so it fetches a new token.
+
+## Videos do not play
+
+The player's network tab shows which request fails:
+
+| Response                                       | Cause and fix                                                                                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `404` with `Playback not found`                | The playback ID is wrong, the video is not `ready`, or it is in the trash.                                                                                                                 |
+| `401` with `Playback token required`           | The video has the `signed` policy. Add a token, as in [Signed playback](/docs/video/signed-playback).                                                                                      |
+| `403` with `Invalid or expired playback token` | The token expired, belongs to another video, or was signed with an older `PLAYBACK_SIGNING_SECRET`.                                                                                        |
+| Segment requests to the bucket fail            | The same causes as for uploads: `S3_PUBLIC_ENDPOINT` not reachable, mixed content, or a proxy that rewrites `Host`. See [Uploads fail with a CORS error](#uploads-fail-with-a-cors-error). |
+| Segment requests to your CDN fail              | See [CDN](/docs/self-hosting/cdn).                                                                                                                                                         |
+
+## AI features do not run
+
+Without speech-to-text or an LLM, the API runs no AI worker. On start it logs `[ai] AI worker started` when it does.
+
+| Check                                      | What it means                                                                                                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No `[ai] AI worker started` line           | No `AI_STT_*` or LLM settings reach the API, or `AI_WORKER_ENABLED=false`. Compose passes only the variables it lists; see [AI providers](/docs/self-hosting/ai). |
+| `[ai] Stage <stage> (<jobId>) failed`      | A provider refused or failed. The line has the provider's error; `ai_job.error_log` keeps it too.                                                                 |
+| Videos from before AI was set up have none | Runs start when a video becomes ready. Re-run older videos from the video page or the API.                                                                        |
+
+## An encoder cannot connect
+
+First check that live streaming is on (`LIVE_ENABLED=true`, `--profile live`) and that the ingest ports are open: `1935/tcp` for RTMP, `8890/udp` for SRT and `1936/tcp` for RTMPS. Docker publishes them, but a cloud firewall or security group may still block them.
+
+When the encoder reaches MediaMTX, the API decides. Each refusal is logged:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env logs api | grep '\[live\] Refused'
+```
+
+| Reason in the log                                    | Cause and fix                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `Invalid stream key`                                 | The key is wrong or was reset. Copy it again from the live stream.                                    |
+| `Live streaming is off`                              | `LIVE_ENABLED` is not `true` on the API.                                                              |
+| `The live stream is disabled`                        | Enable the live stream.                                                                               |
+| `The live stream is already live`                    | Another encoder publishes with the same key. Stop it first.                                           |
+| `The live stream publishes to another ingest server` | With several servers, the encoder uses the wrong address. Use the stream's own `rtmpUrl` or `srtUrl`. |
+| `Recording storage is nearly full`                   | The recordings volume is below `LIVE_RECORDING_MIN_FREE_MB`. Free space on that machine.              |
+
+After 10 refused attempts in a minute, the API logs `[live] Ingest auth rate limit exceeded` and refuses further attempts from that address for up to a minute. No `Refused` line at all means the connection never reached the API: check the ports, then the `mediamtx` log. [Live streaming](/docs/self-hosting/live) covers the setup.

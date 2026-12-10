@@ -1,0 +1,174 @@
+---
+title: Local development
+description: Run Vidcastx from source on your machine, with the infrastructure in Docker and the API, web app and workers on hot reload.
+---
+
+This page sets up a development environment: PostgreSQL, Redis, MinIO and Mailpit run in Docker, and the API, the web app, the transcoder and these docs run from source with hot reload. To run Vidcastx as a service instead, see [Install with Docker Compose](/docs/self-hosting/install).
+
+## Prerequisites
+
+| Tool    | Version                           | Why                                                                                                              |
+| ------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Node.js | 24, pinned in `.node-version`     | The web app, the docs, the workers and the scripts.                                                              |
+| pnpm    | 11.15.0, pinned in `package.json` | Run `corepack enable` and corepack picks the pinned version.                                                     |
+| Bun     | pinned in `.bun-version`          | The API runs on Bun.                                                                                             |
+| Docker  | with Docker Compose               | PostgreSQL, Redis, MinIO, Mailpit, and MediaMTX for live streaming.                                              |
+| FFmpeg  | with `ffprobe`, on your `PATH`    | The workers spawn both. The build needs `libx264`, `libvpx-vp9` (hover preview) and `libmp3lame` (speech track). |
+
+## Set up
+
+<Steps>
+<Step>
+
+### Clone and configure
+
+```bash
+git clone https://github.com/pixelactstudio/vidcastx.git
+cd vidcastx
+cp .env.example .env
+```
+
+The values in `.env.example` match `docker-compose.yml`, so the stack runs without edits. They are local placeholders: never reuse them on a machine other people can reach. The API, the web app, the workers and the database scripts load the root `.env` through their `with-env` scripts, and each validates its variables in its own `env.ts`.
+
+</Step>
+<Step>
+
+### Install dependencies
+
+```bash
+pnpm install
+```
+
+`postinstall` checks workspace consistency with sherif, and `prepare` installs the git hooks.
+
+</Step>
+<Step>
+
+### Start the infrastructure
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL 16 with pgvector, Redis, MinIO and Mailpit, and a one-shot container that creates the private bucket `vidcastx-bucket`.
+
+</Step>
+<Step>
+
+### Apply the migrations
+
+```bash
+pnpm db:migrate
+```
+
+This applies the committed migrations in `packages/database/drizzle/` to your local database. Run it again whenever the `post-merge` or `post-checkout` hook says the schema changed.
+
+</Step>
+<Step>
+
+### Start everything
+
+```bash
+pnpm dev
+```
+
+Turbo runs the `dev` script of every workspace that has one: the API (Bun `--watch`), the web app (Vite), the transcoder (`tsx watch`), Drizzle Studio, these docs and the player's test page.
+
+</Step>
+</Steps>
+
+Open [http://localhost:4000](http://localhost:4000), sign up, create an organization and upload a video. The transcoder logs FFmpeg's progress in its terminal, and the video becomes `ready` when it finishes.
+
+## Local addresses
+
+| Service           | Address                                   | Defined in                                       |
+| ----------------- | ----------------------------------------- | ------------------------------------------------ |
+| Web app           | `http://localhost:4000`                   | `apps/app/package.json` (`vite dev --port 4000`) |
+| API               | `http://localhost:4001`                   | `PORT` in `.env`                                 |
+| OpenAPI viewer    | `http://localhost:4001/openapi`           | `apps/api/src/index.ts`                          |
+| Docs              | `http://localhost:4002`                   | `apps/docs/package.json`                         |
+| Player test page  | `http://localhost:4003`                   | `packages/player/vite.config.ts`                 |
+| Transcoder health | `http://localhost:4100/health`            | `HEALTH_PORT` in `.env`                          |
+| PostgreSQL        | `localhost:5432`                          | `docker-compose.yml`                             |
+| Redis             | `localhost:6380`                          | `docker-compose.yml` (container port 6379)       |
+| MinIO S3 API      | `http://localhost:9000`                   | `docker-compose.yml`                             |
+| MinIO console     | `http://localhost:9001`                   | `docker-compose.yml`                             |
+| Mailpit SMTP, web | `localhost:1025`, `http://localhost:8025` | `docker-compose.yml`                             |
+
+<Callout title="Redis is on 6380">
+  Compose maps Redis to host port 6380 so it does not collide with a Redis you may already run on 6379. `.env.example`
+  sets `REDIS_PORT=6380` to match.
+</Callout>
+
+The player's test page plays a public video, a signed video and a live stream from the API you point it at, and logs the player's events. Use it when you change `packages/player`.
+
+## Run one piece at a time
+
+```bash
+pnpm dev:app    # the web app and the workspaces it depends on
+pnpm dev:api    # the API and the workspaces it depends on
+pnpm dev:docs   # this documentation site
+```
+
+The transcoder has no root shortcut: run it with `pnpm --filter transcoder dev`.
+
+## Email
+
+With `SMTP_HOST` empty (the default in `.env.example`), the API writes every email to its log, verification links included, and sign-up needs no email verification. To see real emails, point the API at Mailpit in `.env`:
+
+```bash title=".env"
+SMTP_HOST=localhost
+SMTP_PORT=1025
+```
+
+Restart the API. Verification, password reset and invitation emails then arrive in the Mailpit inbox at [http://localhost:8025](http://localhost:8025). With `SMTP_HOST` set, email verification is required unless you set `EMAIL_VERIFICATION_REQUIRED=false`. See [Email](/docs/self-hosting/email).
+
+## Live streaming
+
+Live streaming is off by default (`LIVE_ENABLED=false`), and `pnpm dev` does not start the live worker. To work on it:
+
+<Steps>
+<Step>
+
+### Start MediaMTX
+
+```bash
+docker compose --profile live up -d
+```
+
+MediaMTX listens for RTMP on 1935, SRT on 8890/udp and WebRTC media on 8189/udp. Its RTSP (8554), control API (9997), Low-Latency HLS (8888) and WHEP (8889) ports are bound to 127.0.0.1 for the API and the live worker on your machine. It calls the API at `host.docker.internal:4001` and records into `./.live-recordings`.
+
+</Step>
+<Step>
+
+### Turn live on
+
+Set `LIVE_ENABLED=true` in `.env` and restart the API. `.env.example` already has a development `LIVE_READ_SECRET` and the MediaMTX addresses.
+
+</Step>
+<Step>
+
+### Run the live worker
+
+```bash
+pnpm --filter live-worker dev:live
+```
+
+The script is `dev:live`, not `dev`, which is why `pnpm dev` leaves the worker out.
+
+</Step>
+</Steps>
+
+Then create a live stream in the web app and point an encoder at it. With OBS, the server is `rtmp://localhost:1935/live` and the stream key is `<live stream id>?pass=<stream key>`. MediaMTX's container writes recordings as `LIVE_RECORDINGS_UID:LIVE_RECORDINGS_GID` (default `1000:1000`) so the live worker can delete what it uploaded; set both in `.env` if your user ID differs. See [Live worker](/docs/architecture/live-worker) for what happens next and [Going live](/docs/live/going-live) for encoder settings.
+
+## AI features
+
+AI is off until you set provider settings (`AI_STT_*`, `AI_LLM_*`, `AI_EMBEDDINGS_*`) in `.env`. `AI_LLM_BASE_URL` can point at a local OpenAI-compatible server. See [AI providers](/docs/self-hosting/ai).
+
+## Hardware encoding
+
+The transcoder encodes with `libx264` on the CPU. To try another FFmpeg H.264 encoder, set `HW_ENCODER` in `.env`, for example `h264_nvenc` (NVIDIA) or `h264_videotoolbox` (macOS). Your FFmpeg build must include it. [Transcoding](/docs/architecture/transcoding#hardware-encoders) explains how the choice changes rate control.
+
+## What not to run
+
+Only the commands on this page run locally. Formatting, lint, type checks, tests, builds, migration generation and lockfile updates run in CI on your pull request; see [Contributing](/docs/contributing#nothing-runs-locally).

@@ -5,7 +5,7 @@ import { SearchPage, SearchParamSchema } from "#app/features/search";
 
 export const Route = createFileRoute("/_authenticated/_app/search")({
   validateSearch: z.object({ q: SearchParamSchema }),
-  head: () => ({ meta: [{ title: "Search · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Search · Vidcastx" }] }),
   component: SearchRoute,
 });
 

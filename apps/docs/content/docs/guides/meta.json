@@ -1,0 +1,27 @@
+{
+  "title": "Guides",
+  "description": "Step-by-step recipes",
+  "root": true,
+  "pages": [
+    "index",
+    "---Uploading---",
+    "upload-from-your-server",
+    "upload-from-the-browser",
+    "import-from-a-url",
+    "---Playback---",
+    "play-with-hls-js",
+    "embed-the-player",
+    "protect-videos-with-signed-playback",
+    "add-captions",
+    "---Integrations---",
+    "react-to-webhooks",
+    "build-video-search",
+    "organize-with-folders",
+    "---Live streaming---",
+    "go-live-with-obs",
+    "stream-from-the-browser",
+    "simulcast-to-youtube-and-twitch",
+    "---Migrating---",
+    "migrate-from-mux"
+  ]
+}

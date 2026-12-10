@@ -128,7 +128,7 @@ export function socialProviders(
  * can correctly infer the session shape.
  */
 export function initAuth(options: InitAuthOptions) {
-  const appName = "VidcastX";
+  const appName = "Vidcastx";
   const emails = createAuthEmails({ mailer: options.email.mailer, appName, appUrl: options.email.appUrl });
 
   // Bound once the instance exists (the options below need it before it is built).

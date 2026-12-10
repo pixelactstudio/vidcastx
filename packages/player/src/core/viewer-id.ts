@@ -1,4 +1,4 @@
-/** Where the anonymous viewer ID lives in the browser. Shared with the VidcastX web app. */
+/** Where the anonymous viewer ID lives in the browser. Shared with the Vidcastx web app. */
 export const VIEWER_ID_KEY = "vidcastx:viewer-id";
 
 /** What `POST /api/v1/playback/:playbackId/views` accepts as a `viewerId`. */

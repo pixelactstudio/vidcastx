@@ -1,0 +1,177 @@
+---
+title: Playback and delivery
+description: Playback IDs, public and signed policies, the HLS URL and every public playback route, caching, CORS and how to play in any player.
+---
+
+Every video gets a playback ID (`pb_…`) when it is created. It is the handle you put in front of viewers: the HLS URL, the poster, the watch page and the embed all use it, and none of them reveal the video ID or a storage path. The playback routes need no API key and no session.
+
+```text
+https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8
+```
+
+That URL plays in any HLS player once the video is `ready`. A video's `playbackUrl` field holds it.
+
+## Playback policies
+
+A video's `playbackPolicy` follows its `visibility`. The database derives one from the other, so they never disagree.
+
+| `visibility` | `playbackPolicy` | Who can play it                                               |
+| ------------ | ---------------- | ------------------------------------------------------------- |
+| `public`     | `public`         | Anyone who has the playback ID.                               |
+| `private`    | `signed`         | Only requests that carry a valid playback token in `?token=`. |
+
+New videos are `private`. Change the visibility with `PATCH /api/v1/videos/{id}`; the next playback request follows the new policy. [Signed playback](/docs/video/signed-playback) explains how to create tokens.
+
+| Status | Error                               | Cause                                                                 |
+| ------ | ----------------------------------- | --------------------------------------------------------------------- |
+| 404    | `Playback not found`                | No such playback ID, the video is not `ready`, or it is in the trash. |
+| 401    | `Playback token required`           | A `signed` video without `?token=`.                                   |
+| 403    | `Invalid or expired playback token` | The token is wrong, for another video, or past its expiry.            |
+
+## Playback routes
+
+Every route lives under `/api/v1/playback/{playbackId}` on your API. For a `signed` video, each one takes `?token=`, and every URL inside a response already carries the token, so you add it once to the first URL.
+
+| Route                            | Returns                                                                                                         |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /`                          | Metadata for a watch page. See [Playback metadata](#playback-metadata).                                         |
+| `GET /master.m3u8`               | The HLS master playlist: one entry per rendition, plus the caption tracks.                                      |
+| `GET /{rendition}`               | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                        |
+| `GET /thumbnail.jpg`             | A `302` redirect to the poster, presigned for one hour.                                                         |
+| `GET /preview.webm`              | A `302` redirect to the six-second hover preview.                                                               |
+| `GET /storyboard.vtt`            | The storyboard: WebVTT cues that point at tiles of the sprite sheets, presigned for two hours.                  |
+| `GET /captions/{language}.vtt`   | A `302` redirect to a caption track's WebVTT file, such as `/captions/en.vtt`.                                  |
+| `GET /subtitles/{language}.m3u8` | The HLS subtitle playlist of a caption track. The master playlist links to these.                               |
+| `GET /segments/…`                | A video segment, when segments are served through a CDN. See [Delivery through a CDN](#delivery-through-a-cdn). |
+| `POST /views`                    | Counts a view. See [View counts](/docs/video/views).                                                            |
+
+Live streams use the same routes with their own playback IDs, plus a few live-only ones; see [Live streams](/docs/live). Each route has a page in the API reference, starting at [Get playback metadata](/docs/api-reference/playback/get-playback-metadata).
+
+There is no route for a frame at an arbitrary time. The poster is one fixed frame (3 seconds in, or a quarter of the way into a short clip). For a picture of another moment, the storyboard has a 160-pixel tile for every 2 seconds of the video, or a little less often for long videos.
+
+### Playback metadata
+
+`GET /api/v1/playback/{playbackId}` returns what a watch page needs, for public or signed videos:
+
+```json
+{
+  "playbackId": "pb_Xc3Lp9QzR2mT7vKw1nB5d",
+  "title": "Quarterly all-hands",
+  "description": null,
+  "status": "ready",
+  "duration": 1834,
+  "resolution": "1080p",
+  "aspectRatio": null,
+  "posterUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg",
+  "previewUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/preview.webm",
+  "playbackUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8",
+  "storyboardUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/storyboard.vtt",
+  "createdAt": "2026-12-01T09:12:44.318Z",
+  "chapters": [
+    { "start": 0, "title": "Welcome" },
+    { "start": 312, "title": "Revenue" }
+  ],
+  "captions": [
+    {
+      "language": "en",
+      "label": "English",
+      "url": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/captions/en.vtt"
+    }
+  ],
+  "live": false,
+  "liveStatus": null,
+  "liveLatency": null,
+  "dvrWindowSeconds": null
+}
+```
+
+`posterUrl`, `previewUrl` and `storyboardUrl` are `null` when the video has no such file. `chapters` come from [AI](/docs/video/ai), `captions` from [Captions](/docs/video/captions). The `live*` fields describe live streams and are `null` for videos.
+
+## How the bucket stays private
+
+The bucket never serves anything publicly. The API reads the playlists from storage and rewrites them before sending them on:
+
+- The master playlist points every rendition and subtitle playlist back at the API, with the token for a `signed` video.
+- Each rendition playlist lists its segments as presigned storage URLs that expire after two hours.
+
+The player then fetches the segments straight from storage, so video bytes never pass through the API. It can only fetch the segments the API chose to sign, for a video it was willing to play. No response contains a storage key.
+
+A viewer who keeps a page open longer than two hours gets fresh segment URLs the next time the player reloads the rendition playlist. A `signed` video also needs a token that has not expired by then.
+
+### Delivery through a CDN
+
+With `PLAYBACK_DELIVERY=cdn`, rendition playlists list segments on `PLAYBACK_CDN_URL` instead of presigned URLs, and the API serves the segments to the CDN as its origin (`GET /segments/…`). The segment URLs never change, so the CDN caches them for a year. `signed` videos go through the CDN only when the CDN checks tokens at the edge (`PLAYBACK_CDN_EDGE_AUTH` set to `token` or `bunny`); otherwise they keep presigned URLs. [CDN](/docs/self-hosting/cdn) explains the setup.
+
+## Caching
+
+The API sets `Cache-Control` per response:
+
+| Response                                                          | `Cache-Control`                                 |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| Anything for a `signed` video                                     | `private, no-store`                             |
+| Master playlist of a public video                                 | `public, max-age=60`                            |
+| Metadata, redirects, caption and subtitle files of a public video | `private, max-age=60`                           |
+| Rendition playlist of a public video, presigned delivery          | `private, max-age=60` (it holds presigned URLs) |
+| Rendition playlist of a public video, CDN delivery                | `public, max-age=60`                            |
+| Segment of a public video through the CDN                         | `public, max-age=31536000, immutable`           |
+
+Inside the API, Redis keeps two caches. The playback lookup (policy, title, files, captions, chapters) is cached for 60 seconds per playback ID and deleted the moment anything a viewer could notice changes: a title or visibility edit, trash, restore, delete, new captions or chapters. Playlist files read from storage are cached for a day, keyed by transcode version. The token is checked on every request and never cached.
+
+## CORS
+
+Every playback route answers with `Access-Control-Allow-Origin: *` and never allows credentials. A player on any website can load the playlists, metadata and captions, and send `POST /views`, without any CORS setup on your side. Presigned segment URLs point at your bucket, and players built on Media Source Extensions (hls.js, Video.js) fetch them from script, so the bucket's CORS rules must allow `GET` from the sites that embed your player. [Storage](/docs/self-hosting/storage) covers bucket CORS.
+
+## Playing in your own player
+
+Any HLS player can play the `master.m3u8` URL. Captions in the master playlist show up as subtitle tracks, with `AUTOSELECT=YES` and `DEFAULT=NO`, so they appear in the menu but stay off until the viewer picks one.
+
+<Tabs items={["hls.js", "Safari and iOS", "Video.js"]}>
+<Tab value="hls.js">
+
+```ts title="player.ts"
+import Hls from "hls.js";
+
+const src = "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8";
+const video = document.querySelector("video");
+
+if (video && Hls.isSupported()) {
+  const hls = new Hls();
+  hls.loadSource(src);
+  hls.attachMedia(video);
+} else if (video?.canPlayType("application/vnd.apple.mpegurl")) {
+  video.src = src;
+}
+```
+
+</Tab>
+<Tab value="Safari and iOS">
+
+Safari plays HLS natively, so a plain `<video>` element is enough:
+
+```html
+<video
+  controls
+  playsinline
+  poster="https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg"
+  src="https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8"
+></video>
+```
+
+</Tab>
+<Tab value="Video.js">
+
+```html
+<video-js id="player" class="vjs-default-skin" controls preload="auto" width="640" height="360">
+  <source
+    src="https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8"
+    type="application/x-mpegURL"
+  />
+</video-js>
+```
+
+</Tab>
+</Tabs>
+
+For a `signed` video, add `?token=` to the master playlist URL and the poster URL. The playlists the API returns carry the token from there on. [Play with hls.js](/docs/guides/play-with-hls-js) builds a complete page with captions, errors and view counts.
+
+To get chapters, the storyboard, the watch page behaviour and the view count without wiring them yourself, use the Vidcastx player or the embed: [Player, watch page and embed](/docs/video/player).

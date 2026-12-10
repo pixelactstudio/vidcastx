@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# VidcastX API: one Bun-compiled binary, plus the `migrate` binary that applies database migrations.
+# Vidcastx API: one Bun-compiled binary, plus the `migrate` binary that applies database migrations.
 # Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t vidcastx-api .
 #

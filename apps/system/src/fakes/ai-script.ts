@@ -5,7 +5,7 @@
 
 /** Spoken text of every clip, as the fake speech-to-text hears it (seconds). */
 export const FAKE_TRANSCRIPT = [
-  { start: 0, end: 3, text: "Welcome to the VidcastX system test." },
+  { start: 0, end: 3, text: "Welcome to the Vidcastx system test." },
   { start: 3, end: 6, text: "Today we look at orange penguins on the ice." },
   { start: 6, end: 8, text: "Thanks for watching, goodbye." },
 ] as const;

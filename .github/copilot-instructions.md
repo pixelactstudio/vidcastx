@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions
 
-VidcastX is a B2B enterprise video hosting, streaming, and AI-processing platform — a Turbo monorepo using pnpm workspaces.
+Vidcastx is a B2B enterprise video hosting, streaming, and AI-processing platform — a Turbo monorepo using pnpm workspaces.
 
 ## Where to look first
 

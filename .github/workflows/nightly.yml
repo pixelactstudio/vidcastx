@@ -1,4 +1,4 @@
-# ─── VidcastX nightly ─────────────────────────────────
+# ─── Vidcastx nightly ─────────────────────────────────
 # Everything CI leaves out, on the integration branch (dev), once a night, and skipped when dev has not moved since the
 # last green nightly:
 #

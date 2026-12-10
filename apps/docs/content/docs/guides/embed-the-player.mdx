@@ -1,0 +1,126 @@
+---
+title: Embed the player
+description: Put a Vidcastx video on any website with an iframe, size it responsively, start at a time, and let other tools embed it through oEmbed.
+---
+
+The web app serves a bare player page for every video at `/embed/{playbackId}`, made to sit in an `<iframe>` on any site. It plays the video with chapters, captions and quality menus, counts views, and needs nothing on your page but the iframe. The examples use `https://videos.example.com` for the web app; use your install's `APP_URL`.
+
+## Before you start
+
+You need a `ready` video and its playback ID (`pb_…`). A `public` video embeds as it is. A `private` video also needs a playback token in the embed URL: see [Protect videos with signed playback](/docs/guides/protect-videos-with-signed-playback).
+
+<Steps>
+<Step>
+
+### Copy the embed code
+
+For a public video, open it in the web app: the **Share** card on the video's page shows the embed code. You can also write it yourself from the playback ID:
+
+```html
+<iframe
+  src="https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR"
+  width="640"
+  height="360"
+  frameborder="0"
+  allow="autoplay; fullscreen; picture-in-picture"
+  allowfullscreen
+></iframe>
+```
+
+The embed page allows any site to frame it (`Content-Security-Policy: frame-ancestors *`) and asks search engines not to index it.
+
+</Step>
+<Step>
+
+### Make it responsive
+
+The player fills its frame, so size the frame and keep the video's shape with `aspect-ratio`:
+
+```html
+<div style="aspect-ratio: 16 / 9; width: 100%; max-width: 960px">
+  <iframe
+    src="https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR"
+    style="width: 100%; height: 100%; border: 0"
+    allow="autoplay; fullscreen; picture-in-picture"
+    allowfullscreen
+  ></iframe>
+</div>
+```
+
+For a video that is not 16:9, take the ratio from the `aspectRatio` field of the video or of `GET /api/v1/playback/{playbackId}` (for example `9:16`, written `9 / 16` in CSS).
+
+</Step>
+<Step>
+
+### Set the options
+
+The embed URL takes two query parameters:
+
+| Parameter | Example                        | Description                                                                                                              |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `t`       | `?t=90`, `?t=1:30`, `?t=1m30s` | Start at this time. Seconds, a clock time or a duration, up to 24 hours. A value it cannot read starts at the beginning. |
+| `token`   | `?token=eyJhbGciOi...`         | The playback token of a private video.                                                                                   |
+
+Both together: `https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR?t=90&token=eyJhbGciOi...`
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+Open the page that holds the iframe. The poster shows, the video plays, and the fullscreen button works. If something is wrong, the frame shows one of these messages instead:
+
+| Message                  | Cause                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| Video not found          | No such playback ID, or the video is in the trash or still processing. |
+| This video is private    | The video is private and the URL has no `token`.                       |
+| This link has expired    | The `token` is invalid or expired. Embed a fresh one.                  |
+| Could not load the video | The web app could not reach the API. Check the install.                |
+
+## Embed a private video
+
+A private video plays in the embed only with `?token=`. Mint the token on your server when you render the page that holds the iframe, with `POST /api/v1/videos/{id}/playback-token`, and put it in the `src`. Anyone who can read the page source can copy the URL, so keep the token's lifetime short, a little longer than the video. The full recipe is in [Protect videos with signed playback](/docs/guides/protect-videos-with-signed-playback).
+
+## Let other sites embed it with oEmbed
+
+The web app answers [oEmbed](https://oembed.com) requests for public videos, so tools that support oEmbed can turn a watch link into a player:
+
+```bash
+curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_3kTMd92jFhLq0ZxYw8NcR&maxwidth=480&format=json"
+```
+
+```json
+{
+  "version": "1.0",
+  "type": "video",
+  "provider_name": "Vidcastx",
+  "provider_url": "https://videos.example.com",
+  "title": "Keynote 2026",
+  "thumbnail_url": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/thumbnail.jpg",
+  "width": 480,
+  "height": 270,
+  "html": "<iframe src=\"https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR\" width=\"480\" height=\"270\" frameborder=\"0\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen></iframe>"
+}
+```
+
+| Parameter   | Description                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| `url`       | A watch link (`/v/{playbackId}`) or embed link (`/embed/{playbackId}`) on this web app's address. |
+| `maxwidth`  | Largest width in pixels. Optional.                                                                |
+| `maxheight` | Largest height in pixels. Optional.                                                               |
+| `format`    | `json`, or leave it out. Any other format answers `501`.                                          |
+
+The size fits the video's aspect ratio into 640 by 360 pixels, then scales down (never up) to `maxwidth` and `maxheight`. A link on another host, an unknown playback ID or a private video answers `404`, and a failed lookup `502`. Answers are cacheable for 5 minutes.
+
+Public watch pages also announce themselves: they carry an oEmbed discovery link, Open Graph video tags and a Twitter player card, all pointing at the embed. Private videos get none of these, so a shared link with a token never unfurls into a player.
+
+## Common problems
+
+| Symptom                                                  | Cause and fix                                                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The frame stays blank or the browser refuses to frame it | Your own site's Content Security Policy blocks the web app's address. Add it to your `frame-src`.                                                    |
+| Fullscreen does nothing                                  | The iframe lacks `allowfullscreen` or `fullscreen` in `allow`.                                                                                       |
+| The private video plays today and not tomorrow           | The token in the `src` expired. Mint the token when the page renders, not once when you write the page.                                              |
+| oEmbed answers `404` for a public video                  | The `url` uses another host than the web app's `APP_URL` (for example `localhost` against the public name), or a path other than `/v/` or `/embed/`. |
+
+To build your own player instead, see [Play with hls.js](/docs/guides/play-with-hls-js). For the web component and the watch page, see [Player, watch page and embed](/docs/video/player).

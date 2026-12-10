@@ -1,0 +1,98 @@
+---
+title: Uploading videos
+description: Upload video files from your computer in resumable parts or import them from a link, follow their progress, and read the processing states.
+---
+
+The dashboard sends videos to Vidcastx in two ways: it uploads files from your computer straight to storage, or it gives the server a link and the server fetches the file. Either way the video then goes through [transcoding](/docs/video/transcoding) on its own. This page covers the dashboard's side; [Uploads](/docs/video/uploads) covers the API underneath.
+
+## Where to start
+
+![The New menu open over a folder, listing Upload video, Import from URL, New folder and New live stream](/images/dashboard/new-menu.webp)
+
+Any of these opens the **Upload a video** dialog:
+
+- **New** in the top bar, then **Upload video** or **Import from URL**,
+- **Upload** in the header of the library, a folder or **All videos**,
+- **Upload video** or **Import from URL** on the home page,
+- the same items in the [command palette](/docs/dashboard#command-palette).
+
+You can also drop files onto the library page, which uploads them at once into the folder you are looking at (see [Dropping files on the library](/docs/dashboard/library#dropping-files-on-the-library)).
+
+## Uploading files
+
+![The Upload a video dialog on the From this computer tab, with a drop zone, folder picker and visibility](/images/dashboard/upload-file.webp)
+
+On the **From this computer** tab, drop files on **Drop videos here** or choose **Choose files**. You can add several. The dialog accepts these containers, up to 50 GB each:
+
+`3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm`, `wmv`
+
+A file with another extension, an empty file or a file over 50 GB is refused with the reason.
+
+| Field            | Meaning                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Title**        | Up to 200 characters. Defaults to the file name without its extension. Shown only for a single file.                                          |
+| **More options** | Opens **Description** (up to 5,000 characters), **External ID** (up to 128) and **Passthrough** (up to 1,000). Single file only.              |
+| **Folder**       | Where the video goes. Starts at the folder you were looking at.                                                                               |
+| **Visibility**   | **Private (signed playback)** or **Public (anyone with the link)**. Starts at the folder's default, private unless the folder says otherwise. |
+
+**External ID** and **Passthrough** are your own data; see [Developer fields](/docs/dashboard/video-page#developer-fields). Choose **Upload** (or **Upload 3 videos** for three files) to start.
+
+With one file, the dialog shows its progress and a **Cancel upload** button, then **Open video** once the file is uploaded. With several, each video takes its title from its file name, the dialog closes, and a message says their progress shows in the corner. Closing the dialog never stops an upload.
+
+### How the file travels
+
+The dashboard first creates a draft video, then sends the file directly from your browser to the storage bucket in parts, four at a time, using upload addresses the API signs for each part. The file does not pass through the API. When the last part arrives, the API marks the video for processing.
+
+The upload runs in your browser tab. You can move around the dashboard while it runs, but keep the tab open until the upload says it is done.
+
+### The uploads tray
+
+A tray in the bottom right corner lists this session's uploads, so you can follow them from any page:
+
+| Status line                       | Meaning                                              |
+| --------------------------------- | ---------------------------------------------------- |
+| Preparing...                      | The draft video is being created.                    |
+| Uploading 42%                     | Parts are being sent.                                |
+| Uploaded. Processing has started. | Every part arrived. **Open** goes to the video page. |
+| Cancelled                         | You cancelled it.                                    |
+| An error message                  | The upload failed, with the reason.                  |
+
+The **×** next to a running upload cancels it: the dashboard stops sending, asks the API to abort the multipart upload, and deletes the draft video, so nothing is left in the library. **Clear finished** removes the uploads that are no longer running from the tray.
+
+## Importing from a URL
+
+![The From a URL tab with the Video URL field, title, more options, folder and visibility](/images/dashboard/upload-url.webp)
+
+On the **From a URL** tab, paste a public `http://` or `https://` link to the video file itself, not to a page that plays it (up to 2,048 characters). **Title** defaults to the file name, and **More options**, **Folder** and **Visibility** work as for files. Choose **Import video**.
+
+The server fetches the file, so your browser can be closed as soon as the dialog says **Import started. Processing begins as soon as the server has the file.** **Open video** goes to the new video. It stays a draft while the server fetches the file, then processes like an upload. If the server cannot fetch the link, the video becomes failed with the reason **Could not fetch the source URL**.
+
+## Processing states
+
+After the upload, the video moves through these states on its own. The library, **All videos** and the video page refresh by themselves every few seconds while a video is still in progress.
+
+<Mermaid
+  chart={`
+stateDiagram-v2
+  direction LR
+  Draft --> Uploaded
+  Uploaded --> Queued
+  Queued --> Starting
+  Starting --> Processing
+  Processing --> Ready
+  Processing --> Failed
+  Draft --> Failed
+`}
+/>
+
+| Status         | Meaning                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Draft**      | The video exists but its file has not fully arrived, or an import is still fetching it.                    |
+| **Uploaded**   | The file reached storage. This lasts a moment.                                                             |
+| **Queued**     | Waiting for a transcoder. Each organization has one video transcoding at a time; the rest wait their turn. |
+| **Starting**   | A transcoder has picked up the job.                                                                        |
+| **Processing** | FFmpeg is rendering the quality ladder, the poster and the hover preview.                                  |
+| **Ready**      | The video plays everywhere. Captions and AI results follow if the server has AI set up.                    |
+| **Failed**     | Processing stopped. The video page shows the reason.                                                       |
+
+While a video is not ready, its page shows a **Processing** card with the steps **Upload**, **Queue**, **Transcode** and **Ready**, marking the current one. A failed video shows **Processing failed** with the reason; upload the file again, or ask whoever runs the server to check the transcoder's logs. See [Videos and statuses](/docs/video/videos) for the full lifecycle and the webhooks each step sends.

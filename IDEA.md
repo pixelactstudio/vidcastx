@@ -1,6 +1,6 @@
-# VidcastX: product statement
+# Vidcastx: product statement
 
-VidcastX is open-source (MIT), self-hostable video infrastructure. You upload a video, it is transcoded into adaptive HLS, and it plays back securely from your own S3-compatible storage through a public watch page, an embeddable player or your own player. A developer API, webhooks and optional AI features sit on top.
+Vidcastx is open-source (MIT), self-hostable video infrastructure. You upload a video, it is transcoded into adaptive HLS, and it plays back securely from your own S3-compatible storage through a public watch page, an embeddable player or your own player. A developer API, webhooks and optional AI features sit on top.
 
 It is Mux-shaped: when a resource, endpoint or event needs a design, the Mux model (playback IDs, public or signed playback, signed webhooks) is the reference, and it deviates only for self-hosting or readability. It is also a finished showcase: a complete platform whose every stage is plain, readable code.
 
@@ -35,13 +35,13 @@ The plan and progress live in [`tasks/todo.md`](tasks/todo.md). How it works is 
 
 ### Out
 
-These are explicitly not part of VidcastX v1:
+These are explicitly not part of Vidcastx v1:
 
 - **Live streaming** (RTMP ingest, live-to-VOD).
 - **Billing and usage metering.**
 - **Distribution:** cross-posting to other platforms, and a built-in CDN. Put your own CDN or proxy in front.
 - **Advanced analytics:** watch time, engagement, quality-of-experience metrics. The only metric is a deduplicated view count per video.
-- Also left out: deployment kits (Terraform, Helm), local-model support for chapters and summaries, chunked parallel transcoding (`workers/transcoder/ROADMAP.md`), SDKs, and a hosted VidcastX cloud.
+- Also left out: deployment kits (Terraform, Helm), local-model support for chapters and summaries, chunked parallel transcoding (`workers/transcoder/ROADMAP.md`), SDKs, and a hosted Vidcastx cloud.
 
 Anything outside the "In" list needs the owner's approval before it is built.
 

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# VidcastX live worker: Node + FFmpeg from the distro, one bundled file.
+# Vidcastx live worker: Node + FFmpeg from the distro, one bundled file.
 # Build from the repository root:
 #   docker build -f workers/live/Dockerfile -t vidcastx-live-worker .
 

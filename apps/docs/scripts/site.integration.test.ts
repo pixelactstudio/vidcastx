@@ -8,10 +8,13 @@ import { promisify } from "node:util";
 import { beforeAll, describe, it } from "vitest";
 
 import { pageUrl } from "./docs-links.ts";
+import { writeSocialImages } from "./og-images.ts";
+import { apiPageUrls, markdownUrl } from "./site-pages.ts";
 
 const run = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const docsDirectory = path.join(root, "content/docs");
+const PUBLISHED_AT = "https://vidcastx.damnlabs.com";
 const siteDirectory = path.join(root, "dist/client");
 const SITE = "https://docs.invalid";
 const BUILD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -58,10 +61,14 @@ describe("the built documentation site", () => {
   beforeAll(async () => {
     await run(path.join(root, "node_modules/.bin/vite"), ["build"], {
       cwd: root,
+      // Vitest runs with NODE_ENV=test, and the build writes the page data files only for production.
+      // oxlint-disable-next-line no-restricted-properties -- execFile's `env` replaces the environment, so it is rebuilt here
+      env: { ...process.env, NODE_ENV: "production" },
       timeout: BUILD_TIMEOUT_MS,
       maxBuffer: 64 * 1024 * 1024,
     });
     await readBuiltPages();
+    await writeSocialImages(siteDirectory);
   }, BUILD_TIMEOUT_MS);
 
   it("renders every page of the content, under its own title", async () => {
@@ -72,8 +79,55 @@ describe("the built documentation site", () => {
     }
   });
 
-  it("renders the front page", () => {
+  it("renders the home page and the documentation's front page", () => {
+    assert.ok(built.has("/"));
     assert.ok(built.has("/docs"));
+  });
+
+  it("renders a page for every API operation", async () => {
+    const document: unknown = JSON.parse(await readFile(path.join(root, "content/openapi.json"), "utf8"));
+    const urls = apiPageUrls(document);
+    assert.ok(urls.length > 50, `only ${String(urls.length)} operations were found`);
+    for (const url of urls) assert.ok(built.has(url), `${url} was not rendered`);
+  });
+
+  it("gives every page a canonical URL, a description and its markdown twin", async () => {
+    for (const { file } of await sourcePages()) {
+      const url = pageUrl(file);
+      const html = built.get(url) ?? "";
+      assert.ok(html.includes(`<link rel="canonical" href="${PUBLISHED_AT}${url}"/>`), `${url} has no canonical URL`);
+      assert.match(html, /<meta name="description" content="[^"]+"/, `${url} has no description`);
+      assert.ok(existsSync(path.join(siteDirectory, markdownUrl(url))), `${url} has no markdown twin`);
+    }
+  });
+
+  it("draws a social image for every page", async () => {
+    for (const { file } of await sourcePages()) {
+      const image = path.join(siteDirectory, "og", pageUrl(file), "image.png");
+      assert.ok(existsSync(image), `${pageUrl(file)} has no social image`);
+      assert.equal((await readFile(image)).subarray(1, 4).toString(), "PNG");
+    }
+  });
+
+  it("lists every page in the sitemap, which robots.txt points to", async () => {
+    const sitemap = await readFile(path.join(siteDirectory, "sitemap.xml"), "utf8");
+    for (const route of built.keys()) {
+      if (route === "/" || route.startsWith("/docs")) {
+        assert.ok(sitemap.includes(`<loc>${PUBLISHED_AT}${route}</loc>`), `${route} is not in the sitemap`);
+      }
+    }
+    const robots = await readFile(path.join(siteDirectory, "robots.txt"), "utf8");
+    assert.ok(robots.includes(`Sitemap: ${PUBLISHED_AT}/sitemap.xml`));
+  });
+
+  it("works without a server: the search index and page data are files", async () => {
+    const index: unknown = JSON.parse(await readFile(path.join(siteDirectory, "api/search.json"), "utf8"));
+    assert.ok(typeof index === "object" && index !== null && "type" in index && index.type === "advanced");
+    const cache = await readdir(path.join(siteDirectory, "__tsr/staticServerFnCache"));
+    // One file per page, and one for the navigation.
+    assert.ok(cache.length > built.size / 2, `only ${String(cache.length)} server function results were saved`);
+    assert.ok(existsSync(path.join(siteDirectory, "openapi.json")));
+    assert.ok(existsSync(path.join(siteDirectory, "llms.txt")));
   });
 
   it("links every page only to pages, headings and files that exist", () => {

@@ -49,7 +49,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="gap-3">
-        <Link to="/home" className="flex h-8 items-center px-2" aria-label="VidcastX home">
+        <Link to="/home" className="flex h-8 items-center px-2" aria-label="Vidcastx home">
           <BrandMark />
         </Link>
         <OrganizationSwitcher />

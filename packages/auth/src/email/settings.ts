@@ -30,7 +30,7 @@ export interface EmailSettings {
 }
 
 export const DEFAULT_SMTP_PORT = 587;
-export const DEFAULT_EMAIL_FROM = "VidcastX <no-reply@localhost>";
+export const DEFAULT_EMAIL_FROM = "Vidcastx <no-reply@localhost>";
 
 function resolveSmtp(env: EmailEnvValues): SmtpSettings | null {
   if (!env.SMTP_HOST) return null;

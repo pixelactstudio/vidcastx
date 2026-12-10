@@ -49,21 +49,21 @@ export function watchHead(
   load: PlaybackLoad | undefined,
   source?: LinkCardSource,
 ): { meta: Meta[]; links: HeadLink[] } {
-  if (!load) return { meta: [{ title: "VidcastX" }], links: [] };
+  if (!load) return { meta: [{ title: "Vidcastx" }], links: [] };
   if (!load.ok) {
     return {
-      meta: [{ title: `${FAILURE_COPY[load.failure].title} · VidcastX` }, { name: "robots", content: "noindex" }],
+      meta: [{ title: `${FAILURE_COPY[load.failure].title} · Vidcastx` }, { name: "robots", content: "noindex" }],
       links: [],
     };
   }
 
   const { title, description, posterUrl } = load.playback;
-  const summary = shorten(description ?? `Watch ${title} on VidcastX`);
+  const summary = shorten(description ?? `Watch ${title} on Vidcastx`);
   // A signed video is only reachable with its token, so a link without one is for a public video.
   const card = source && !source.token ? linkCard(load.playback, source.appUrl) : undefined;
   return {
     meta: [
-      { title: `${title} · VidcastX` },
+      { title: `${title} · Vidcastx` },
       { name: "description", content: summary },
       { property: "og:type", content: "video.other" },
       { property: "og:title", content: title },

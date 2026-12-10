@@ -91,7 +91,7 @@ function ApiKeysContent() {
     <>
       <PageHeader
         title="API keys"
-        description="Keys let your servers call the VidcastX API with an Authorization: Bearer header."
+        description="Keys let your servers call the Vidcastx API with an Authorization: Bearer header."
         actions={
           <Button
             onClick={() => {

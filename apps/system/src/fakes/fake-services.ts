@@ -4,7 +4,7 @@
  * nothing but Node built-ins and its neighbour):
  *
  * - a webhook receiver: `POST /hook` records each delivery with its
- *   `VidcastX-Signature` header; `GET /received` lists them.
+ *   `Vidcastx-Signature` header; `GET /received` lists them.
  * - fake AI providers: OpenAI-compatible `/v1/audio/transcriptions` and
  *   `/v1/embeddings`, Anthropic `/v1/messages`. The transcript and the
  *   chapters are fixed (`ai-script.ts`), so tests

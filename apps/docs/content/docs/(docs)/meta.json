@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "description": "Concepts, video, live streaming and integrations",
+  "root": true,
+  "pages": [
+    "index",
+    "quickstart",
+    "how-it-works",
+    "authentication",
+    "organizations",
+    "video",
+    "live",
+    "integrations",
+    "dashboard",
+    "faq"
+  ]
+}

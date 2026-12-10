@@ -17,3 +17,15 @@ cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/features/live-streams/comp
 # A made-up API key and webhook signing secret in the developer pages' test fixtures (no key or endpoint has them).
 5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/api-keys-page.integration.test.tsx:generic-api-key:11
 5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/webhooks-page.integration.test.tsx:generic-api-key:13
+# Made-up stream keys, playback and publish tokens, a TURN credential, webhook signing secrets and a Discord client ID
+# in the documentation's example requests and responses; placeholders since.
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/go-live-with-obs.mdx:generic-api-key:53
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/simulcast-to-youtube-and-twitch.mdx:generic-api-key:33
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/protect-videos-with-signed-playback.mdx:generic-api-key:51
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/stream-from-the-browser.mdx:generic-api-key:33
+790f6db39031e5c4df6c1c637c6afc2db6d6aaff:apps/docs/content/docs/self-hosting/sign-in-providers.mdx:discord-client-id:42
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live-from-the-browser.mdx:generic-api-key:75
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live-from-the-browser.mdx:generic-api-key:82
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/integrations/webhooks.mdx:generic-api-key:78
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/integrations/webhooks.mdx:generic-api-key:238
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live.mdx:generic-api-key:17

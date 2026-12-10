@@ -1,6 +1,6 @@
 # @vidcastx/player
 
-The video player of [VidcastX](https://github.com/pixelactstudio/vidcastx), the self-hostable video platform. Give it a playback ID and your API's URL; it loads the video's playback metadata and plays the HLS stream.
+The video player of [Vidcastx](https://github.com/pixelactstudio/vidcastx), the self-hostable video platform. Give it a playback ID and your API's URL; it loads the video's playback metadata and plays the HLS stream.
 
 - A web component, `<vidcastx-player>`, and a React wrapper, `@vidcastx/player/react`
 - HLS through hls.js wherever Media Source Extensions work, the browser's own HLS elsewhere (iOS)
@@ -41,7 +41,7 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 | Attribute     | Description                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------------- |
 | `playback-id` | The video's playback ID (`pb_…`). Required.                                                         |
-| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                     |
+| `api-url`     | Your Vidcastx API, such as `https://api.example.com`. Required.                                     |
 | `token`       | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.     |
 | `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                |
 | `autoplay`    | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction. |

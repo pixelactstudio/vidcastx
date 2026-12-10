@@ -37,7 +37,7 @@ describe("a fresh self-hosted install", () => {
     expect((await fetch(`${urls.api}/ready`)).status).toBe(200);
     const signIn = await fetch(`${urls.app}/sign-in`);
     expect(signIn.status).toBe(200);
-    expect(await signIn.text()).toContain("VidcastX");
+    expect(await signIn.text()).toContain("Vidcastx");
   });
 
   it("lets the first user sign up without email (no SMTP configured) and create an organization", async () => {

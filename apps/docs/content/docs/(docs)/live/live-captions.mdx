@@ -1,0 +1,110 @@
+---
+title: Live captions
+description: Caption a live stream as it happens with your speech-to-text provider, as a WebVTT subtitles track a few seconds behind the picture.
+---
+
+A live stream can carry live captions. While the stream is live, the live worker sends its audio to your speech-to-text provider in 6-second chunks and publishes the text as a WebVTT subtitles track in the stream's HLS output. The [Vidcastx player](/docs/video/player) and other HLS players show the track in their captions menu as **Live captions**.
+
+Live captions are off by default, because the provider bills for every minute the stream is live.
+
+## Requirements
+
+- A speech-to-text provider, set with `AI_STT_BASE_URL` or `AI_STT_API_KEY` (and optionally `AI_STT_MODEL`) on both the API and the live worker. These are the same variables as the [AI pipeline](/docs/self-hosting/ai) uses for transcripts; `docker-compose.prod.yml` passes them to both services from `prod.env`. With only a key set, the provider is OpenAI's API (`https://api.openai.com/v1`) with `whisper-1`.
+- The stream at `latency: standard`. Captions are cut from the live worker's own 2-second segments, which a [low-latency](/docs/live/low-latency) session does not write, and they trail live by more than low latency does.
+
+Live captions work in both `standard` and `passthrough` mode.
+
+## Turn them on
+
+Set `liveCaptions` when you create the stream, or change it later:
+
+```bash
+curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"liveCaptions": true, "liveCaptionsLanguage": "en"}'
+```
+
+| Field                  | Default | Meaning                                                                                                                  |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `liveCaptions`         | `false` | Caption each session of the stream.                                                                                      |
+| `liveCaptionsLanguage` | `en`    | The spoken language, as a two-letter ISO 639-1 code. The provider transcribes in it and players label the track with it. |
+
+The API refuses the setting with `400` in two cases:
+
+| `error`                                                                                                                                   | Fix                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `Live captions need a speech-to-text provider: set AI_STT_BASE_URL or AI_STT_API_KEY on the API and the live worker`                      | The server's owner configures a provider.        |
+| `Live captions need standard latency: they are transcribed a few seconds behind live, from segments a low-latency session does not write` | Set `latency` to `standard` in the same request. |
+
+The change applies from the next session; a session that is already live keeps going without captions. If speech-to-text is later removed from the server, new sessions start without captions and the stream keeps the setting, so captions come back once a provider is configured again.
+
+In the dashboard, captions are under **Live captions** in the stream's settings: **Caption the stream as it happens**, and **Spoken language**.
+
+## One language per stream
+
+Each stream has one caption language, `liveCaptionsLanguage`. The provider transcribes into that language; Vidcastx does not translate. For a broadcast in another language, change the setting before the session starts.
+
+## What viewers get
+
+Once the worker has written the first captions of a session, the master playlist offers a subtitles rendition:
+
+```text
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Live captions",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,URI="https://videos.example.com/api/v1/playback/pb_PfwAuu8TgCFuPIWJhMtg2/subtitles/en.m3u8"
+```
+
+`DEFAULT=NO` means players do not show captions until the viewer picks them. `/api/v1/playback/{playbackId}/subtitles/{language}.m3u8` ([Get a subtitle playlist](/docs/api-reference/playback/get-a-subtitle-playlist)) is a live playlist of WebVTT segments, one per 6 seconds of stream, and follows the same rules as the video playlists:
+
+- It is cached for a second: `public, max-age=1`, or `private, no-store` for a signed stream.
+- Each WebVTT segment is served through the segment route, or the CDN when the server uses one, with the token of a signed stream. Segment names carry the session ID (`<session id>_captions_<n>.vtt`), so they are cached as long as video segments.
+- It lists at least the last 4 chunks, and the whole DVR window when the stream has one, so viewers who seek back keep their captions.
+- It answers `404` while the stream is not live, and `503` with `Retry-After: 1` while the worker is briefly away.
+
+Every WebVTT segment carries `X-TIMESTAMP-MAP`, which ties its cues to the video's timestamps, and every playlist entry carries the `EXT-X-PROGRAM-DATE-TIME` of the video it covers. Cues line up with the picture in any HLS player.
+
+The playback metadata's `captions` list stays empty for a live stream: the track lives in the HLS stream itself.
+
+Live captions exist only in HLS. A viewer watching over [WebRTC playback](/docs/live/low-latency#webrtc-playback) gets no captions, since the WebRTC copy carries only audio and video. Leave `webrtcPlayback` off on streams whose viewers rely on captions.
+
+## How they are made
+
+<Steps>
+<Step>
+
+The worker follows one rendition's playlist: the smallest rendition in `standard` mode, the encoder's own stream in `passthrough` mode. It checks for new segments every half second.
+
+</Step>
+<Step>
+
+Every 3 new segments (6 seconds), it cuts their audio into a WAV file: mono, 16 kHz.
+
+</Step>
+<Step>
+
+It sends the WAV to `POST {AI_STT_BASE_URL}/audio/transcriptions` with the model, the language and, as a prompt, the last 200 characters of the previous chunk's text, so names and sentences carry across chunks. A request times out after 20 seconds.
+
+</Step>
+<Step>
+
+It writes the answer as a WebVTT segment and adds it to the captions playlist. Whisper models answer `verbose_json` with timings, which gives one cue per phrase. Models whose names start with `gpt-4o` answer plain `json`, which gives one cue for the whole 6-second chunk.
+
+</Step>
+</Steps>
+
+Chunks run one at a time. A chunk that fails gets an empty WebVTT segment, so the playlist has no gap. A provider slower than the stream falls behind; the worker then skips segments that already left the video playlist, so captions stay near live instead of drifting back. A stream with no audio gets no captions. If the worker restarts, captioning resumes at the live edge.
+
+## Delay
+
+A word is captioned when its whole 6-second chunk has been written, cut and transcribed. So captions are published a few seconds after the end of each chunk: the time to notice the last segment (up to half a second), to cut the audio, and the provider's response time. HLS players at standard latency play about three 2-second segments behind the newest one, which hides most of that delay. Viewers further behind the live edge, and anyone seeking back in the DVR window, see the captions on time.
+
+The live worker logs every chunk's delay, measured from the moment the chunk's last audio was written, split into cutting the audio and the speech-to-text request. Use it to judge your provider. A test in CI checks that captions are published within 5 seconds of the audio with an instant provider.
+
+## Cost
+
+Speech-to-text providers bill per minute of audio, and live captions send the whole stream: one minute live is one minute of audio, whether one viewer watches or a thousand. Vidcastx adds no charge and computes no price; the provider's own dashboard shows the spend.
+
+`AI_STT_BASE_URL` can point at any server with an OpenAI-compatible `/audio/transcriptions` endpoint, including one you run yourself, which costs hardware instead of a per-minute fee. It must answer each 6-second chunk faster than 6 seconds for every captioned stream at once, or captions fall behind and chunks are skipped. See [AI setup](/docs/self-hosting/ai).
+
+## The recording
+
+Live captions are only for watching live. Their files sit on the live worker's disk with the session's segments and go away with them. When the session ends, its [recording](/docs/live/recordings) becomes a video, and with AI configured that video gets its own transcript and [captions](/docs/video/captions) from the whole recording, which has more context than 6-second chunks. See [AI features](/docs/video/ai).

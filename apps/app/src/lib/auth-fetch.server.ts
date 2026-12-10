@@ -24,13 +24,13 @@ export async function authApiGet<T>(path: string, schema: z.ZodType<T>): Promise
     response = await fetch(`${env.API_URL}${path}`, { method: "GET", headers: forwardedHeaders() });
   } catch (error) {
     console.error(`auth api unreachable: GET ${path}`, error);
-    throw new Error("Cannot reach the VidcastX API", { cause: error });
+    throw new Error("Cannot reach the Vidcastx API", { cause: error });
   }
 
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) {
     console.error(`auth api failed: GET ${path} answered ${String(response.status)}`);
-    throw new Error(`The VidcastX API answered ${String(response.status)}`);
+    throw new Error(`The Vidcastx API answered ${String(response.status)}`);
   }
 
   const body: unknown = await response.json();
@@ -39,7 +39,7 @@ export async function authApiGet<T>(path: string, schema: z.ZodType<T>): Promise
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     console.error(`auth api returned an unexpected shape: GET ${path}`, parsed.error);
-    throw new Error("The VidcastX API returned an unexpected response");
+    throw new Error("The Vidcastx API returned an unexpected response");
   }
   return parsed.data;
 }

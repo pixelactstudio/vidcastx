@@ -1,0 +1,134 @@
+---
+title: Low latency
+description: Serve a live stream as Low-Latency HLS, about 2 to 4 seconds behind the encoder, or over WebRTC for small audiences, and what each costs.
+---
+
+A live stream normally reaches viewers as standard HLS: the live worker writes 2-second segments and players stay three segments behind the newest one, so viewers are about 6 to 10 seconds behind the encoder. Set the stream's `latency` to `low` and it is served as Low-Latency HLS (LL-HLS) instead: new video is published in parts of about 200 milliseconds, players wait on the server for the next part instead of polling, and viewers are about 2 to 4 seconds behind.
+
+For interaction that cannot wait even that long, a stream can also offer [WebRTC playback](#webrtc-playback), under a second behind, to a small audience.
+
+## Turn it on
+
+Set `latency` when you create the stream, or change it:
+
+```bash
+curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"latency": "low"}'
+```
+
+The change applies from the next session. Each session keeps the latency it opened with and lists it in its `latency` field, so a broadcast never switches halfway. In the dashboard, pick the **Low** option under **Latency** when you create the stream, or with **Edit** on its **Settings** card.
+
+A stream cannot have both `latency: low` and [live captions](/docs/live/live-captions): the API answers `400` to that combination on create and on update.
+
+## Compared
+
+| Latency         | How far behind viewers are | Packaged by                   | Delivery                              | Fits                                               |
+| --------------- | -------------------------- | ----------------------------- | ------------------------------------- | -------------------------------------------------- |
+| `standard`      | about 6 to 10 s            | The live worker, 2 s segments | HLS, through the API or a CDN         | Most streams. The only latency with live captions. |
+| `low`           | about 2 to 4 s             | MediaMTX, 200 ms parts        | LL-HLS, through the API or a CDN      | Q&A and auctions.                                  |
+| WebRTC playback | under a second             | MediaMTX, relayed per viewer  | WebRTC, straight from the live server | Small audiences. One quality only.                 |
+
+## What viewers get
+
+Nothing changes in the URLs. `playbackUrl` is the same `master.m3u8`, and the [playback metadata](/docs/live#playback-metadata) says `liveLatency: "low"` while a low-latency session plays.
+
+The [Vidcastx player](/docs/video/player) reads `liveLatency` and tunes hls.js for it:
+
+- At `low` it runs hls.js in low-latency mode: it loads parts, uses blocking playlist reloads and starts at the playlist's `PART-HOLD-BACK`, which MediaMTX sets to 2.5 parts, about half a second. When it falls further behind after a stall or a slow start, it plays at up to 1.25 times speed until it has caught up, and it keeps only 4 seconds of video behind the playhead.
+- At `standard` it uses hls.js's defaults: three 2-second segments behind the live edge, and no catching up.
+
+Any LL-HLS player works with the same URLs. A player without LL-HLS support plays the same playlists as ordinary HLS, further behind.
+
+[Recordings](/docs/live/recordings) are the same at either latency.
+
+## Encoder settings
+
+At `standard` mode and low latency, the live worker re-encodes your stream with x264's `zerolatency` tune and its own keyframe every 2 seconds, so your encoder's keyframe interval matters less.
+
+At `passthrough` mode and low latency, MediaMTX packages your stream as it is. It closes a segment on the first keyframe after 1 second, so your keyframe interval is the segment length. Use 1 or 2 seconds. The latency test in CI publishes with a 1-second interval. The dashboard's [health card](/docs/live/health) warns about any interval other than 2 seconds; for a low-latency passthrough stream, a 1-second interval is fine.
+
+If your encoder has a low-latency setting, such as x264's `zerolatency` tune, use it.
+
+## How it works
+
+Viewers never reach MediaMTX. The API reads MediaMTX's LL-HLS server and serves every playlist, part and segment under the stream's playback ID, so signed playback, [CDN delivery](/docs/self-hosting/cdn) and private storage all still apply.
+
+- At `standard` mode, the live worker encodes the usual quality ladder and publishes each rendition back into MediaMTX over RTSP, at `live/<stream id>/<rendition>`. Only the worker may publish there. MediaMTX packages each rendition as LL-HLS, and the API writes one master playlist with a variant per rendition and one shared audio group. The stream turns `active` once MediaMTX answers for every rendition.
+- At `passthrough` mode, MediaMTX packages the encoder's own stream: one quality, no encoding. The live worker still writes its own copy too, and the stream turns `active` once both play.
+- On an install with [several live servers](/docs/self-hosting/live-servers), a session's LL-HLS stays on the MediaMTX its stream belongs to.
+
+### Playlists and caching
+
+Media playlists are served at `/api/v1/playback/{playbackId}/ll/{rendition}/{file}` ([Get a low-latency media playlist](/docs/api-reference/playback/get-a-low-latency-media-playlist)). The API passes the LL-HLS query parameters on to MediaMTX:
+
+| Parameter   | Meaning                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `_HLS_msn`  | Blocking reload: answer once this media sequence number exists.                |
+| `_HLS_part` | With `_HLS_msn`: answer once this part of it exists.                           |
+| `_HLS_skip` | Delta update (`YES` or `v2`): leave out older segments the player already has. |
+
+Malformed parameters get `400` `Invalid _HLS_msn, _HLS_part or _HLS_skip`, and a blocking reload that asks for a part too far ahead also gets `400`. While MediaMTX is briefly unavailable, the API answers `503` with `Retry-After: 1`.
+
+| Response                        | `Cache-Control`                       | Why                                                                                    |
+| ------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Blocking reload, public stream  | `public, max-age=6`                   | It names the part it waited for, so a CDN can share it among viewers for a short time. |
+| Non-blocking reload             | `no-cache`                            | It changes every 200 ms.                                                               |
+| Any playlist of a signed stream | `private, no-store`                   | It carries the viewer's token.                                                         |
+| Parts and segments, public      | `public, max-age=31536000, immutable` | Their URLs never change.                                                               |
+| Parts and segments, signed      | `private`, until the token expires    | Shared caches must not keep them.                                                      |
+
+Every part, preload hint, init section and segment in the playlist points at the API's segment route, or at the CDN when the server uses one, with the token on a signed stream.
+
+## With a DVR window
+
+Low latency and [DVR](/docs/live#dvr) work together. The live edge keeps its parts and preload hints, and the DVR window sits behind it in the same playlist.
+
+MediaMTX keeps only the last 7 segments of each stream in memory. For a low-latency session with `dvrWindowSeconds` set, the live worker copies every segment MediaMTX completes to its own disk, once a second, keeps the window of them there, and deletes segments that leave the window, with a margin of 5 for viewers still fetching them. When a player reloads a media playlist, the API puts the copied segments in front of MediaMTX's own. A segment keeps its URL as it moves from MediaMTX to the copy.
+
+- Delta updates are off for these playlists: the API ignores `_HLS_skip`, since a playlist with segments skipped could not carry the window.
+- At the start of a session, and after the worker restarts its encoder, the window holds only what came since, then grows back to its full length.
+- Disk use is the stream's bitrate times the window, as at standard latency. A `passthrough` stream at low latency also keeps the worker's own copy of the window, so it needs twice that.
+
+## WebRTC playback
+
+A stream with `webrtcPlayback: true` also plays over WebRTC ([WHEP](https://www.rfc-editor.org/rfc/rfc9725)) while it is live, under a second behind. The server's owner must have set up WebRTC ([Live streaming setup](/docs/self-hosting/live)). The setting applies from the next viewer.
+
+While the stream plays, the playback metadata's `webrtcUrl` is the WHEP endpoint, `/api/v1/playback/{playbackId}/whep`, with the token of a signed stream already in it. The [Vidcastx player](/docs/video/player) plays over WebRTC when `webrtcUrl` is set and falls back to HLS when WebRTC cannot connect. A viewer who seeks back into the DVR window also moves to HLS, since WebRTC only carries the newest video.
+
+To play it with your own client, post an SDP offer with its ICE candidates gathered to `webrtcUrl` ([Start WebRTC playback](/docs/api-reference/playback/start-webrtc-playback-whep)):
+
+```bash
+curl -X POST "https://videos.example.com/api/v1/playback/pb_PfwAuu8TgCFuPIWJhMtg2/whep" \
+  -H "Content-Type: application/sdp" \
+  --data-binary @offer.sdp
+```
+
+The API answers `201` with the SDP answer and the session's URL in `Location`; send `DELETE` there when the viewer leaves ([End WebRTC playback](/docs/api-reference/playback/end-webrtc-playback)). Trickle ICE is not supported.
+
+| Response | When                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`    | `Invalid SDP offer`.                                                                                                                      |
+| `401`    | A signed stream, and no token.                                                                                                            |
+| `403`    | The token is invalid or expired.                                                                                                          |
+| `404`    | The stream is unknown or not live, or WebRTC playback is off for it (`WebRTC playback is not enabled for this stream`) or for the server. |
+| `503`    | The live server could not be reached. Retry, or play over HLS.                                                                            |
+
+What to know before you turn it on:
+
+- Viewers get the encoder's one quality, with the video copied and the audio converted to Opus at 128 kbps, because WebRTC cannot carry AAC. There is no quality ladder, so the encoder's bitrate must suit every viewer.
+- The media goes over UDP straight from the live server to each viewer, never through a CDN. Every viewer costs the live server bandwidth, so it suits small audiences.
+- MediaMTX starts the WebRTC copy when the first viewer arrives and stops it 10 seconds after the last one leaves, so the first viewer waits a moment longer.
+- Viewers on networks that block UDP need TURN, which the server's owner sets up.
+
+## Trade-offs
+
+| Choice                                  | What you give up                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `latency: low`, viewers 2 to 4 s behind | Live captions. Players also reload playlists far more often, about once per 200 ms part.               |
+| WebRTC playback, under a second behind  | The quality ladder and CDN delivery: one quality, and every viewer's media comes from the live server. |
+
+## How it is tested
+
+A system test in CI (`apps/system/api/live-low-latency.system.test.ts`) publishes a stream whose frames carry the encoder's clock as a barcode, follows the live edge through the API with blocking reloads, and fails if the 95th percentile latency reaches 5 seconds. It runs against the production images for both `standard` and `passthrough` mode.

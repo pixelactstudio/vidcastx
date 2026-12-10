@@ -1,9 +1,9 @@
-# VidcastX, self-hosted. Everything runs from this one file:
+# Vidcastx, self-hosted. Everything runs from this one file:
 #
 #   cp prod.env.example prod.env        # then fill in the secrets (see the comments in it)
 #   docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 #
-# The VidcastX images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
+# The Vidcastx images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
 # VIDCASTX_TAG in prod.env picks the release, and `latest` is the newest one. To build them from this
 # checkout instead, set VIDCASTX_TAG=local and add --build to the command above. VIDCASTX_REGISTRY points
 # the images at a mirror or a fork.
@@ -98,7 +98,7 @@ services:
     restart: on-failure
 
   # ----------------------------------------------------------------------------------------
-  # VidcastX
+  # Vidcastx
   # ----------------------------------------------------------------------------------------
 
   # One-shot: applies pending database migrations, then exits. The API waits for it.

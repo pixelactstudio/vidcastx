@@ -48,7 +48,7 @@ async function sendTo(target: RequestTarget, secret: string, body: string, signa
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "user-agent": "VidcastX-Webhooks/1",
+        "user-agent": "Vidcastx-Webhooks/1",
         [SIGNATURE_HEADER]: signWebhookPayload(secret, body),
         ...(target.host ? { host: target.host } : {}),
       },

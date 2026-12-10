@@ -15,7 +15,7 @@ describe("resolveEmailSettings", () => {
   it("has no SMTP and verification off when nothing is set", () => {
     expect(resolveEmailSettings({})).toEqual({
       smtp: null,
-      from: "VidcastX <no-reply@localhost>",
+      from: "Vidcastx <no-reply@localhost>",
       verificationRequired: false,
     });
   });
@@ -84,7 +84,7 @@ describe("createMailer with SMTP configured", () => {
   it("builds an SMTP transport from the settings and sends with the From address", async () => {
     const fake = fakeTransport();
     const mailer = createMailer(
-      { smtp, from: "VidcastX <no-reply@example.com>", logMessageBodies: false },
+      { smtp, from: "Vidcastx <no-reply@example.com>", logMessageBodies: false },
       { createTransport: fake.createTransport },
     );
 
@@ -94,7 +94,7 @@ describe("createMailer with SMTP configured", () => {
     ]);
 
     await mailer.send(MESSAGE);
-    expect(fake.sent).toEqual([{ ...MESSAGE, from: "VidcastX <no-reply@example.com>" }]);
+    expect(fake.sent).toEqual([{ ...MESSAGE, from: "Vidcastx <no-reply@example.com>" }]);
   });
 
   it("omits auth for servers that need no login", () => {

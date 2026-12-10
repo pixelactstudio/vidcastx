@@ -1,0 +1,71 @@
+---
+title: Sign-in providers
+description: Let people sign in to your Vidcastx install with GitHub or Discord, by creating an OAuth app and setting its client ID and secret.
+---
+
+Email and password sign-in is always on. GitHub and Discord sign-in are optional, and each turns on when both its client ID and its client secret are set on the API. There is nothing else to switch: the sign-in and sign-up pages ask the API which providers are on (`GET /api/auth-providers`) and show a button for each.
+
+| Provider | Variables                                    | Callback URL                                 | Scopes                 |
+| -------- | -------------------------------------------- | -------------------------------------------- | ---------------------- |
+| GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`   | `<API_PUBLIC_URL>/api/auth/callback/github`  | `read:user user:email` |
+| Discord  | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `<API_PUBLIC_URL>/api/auth/callback/discord` | `identify email`       |
+
+The callback goes to the API, because the API runs sign-in. With the layout from [Domains and TLS](/docs/self-hosting/domains-and-tls), GitHub's callback URL is `https://videos.example.com/api/auth/callback/github`. Set your public addresses before you create the apps: the callback URL must match exactly, scheme and port included.
+
+## GitHub
+
+1. On GitHub, open **Settings**, then **Developer settings**, **OAuth Apps** and **New OAuth App**. For an organization, use the organization's settings instead.
+2. Fill in the form:
+
+   | Field                      | Value                                                                         |
+   | -------------------------- | ----------------------------------------------------------------------------- |
+   | Application name           | The name people see when they approve, such as your company's video platform. |
+   | Homepage URL               | Your `APP_URL`, such as `https://videos.example.com`.                         |
+   | Authorization callback URL | `https://videos.example.com/api/auth/callback/github`                         |
+
+3. Register the app, then generate a client secret.
+4. Copy the client ID and the secret into `prod.env`:
+
+   ```bash title="prod.env"
+   GITHUB_CLIENT_ID=Ov23liExampleClientId
+   GITHUB_CLIENT_SECRET=your-github-client-secret
+   ```
+
+## Discord
+
+1. In the Discord Developer Portal, create an application.
+2. Under **OAuth2**, add the redirect `https://videos.example.com/api/auth/callback/discord`.
+3. Copy the client ID, and reset the client secret to see it.
+4. Put both into `prod.env`:
+
+   ```bash title="prod.env"
+   DISCORD_CLIENT_ID=your-discord-client-id
+   DISCORD_CLIENT_SECRET=your-discord-client-secret
+   ```
+
+## Apply the change
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+Compose recreates the API with the new settings. Reload the sign-in page: the new button appears. To turn a provider off, empty either of its two variables and run the command again.
+
+## What people see
+
+![The sign-in page with Continue with GitHub and Continue with Discord above the email and password form](/images/dashboard/sign-in.webp)
+
+The **Sign in** and **Sign up** pages show **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves Vidcastx on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. Someone without an organization then creates one, or accepts an invitation.
+
+Accounts are matched by email address. Someone who signs up with email and password and later uses GitHub with the same address signs in to the same account, and the same goes for Discord. A provider account with a different address becomes a separate Vidcastx account.
+
+## When it fails
+
+| Symptom                                                     | Cause                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No button on the sign-in page                               | One of the two variables is empty, or the API was not recreated after the change.                                                                                                                 |
+| GitHub says the redirect URI is not associated with the app | The app's callback URL differs from `<API_PUBLIC_URL>/api/auth/callback/github`: another host, scheme or port, or a typo.                                                                         |
+| Discord says the redirect is invalid                        | The redirect is missing from the application's OAuth2 settings, or differs from the URL above.                                                                                                    |
+| Back on the sign-in page after approving                    | `APP_URL` and `API_PUBLIC_URL` have different host names, so the web app cannot see the session. See [Domains and TLS](/docs/self-hosting/domains-and-tls#one-host-name-for-the-app-and-the-api). |
+
+Keep the client secrets as private as the other secrets in `prod.env`. Anyone with one can impersonate your app to the provider.

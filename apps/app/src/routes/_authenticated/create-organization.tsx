@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CreateOrganizationScreen, listOrganizations } from "#app/features/organizations";
 
 export const Route = createFileRoute("/_authenticated/create-organization")({
-  head: () => ({ meta: [{ title: "Organization · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Organization · Vidcastx" }] }),
   loader: () => listOrganizations(),
   component: CreateOrganizationRoute,
 });

@@ -1,4 +1,4 @@
-# ─── VidcastX CI ──────────────────────────────────────
+# ─── Vidcastx CI ──────────────────────────────────────
 # Every pull request to dev or main, and every push to them, goes through:
 #
 #   autofix     pull requests only: updates the lockfile, generates the migration, regenerates the API reference and
@@ -113,8 +113,8 @@ jobs:
           overwrite: true
 
   # Fixes what CI can fix instead of failing on it: an out-of-date lockfile, a schema change without its migration
-  # (so this is also the schema drift check), an API reference that no longer matches the routes (openapi.json and
-  # the generated pages) and formatting (so this is also the format check). One commit per fix,
+  # (so this is also the schema drift check), an API reference that no longer matches the routes (openapi.json) and
+  # formatting (so this is also the format check). One commit per fix,
   # pushed to the pull request's branch, then CI starts again on the new head (scripts/ci-autofix.sh). It runs in
   # parallel with everything else, so it costs nothing when there is nothing to fix. It fails, with the fixes as a
   # diff and a patch artifact, when it cannot push them: a fork, dev or main, a change under .github/, or a head

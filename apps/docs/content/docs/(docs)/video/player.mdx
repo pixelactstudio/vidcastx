@@ -1,0 +1,264 @@
+---
+title: Player, watch page and embed
+description: Share a video with the watch page, embed it with an iframe or the player web component, and unfurl links with oEmbed.
+---
+
+The Vidcastx web app serves two public pages for every playback ID: a watch page to send people to, and a bare embed page for an `<iframe>`. Both play through `@vidcastx/player`, a web component with a React wrapper, which you can also put on your own pages. All three call the public [playback routes](/docs/video/playback), so they work for public videos as they are and for signed videos with a token.
+
+| Page       | URL                                                         | Use                            |
+| ---------- | ----------------------------------------------------------- | ------------------------------ |
+| Watch page | `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d`     | A link to send or post.        |
+| Embed      | `https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d` | An `<iframe>` on another site. |
+
+`videos.example.com` stands for your web app's address (`VITE_APP_URL`).
+
+## Watch page
+
+`/v/{playbackId}` shows the player with the title, duration, upload date and description underneath. When AI made chapters, it lists them, and a click jumps to one. For a public video, a share card offers the link, an `<iframe>` snippet (640 × 360) and a web component snippet. A link that carries a `?token=` gets no share card, since the token would travel with anything copied from it.
+
+When there is nothing to play, the page says why:
+
+| Message                    | Cause                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `Video not found`          | Unknown playback ID, a video still processing, or one in the trash (the API answers `404` for all three). |
+| `This video is private`    | A `signed` video opened without a token.                                                                  |
+| `This link has expired`    | The token is expired or invalid.                                                                          |
+| `Could not load the video` | The API could not be reached or answered with an error.                                                   |
+
+These pages carry `noindex`. A page that plays is not marked `noindex`.
+
+## Embed
+
+```html
+<iframe
+  src="https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d"
+  width="640"
+  height="360"
+  frameborder="0"
+  allow="autoplay; fullscreen; picture-in-picture"
+  allowfullscreen
+></iframe>
+```
+
+The embed page is only the player, filling the frame. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, and it is marked `noindex` so search engines index the watch page instead.
+
+Both pages accept two query parameters, and no others:
+
+| Parameter | Value                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `token`   | A [playback token](/docs/video/signed-playback) for a `signed` video. Up to 4,096 characters. |
+| `t`       | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`). At most one day.         |
+
+```html
+<iframe src="https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=1m30s&token=eyJhbGciOiJIUzI1NiJ9.…"></iframe>
+```
+
+## Link cards and oEmbed
+
+A public video's watch link unfurls as a card in chat apps and social networks. The watch page carries Open Graph tags (`og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. The description is the video's description, cut at 200 characters, or `Watch {title} on Vidcastx`. Every URL in these tags is absolute and built from `VITE_APP_URL`. A link with a token gets the title and poster but no player card.
+
+`GET /oembed` on the web app returns the oEmbed description of a watch or embed link:
+
+```bash
+curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d&maxwidth=480"
+```
+
+```json
+{
+  "version": "1.0",
+  "type": "video",
+  "provider_name": "Vidcastx",
+  "provider_url": "https://videos.example.com",
+  "title": "Quarterly all-hands",
+  "thumbnail_url": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg",
+  "width": 480,
+  "height": 270,
+  "html": "<iframe src=\"https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d\" …></iframe>"
+}
+```
+
+| Parameter               | Meaning                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `url`                   | A watch or embed link of this web app. Required.                                          |
+| `maxwidth`, `maxheight` | Scale the 640 × 360 frame down to fit, keeping its 16:9 ratio. They never make it larger. |
+| `format`                | `json`, the default. Any other value answers `501`.                                       |
+
+Unknown links and `signed` videos answer `404`, and a failed lookup `502`. Responses are cached for five minutes (`Cache-Control: public, max-age=300`). Apps such as Discord play a video inline only from a direct MP4 file, so they show the card with its poster and title, without the player.
+
+## The Vidcastx player
+
+`@vidcastx/player` is the player the watch page, the embed and the dashboard use: a web component, `<vidcastx-player>`, and a React wrapper. Give it a playback ID and your API's URL. It loads the [playback metadata](/docs/video/playback#playback-metadata) and plays the HLS stream with:
+
+- chapters marked on the timeline and listed in a Chapters menu
+- storyboard thumbnails while scrubbing, when the video has a storyboard
+- a settings menu for captions, quality and playback speed
+- keyboard shortcuts, picture-in-picture and fullscreen
+- one [counted view](/docs/video/views) per page load, on the first play
+
+It plays through hls.js where Media Source Extensions work, and through the browser's own HLS elsewhere (iOS). The controls come from Video.js v10: every control works from the keyboard and has a label for screen readers.
+
+<Callout type="warn">
+  The package lives in the repository at `packages/player` and is not published to npm by any release workflow yet (its
+  version is `0.0.0`). The share card's script tag loads `@vidcastx/player@0` from jsDelivr, which works only once a
+  `0.x` version is on npm. Until then, build it from the repository: `pnpm --filter @vidcastx/player build` writes the
+  npm bundle to `dist/` and the script-tag bundle to `dist/cdn/`.
+</Callout>
+
+### Add it to a page
+
+With a bundler, import the package once to register the element:
+
+```ts title="main.ts"
+import "@vidcastx/player";
+```
+
+```html
+<vidcastx-player playback-id="pb_Xc3Lp9QzR2mT7vKw1nB5d" api-url="https://videos.example.com"></vidcastx-player>
+```
+
+Without a bundler, load the script-tag bundle (`dist/cdn/vidcastx-player.js`) from wherever you host it, then use the element the same way. The player is as wide as its container and takes the video's aspect ratio. The playback routes allow any origin, so the page can be on any site.
+
+For a `signed` video, set the `token` attribute. When the token expires, set a new one (attribute or property) and the player loads the video again.
+
+| Attribute     | Description                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `playback-id` | The playback ID (`pb_…`). Required.                                                                |
+| `api-url`     | Your Vidcastx API, such as `https://videos.example.com`. Required.                                 |
+| `token`       | The playback token of a `signed` video.                                                            |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                               |
+| `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted. |
+| `muted`       | Start muted.                                                                                       |
+| `loop`        | Start again at the end.                                                                            |
+| `poster`      | An image URL that replaces the video's poster.                                                     |
+
+Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
+
+### Control it from JavaScript
+
+| Member                      | Description                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                                               |
+| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.                                |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                                              |
+| `duration`, `paused`        | Read-only state. `duration` is `Infinity` for a live stream.                            |
+| `metadata`                  | The loaded playback metadata, or `null`.                                                |
+| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.                     |
+| `reload()`                  | Load the video again.                                                                   |
+| `liveState`, `transport`    | Where a live stream stands and whether it plays over WebRTC or HLS; `null` for a video. |
+
+| Event             | Fired when                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `play`, `pause`   | Playback starts or pauses.                                                                       |
+| `ended`           | Playback reaches the end.                                                                        |
+| `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
+| `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
+| `error`           | Nothing can play. `event.code` says why and `event.message` is the text the player shows.        |
+| `livestatechange` | A live stream changed state. `event.state` is the new one.                                       |
+
+The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
+
+```ts title="player-events.ts"
+const player = document.querySelector("vidcastx-player");
+
+player?.addEventListener("chapterchange", (event) => {
+  console.warn("now in", event.chapter?.title);
+});
+player?.addEventListener("error", (event) => {
+  console.error(event.code, event.message);
+});
+```
+
+### React
+
+```tsx title="lesson.tsx"
+import { useRef } from "react";
+import { VidcastxPlayer, type VidcastxPlayerHandle } from "@vidcastx/player/react";
+
+export function Lesson({ token }: { token?: string }) {
+  const player = useRef<VidcastxPlayerHandle>(null);
+  return (
+    <>
+      <VidcastxPlayer
+        ref={player}
+        playbackId="pb_Xc3Lp9QzR2mT7vKw1nB5d"
+        apiUrl="https://videos.example.com"
+        token={token}
+        onChapterChange={(chapter) => console.warn(chapter?.title)}
+      />
+      <button onClick={() => player.current?.seekTo(95)}>Jump to the demo</button>
+    </>
+  );
+}
+```
+
+The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError` and `onLiveStateChange`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
+
+### Theme it
+
+Set CSS variables on the element or on any ancestor:
+
+```css title="player.css"
+vidcastx-player {
+  --media-accent-color: #e11d48;
+  --media-border-radius: 12px;
+  --media-font-family: "Inter", sans-serif;
+}
+```
+
+| Variable                    | Changes                                                                 |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter. |
+| `--media-accent-text-color` | Text on the accent color.                                               |
+| `--media-border-radius`     | The player's corners.                                                   |
+| `--media-font-family`       | The interface font.                                                     |
+| `--media-focus-ring-color`  | The keyboard focus ring.                                                |
+| `--media-object-fit`        | How the video fills the player, such as `contain` or `cover`.           |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio. The video's own by default.                  |
+| `--vidcastx-background`     | Behind the video and the player's messages. Black by default.           |
+
+Give the element a height to fill a box whatever the video's ratio.
+
+### Keyboard shortcuts
+
+With the player focused:
+
+| Keys                  | Action                    |
+| --------------------- | ------------------------- |
+| Space, `k`            | Play or pause             |
+| Left, Right, `j`, `l` | Seek 10 seconds           |
+| Up, Down              | Volume                    |
+| `m`                   | Mute                      |
+| `c`                   | Captions on or off        |
+| `f`                   | Fullscreen                |
+| `i`                   | Picture-in-picture        |
+| `0` to `9`            | Jump to 0 %, 10 %, … 90 % |
+| `<`, `>`              | Slower, faster            |
+
+In the Chapters menu, the arrow keys, Home and End move between chapters, Enter plays one, and Escape closes the menu.
+
+### Chapters, captions and thumbnails
+
+Chapters come from the video's [AI](/docs/video/ai) run; the timeline splits at each one and shows its title while you scrub. Captions are the subtitle tracks of the HLS stream, so the settings menu lists every track the video has. Thumbnails appear while scrubbing when the metadata has a `storyboardUrl`; without one the player shows the time only.
+
+### Live streams
+
+Give the player a live stream's playback ID and it plays in live mode by itself: a Live badge instead of a timeline, a waiting screen before the stream starts, a reconnecting state after a drop, an ended screen, and a switch to the recording once it is ready. A stream with a DVR window gets a seek bar, and one that offers WebRTC plays over WebRTC with HLS as the fallback. The element's `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) lets you style each state. [Live streams](/docs/live) has the details.
+
+### Content Security Policy
+
+If your site sends a Content Security Policy, allow:
+
+| Directive                  | Source                                                                      |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `connect-src`, `media-src` | Your API, and your storage (segments come from presigned URLs) or your CDN. |
+| `img-src`                  | Your API and your storage, for the poster and storyboard tiles.             |
+| `media-src`, `worker-src`  | `blob:`, for hls.js.                                                        |
+| `script-src`               | Wherever you load the script-tag bundle from.                               |
+
+## Using your own player
+
+The `master.m3u8` URL plays in any HLS player, with captions as subtitle tracks. You lose the chapters menu, storyboard thumbnails and view counting unless you build them: the metadata route has the chapters and the `storyboardUrl`, and `POST /views` counts a view. [Playback](/docs/video/playback) has examples for hls.js, Safari and Video.js, and [View counts](/docs/video/views) describes the view report.
+
+## Privacy
+
+The watch page and the embed load no third-party scripts, fonts or trackers. To count views, the player keeps a random ID (a UUID) in the browser's local storage under `vidcastx:viewer-id`, and sends it with one `POST /views` per page load, without cookies or credentials. When local storage is blocked, it makes a new ID for each page load. The API stores neither the ID nor the viewer's IP address; it keeps the ID in Redis for 30 minutes to skip repeat counts, and only the total reaches the database. The playback routes do not read cookies: the player calls them without credentials.

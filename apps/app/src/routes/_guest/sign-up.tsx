@@ -7,7 +7,7 @@ import { getSocialProviders } from "#app/lib/auth.functions";
 export const Route = createFileRoute("/_guest/sign-up")({
   validateSearch: z.object({ redirect: z.string().optional() }),
   loader: () => getSocialProviders(),
-  head: () => ({ meta: [{ title: "Sign up · VidcastX" }] }),
+  head: () => ({ meta: [{ title: "Sign up · Vidcastx" }] }),
   component: SignUpRoute,
 });
 

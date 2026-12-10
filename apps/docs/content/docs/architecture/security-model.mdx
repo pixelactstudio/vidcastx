@@ -1,0 +1,157 @@
+---
+title: Security model
+description: The trust boundaries of a Vidcastx install, who may cross each one and with which credential, and what the API checks before it acts.
+---
+
+This page describes where Vidcastx draws its trust boundaries and how each one is enforced in the code. It is for people who review, change or harden an install. For the operator's checklist, see [Security hardening](/docs/self-hosting/security); for API keys and roles from the caller's side, see [Authentication](/docs/authentication).
+
+## Network boundaries
+
+<Mermaid
+  chart={`
+flowchart LR
+  subgraph Internet
+    Browser["Browsers and players"]
+    Server["Your servers"]
+    Encoder["Encoders"]
+  end
+  subgraph Published["Published ports"]
+    App["app 4000"]
+    API["api 4001"]
+    Bucket["minio 9000"]
+    MTX["mediamtx 1935, 1936, 8890/udp, 8189/udp"]
+  end
+  subgraph Private["Compose network only"]
+    PG[("PostgreSQL")]
+    Redis[("Redis")]
+    Worker["worker"]
+    Live["live-worker 4200"]
+    MTXInternal["MediaMTX control API, RTSP, HLS"]
+  end
+  Browser --> App
+  Browser --> API
+  Browser --> Bucket
+  Server --> API
+  Encoder --> MTX
+  API --> PG
+  API --> Redis
+  API --> Live
+  API --> MTXInternal
+`}
+/>
+
+`docker-compose.prod.yml` publishes the web app (4000), the API (4001) and MinIO's S3 port (9000), which browsers need for upload parts and presigned reads. The MinIO console listens on 127.0.0.1 only. PostgreSQL, Redis, the transcoder and the live worker are reachable only inside the compose network, and Redis requires a password (`REDIS_PASSWORD`). With the `live` profile, MediaMTX publishes only its ingest ports (RTMP 1935, RTMPS 1936, SRT 8890/udp and WebRTC media 8189/udp); its control API, RTSP and HLS servers stay internal.
+
+## People
+
+People sign in to the web app through Better Auth: email and password, plus GitHub and Discord when both their client ID and secret are set. Sessions live in Redis and in PostgreSQL, and the cookie is `better-auth.session_token`.
+
+| Check                 | How                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-origin requests | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.   |
+| Password reset        | Revokes the user's sessions.                                                                                                           |
+| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when `SMTP_HOST` is set.                     |
+| Deleted account       | Every session is revoked at once, and new sessions are refused.                                                                        |
+| Organization          | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused. |
+
+Roles are per organization: `owner`, `admin` and `member`. Managing API keys and webhook endpoints requires an owner or admin, and so does a permanent delete, except of a member's own draft. [Authentication](/docs/authentication) lists what each role may do.
+
+## Servers
+
+Servers call the API with an organization API key in `Authorization: Bearer vcx_live_...`.
+
+| Property   | Detail                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created. |
+| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.   |
+| Scope      | One organization, with the `admin` role.                                                      |
+| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.       |
+| Revocation | A revoked key is refused on the next request. `lastUsedAt` is updated at most once a minute.  |
+
+The API tries the API key first and the session second. Every handler filters by the caller's organization, so one organization never sees another's rows.
+
+## Viewers
+
+Playback (`/api/v1/playback/{playbackId}/...`) needs no account. A playback ID (`pb_...`) is the only handle in a playback URL; the `vid_` or `ls_` ID never appears.
+
+A `public` video or stream plays with its playback ID alone. A `private` one has the playback policy `signed` and needs a playback token in `?token=`: an HS256 JWT signed with `PLAYBACK_SIGNING_SECRET` (at least 32 characters), with `sub` set to the playback ID, `aud` set to `playback` and an `exp`. Your server gets tokens from [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token); see [Signed playback](/docs/video/signed-playback).
+
+The bucket stays private. The API rewrites every playlist it serves, and each segment link in it is a presigned storage URL valid for two hours. With `PLAYBACK_DELIVERY=cdn`, segments go through the CDN, and `PLAYBACK_CDN_EDGE_AUTH` decides how the edge checks tokens for signed videos: `none` keeps their segments presigned and uncached, `token` has the edge verify the playback token, and `bunny` uses Bunny's token authentication. See [CDN](/docs/self-hosting/cdn).
+
+Playback responses carry `access-control-allow-origin: *`, so any site can embed a player. View counts are deduplicated per viewer for 30 minutes in Redis, and `POST .../views` accepts 30 reports a minute per client address.
+
+## Workers
+
+The transcoder and the live worker are the only callers of `/api/internal/*`, which the OpenAPI document leaves out.
+
+<Steps>
+<Step>
+
+### Exchange the secret
+
+The worker posts its client ID and `TRANSCODER_SECRET` to `POST /api/internal/token`. The API accepts two client IDs, `worker-transcoder` and `worker-live`, both with that secret, and compares secrets in constant time. The route allows 10 requests a minute per client address.
+
+</Step>
+<Step>
+
+### Receive a token
+
+The API answers with an HS256 JWT signed with `JWT_SECRET`: issuer `vidcastx-api`, audience `vidcastx-internal`, role `internal-worker`, the client ID as `machine`, valid for 3600 seconds. `packages/m2m` caches it until a minute before it expires.
+
+</Step>
+<Step>
+
+### Call the internal endpoints
+
+The worker sends the token as a bearer token. A missing token answers `401` and an invalid one `403`. The live session endpoints also require the `worker-live` client and live streaming to be on.
+
+</Step>
+</Steps>
+
+What a worker may change is narrow. A transcoder status report is accepted only while the video is `dispatched` or `processing`, and a storyboard key only inside that video's `storyboards/` prefix. The workers hold storage credentials, but no database credentials.
+
+## Encoders
+
+Encoders talk to MediaMTX, never to the API. MediaMTX asks the API about every connection (`authMethod: http`, `POST /api/internal/live/auth`):
+
+| Who                         | Credential                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| An encoder (RTMP, SRT)      | The stream key, `<live stream id>_<secret>`. Only a SHA-256 of the secret is stored, compared in constant time. |
+| A browser going live (WHIP) | A publish token from the API, valid for 5 minutes by default.                                                   |
+| The live worker             | The user `live-worker` with `LIVE_READ_SECRET`, allowed to read, and to publish low-latency renditions.         |
+| MediaMTX's WebRTC relay     | The user `live-relay` with `LIVE_READ_SECRET`.                                                                  |
+
+Refused attempts that presented a credential count toward a limit of 10 a minute per client address and encoder. `POST /api/internal/live/events` carries no credential: the API treats it as a hint and reads the real state from MediaMTX's control API. The live worker strips `LIVE_READ_SECRET` from everything it logs and reports.
+
+## Outbound requests
+
+Three features make the API or a worker connect to an address a user chose:
+
+| Feature           | Guard                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Webhook endpoints | http or https only, no credentials in the URL, and every address the host resolves to must be public: no loopback, private, link-local, multicast or reserved ranges. Checked when the endpoint is saved and again before every delivery, and the request connects to the checked address so a second DNS answer cannot redirect it. |
+| Upload from a URL | The same check on the URL and on each of up to 3 redirects, with the same pinning. The size is limited by `INGEST_MAX_BYTES` while the file streams.                                                                                                                                                                                 |
+| Simulcast targets | The same address check when the target is saved and again when the live worker asks for it.                                                                                                                                                                                                                                          |
+
+`WEBHOOKS_ALLOW_PRIVATE_URLS`, `INGEST_ALLOW_PRIVATE_URLS` and `SIMULCAST_ALLOW_PRIVATE_URLS` turn the address check off for local development. Leave them off in production.
+
+## Secrets at rest
+
+| Secret                  | Stored as                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords               | Better Auth's password hash.                                                                                                                                      |
+| API keys                | SHA-256 hash.                                                                                                                                                     |
+| Stream keys             | SHA-256 hash of the secret part.                                                                                                                                  |
+| Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                   |
+| Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                          |
+| Simulcast stream keys   | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Changing the key makes the stored ones unreadable. |
+
+Webhook deliveries carry `Vidcastx-Signature: t=<unix time>,v1=<hex>`, an HMAC-SHA256 of `<t>.<raw body>` with the endpoint's secret. Receivers should reject a timestamp more than 300 seconds old; see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
+
+## What leaves the API
+
+Response schemas are allowlists built with TypeBox, so a new column stays inside the API until someone adds it to a schema. Storage keys, `orgId`, `uploaderId`, raw `errorReason` text and `metadata` never appear in a response. An unexpected error answers `500` with `{ "error": "Internal server error" }`, and the details go to the server log.
+
+The API reads a client's address from the connection. With `TRUST_PROXY=true` it takes the last `X-Forwarded-For` entry, the one your proxy appended, or `X-Real-IP`. The rate limits above count per address, so set `TRUST_PROXY` only when a proxy you control sits in front of the API.
+
+The [MCP server](/docs/integrations/mcp) at `/mcp` takes the same API keys and sessions as `/api/v1`. It refuses a browser `Origin` that is not in `TRUSTED_ORIGINS` and allows 120 requests a minute per client address.

@@ -1,0 +1,17 @@
+{
+  "title": "Video",
+  "defaultOpen": false,
+  "pages": [
+    "videos",
+    "uploads",
+    "transcoding",
+    "playback",
+    "signed-playback",
+    "player",
+    "captions",
+    "ai",
+    "search",
+    "folders-and-trash",
+    "views"
+  ]
+}

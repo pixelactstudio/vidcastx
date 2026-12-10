@@ -47,7 +47,7 @@ export function SignInForm({
   return (
     <AuthLayout
       title="Sign in"
-      description="Welcome back to VidcastX."
+      description="Welcome back to Vidcastx."
       footer={
         <>
           No account yet?{" "}
