@@ -228,6 +228,9 @@ async function apiKeyStanding(keyOrgId: string, requestedOrgId: string | null) {
   if (row.parentDeletedAt !== null) return { ok: false as const, reason: "org_deleted" as const };
   if (row.parentSuspendedAt !== null) return { ok: false as const, reason: "org_suspended" as const };
   return { ok: true as const, orgId, viaParent: true };
+}
+
+/**
  * Whether `principal` holds `scope`. A session always does (its role decides);
  * an API key when its scopes cover it.
  */
