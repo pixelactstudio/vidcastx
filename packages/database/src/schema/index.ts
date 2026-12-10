@@ -10,3 +10,4 @@ export * from "./upload-schema";
 export * from "./live-stream-schema";
 export * from "./organization-settings-schema";
 export * from "./organization-limits-schema";
+export * from "./media-schema";

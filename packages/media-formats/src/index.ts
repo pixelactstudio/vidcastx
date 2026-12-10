@@ -1,7 +1,9 @@
 /**
- * The video files Vidcastx accepts as uploads, shared by the API (which
+ * The media files Vidcastx accepts as uploads, shared by the API (which
  * enforces them) and the web app (which checks before uploading), so the two
- * can never drift apart. FFmpeg reads every one of these containers.
+ * can never drift apart. FFmpeg reads every one of these containers. Audio
+ * files become audio-only videos (TX-30), and are the files an alternate
+ * audio track is uploaded as (MKT-09).
  */
 
 /** Accepted container extensions, lower case, each with the MIME type to declare when the browser gives none. */
@@ -25,6 +27,14 @@ const MIME_BY_EXTENSION = {
   vob: "video/mpeg",
   webm: "video/webm",
   wmv: "video/x-ms-wmv",
+  aac: "audio/aac",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  oga: "audio/ogg",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
+  wav: "audio/wav",
 } as const satisfies Record<string, string>;
 
 export type VideoExtension = keyof typeof MIME_BY_EXTENSION;

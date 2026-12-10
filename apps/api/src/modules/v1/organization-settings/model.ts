@@ -61,6 +61,30 @@ const fields = {
         "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
     }),
   ),
+  defaultMp4Support: t.Nullable(
+    t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("audio-only")], {
+      description:
+        "Downloads of videos that set no `mp4Support`: `capped-1080p` (an MP4 of at most 1080p and the audio as M4A), `audio-only` (the M4A alone) or `none`. `null`: `none`.",
+    }),
+  ),
+  maxResolution: t.Nullable(
+    t.Union([t.Literal(720), t.Literal(1080), t.Literal(1440), t.Literal(2160)], {
+      description:
+        "Tallest rendition of new transcodes, never above the source. 1440 and 2160 cost far more encoding time and storage. `null`: the transcoder's `TRANSCODE_MAX_HEIGHT` (1080 unless set).",
+    }),
+  ),
+  hevcEnabled: t.Boolean({
+    description:
+      "Add HEVC renditions (fMP4) next to H.264 in new transcodes. HDR sources keep HDR in them. Skipped for encrypted videos, and when the transcoder's FFmpeg has no HEVC encoder.",
+  }),
+  av1Enabled: t.Boolean({
+    description:
+      "Add AV1 renditions next to H.264 in new transcodes, when the transcoder's FFmpeg has an AV1 encoder. Slow to encode. Skipped for encrypted videos.",
+  }),
+  hlsEncryption: t.Boolean({
+    description:
+      "Encrypt new transcodes with HLS AES-128. The key is served by the playback API under the video's rules: a `signed` video's key needs its token. Not DRM.",
+  }),
   liveLatency: t.Union([t.Literal("standard"), t.Literal("low")], {
     description: "Latency of new live streams created without one.",
   }),
@@ -108,6 +132,10 @@ export const OrganizationSettingsResponse = t.Composite([
     "trashRetentionDays",
     "sourceRetentionDays",
     "playbackTokenTtlSeconds",
+    "defaultMp4Support",
+    "hevcEnabled",
+    "av1Enabled",
+    "hlsEncryption",
     "liveLatency",
     "liveDvrWindowSeconds",
     "liveRecordingEnabled",
@@ -120,6 +148,7 @@ export const OrganizationSettingsResponse = t.Composite([
   ]),
   t.Object({
     captionLanguages: t.Nullable(t.Array(t.String())),
+    maxResolution: t.Nullable(t.Integer({ description: "720, 1080, 1440 or 2160; `null`: the transcoder's own." })),
     instanceDefaults: t.Object(
       {
         captionLanguages: t.Array(t.String()),

@@ -25,6 +25,11 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   trashRetentionDays: null,
   sourceRetentionDays: null,
   playbackTokenTtlSeconds: null,
+  defaultMp4Support: null,
+  maxResolution: null,
+  hevcEnabled: false,
+  av1Enabled: false,
+  hlsEncryption: false,
   liveLatency: "standard",
   liveDvrWindowSeconds: 0,
   liveRecordingEnabled: true,
@@ -39,6 +44,20 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
 });
 
 describe("defaultsFromRow", () => {
+  it("makes nothing beyond the H.264 ladder unless the organization asks (R2 media pipeline)", () => {
+    expect(defaultsFromRow(row(), instance).media).toEqual({
+      mp4Support: "none",
+      maxResolution: null,
+      codecs: [],
+      encrypt: false,
+    });
+    const media = defaultsFromRow(
+      row({ defaultMp4Support: "audio-only", maxResolution: 2160, hevcEnabled: true, av1Enabled: true, hlsEncryption: true }),
+      instance,
+    ).media;
+    expect(media).toEqual({ mp4Support: "audio-only", maxResolution: 2160, codecs: ["hevc", "av1"], encrypt: true });
+  });
+
   it("falls back to the instance's defaults where the organization set none", () => {
     const defaults = defaultsFromRow(row(), instance);
     expect(defaults.video).toEqual({ visibility: "private", folderId: null });
