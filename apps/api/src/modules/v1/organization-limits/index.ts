@@ -37,7 +37,7 @@ export const adminOrganizationLimitsController = new Elysia({
   name: "admin-organization-limits-controller",
 })
   .use(accessControl)
-  .guard({ principal: true, requireSession: true, params: OrgIdParam })
+  .guard({ principal: true, params: OrgIdParam })
   .onBeforeHandle(async function requireInstanceAdmin({ principal, status }) {
     if (!(await isInstanceAdmin(principal.userId))) return status(403, { error: NOT_ADMIN });
     return undefined;
@@ -50,6 +50,7 @@ export const adminOrganizationLimitsController = new Elysia({
       return limits;
     },
     {
+      requireSession: true,
       detail: operation("Admin", "Get an organization's media limits", {
         auth: "session",
         description: "For instance administrators (`INSTANCE_ADMIN_EMAILS`), signed in.",
@@ -66,6 +67,7 @@ export const adminOrganizationLimitsController = new Elysia({
       return limits;
     },
     {
+      requireSession: true,
       detail: operation("Admin", "Change an organization's media limits", {
         auth: "session",
         description:

@@ -30,8 +30,11 @@ describe("effectiveLimits", () => {
   });
 });
 
+function at(minutesAgo: number): Date {
+  return new Date(Date.UTC(2026, 11, 11, 12) - minutesAgo * 60_000);
+}
+
 describe("planDispatch with a limit per organization", () => {
-  const at = (minutesAgo: number) => new Date(Date.UTC(2026, 11, 11, 12) - minutesAgo * 60_000);
   const queued = (id: string, orgId: string, minutesAgo: number) => ({ id, orgId, createdAt: at(minutesAgo) });
 
   it("gives an organization with a raised limit more slots than the others", () => {
