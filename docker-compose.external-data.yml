@@ -7,7 +7,7 @@
 #   MIGRATION_DATABASE_URL   the database owner's URL: the migrate and postgres-roles jobs (needs pgvector)
 #   DATABASE_URL             the API's URL, with POSTGRES_APP_USER and POSTGRES_APP_PASSWORD, which
 #                            postgres-roles creates on the managed database
-#   REDIS_HOST, REDIS_PORT   the managed Redis; REDIS_PASSWORD its password
+#   REDIS_HOST, REDIS_PORT   the managed Redis; REDIS_PASSWORD its password (or REDIS_URL, rediss:// for TLS)
 #
 # The bundled postgres and redis move to the `bundled-data` profile, so they no longer start, and nothing waits
 # for them. Compose still reads POSTGRES_PASSWORD from prod.env: leave any value in it. The bucket is set

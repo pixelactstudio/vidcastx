@@ -36,7 +36,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await liveRecordingQueue.obliterate({ force: true });
   await redis.del(LIVE_RECORDING_DISK_KEY);
-  liveAuthRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
 });
 
 afterAll(async () => {

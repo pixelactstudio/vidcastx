@@ -43,12 +43,16 @@ RUN cd apps/api && SKIP_ENV_VALIDATION=1 bun build --compile --minify-whitespace
 
 # --- 3. runtime ------------------------------------------------------------------------------
 FROM ${RUNTIME_IMAGE} AS runtime
+# The release and commit /health and /version report. Compose passes VIDCASTX_TAG; a plain build says `local`.
+ARG VIDCASTX_VERSION=local
+ARG VIDCASTX_REVISION
 RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/nologin vidcastx
 WORKDIR /app
 COPY --from=builder --chown=vidcastx:vidcastx /repo/apps/api/dist/index /app/index
 COPY --from=builder --chown=vidcastx:vidcastx /repo/apps/api/dist/migrate /app/migrate
 COPY --from=builder --chown=vidcastx:vidcastx /repo/packages/database/drizzle /app/drizzle
-ENV NODE_ENV=production PORT=4001 MIGRATIONS_FOLDER=/app/drizzle
+ENV NODE_ENV=production PORT=4001 MIGRATIONS_FOLDER=/app/drizzle \
+    VIDCASTX_VERSION=${VIDCASTX_VERSION} VIDCASTX_REVISION=${VIDCASTX_REVISION}
 USER vidcastx
 EXPOSE 4001
 CMD ["/app/index"]

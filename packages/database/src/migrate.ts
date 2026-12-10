@@ -6,13 +6,14 @@
 import { fileURLToPath } from "node:url";
 
 import { env } from "./env";
+import { migrationPoolConfig } from "./pool";
 import { runMigrations } from "./run-migrations";
 
 const migrationsFolder = env.MIGRATIONS_FOLDER ?? fileURLToPath(new URL("../drizzle", import.meta.url));
 
 try {
   console.warn(`[migrate] applying migrations from ${migrationsFolder}`);
-  await runMigrations(env.DATABASE_URL, migrationsFolder);
+  await runMigrations(migrationPoolConfig(env), migrationsFolder);
   console.warn("[migrate] database is up to date");
 } catch (error) {
   console.error("[migrate] failed", error);

@@ -8,6 +8,7 @@
     "./env": "./src/env.ts",
     "./schema/*": "./src/schema/*.ts",
     "./client": "./src/client.ts",
+    "./pool": "./src/pool.ts",
     "./run-migrations": "./src/run-migrations.ts",
     "./utils/*": "./src/utils/*.ts"
   },

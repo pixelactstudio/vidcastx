@@ -7,11 +7,15 @@ An upgrade swaps the images for a newer release and runs that release's database
 
 ## Before you upgrade
 
-Read the release notes of every version between yours and the new one, on the repository's GitHub releases page or in `CHANGELOG.md`. They list new settings, removed ones and breaking changes.
+Check the release you run: `curl -s http://localhost:4001/version` answers with the API's `version` (and `revision`, the commit, when the build recorded one). Read the release notes of every version between yours and the new one, on the repository's GitHub releases page or in `CHANGELOG.md`. They list new settings, removed ones and breaking changes.
 
 While the version is below 1.0, a breaking change raises the minor version, such as `0.4.0` to `0.5.0`. Read those notes with care.
 
 Take a [backup of the database](/docs/self-hosting/backups#back-up-the-database-by-hand) right before you start. Migrations only go forward, so the backup is how you go back. Upgrade when no stream is live: the live worker restarts with the rest.
+
+### Read-only maintenance
+
+To take the backup without writes landing after it, put the API in read-only mode first: set `MAINTENANCE_MODE=read-only` in `prod.env` and run `up -d api`. Changes through the API (uploads, edits, deletions, new keys) then answer `503` with `Retry-After`, the dispatcher stops sending videos to the transcoder, and the stale-job reaper, trash purge and upload timeout pause. Playback, the library and sign-in keep working, and transcodes already running finish. Set it back to `off` once the upgrade is done.
 
 ## Upgrade to a new release
 
@@ -82,6 +86,8 @@ The migrate container shows `Exited (0)` and its log ends with `[migrate] databa
 ## What happens while it starts
 
 The migrate job takes a Postgres advisory lock, so two migrate jobs started together (on several machines) run one after the other, then applies every pending migration in one transaction. Migrations are written to work with the previous release, so the old API keeps serving while they run. When one fails, it logs `[migrate] failed` with the error and exits with code 1, nothing of that upgrade is applied, and the new API does not start. Fix the cause, usually shown in that log, and run `up -d` again.
+
+A migration waits at most `MIGRATIONS_LOCK_TIMEOUT_MS` (default 10 seconds) for a table lock. When a long query holds the lock, the job fails with `lock timeout` instead of stalling every query on that table; run `up -d` again once it is quiet.
 
 Running work is handed over:
 
