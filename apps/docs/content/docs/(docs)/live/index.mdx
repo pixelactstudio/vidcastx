@@ -335,6 +335,8 @@ While a stream has nothing to play, its playlists answer `404` with the reason i
 | `The live stream has ended`   | The last session ended.                          |
 | `The live stream is disabled` | `disabled`.                                      |
 
+For one minute after a session ends, viewers who were watching it get its last playlists instead, with `#EXT-X-ENDLIST` at the end of each media playlist, and its last segments while the worker still has them (30 seconds). hls.js, Safari, ExoPlayer and other standard players then play to the end and stop, instead of failing on a `404`. This applies to standard-latency sessions; a [low-latency](/docs/live/low-latency) session's playlists answer `404` at once.
+
 When the live worker is briefly away, for example while it restarts FFmpeg, they answer `503` with `Retry-After: 1`.
 
 The API proxies playlists and segments from the worker that runs the session. Live playlists are cached for one second (`public, max-age=1`, or `private, no-store` for a signed stream), so the worker gets about one request per playlist per second whatever the audience. Segment names carry the session ID and never change: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones as `private` until the token expires. With [CDN delivery](/docs/self-hosting/cdn) on, segment URLs point at the CDN, which fetches each segment from the API once; playlists always come from the API.

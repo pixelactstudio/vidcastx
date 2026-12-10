@@ -64,8 +64,26 @@ async function fetchFromOwner(streamId: string, file: string, method: "GET" | "H
   return { kind: "unavailable" };
 }
 
-/** A playlist of `streamId` from its worker, cached for `LIVE_PLAYLIST_TTL_MS`. */
-export async function readLivePlaylist(streamId: string, file: string): Promise<OriginResult<string>> {
+/**
+ * How long a session's last playlists are kept after they were last read from its worker: the
+ * window in which viewers of a session that just ended get its final playlist (LIVE-14).
+ */
+export const FINAL_PLAYLIST_TTL_SECONDS = 120;
+
+function finalPlaylistKey(sessionId: string, file: string): string {
+  return `playback:live-final:${sessionId}:${file}`;
+}
+
+/**
+ * A playlist of `streamId` from its worker, cached for `LIVE_PLAYLIST_TTL_MS`. With `sessionId`, each
+ * fresh copy is also kept as that session's latest for `FINAL_PLAYLIST_TTL_SECONDS`, so it can still
+ * be served, as a finished playlist, once the session has ended (`readFinalPlaylist`).
+ */
+export async function readLivePlaylist(
+  streamId: string,
+  file: string,
+  sessionId?: string,
+): Promise<OriginResult<string>> {
   const key = playlistCacheKey(streamId, file);
   const cached = await redis.get(key);
   if (cached !== null) return { kind: "ok", value: cached };
@@ -74,7 +92,13 @@ export async function readLivePlaylist(streamId: string, file: string): Promise<
   if (result.kind !== "ok") return result;
   const text = await result.value.text();
   await redis.set(key, text, "PX", LIVE_PLAYLIST_TTL_MS);
+  if (sessionId !== undefined) await redis.set(finalPlaylistKey(sessionId, file), text, "EX", FINAL_PLAYLIST_TTL_SECONDS);
   return { kind: "ok", value: text };
+}
+
+/** The last copy of a playlist of an ended session, when it was read in its last two minutes; null otherwise. */
+export async function readFinalPlaylist(sessionId: string, file: string): Promise<string | null> {
+  return redis.get(finalPlaylistKey(sessionId, file));
 }
 
 /** A segment of `streamId` from its worker, to be streamed to the viewer (never buffered or cached here). */
