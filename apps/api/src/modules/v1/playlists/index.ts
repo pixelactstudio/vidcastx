@@ -24,7 +24,7 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
   .use(accessControl)
   .guard({ principal: true, params: PlaylistIdParam })
   .resolve(async function loadPlaylist({ params, principal, status }) {
-    const playlist = await PlaylistService.find(params.id, principal.orgId);
+    const playlist = await PlaylistService.inOrg(params.id, principal.orgId);
     if (!playlist) return status(404, { error: "Playlist not found" });
     return { playlist, editable: canEditPlaylist(principal, playlist) };
   })
@@ -105,10 +105,20 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
       body: AddPlaylistVideoBody,
       response: { 200: PlaylistDetail, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
-  )
+  );
+
+/** `/playlists/:id/videos/:videoId`: one video's place in a playlist. */
+const playlistVideoController = new Elysia({ prefix: "/:id/videos/:videoId", name: "playlist-video-controller" })
+  .use(accessControl)
+  .guard({ principal: true, params: PlaylistVideoParam })
+  .resolve(async function loadPlaylistOfVideo({ params, principal, status }) {
+    const playlist = await PlaylistService.inOrg(params.id, principal.orgId);
+    if (!playlist) return status(404, { error: "Playlist not found" });
+    return { playlist, editable: canEditPlaylist(principal, playlist) };
+  })
 
   .delete(
-    "/videos/:videoId",
+    "/",
     async function removePlaylistVideo({ playlist, editable, params, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
       if (!(await PlaylistService.removeVideo(playlist, params.videoId))) {
@@ -117,7 +127,6 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
       return PlaylistService.detail(playlist);
     },
     {
-      params: PlaylistVideoParam,
       detail: operation("Playlists", "Remove a video from a playlist"),
       response: { 200: PlaylistDetail, 403: ErrorResponse, 404: ErrorResponse },
     },
@@ -161,7 +170,8 @@ export const playlistController = new Elysia({ prefix: "/playlists", name: "play
     },
   )
 
-  .use(playlistItemController);
+  .use(playlistItemController)
+  .use(playlistVideoController);
 
 /** A public playlist's page and embed read this; anyone may, from any site. */
 export const publicPlaylistController = new Elysia({

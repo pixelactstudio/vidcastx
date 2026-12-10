@@ -92,7 +92,7 @@ export const PlaylistService = {
     }));
   },
 
-  async find(id: string, orgId: string): Promise<Playlist | undefined> {
+  async inOrg(id: string, orgId: string): Promise<Playlist | undefined> {
     return db.query.playlists.findFirst({ where: and(eq(playlists.id, id), eq(playlists.orgId, orgId)) });
   },
 
