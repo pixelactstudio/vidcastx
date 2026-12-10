@@ -92,6 +92,9 @@ importers:
       '@vidcastx/env-files':
         specifier: workspace:*
         version: link:../../packages/env-files
+      '@vidcastx/media-formats':
+        specifier: workspace:*
+        version: link:../../packages/media-formats
       '@vidcastx/queue':
         specifier: workspace:^
         version: link:../../packages/queue
@@ -186,6 +189,9 @@ importers:
       '@vidcastx/auth':
         specifier: workspace:^
         version: link:../../packages/auth
+      '@vidcastx/media-formats':
+        specifier: workspace:*
+        version: link:../../packages/media-formats
       '@vidcastx/player':
         specifier: workspace:*
         version: link:../../packages/player
@@ -505,6 +511,27 @@ importers:
         version: 4.6.7
 
   packages/m2m:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.3
+        version: 25.9.8
+      '@vidcastx/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@vidcastx/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.9.8)(@vitest/browser-preview@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@28.1.0(@noble/hashes@2.4.0)(supports-color@7.2.0))(vite@8.4.1(@types/node@25.9.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/media-formats:
     devDependencies:
       '@types/node':
         specifier: ^25.3.3

@@ -33,6 +33,10 @@ export class FakeObjectStorage implements ObjectStorage {
   readonly completedUploads: string[] = [];
   readonly abortedUploads: string[] = [];
   readonly initiatedUploads: string[] = [];
+  /** Keys with a multipart session started and neither completed nor aborted. */
+  readonly openUploads = new Set<string>();
+  /** Keys whose open sessions `abortOpenMultipartUploads` aborted. */
+  readonly sweptUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
   /** Size `stat` reports for an object a multipart upload completed (no body is kept). */
@@ -131,6 +135,7 @@ export class FakeObjectStorage implements ObjectStorage {
 
   initMultipartUpload(key: string): Promise<string> {
     this.initiatedUploads.push(key);
+    this.openUploads.add(key);
     return Promise.resolve(`upload-${key}`);
   }
 
@@ -141,6 +146,7 @@ export class FakeObjectStorage implements ObjectStorage {
 
   completeMultipartUpload(key: string): Promise<void> {
     this.completedUploads.push(key);
+    this.openUploads.delete(key);
     if (!this.loseCompletedObjects) {
       this.objects.add(key);
       this.completedSizes.set(key, this.completedObjectSize);
@@ -154,7 +160,14 @@ export class FakeObjectStorage implements ObjectStorage {
 
   abortMultipartUpload(key: string): Promise<void> {
     this.abortedUploads.push(key);
+    this.openUploads.delete(key);
     return Promise.resolve();
+  }
+
+  abortOpenMultipartUploads(key: string): Promise<number> {
+    if (!this.openUploads.delete(key)) return Promise.resolve(0);
+    this.sweptUploads.push(key);
+    return Promise.resolve(1);
   }
 
   objectExists(key: string): Promise<boolean> {

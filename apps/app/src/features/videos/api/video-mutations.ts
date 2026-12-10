@@ -194,6 +194,19 @@ export function useDeleteVideoPermanently() {
   });
 }
 
+/** Queues a failed video for transcoding again, from the source file its upload kept. */
+export function useRetryVideo(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).retry.post()),
+    onSuccess: async () => {
+      toast.success("Video queued again");
+      await invalidate();
+    },
+    onError: reportFailure("Could not retry the video"),
+  });
+}
+
 export function useRerunAi(videoId: string) {
   const invalidate = useInvalidateVideos();
   return useMutation({

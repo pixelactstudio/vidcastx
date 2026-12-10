@@ -2,19 +2,31 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { isReadOnly } from "@server/lib/maintenance";
 import { runExclusive } from "@server/lib/redis-lock";
+import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
 
-import { and, count, eq, inArray, isNull } from "@vidcastx/database";
+import { and, count, eq, inArray, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
+import { transcodeJobId } from "@vidcastx/queue/types";
 
 const DISPATCHER_LOCK = "dispatcher:lock";
 
 /** Puts one transcode job on the queue. Injected so the dispatch rules can be tested without BullMQ. */
-export type EnqueueTranscode = (job: TranscodeJobData) => Promise<unknown>;
+export type EnqueueTranscode = (job: TranscodeJobData, jobId: string) => Promise<unknown>;
 
-const enqueueOnBullMq: EnqueueTranscode = (job) => transcodeQueue.add("process-video", job);
+/**
+ * A fixed job id per dispatch round: BullMQ ignores a second add of the same id, so a video never runs twice.
+ * Attempts and backoff come from TRANSCODE_MAX_ATTEMPTS and TRANSCODE_RETRY_BASE_SECONDS: a retry waits
+ * long enough (30 s, then 60 s… by default) to ride out a storage or API restart.
+ */
+const enqueueOnBullMq: EnqueueTranscode = (job, jobId) =>
+  transcodeQueue.add("process-video", job, {
+    jobId,
+    attempts: env.TRANSCODE_MAX_ATTEMPTS,
+    backoff: { type: "exponential", delay: env.TRANSCODE_RETRY_BASE_SECONDS * 1000 },
+  });
 
 /**
  * Fairness rule: each organization may have `maxPerOrg` transcodes active
@@ -41,15 +53,20 @@ export function planDispatch<T extends { orgId: string; createdAt: Date }>(
   return picks.toSorted((a, b) => a.turn - b.turn).map((pick) => pick.video);
 }
 
-type QueuedVideo = typeof videos.$inferSelect;
+/** What dispatching needs of a queued video. */
+interface QueuedVideo {
+  id: string;
+  orgId: string;
+  createdAt: Date;
+  masterAccessUrl: string | null;
+  uploaderId: string | null;
+  requeueCount: number;
+}
 
 /** Source is unusable: fail it so it cannot sit at the head of its organization's line forever. */
 async function failUnprocessable(video: QueuedVideo): Promise<void> {
   console.error(`[Dispatcher] Failing video ${video.id} — missing its source file key`);
-  await db
-    .update(videos)
-    .set({ status: "failed", errorReason: "Source file is missing" })
-    .where(and(eq(videos.id, video.id), eq(videos.status, "queued")));
+  await failVideo(video.id, "Source file is missing", eq(videos.status, "queued"));
 }
 
 /** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
@@ -64,7 +81,10 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
   if (!claimed) return;
 
   const [, enqueueError] = await tryCatch(
-    enqueue({ videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl }),
+    enqueue(
+      { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl },
+      transcodeJobId(video.id, video.requeueCount),
+    ),
   );
   if (enqueueError) {
     console.error(`[Dispatcher] Could not queue video ${video.id}, returning it to the queue:`, enqueueError);
@@ -89,10 +109,35 @@ export async function dispatchQueuedVideos(
     .where(inArray(videos.status, ["dispatched", "processing"]))
     .groupBy(videos.orgId);
 
-  const queued = await db
-    .select()
+  // Only each organization's oldest `maxPerOrg` queued videos can be dispatched this tick: read those, not the
+  // whole queue (a bulk import can queue tens of thousands).
+  const ranked = db
+    .select({
+      id: videos.id,
+      orgId: videos.orgId,
+      createdAt: videos.createdAt,
+      masterAccessUrl: videos.masterAccessUrl,
+      uploaderId: videos.uploaderId,
+      requeueCount: videos.requeueCount,
+      place:
+        sql<number>`row_number() over (partition by ${videos.orgId} order by ${videos.createdAt}, ${videos.id})`.as(
+          "place",
+        ),
+    })
     .from(videos)
-    .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)));
+    .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)))
+    .as("ranked");
+  const queued: QueuedVideo[] = await db
+    .select({
+      id: ranked.id,
+      orgId: ranked.orgId,
+      createdAt: ranked.createdAt,
+      masterAccessUrl: ranked.masterAccessUrl,
+      uploaderId: ranked.uploaderId,
+      requeueCount: ranked.requeueCount,
+    })
+    .from(ranked)
+    .where(lte(ranked.place, maxPerOrg));
 
   const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), maxPerOrg);
   if (plan.length === 0) return;

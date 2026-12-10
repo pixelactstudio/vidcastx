@@ -11,6 +11,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 import type { DraftSettings } from "../videos/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
 import { refuseDeclaredSize } from "../videos/upload-limits";
@@ -35,7 +36,7 @@ const CLOSED_REFUSALS: Record<Exclude<UploadStatus, "waiting">, { code: 409 | 41
 
 /** Events are a side effect of a change that already happened: a failure is logged, not raised. */
 async function emitUploadEvent(
-  type: "upload.created" | "upload.completed" | "upload.cancelled" | "upload.timed_out",
+  type: "upload.created" | "upload.completed" | "upload.cancelled" | "upload.timed_out" | "upload.errored",
   upload: Upload,
 ): Promise<void> {
   const [, error] = await tryCatch(emitEvent(upload.orgId, type, presentUpload(upload)));
@@ -137,6 +138,7 @@ export const UploadService = {
     });
 
     await emitUploadEvent("upload.created", upload);
+    if (upload.videoId) await emitVideoEvent("video.created", upload.videoId);
     return {
       ok: true as const,
       upload: {
@@ -237,7 +239,14 @@ export const UploadService = {
     const refusal = unknownSession(upload, uploadId);
     if (refusal) return refusal;
     const result = await VideoService.completeMultipart(video, uploadId, parts);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // Too large: the file is gone and the video failed, so the upload is over.
+      if (result.code === 413) {
+        const errored = await transition(upload.id, { status: "errored", multipartUploadId: null });
+        if (errored) await emitUploadEvent("upload.errored", errored);
+      }
+      return result;
+    }
     const completed = await transition(upload.id, { status: "completed" });
     if (completed) await emitUploadEvent("upload.completed", completed);
     return { ok: true as const };
@@ -249,7 +258,8 @@ export const UploadService = {
     if (refusal) return refusal;
     const result = await VideoService.abortMultipart(video, uploadId);
     if (!result.ok) return result;
-    await transition(upload.id, { status: "errored", multipartUploadId: null });
+    const errored = await transition(upload.id, { status: "errored", multipartUploadId: null });
+    if (errored) await emitUploadEvent("upload.errored", errored);
     return { ok: true as const };
   },
 

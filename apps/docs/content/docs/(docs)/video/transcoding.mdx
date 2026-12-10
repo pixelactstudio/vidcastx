@@ -109,10 +109,12 @@ Every FFmpeg and ffprobe run has two limits. It is stopped when its output has n
 | Anything else                                                                                      | Processing failed                                                                           | Yes     |
 | The worker stops reporting (crash, out of memory, killed)                                          | Processing failed, after `STALE_JOB_TIMEOUT_MINUTES` and `STALE_JOB_MAX_REQUEUES` re-queues | –       |
 
-A failure that another attempt can fix is retried: a job gets three attempts, with an exponential delay between them, and the video stays `processing` until the last one fails. A failure that cannot be fixed by trying again (the file itself is the problem) fails the video at once, without downloading the source again. Either way the video becomes `failed` with the `failureReason` above, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
+A failure that another attempt can fix is retried: a job gets three attempts by default (`TRANSCODE_MAX_ATTEMPTS`), the first retry 30 seconds later and each next one twice as long (`TRANSCODE_RETRY_BASE_SECONDS`), and the video stays `processing` until the last one fails. A failure that cannot be fixed by trying again (the file itself is the problem) fails the video at once, without downloading the source again. Either way the video becomes `failed` with the `failureReason` above, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
 
 When the API is briefly unreachable as a video finishes, the worker sends the `ready` report again for about five minutes instead of throwing the finished transcode away.
 
 ## Processing a video again
 
-There is no re-transcode endpoint. A `ready` video keeps its renditions, and a `failed` one stays failed. To process a file again, for example after you fix a broken source, create a new video and upload the file to it. The storyboard backfill above is the only job that can run again on an existing video.
+A `failed` video can be retried: `POST /api/v1/videos/{id}/retry`, the **Retry** button on its page in the dashboard, or the MCP server's `retry_video` queue it again from the source file its upload kept, with `failureReason` cleared. Use it when the cause has passed (a restart, a full disk, a storage outage). It answers 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Owners, admins and API keys can retry any video, a member only the videos they uploaded.
+
+There is no re-transcode endpoint for a `ready` video: it keeps its renditions. To process a file again after you fix a broken source, create a new video and upload the file to it. The storyboard backfill above is the other job that can run again on an existing video.

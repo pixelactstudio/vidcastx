@@ -134,7 +134,7 @@ A chunk never spans an FFmpeg restart (`#EXT-X-DISCONTINUITY`), since timestamps
 
 ## Status reports
 
-The worker reports to the API's internal endpoints with an M2M token (client ID `worker-live`, secret `TRANSCODER_SECRET`, which every internal worker shares):
+The worker reports to the API's internal endpoints with an M2M token (client ID `worker-live`, secret `LIVE_WORKER_SECRET`, or `TRANSCODER_SECRET` when the API has no `LIVE_WORKER_SECRET`; the token reaches the live session endpoints only, never the video reports):
 
 | Endpoint                                               | When                                                                                                                                                                                                     |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,7 +190,7 @@ The worker reads these variables (`workers/live/src/env.ts`). It also needs `RED
 | ----------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `API_URL`                     | required                             | The API on the internal network.                                                                                      |
 | `LIVE_WORKER_ID`              | `worker-live`                        | The M2M client ID.                                                                                                    |
-| `LIVE_WORKER_SECRET`          | required                             | The M2M secret: the API's `TRANSCODER_SECRET`.                                                                        |
+| `LIVE_WORKER_SECRET`          | required                             | The M2M secret: the API's `LIVE_WORKER_SECRET`, or its `TRANSCODER_SECRET` when that is unset.                        |
 | `LIVE_READ_SECRET`            | required                             | The secret of the MediaMTX user `live-worker`, also MediaMTX's CDN secret for Low-Latency HLS.                        |
 | `MEDIAMTX_HOST`               | required                             | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server.                        |
 | `MEDIAMTX_RTSP_PORT`          | `8554`                               | MediaMTX's RTSP port.                                                                                                 |

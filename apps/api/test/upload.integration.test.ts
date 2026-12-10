@@ -32,6 +32,18 @@ describe("multipart upload", () => {
     expect(listed).toEqual([{ PartNumber: 1, ETag: "etag-1", Size: 1024 }]);
   });
 
+  it("aborts the earlier session when the upload is started again (API-13)", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id }).multipart;
+
+    await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+    expect(storage().sweptUploads).toEqual([]);
+    await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+
+    expect(storage().sweptUploads).toEqual([`raw/${session.orgId}/${video.id}.mp4`]);
+  });
+
   it("signs parts for the content type the upload was started with", async () => {
     const session = await createSession({ role: "member" });
     const video = await insertVideo(session.orgId);

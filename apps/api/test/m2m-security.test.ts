@@ -1,6 +1,6 @@
 import { env } from "@server/env";
 import { resolveClientIp } from "@server/modules/internal/client-ip";
-import { checkWorkerCredentials, safeEqual } from "@server/modules/internal/credentials";
+import { checkWorkerCredentials, safeEqual, workerSecrets } from "@server/modules/internal/credentials";
 import { RateLimiter } from "@server/modules/internal/rate-limiter";
 import { signM2MToken, verifyM2MToken } from "@server/modules/internal/token";
 import { decodeJwt, SignJWT } from "jose";
@@ -26,6 +26,24 @@ describe("checkWorkerCredentials", () => {
     expect(checkWorkerCredentials(workers, "worker-a", "nope")).toBe(false);
     expect(checkWorkerCredentials(workers, "worker-b", "alpha-secret")).toBe(false);
     expect(checkWorkerCredentials(workers, "constructor", "alpha-secret")).toBe(false);
+  });
+});
+
+describe("workerSecrets", () => {
+  const transcoder = "t".repeat(32);
+  const live = "l".repeat(32);
+
+  it("gives the live worker its own secret when LIVE_WORKER_SECRET is set", () => {
+    const workers = workerSecrets({ TRANSCODER_SECRET: transcoder, LIVE_WORKER_SECRET: live }, "worker-live");
+    expect(checkWorkerCredentials(workers, "worker-live", live)).toBe(true);
+    expect(checkWorkerCredentials(workers, "worker-live", transcoder)).toBe(false);
+    expect(checkWorkerCredentials(workers, "worker-transcoder", live)).toBe(false);
+    expect(checkWorkerCredentials(workers, "worker-transcoder", transcoder)).toBe(true);
+  });
+
+  it("falls back to TRANSCODER_SECRET for the live worker when unset", () => {
+    const workers = workerSecrets({ TRANSCODER_SECRET: transcoder, LIVE_WORKER_SECRET: undefined }, "worker-live");
+    expect(checkWorkerCredentials(workers, "worker-live", transcoder)).toBe(true);
   });
 });
 

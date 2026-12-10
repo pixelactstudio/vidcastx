@@ -346,6 +346,30 @@ const updateVideo = defineTool({
   },
 });
 
+const retryVideo = defineTool({
+  name: "retry_video",
+  title: "Retry a failed video",
+  description:
+    "Transcode a failed video again from the source file its upload kept, for a failure with a passing cause (a restart, a storage outage). Only a `failed` video whose source is still stored can be retried. Returns the video, now `queued`; check progress with get_video.",
+  input: z.object({ videoId: VideoId }),
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  run: async ({ videoId }, context) => {
+    const found = await ownVideo(videoId, context);
+    if (!found) return refuse(VIDEO_NOT_FOUND);
+    const { principal } = context;
+    if (!canManage(principal.role) && (principal.userId === null || found.uploaderId !== principal.userId)) {
+      return refuse("Only an owner or admin, or the member who uploaded it, can retry this video");
+    }
+    const retried = await VideoService.retry(found);
+    if (!retried.ok) return refuse(retried.error);
+
+    const current = await ownVideo(found.id, context);
+    if (!current) return refuse(VIDEO_NOT_FOUND);
+    const { assets, ...video } = current;
+    return ok(await presentVideo(video, assets));
+  },
+});
+
 const setVideoVisibility = defineTool({
   name: "set_video_visibility",
   title: "Set who may watch a video",
@@ -516,6 +540,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   uploadCaptions,
   deleteCaptions,
   translateCaptions,
+  retryVideo,
 ];
 
 const TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.descriptor.name, tool]));

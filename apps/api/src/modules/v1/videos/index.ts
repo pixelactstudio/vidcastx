@@ -29,13 +29,14 @@ import {
   MultipartSignResponse,
   PlaybackTokenBody,
   PlaybackTokenResponse,
+  RetryVideoResponse,
   StoryboardBackfillResponse,
   SuccessResponse,
   TranscriptResponse,
   UpdateVideoBody,
   VideoIdParam,
   VideoListResponse,
-  VideoResponse,
+  VideoDetailResponse,
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
@@ -83,11 +84,21 @@ const videoItemController = new Elysia({
     return { video };
   })
 
-  // Get video details
-  .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
-    detail: operation("Videos", "Get a video"),
-    response: { 200: VideoResponse, 404: ErrorResponse },
-  })
+  // Get video details, with the running transcode's progress
+  .get(
+    "/",
+    async function getVideo({ video: { assets, ...video } }) {
+      const progress = video.status === "processing" ? await VideoService.transcodeProgress(video) : null;
+      return { ...(await presentVideo(video, assets)), progress };
+    },
+    {
+      detail: operation("Videos", "Get a video", {
+        description:
+          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
+      }),
+      response: { 200: VideoDetailResponse, 404: ErrorResponse },
+    },
+  )
 
   // AI outputs: run status, summary, chapters, captions
   .get(
@@ -161,6 +172,28 @@ const videoItemController = new Elysia({
         409: ErrorResponse,
         503: ErrorResponse,
       },
+    },
+  )
+
+  // Transcode a failed video again from its kept source
+  .post(
+    "/retry",
+    async function retryVideo({ video, status }) {
+      const result = await VideoService.retry(video);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { status: "queued" as const, videoId: video.id };
+    },
+    {
+      detail: operation("Videos", "Retry a failed video", {
+        description:
+          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+      }),
+      beforeHandle: function requireManagerOrUploader({ video, principal, status }) {
+        return canManage(principal.role) || (principal.userId !== null && video.uploaderId === principal.userId)
+          ? undefined
+          : status(403, { error: "This action requires an owner or admin role" });
+      },
+      response: { 200: RetryVideoResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 

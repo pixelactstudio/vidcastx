@@ -12,7 +12,7 @@ import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
-import { purgeExpiredTrash } from "../v1/videos/trash";
+import { purgeAbandonedDrafts, purgeExpiredTrash } from "../v1/videos/trash";
 import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
@@ -102,6 +102,15 @@ export async function requeueRecordingsOnce(): Promise<void> {
   });
 }
 
+/** Delete drafts whose upload was abandoned, with their open multipart sessions, guarded by a Redis lock. */
+async function purgeDraftsOnce(): Promise<void> {
+  await runExclusive("draft-purge:lock", 600, async () => {
+    const cutoff = new Date(Date.now() - env.DRAFT_RETENTION_HOURS * 60 * 60_000);
+    const purged = await purgeAbandonedDrafts(cutoff);
+    if (purged > 0) console.warn(`[Drafts] Deleted ${String(purged)} abandoned draft(s)`);
+  });
+}
+
 /** Time out direct uploads past their expiry, guarded by a Redis lock. */
 async function timeOutUploadsOnce(): Promise<void> {
   if (isReadOnly()) return;
@@ -129,6 +138,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(purgeTrashOnce());
         if (err) console.error("[CRON ERROR] Failed to purge expired trash:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "draft-purge",
+      pattern: "0 37 * * * *", // hourly, away from the trash purge
+      async run() {
+        const [, err] = await tryCatch(purgeDraftsOnce());
+        if (err) console.error("[CRON ERROR] Failed to delete abandoned drafts:", err);
       },
     }),
   )

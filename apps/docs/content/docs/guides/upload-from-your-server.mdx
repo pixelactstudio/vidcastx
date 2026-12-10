@@ -48,7 +48,7 @@ sequenceDiagram
 
 ### Create the draft video
 
-`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container Vidcastx accepts: `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`.
+`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container Vidcastx accepts: `3gp`, `avi`, `dv`, `f4v`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `mxf`, `ogv`, `ts`, `vob`, `webm` or `wmv`.
 
 ```bash
 curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \
