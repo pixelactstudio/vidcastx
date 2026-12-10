@@ -18,8 +18,8 @@
     "dotenv-cli": "^11.0.0"
   },
   "dependencies": {
-    "@vidcastx/env-files": "workspace:*",
     "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/env-files": "workspace:*",
     "ioredis": "5.10.0",
     "zod": "^4.3.6"
   }

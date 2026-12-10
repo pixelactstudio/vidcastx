@@ -37,12 +37,9 @@ export function withFileSecrets(source: Environment): Environment {
   return new Proxy<Environment>(
     { ...source },
     {
-      get(target, property, receiver) {
-        if (typeof property === "string") {
-          const value = fileValue(target, property);
-          if (value !== undefined) return value;
-        }
-        return Reflect.get(target, property, receiver);
+      get(target, property): string | undefined {
+        if (typeof property !== "string") return undefined;
+        return fileValue(target, property) ?? target[property];
       },
       has(target, property) {
         if (Reflect.has(target, property)) return true;
