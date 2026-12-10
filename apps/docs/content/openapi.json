@@ -21789,6 +21789,24 @@
               }
             }
           },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Response for status 401",
             "content": {
@@ -21821,6 +21839,42 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
