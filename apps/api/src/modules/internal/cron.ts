@@ -20,6 +20,7 @@ import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
 import { applyRetention } from "./retention";
+import { purgeExpiredExports, runQueuedExports } from "../../exports/service";
 
 /** Purge expired trash once, guarded by a Redis lock so only one API instance runs it. */
 async function purgeTrashOnce(): Promise<void> {
@@ -131,6 +132,17 @@ async function applyRetentionOnce(): Promise<void> {
     const report = await applyRetention(new Date());
     const pruned = Object.entries(report).filter(([, rows]) => rows > 0);
     if (pruned.length > 0) console.warn("[Retention] Pruned", Object.fromEntries(pruned));
+    const exports = await purgeExpiredExports(new Date());
+    if (exports > 0) console.warn(`[Exports] Deleted ${String(exports)} expired export(s)`);
+  });
+}
+
+/** Write the data exports people asked for (DATA-08, MKT-18), guarded by a Redis lock. */
+async function runExportsOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("exports:lock", 600, async () => {
+    const ran = await runQueuedExports();
+    if (ran > 0) console.warn(`[Exports] Wrote ${String(ran)} export(s)`);
   });
 }
 
@@ -239,6 +251,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(maintainOnce());
         if (err) console.error("[CRON ERROR] Failed to run maintenance:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "data-exports",
+      pattern: "*/15 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(runExportsOnce());
+        if (err) console.error("[CRON ERROR] Failed to write data exports:", err);
       },
     }),
   )

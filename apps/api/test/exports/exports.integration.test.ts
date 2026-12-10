@@ -1,0 +1,178 @@
+import type { MailMessage } from "@vidcastx/auth/email";
+import { queuedMailSender } from "@server/email/sender";
+import { purgeExpiredExports, runQueuedExports, setExportMailSender } from "@server/exports/service";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
+import { dataExports } from "@vidcastx/database/schema/export-schema";
+import { transcripts } from "@vidcastx/database/schema/transcript-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
+import { webhooks } from "@vidcastx/database/schema/webhook-schema";
+
+import { api, useTestApp } from "../helpers/app";
+import { createSession } from "../helpers/auth";
+
+const { storage } = useTestApp();
+
+let sent: MailMessage[] = [];
+beforeEach(() => {
+  sent = [];
+  setExportMailSender({
+    send: (message) => {
+      sent.push(message);
+      return Promise.resolve();
+    },
+  });
+});
+afterEach(() => {
+  setExportMailSender(queuedMailSender());
+});
+
+// Built at runtime so no secret-shaped literal sits in the repository.
+const WEBHOOK_SECRET = ["whsec", "export", "check"].join("_");
+const KEY_HASH = "f".repeat(64);
+
+const OrganizationDocument = z.object({
+  format: z.literal("vidcastx-export"),
+  version: z.literal(1),
+  kind: z.literal("organization"),
+  members: z.array(z.object({ email: z.string(), role: z.string() })),
+  webhookEndpoints: z.array(z.object({ url: z.string() })),
+  apiKeys: z.array(z.object({ name: z.string(), prefix: z.string() })),
+  videos: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      original: z.object({ downloadUrl: z.string() }).nullable(),
+      transcripts: z.array(z.object({ content: z.string() })),
+    }),
+  ),
+});
+
+const AccountDocument = z.object({
+  kind: z.literal("account"),
+  user: z.object({ email: z.string() }),
+  memberships: z.array(z.object({ organizationId: z.string(), role: z.string() })),
+  uploadedVideos: z.array(z.object({ title: z.string() })),
+});
+
+/** The text of the file an export wrote. */
+function exportFile(key: string): string {
+  const bytes = storage().bytes.get(key);
+  if (!bytes) throw new Error(`no export at ${key}`);
+  return new TextDecoder().decode(bytes);
+}
+
+async function seedOrganization(orgId: string, uploaderId: string) {
+  const [video] = await db
+    .insert(videos)
+    .values({ orgId, uploaderId, title: "Quarterly review", status: "ready", masterAccessUrl: `raw/${orgId}/v.mp4` })
+    .returning({ id: videos.id });
+  if (!video) throw new Error("video not inserted");
+  await db.insert(transcripts).values({ videoId: video.id, content: "Revenue grew this quarter.", status: "completed" });
+  await db.insert(webhooks).values({ orgId, url: "https://93.184.216.34/hook", secret: WEBHOOK_SECRET });
+  await db.insert(apiKeys).values({ orgId, name: "CI", prefix: "vcx_t1", hash: KEY_HASH });
+  return video.id;
+}
+
+describe("organization exports (DATA-08)", () => {
+  it("writes everything but secrets, then emails the owner who asked", async () => {
+    const owner = await createSession();
+    const videoId = await seedOrganization(owner.orgId, owner.userId);
+
+    const queued = await api.v1.organization.exports.post(undefined, { headers: owner.headers });
+    expect(queued.status).toBe(202);
+    expect(queued.data).toMatchObject({ kind: "organization", status: "queued" });
+    const again = await api.v1.organization.exports.post(undefined, { headers: owner.headers });
+    expect(again.status).toBe(409);
+
+    expect(await runQueuedExports()).toBe(1);
+
+    const list = await api.v1.organization.exports.get({ headers: owner.headers });
+    const [ready] = list.data?.data ?? [];
+    expect(ready).toMatchObject({ status: "ready", videoCount: 1 });
+    if (!ready) throw new Error("no export listed");
+
+    const download = await api.v1.organization.exports({ id: ready.id }).download.get({ headers: owner.headers });
+    expect(download.status).toBe(200);
+    expect(download.data?.url).toContain(`exports/${owner.orgId}/${ready.id}.json`);
+
+    const text = exportFile(`exports/${owner.orgId}/${ready.id}.json`);
+    expect(text).not.toContain(WEBHOOK_SECRET);
+    expect(text).not.toContain(KEY_HASH);
+    expect(text).not.toContain(`raw/${owner.orgId}/v.mp4"`);
+    const document = OrganizationDocument.parse(JSON.parse(text));
+    expect(document.members).toEqual([expect.objectContaining({ role: "owner" })]);
+    expect(document.webhookEndpoints).toHaveLength(1);
+    expect(document.apiKeys).toEqual([expect.objectContaining({ name: "CI", prefix: "vcx_t1" })]);
+    expect(document.videos).toEqual([
+      expect.objectContaining({ id: videoId, title: "Quarterly review", transcripts: [{ content: "Revenue grew this quarter.", isAutoGenerated: true, language: "en", segments: [] }] }),
+    ]);
+    expect(document.videos[0]?.original?.downloadUrl).toContain("signed=1");
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subject).toContain("is ready");
+  });
+
+  it("is for owners and admins only", async () => {
+    const member = await createSession({ role: "member" });
+    expect((await api.v1.organization.exports.post(undefined, { headers: member.headers })).status).toBe(403);
+    expect((await api.v1.organization.exports.get({ headers: member.headers })).status).toBe(403);
+  });
+
+  it("does not hand out an export that is not ready, or another organization's", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    const queued = await api.v1.organization.exports.post(undefined, { headers: owner.headers });
+    const id = queued.data?.id ?? "";
+    expect((await api.v1.organization.exports({ id }).download.get({ headers: owner.headers })).status).toBe(404);
+    await runQueuedExports();
+    expect((await api.v1.organization.exports({ id }).download.get({ headers: other.headers })).status).toBe(404);
+  });
+
+  it("deletes the file and the record once expired", async () => {
+    const owner = await createSession();
+    await api.v1.organization.exports.post(undefined, { headers: owner.headers });
+    await runQueuedExports();
+    const [row] = await db.select().from(dataExports).where(eq(dataExports.orgId, owner.orgId));
+    if (!row?.storageKey) throw new Error("export not written");
+    expect(storage().objects.has(row.storageKey)).toBe(true);
+
+    expect(await purgeExpiredExports(new Date())).toBe(0);
+    expect(await purgeExpiredExports(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000))).toBe(1);
+    expect(storage().objects.has(row.storageKey)).toBe(false);
+    expect(await db.select().from(dataExports).where(eq(dataExports.id, row.id))).toEqual([]);
+  });
+});
+
+describe("account exports (DATA-08)", () => {
+  it("writes the person's own data, for them alone", async () => {
+    const owner = await createSession();
+    await seedOrganization(owner.orgId, owner.userId);
+
+    const queued = await api.v1.me.exports.post(undefined, { headers: owner.headers });
+    expect(queued.status).toBe(202);
+    await runQueuedExports();
+
+    const list = await api.v1.me.exports.get({ headers: owner.headers });
+    const [ready] = list.data?.data ?? [];
+    if (!ready) throw new Error("no export listed");
+    expect(ready.status).toBe("ready");
+
+    const document = AccountDocument.parse(JSON.parse(exportFile(`exports/users/${owner.userId}/${ready.id}.json`)));
+    expect(document.memberships).toEqual([expect.objectContaining({ organizationId: owner.orgId, role: "owner" })]);
+    expect(document.uploadedVideos).toEqual([expect.objectContaining({ title: "Quarterly review" })]);
+
+    const stranger = await createSession();
+    expect((await api.v1.me.exports({ id: ready.id }).download.get({ headers: stranger.headers })).status).toBe(404);
+    // An account export is not one of the organization's.
+    expect((await api.v1.organization.exports.get({ headers: owner.headers })).data?.data).toEqual([]);
+  });
+
+  it("refuses anonymous callers", async () => {
+    expect((await api.v1.me.exports.post()).status).toBe(401);
+  });
+});

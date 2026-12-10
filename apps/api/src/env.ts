@@ -333,6 +333,9 @@ export const env = createEnv({
     RETENTION_AI_JOB_DAYS: z.coerce.number().int().min(0).default(30),
     // Trashed videos are deleted for good after this many days (0: never, a legal hold).
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
+    // Days a data export (organization, account or discovery) can be downloaded before it is deleted.
+    // At most 7: the file links inside an export stop working after a week.
+    EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(7).default(7),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z

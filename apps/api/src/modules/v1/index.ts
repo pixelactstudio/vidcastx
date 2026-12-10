@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 
 import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
+import { accountExportController, organizationExportController } from "./exports";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
 import { notificationPreferencesController } from "./notification-preferences";
@@ -41,6 +42,8 @@ const v1Router = new Elysia({
   .use(organizationSettingsController)
   .use(whipController)
   .use(systemController)
-  .use(notificationPreferencesController);
+  .use(notificationPreferencesController)
+  .use(organizationExportController)
+  .use(accountExportController);
 
 export default v1Router;
