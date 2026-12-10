@@ -1,5 +1,7 @@
 import type { Mailer } from "@vidcastx/auth/email";
 import type { FetchServer } from "@vidcastx/testing/http-server";
+import { saveCaptionTrack, deleteCaptionTrack } from "@server/captions/store";
+import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { presentVideo } from "@server/modules/v1/videos/presenter";
 import { attemptDelivery } from "@server/webhooks/deliver";
 import { emitEvent, relayPendingDeliveries, sendTestEvent, setWebhookEnqueuer } from "@server/webhooks/emit";
@@ -9,12 +11,13 @@ import { webhookSettings } from "@server/webhooks/settings";
 import { verifyWebhookSignature } from "@server/webhooks/signature";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { eq } from "@vidcastx/database";
+import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, user } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { daysAgo, insertVideo } from "@vidcastx/testing/fixtures";
+import { redis } from "@vidcastx/redis";
+import { daysAgo, insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 
 import { api, useTestApp } from "../helpers/app";
@@ -264,5 +267,102 @@ describe("signing secrets at rest (DATA-11)", () => {
     expect(verifyWebhookSignature({ secret: created.data?.secret ?? "", body: received[0]?.body ?? "", header })).toBe(
       true,
     );
+  });
+});
+
+describe("deliveries per endpoint (AI-12)", () => {
+  it("holds a delivery back while the endpoint has as many in flight as allowed", async () => {
+    const endpoint = await insertEndpoint();
+    const deliveryId = await sendTestEvent(endpoint.id);
+    const key = `webhooks:inflight:${endpoint.id}`;
+    await redis.set(key, String(webhookSettings.endpointConcurrency));
+
+    expect(await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 })).toBe("busy");
+    expect(received).toHaveLength(0);
+    const [held] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, deliveryId));
+    expect(held?.attemptCount).toBe(0);
+    expect(await redis.get(key)).toBe(String(webhookSettings.endpointConcurrency));
+
+    await redis.del(key);
+    expect(await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 })).toBe("succeeded");
+    expect(await redis.get(key)).toBe("0");
+  });
+});
+
+/** The payloads of every delivery of `type` in the organization. */
+async function payloadsOf(orgId: string, type: string) {
+  const rows = await db
+    .select({ payload: webhookDeliveries.payload })
+    .from(webhookDeliveries)
+    .innerJoin(webhooks, eq(webhooks.id, webhookDeliveries.endpointId))
+    .where(and(eq(webhooks.orgId, orgId), eq(webhookDeliveries.eventType, type)));
+  return rows.map((row) => row.payload);
+}
+
+describe("video payloads that outlive retries (AI-28)", () => {
+  it("links the poster and preview through the playback routes, not presigned URLs", async () => {
+    const endpoint = await insertEndpoint();
+    const video = await insertVideo(endpoint.orgId, { status: "ready" });
+    await insertAsset(video.id, "thumbnail", `thumbnails/${endpoint.orgId}/${video.id}.jpg`);
+    await insertAsset(video.id, "preview_gif", `previews/${endpoint.orgId}/${video.id}.webm`);
+
+    await emitVideoEvent("video.ready", video.id);
+
+    const [payload] = await payloadsOf(endpoint.orgId, "video.ready");
+    const text = JSON.stringify(payload);
+    expect(text).toContain(`/api/v1/playback/${video.playbackId}/`);
+    expect(text).not.toMatch(/X-Amz-Signature/i);
+  });
+});
+
+describe("events added to the catalogue (AI-14)", () => {
+  it("sends video.restored when a video leaves the trash", async () => {
+    const session = await createSession();
+    await insertEndpoint({ orgId: session.orgId });
+    const video = await insertVideo(session.orgId, { status: "ready", deletedAt: daysAgo(1) });
+
+    const { status } = await api.v1.videos({ id: video.id }).restore.post(undefined, { headers: session.headers });
+
+    expect(status).toBe(200);
+    expect(await payloadsOf(session.orgId, "video.restored")).toHaveLength(1);
+  });
+
+  it("sends video.captions.deleted with the track that went", async () => {
+    const endpoint = await insertEndpoint();
+    const video = await insertVideo(endpoint.orgId, { status: "ready" });
+    await saveCaptionTrack({
+      orgId: endpoint.orgId,
+      videoId: video.id,
+      language: "fr",
+      source: "uploaded",
+      vtt: "WEBVTT\n\n00:00.000 --> 00:01.000\nBonjour\n",
+    });
+
+    expect(await deleteCaptionTrack(video.id, "fr")).toBe(true);
+
+    const [payload] = await payloadsOf(endpoint.orgId, "video.captions.deleted");
+    expect(payload).toMatchObject({
+      type: "video.captions.deleted",
+      data: { video: { id: video.id }, track: { language: "fr", source: "uploaded" } },
+    });
+  });
+
+  it("sends video.updated for every video a folder delete moves, subfolders included", async () => {
+    const session = await createSession();
+    await insertEndpoint({ orgId: session.orgId });
+    const parent = await insertFolder(session.orgId, { name: "Parent" });
+    const child = await insertFolder(session.orgId, { name: "Child", parentId: parent.id });
+    const top = await insertVideo(session.orgId, { folderId: parent.id });
+    const nested = await insertVideo(session.orgId, { folderId: child.id });
+    await insertVideo(session.orgId);
+
+    const { status } = await api.v1.folders({ id: parent.id }).delete(undefined, { headers: session.headers });
+
+    expect(status).toBe(200);
+    const updated = await payloadsOf(session.orgId, "video.updated");
+    const ids = updated.map((payload) => JSON.stringify(payload));
+    expect(updated).toHaveLength(2);
+    expect(ids.some((text) => text.includes(top.id))).toBe(true);
+    expect(ids.some((text) => text.includes(nested.id))).toBe(true);
   });
 });

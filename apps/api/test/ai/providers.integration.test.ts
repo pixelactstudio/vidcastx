@@ -112,6 +112,42 @@ describe("OpenAI-compatible transcription", () => {
   });
 });
 
+describe("transcription quality (AI-30, AI-31)", () => {
+  it("drops segments Whisper marks as no speech", async () => {
+    fake.overrides.transcriptions = () =>
+      Response.json({
+        language: "english",
+        duration: 4,
+        text: "Hello. Thanks for watching!",
+        segments: [
+          { start: 0, end: 2, text: " Hello.", no_speech_prob: 0.01, avg_logprob: -0.2 },
+          { start: 2, end: 4, text: " Thanks for watching!", no_speech_prob: 0.9, avg_logprob: -1.6 },
+        ],
+      });
+
+    const result = await stt().transcribe(new Uint8Array([1]), "audio.mp3");
+
+    expect(result.segments).toEqual([{ start: 0, end: 2, text: "Hello." }]);
+    expect(result.text).toBe("Hello.");
+  });
+
+  it("asks gpt-4o-transcribe models for plain JSON and spreads the text over the duration", async () => {
+    const config = fake.config().stt;
+    if (!config) throw new Error("stt config missing");
+    fake.overrides.transcriptions = () => Response.json({ text: "First line. Second line." });
+    const provider = createOpenAiTranscription({ ...config, model: "gpt-4o-transcribe" });
+
+    const result = await provider.transcribe(new Uint8Array([1]), "audio.mp3", { durationSeconds: 10 });
+
+    const [request] = fake.requestsTo("/v1/audio/transcriptions");
+    expect(request?.body).toMatchObject({ model: "gpt-4o-transcribe", response_format: "json" });
+    expect(request?.body).not.toHaveProperty("timestamp_granularities[]");
+    expect(result.segments.length).toBeGreaterThan(0);
+    expect(result.segments[0]?.start).toBe(0);
+    expect(result.segments.at(-1)?.end).toBeCloseTo(10, 3);
+  });
+});
+
 describe("OpenAI-compatible embeddings", () => {
   it("embeds in batches and keeps input order", async () => {
     const inputs = Array.from({ length: 70 }, (_, i) => `text ${String(i)}`);

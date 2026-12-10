@@ -9,13 +9,13 @@ import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
 import { organization } from "@vidcastx/database/schema/auth-schema";
-import { transcripts } from "@vidcastx/database/schema/transcript-schema";
+import { transcriptEmbeddings, transcripts } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
-import { FakeAiProviders } from "@vidcastx/testing/fake-ai";
+import { FakeAiProviders, fakeEmbedding } from "@vidcastx/testing/fake-ai";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
-import { useTestApp } from "../helpers/app";
-import { createOrganization } from "../helpers/auth";
+import { api, useTestApp } from "../helpers/app";
+import { createOrganization, createSession } from "../helpers/auth";
 
 const { storage } = useTestApp();
 const fake = new FakeAiProviders();
@@ -142,5 +142,75 @@ describe("runs that must not reach a provider", () => {
 
     expect(await processVideoAi(video.id)).toEqual({ status: "skipped" });
     expect(await scheduleVideoAi(video.id)).toEqual({ ok: false, reason: "opted_out" });
+  });
+});
+
+/** A ready video with a speech track and no AI run yet. */
+async function videoWithSpeech(orgId: string, overrides: { aiEnabled?: boolean } = {}) {
+  const video = await insertVideo(orgId, { status: "ready", duration: 60, title: "Talk", ...overrides });
+  const key = `audio/${orgId}/${video.id}.mp3`;
+  storage().putBytes(key, speech(10));
+  await insertAsset(video.id, "audio", key);
+  return video;
+}
+
+describe("running AI on the existing library (AI-17)", () => {
+  it("queues videos without a transcript and skips those that opted out", async () => {
+    const session = await createSession();
+    const waiting = await videoWithSpeech(session.orgId);
+    const optedOut = await videoWithSpeech(session.orgId, { aiEnabled: false });
+
+    const { status, data } = await api.v1.ai.backfill.post({ limit: 10 }, { headers: session.headers });
+
+    expect(status).toBe(200);
+    expect(data).toEqual({ queued: 1, more: false });
+    const planned = await db.select({ videoId: aiJobs.videoId }).from(aiJobs).where(eq(aiJobs.orgId, session.orgId));
+    expect(new Set(planned.map((job) => job.videoId))).toEqual(new Set([waiting.id]));
+    expect(planned.map((job) => job.videoId)).not.toContain(optedOut.id);
+  });
+});
+
+describe("scheduling a run (AI-26)", () => {
+  it("plans one run when two requests race", async () => {
+    const orgId = await createOrganization();
+    const video = await videoWithSpeech(orgId);
+
+    const results = await Promise.all([scheduleVideoAi(video.id), scheduleVideoAi(video.id)]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, reason: "running" }]);
+  });
+});
+
+describe("re-running AI (AI-24)", () => {
+  it("keeps the previous search passages until new embeddings replace them", async () => {
+    const orgId = await createOrganization();
+    const video = await plannedVideo(orgId);
+    const [old] = await db
+      .insert(transcripts)
+      .values({ videoId: video.id, content: "Old words.", status: "completed" })
+      .returning({ id: transcripts.id });
+    if (!old) throw new Error("transcript fixture not inserted");
+    await db.insert(transcriptEmbeddings).values({
+      transcriptId: old.id,
+      videoId: video.id,
+      orgId,
+      segmentIndex: 0,
+      startTime: 0,
+      endTime: 30,
+      text: "Old words.",
+      embedding: fakeEmbedding("Old words."),
+      model: "text-embedding-3-small",
+    });
+
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    const [current] = await db.select({ id: transcripts.id }).from(transcripts).where(eq(transcripts.videoId, video.id));
+    const passages = await db
+      .select({ transcriptId: transcriptEmbeddings.transcriptId })
+      .from(transcriptEmbeddings)
+      .where(eq(transcriptEmbeddings.videoId, video.id));
+    expect(current?.id).not.toBe(old.id);
+    expect(passages).toEqual([{ transcriptId: current?.id }]);
   });
 });
