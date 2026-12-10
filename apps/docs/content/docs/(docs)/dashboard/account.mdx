@@ -1,6 +1,6 @@
 ---
 title: Account settings
-description: Change your name, email address and password, connect Google, GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
+description: Change your name, email address and password, choose your notification emails, connect Google, GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
 ---
 
 **Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
@@ -20,6 +20,19 @@ Enter a **New email address** and choose **Change email**. When your current add
 This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 128 characters) and **Confirm the new password**, then choose **Change password**.
 
 **Sign out every other device** is on by default: every other browser signed in to your account is signed out when the password changes. Turn it off to keep them signed in.
+
+## Email notifications
+
+Each switch saves at once and applies in every organization you belong to:
+
+| Switch                                  | Default | You get an email when                                     |
+| --------------------------------------- | ------- | --------------------------------------------------------- |
+| A video I uploaded failed               | on      | A video you uploaded fails to process, with the reason.   |
+| A video I uploaded is ready             | off     | A video you uploaded finishes processing.                 |
+| The recording of my live stream is ready | on     | The recording of a stream you created is ready, or failed. |
+| Someone joined my organization          | on      | Someone joins an organization you own or administer.      |
+
+Security notices, such as a changed password, are always sent. Nothing is sent when the server has no email set up ([Email](/docs/self-hosting/email)).
 
 ## Sign-in methods
 

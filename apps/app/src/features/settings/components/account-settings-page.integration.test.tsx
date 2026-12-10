@@ -57,7 +57,13 @@ const LAPTOP: SessionFixture = {
 function fakeAccountServer({ providers = ["credential"] }: { providers?: string[] } = {}) {
   const sessions = [CURRENT, LAPTOP];
   const accounts = [...providers];
+  const notifications = { videoFailed: true, videoReady: false, recordingReady: true, memberJoined: true };
   return installFakeApi()
+    .on("GET", "/api/v1/me/notifications", () => reply(notifications))
+    .on("PATCH", "/api/v1/me/notifications", ({ body }) => {
+      Object.assign(notifications, z.record(z.string(), z.boolean()).parse(body));
+      return reply(notifications);
+    })
     .on("GET", `${AUTH}/get-session`, reply(null))
     .on("GET", `${AUTH}/list-sessions`, () => reply(sessions.map((session) => sessionRow(session))))
     .on("GET", `${AUTH}/list-accounts`, () => reply(accounts.map((providerId) => accountRow(providerId))))
@@ -243,6 +249,23 @@ describe("Account settings page", () => {
 
     expect(await screen.findByText("No other device is signed in.")).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/revoke-other-sessions`)).toHaveLength(1);
+  });
+
+  test("turns an email notification on", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    const ready = await screen.findByRole("switch", { name: "A video I uploaded is ready" });
+    expect(ready).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "A video I uploaded failed" })).toBeChecked();
+    await user.click(ready);
+
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "A video I uploaded is ready" })).toBeChecked();
+    });
+    expect(api.requestsTo("PATCH", "/api/v1/me/notifications").map((request) => request.body)).toEqual([
+      { videoReady: true },
+    ]);
   });
 
   test("asks for the phrase and the password before deleting the account", async () => {

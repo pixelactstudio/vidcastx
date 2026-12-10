@@ -6,6 +6,7 @@ import { accountsQueryOptions } from "#app/features/settings/api/account-queries
 import { ConnectedAccountsSection } from "#app/features/settings/components/connected-accounts-section";
 import { DeleteAccountSection } from "#app/features/settings/components/delete-account-section";
 import { EmailSection } from "#app/features/settings/components/email-section";
+import { NotificationsSection } from "#app/features/settings/components/notifications-section";
 import { PasswordSection } from "#app/features/settings/components/password-section";
 import { ProfileSection } from "#app/features/settings/components/profile-section";
 import { SessionsSection } from "#app/features/settings/components/sessions-section";
@@ -27,6 +28,7 @@ export function AccountSettingsPage({ user, currentSessionId, socialProviders }:
       <ProfileSection name={user.name} email={user.email} />
       <EmailSection email={user.email} emailVerified={user.emailVerified} />
       {hasPassword ? <PasswordSection userId={user.id} /> : null}
+      <NotificationsSection userId={user.id} email={user.email} />
       <ConnectedAccountsSection userId={user.id} providers={socialProviders} />
       <SessionsSection userId={user.id} currentSessionId={currentSessionId} />
       <DeleteAccountSection userId={user.id} />
