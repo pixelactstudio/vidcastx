@@ -50,6 +50,10 @@ minimumReleaseAgeExclude:
   - undici@7.28.0
   - js-yaml@4.1.2
   - "@babel/core@7.29.1"
+  - "@fumadocs/base-ui@16.20.3"
+  - "@fumadocs/json-schema@0.3.11"
+  - fumadocs-core@16.20.3
+  - fumadocs-openapi@12.6.13
 
 overrides:
   # better-auth lists react-start as an optional peer, which pnpm auto-installs at
