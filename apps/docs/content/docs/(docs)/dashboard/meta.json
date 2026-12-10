@@ -1,5 +1,6 @@
 {
   "title": "Dashboard",
+  "defaultOpen": false,
   "pages": [
     "index",
     "library",
