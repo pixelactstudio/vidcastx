@@ -91,14 +91,14 @@ function Results({ q }: { q: string }) {
       <EmptyState
         icon={SearchX}
         title="No matches"
-        description={`Nothing in your library matches "${q}". Videos are searchable once their transcript is ready.`}
+        description={`Nothing in your library matches "${q}". Titles and descriptions are searchable right away, what is said once the transcript is ready.`}
       />
     );
   }
   return (
     <section className="flex max-w-3xl flex-col gap-1" aria-label="Results">
       <p className="text-muted-foreground mb-1 text-xs">
-        {search.data.mode === "semantic" ? "Ranked by meaning" : "Matching titles and transcripts"}
+        {search.data.mode === "hybrid" ? "Matched by words and meaning" : "Matching titles, descriptions and transcripts"}
       </p>
       {search.data.results.map((hit, index) => (
         <SearchResultCard key={`${hit.videoId}-${String(hit.startSeconds)}-${String(index)}`} hit={hit} />

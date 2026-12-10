@@ -22,7 +22,7 @@ function hit(overrides: Partial<{ videoId: string; title: string; startSeconds: 
   };
 }
 
-function fakeSearchServer(response: { mode: "semantic" | "text"; results: ReturnType<typeof hit>[] }) {
+function fakeSearchServer(response: { mode: "hybrid" | "text"; results: ReturnType<typeof hit>[]; nextCursor?: string | null }) {
   return installFakeApi()
     .on("GET", "/api/v1/search", reply(response))
     .on("GET", "/api/v1/videos/:id", (_request, { id }) =>
@@ -33,7 +33,7 @@ function fakeSearchServer(response: { mode: "semantic" | "text"; results: Return
 describe("Search page", () => {
   test("shows each transcript match with the moment it happens and links to that second", async () => {
     const api = fakeSearchServer({
-      mode: "semantic",
+      mode: "hybrid",
       results: [
         hit({
           videoId: "vid_weekly",
@@ -57,7 +57,7 @@ describe("Search page", () => {
     expect(weekly).toHaveAttribute("href", "/videos/vid_weekly?t=83");
     const launch = screen.getByRole("link", { name: /Launch plan/ });
     expect(launch).toHaveTextContent("1:02:05");
-    expect(screen.getByText("Ranked by meaning")).toBeVisible();
+    expect(screen.getByText("Matched by words and meaning")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/search").map((request) => Object.fromEntries(request.query))).toEqual([
       { q: "beta", limit: "20" },
     ]);
@@ -72,7 +72,7 @@ describe("Search page", () => {
     // No timestamp badge; the poster's "10:00" is the video's length.
     expect(within(link).queryByText("0:00")).not.toBeInTheDocument();
     expect(link).toHaveAttribute("href", "/videos/vid_weekly");
-    expect(screen.getByText("Matching titles and transcripts")).toBeVisible();
+    expect(screen.getByText("Matching titles, descriptions and transcripts")).toBeVisible();
   });
 
   test("shows the video's poster, length and upload date next to its result", async () => {
