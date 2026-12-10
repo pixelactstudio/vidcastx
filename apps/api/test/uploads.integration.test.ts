@@ -281,8 +281,10 @@ describe("the browser's upload, authorized by the token alone", () => {
     expect(init.status).toBe(200);
     expect(init.headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect(init.headers.get("access-control-allow-credentials")).toBeNull();
-    const { uploadId, key: returnedKey } = await json(init);
-    expect(returnedKey).toBe(key);
+    const initBody = await json(init);
+    // KNOWN-03: init hands back the upload id only, never the storage key.
+    expect(Object.keys(initBody)).toEqual(["uploadId"]);
+    const { uploadId } = initBody;
     const id = typeof uploadId === "string" ? uploadId : "";
 
     const signed = await json(await browser(created.url, `/multipart/sign-part?uploadId=${id}&partNumber=1`));
