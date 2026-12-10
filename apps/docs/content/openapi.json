@@ -44,6 +44,10 @@
     {
       "name": "Organization",
       "description": "The organization's settings: defaults for new videos and live streams, AI, trash and branding."
+    },
+    {
+      "name": "System",
+      "description": "Checks of the instance's own setup for organization owners, such as email delivery."
     }
   ],
   "components": {
@@ -17577,6 +17581,120 @@
           }
         ],
         "operationId": "deleteApiV1WhipByLiveStreamIdBySessionId"
+      }
+    },
+    "/api/v1/system/test-email": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send a test email",
+        "description": "Sends a test email to the signed-in owner's own address through the configured provider and returns its answer. A refusal answers 502 with the provider's error text. In log mode nothing is sent and `delivered` is false.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "provider",
+                    "delivered",
+                    "messageId",
+                    "to"
+                  ],
+                  "properties": {
+                    "provider": {
+                      "default": "smtp",
+                      "type": "string",
+                      "enum": [
+                        "smtp",
+                        "resend",
+                        "postmark",
+                        "sendgrid",
+                        "mailgun",
+                        "log"
+                      ]
+                    },
+                    "delivered": {
+                      "type": "boolean"
+                    },
+                    "messageId": {
+                      "nullable": true,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1SystemTest-email"
       }
     }
   }

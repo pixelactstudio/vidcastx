@@ -10,6 +10,7 @@ describe("parseApiRoles (CFGP-14)", () => {
   it("takes a subset, so HTTP replicas and a worker process can be split", () => {
     expect([...(parseApiRoles("http") ?? [])]).toEqual(["http"]);
     expect([...(parseApiRoles(" Webhooks, ingest ,cron") ?? [])]).toEqual(["webhooks", "ingest", "cron"]);
+    expect([...(parseApiRoles("email") ?? [])]).toEqual(["email"]);
   });
 
   it("refuses an unknown role", () => {

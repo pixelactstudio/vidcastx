@@ -212,13 +212,13 @@ export const env = createEnv({
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
     OTEL_SERVICE_NAME: z.string().min(1).default("vidcastx-api"),
-    // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
-    // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
+    // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, email, ai and cron.
+    // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,email,ai,cron).
     API_ROLES: z
       .string()
       .default("all")
       .refine((value) => parseApiRoles(value) !== null, {
-        message: "all, or a comma-separated list of http, webhooks, ingest, ai and cron",
+        message: "all, or a comma-separated list of http, webhooks, ingest, email, ai and cron",
       }),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),

@@ -5,6 +5,7 @@ export const QUEUES = {
   VIDEO_INGEST: "video-ingest",
   LIVE: "live",
   LIVE_RECORDING: "live-recording",
+  EMAIL: "email",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -43,6 +44,14 @@ export interface VideoAiJobData {
 /** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */
 export interface WebhookDeliveryJobData {
   deliveryId: string;
+}
+
+/**
+ * One email to deliver, already rendered. It can hold a one-time link, so
+ * failed jobs are kept only a day (`EMAIL_JOB_OPTIONS`).
+ */
+export interface EmailJobData {
+  message: { to: string; subject: string; text: string; html: string };
 }
 
 /** Fetch a video's source file from a URL into storage, then queue it like a finished upload. */

@@ -27,7 +27,7 @@ import {
 } from "@vidcastx/database/schema/auth-schema";
 import { requestRedis } from "@vidcastx/redis";
 
-import type { Mailer } from "./email";
+import type { EmailBranding, MailSender } from "./email";
 import type { SignUpMode } from "./sign-up-policy";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
@@ -143,7 +143,10 @@ export interface InitAuthOptions {
   onOrganizationDeleted?: ((organizationId: string) => Promise<void>) | undefined;
   /** Transactional email: how it is delivered and whether sign-in waits for verification. */
   email: {
-    mailer: Mailer;
+    /** Where emails go: the API's email queue, which delivers and retries in the background. */
+    mailer: MailSender;
+    /** Product name, logo and footer line of every email (`EMAIL_PRODUCT_NAME`, …). */
+    branding?: EmailBranding | undefined;
     /** Origin of the web app (no trailing slash); invitation emails link to it. */
     appUrl: string;
     /** Block email/password sign-in until the address is verified. */
@@ -202,7 +205,11 @@ export function socialProviders(
 export function initAuth(options: InitAuthOptions) {
   const appName = "Vidcastx";
   const signUpMode = options.signUpMode ?? "open";
-  const emails = createAuthEmails({ mailer: options.email.mailer, appName, appUrl: options.email.appUrl });
+  const emails = createAuthEmails({
+    mailer: options.email.mailer,
+    appUrl: options.email.appUrl,
+    branding: options.email.branding,
+  });
 
   // Bound once the instance exists (the options below need it before it is built).
   let revokeUserSessions: (userId: string) => Promise<void> = authNotInitialised;

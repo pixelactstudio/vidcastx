@@ -1,4 +1,4 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
@@ -10,7 +10,7 @@ import { resetDatabase } from "@vidcastx/testing/fixtures";
 const APP_URL = "http://localhost:4000";
 const PASSWORD = "correct-horse-battery";
 
-const silentMailer: Mailer = { mode: "log", send: () => Promise.resolve() };
+const silentMailer: MailSender = { send: () => Promise.resolve() };
 
 const auth = initAuth({
   baseURL: "http://localhost:4001",

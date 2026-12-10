@@ -1,4 +1,4 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 import { auth as apiAuth } from "@server/auth/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -8,7 +8,7 @@ import { db } from "@vidcastx/database/client";
 import { session } from "@vidcastx/database/schema/auth-schema";
 import { resetDatabase } from "@vidcastx/testing/fixtures";
 
-const silentMailer: Mailer = { mode: "log", send: () => Promise.resolve() };
+const silentMailer: MailSender = { send: () => Promise.resolve() };
 const HOUR = 60 * 60;
 
 beforeEach(async () => {

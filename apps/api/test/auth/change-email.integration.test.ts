@@ -1,4 +1,4 @@
-import type { MailMessage, Mailer } from "@vidcastx/auth/email";
+import type { MailMessage, MailSender } from "@vidcastx/auth/email";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
@@ -12,8 +12,7 @@ const PASSWORD = "correct-horse-battery";
 
 function buildAuth(verificationRequired: boolean) {
   const sent: MailMessage[] = [];
-  const mailer: Mailer = {
-    mode: "smtp",
+  const mailer: MailSender = {
     send: (message) => {
       sent.push(message);
       return Promise.resolve();
