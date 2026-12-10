@@ -19,9 +19,9 @@ const MAX_ERROR_LENGTH = 500;
 export const MAX_RESPONSE_BODY_LENGTH = 1024;
 
 /** Headers that let a receiver dedupe and order deliveries before parsing the body (AI-33). */
-export const EVENT_ID_HEADER = "Vidcastx-Event-Id";
-export const DELIVERY_ID_HEADER = "Vidcastx-Delivery-Id";
-export const ATTEMPT_HEADER = "Vidcastx-Attempt";
+const EVENT_ID_HEADER = "Vidcastx-Event-Id";
+const DELIVERY_ID_HEADER = "Vidcastx-Delivery-Id";
+const ATTEMPT_HEADER = "Vidcastx-Attempt";
 
 export interface AttemptContext {
   /** 1-based number of this attempt. */

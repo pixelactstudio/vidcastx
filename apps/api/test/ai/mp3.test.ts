@@ -34,7 +34,11 @@ describe("MP3 splitting (AI-07)", () => {
 
   it("keeps a short file whole", () => {
     const file = mp3(100);
-    expect(splitMp3(file, 600)).toEqual([{ bytes: file, startSeconds: 0, durationSeconds: expect.closeTo(3.6, 6) }]);
+    const pieces = splitMp3(file, 600);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]?.bytes).toEqual(file);
+    expect(pieces[0]?.startSeconds).toBe(0);
+    expect(pieces[0]?.durationSeconds).toBeCloseTo(3.6, 6);
   });
 
   it("cuts a long file at frame boundaries with exact start times", () => {

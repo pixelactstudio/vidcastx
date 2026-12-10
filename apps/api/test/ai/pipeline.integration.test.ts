@@ -406,6 +406,7 @@ describe("with only speech-to-text configured", () => {
           score: null,
         },
       ],
+      nextCursor: null,
     });
   });
 });

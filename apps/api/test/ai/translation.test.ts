@@ -91,7 +91,7 @@ describe("translateCues", () => {
 
     const result = await translateCues(provider, { sourceLanguage: "en", targetLanguage: "es", texts: TEXTS }, 2, {
       done: ["uno", "dos"],
-      save: async (texts) => {
+      save: (texts) => {
         saved.push([...texts]);
         return Promise.resolve();
       },

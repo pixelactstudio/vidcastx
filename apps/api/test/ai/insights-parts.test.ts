@@ -21,7 +21,7 @@ function recordingProvider(): InsightsProvider & { calls: InsightsInput[] } {
     name: "fake",
     model: "fake",
     calls,
-    async generate(input) {
+    generate(input) {
       calls.push(input);
       const first = input.segments[0]?.start ?? 0;
       const insights: VideoInsights = {

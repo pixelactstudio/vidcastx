@@ -16,6 +16,9 @@ const endpoint: WebhookEndpoint = {
   events: ["video.ready", "video.failed"],
   createdAt: new Date("2026-01-01"),
   updatedAt: new Date("2026-01-02"),
+  consecutiveFailures: 0,
+  failingSince: null,
+  disabledReason: null,
 };
 
 describe("emptyWebhookForm", () => {

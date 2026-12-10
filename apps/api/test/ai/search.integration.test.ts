@@ -25,7 +25,7 @@ afterAll(async () => {
 beforeEach(() => {
   fake.reset();
   setAiConfig(fake.config());
-  setVideoAiEnqueuer(async () => Promise.resolve());
+  setVideoAiEnqueuer(() => Promise.resolve());
 });
 afterEach(() => {
   setAiConfig({ stt: null, llm: null, embeddings: null });

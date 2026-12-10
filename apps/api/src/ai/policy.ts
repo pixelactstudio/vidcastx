@@ -5,7 +5,7 @@
  */
 export type OrgAiDefault = (orgId: string) => Promise<boolean>;
 
-const allowByDefault: OrgAiDefault = async () => Promise.resolve(true);
+const allowByDefault: OrgAiDefault = () => Promise.resolve(true);
 
 let orgAiDefault: OrgAiDefault = allowByDefault;
 

@@ -2,6 +2,7 @@ import { setAiConfig } from "@server/ai/config";
 import { processVideoAi } from "@server/ai/pipeline";
 import { setOrgAiDefault } from "@server/ai/policy";
 import { scheduleVideoAi, setVideoAiEnqueuer } from "@server/ai/schedule";
+import { parseSegments } from "@server/ai/transcript-store";
 import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -36,8 +37,8 @@ beforeEach(() => {
     topics: [],
     chapters: [{ start_seconds: 0, title: "Hello" }],
   };
-  setVideoAiEnqueuer(async () => Promise.resolve());
-  setWebhookEnqueuer(async () => Promise.resolve());
+  setVideoAiEnqueuer(() => Promise.resolve());
+  setWebhookEnqueuer(() => Promise.resolve());
   setAiConfig(fake.config({ stt: true, llm: false, embeddings: false }));
 });
 afterEach(() => {
@@ -80,7 +81,7 @@ describe("long speech tracks (AI-07)", () => {
 
     expect(fake.requestsTo("/v1/audio/transcriptions")).toHaveLength(4);
     const [transcript] = await db.select().from(transcripts).where(eq(transcripts.videoId, video.id));
-    const starts = (transcript?.segments ?? []).map((segment) => segment.start);
+    const starts = parseSegments(transcript?.segments).map((segment) => segment.start);
     expect(starts).toEqual([0, expect.closeTo(0.972, 6), expect.closeTo(1.944, 6), expect.closeTo(2.916, 6)]);
   });
 
@@ -138,7 +139,7 @@ describe("runs that must not reach a provider", () => {
   it("follows the organization default when the video does not say (AI-04 hook)", async () => {
     const orgId = await createOrganization();
     const video = await plannedVideo(orgId);
-    setOrgAiDefault(async (id) => Promise.resolve(id !== orgId));
+    setOrgAiDefault((id) => Promise.resolve(id !== orgId));
 
     expect(await processVideoAi(video.id)).toEqual({ status: "skipped" });
     expect(await scheduleVideoAi(video.id)).toEqual({ ok: false, reason: "opted_out" });

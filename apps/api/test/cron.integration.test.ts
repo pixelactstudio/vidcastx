@@ -103,11 +103,13 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash purge, the stale-job reaper and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash purge, the stale-job reaper and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
       "fairness-dispatcher",
       "live-reconciler",
       "live-recording-sweeper",
+      "maintenance",
+      "retention",
       "stale-job-reaper",
       "trash-purge",
       "upload-timeout",
@@ -121,6 +123,8 @@ describe("the scheduled jobs", () => {
     expect(gap("upload-timeout")).toBe(60_000);
     expect(gap("live-recording-sweeper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
+    expect(gap("maintenance")).toBe(60_000);
+    expect(gap("retention")).toBe(HOUR);
   });
 });
 

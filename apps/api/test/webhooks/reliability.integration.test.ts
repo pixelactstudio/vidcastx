@@ -41,7 +41,7 @@ let mail: { to: string; subject: string }[] = [];
 
 const mailer: Mailer = {
   mode: "log",
-  send: async (message) => {
+  send: (message) => {
     mail.push({ to: message.to, subject: message.subject });
     return Promise.resolve();
   },
@@ -62,7 +62,7 @@ beforeEach(() => {
   mail = [];
   respond = () => new Response("ok");
   webhookSettings.allowPrivateUrls = true;
-  setWebhookEnqueuer(async (id) => {
+  setWebhookEnqueuer((id) => {
     enqueued.push(id);
     return Promise.resolve();
   });
@@ -177,16 +177,17 @@ describe("endpoints per organization (AI-11)", () => {
   });
 });
 
-describe("endpoint health (AI-10)", () => {
-  async function ownerOf(orgId: string) {
-    const userId = generateId("usr");
-    await db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.com`, emailVerified: true });
-    await db
-      .insert(member)
-      .values({ id: generateId("mem"), organizationId: orgId, userId, role: "owner", createdAt: new Date() });
-    return `${userId}@example.com`;
-  }
+/** A new owner of the organization; returns their email. */
+async function ownerOf(orgId: string) {
+  const userId = generateId("usr");
+  await db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.com`, emailVerified: true });
+  await db
+    .insert(member)
+    .values({ id: generateId("mem"), organizationId: orgId, userId, role: "owner", createdAt: new Date() });
+  return `${userId}@example.com`;
+}
 
+describe("endpoint health (AI-10)", () => {
   it("emails the owners when an endpoint starts failing and resets on success", async () => {
     const orgId = await createOrganization();
     const email = await ownerOf(orgId);
@@ -232,12 +233,12 @@ describe("endpoint health (AI-10)", () => {
 describe("the delivery relay (AI-09)", () => {
   it("queues deliveries that were recorded but never queued", async () => {
     const endpoint = await insertEndpoint();
-    setWebhookEnqueuer(async () => Promise.reject(new Error("Redis is down")));
+    setWebhookEnqueuer(() => Promise.reject(new Error("Redis is down")));
     const deliveryId = await sendTestEvent(endpoint.id);
     const [row] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, deliveryId));
     expect(row?.status).toBe("pending");
 
-    setWebhookEnqueuer(async (id) => {
+    setWebhookEnqueuer((id) => {
       enqueued.push(id);
       return Promise.resolve();
     });
