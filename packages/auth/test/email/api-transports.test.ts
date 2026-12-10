@@ -38,7 +38,7 @@ function fakeFetch(...responses: Response[]) {
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+  return Response.json(body, { status, headers });
 }
 
 function mailerFor(transport: ApiTransportSettings, fetch: typeof globalThis.fetch, replyTo: Mailbox | null = null) {
