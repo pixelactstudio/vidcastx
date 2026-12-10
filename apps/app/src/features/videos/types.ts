@@ -10,3 +10,7 @@ export type VideoDetail = Treaty.Data<VideoItem["get"]>;
 export type VideoInsights = Treaty.Data<VideoItem["insights"]["get"]>;
 /** One caption track of a video, as `GET /v1/videos/:id/captions` lists it. */
 export type CaptionTrack = Treaty.Data<VideoItem["captions"]["get"]>["captions"][number];
+/** A signed share link as `GET /v1/videos/:id/share-links` lists it (never its token). */
+export type ShareLink = Treaty.Data<VideoItem["share-links"]["get"]>["shareLinks"][number];
+/** One of a video's playback IDs, as `GET /v1/videos/:id/playback-ids` lists it. */
+export type PlaybackIdItem = Treaty.Data<VideoItem["playback-ids"]["get"]>["playbackIds"][number];

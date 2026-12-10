@@ -441,7 +441,7 @@ describe("MCP tools", () => {
     const url = new URL(z.string().parse(privateLink.url));
     expect(`${url.origin}${url.pathname}`).toBe(`http://localhost:4000/v/${secret.playbackId}`);
     expect(url.searchParams.get("t")).toBe("90");
-    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "", secret.playbackId)).toBe(true);
+    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "", secret)).toBe(true);
     const expiresAt = new Date(z.string().parse(privateLink.expiresAt)).getTime();
     expect(expiresAt - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
     expect(expiresAt - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);

@@ -1,6 +1,7 @@
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { env } from "@server/env";
 
+import type { PlaybackTarget } from "./token";
 import type { SegmentAccess } from "./urls";
 import { bunnyTokenQuery, verifyBunnyToken } from "./bunny-token";
 import { playbackTokenExpiry } from "./token";
@@ -100,10 +101,11 @@ export function signedCacheControl(expiresAt: Date, now = new Date()): string {
   return `private, max-age=${String(seconds)}`;
 }
 
-/** A verified playback token and when it expires. */
+/** A verified playback token, when it expires, and the token a CDN edge can check in its place. */
 export interface PlaybackGrant {
   token: string;
   expiresAt: Date;
+  edgeToken: string;
 }
 
 /** What a request for a file on the CDN path carries in its query: a playback token, or Bunny's. */
@@ -131,7 +133,7 @@ function signedQuery(config: CdnDelivery, playbackId: string, grant: PlaybackGra
     const expires = Math.floor(grant.expiresAt.getTime() / 1000);
     return `?${bunnyTokenQuery(config.edgeAuth.tokenKey, segmentsPathPrefix(playbackId, "signed"), expires)}`;
   }
-  return tokenQuery(grant.token);
+  return tokenQuery(grant.edgeToken);
 }
 
 /**
@@ -180,10 +182,11 @@ export type CredentialCheck =
  * check, since their URLs are never handed out then.
  */
 export async function checkFileCredentials(
-  playbackId: string,
+  target: PlaybackTarget,
   access: SegmentAccess,
   credentials: SegmentCredentials,
 ): Promise<CredentialCheck> {
+  const { playbackId } = target;
   const config = deliveryConfig();
   if (config.mode !== "cdn") return { ok: false, code: 404, error: "Segment not found" };
   if (access === "public") return { ok: true, expiresAt: null };
@@ -198,6 +201,6 @@ export async function checkFileCredentials(
       ? { ok: true, expiresAt: new Date(expires * 1000) }
       : refused;
   }
-  const expiresAt = await playbackTokenExpiry(credentials.token, playbackId);
+  const expiresAt = await playbackTokenExpiry(credentials.token, target);
   return expiresAt ? { ok: true, expiresAt } : refused;
 }
