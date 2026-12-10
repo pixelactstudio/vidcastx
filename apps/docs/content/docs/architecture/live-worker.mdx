@@ -92,7 +92,7 @@ Each connection of a session writes to its own folder, `<LIVE_OUTPUT_DIR>/<strea
 | `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 second chunk, named after the chunk's first video segment.          |
 | `ll-...`, `<rendition>-...`         | Low latency with a DVR window: the copy of MediaMTX's segments and their index.                                     |
 
-FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweeps the folder every 10 seconds and deletes segments more than 5 behind the oldest one listed, which catches what FFmpeg leaves behind after a crash or a restart. A folder holds a few megabytes per stream without DVR. When the session ends, the output stays up for 30 seconds so players see the end of the playlist, then the worker withdraws it and deletes the folder.
+FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweeps the folder every 10 seconds and deletes segments more than 5 behind the oldest one listed, which catches what FFmpeg leaves behind after a crash or a restart. A folder holds a few megabytes per stream without DVR. When the session ends, the output stays up for 30 seconds so players see the end of the playlist, then the worker withdraws it and deletes the folder. A worker that shuts down deletes the folders of sessions still in those 30 seconds at once. Every 10 minutes, and when it starts, the worker also deletes connection folders nothing has written to for 10 minutes: those a crash or a killed container left behind. A running session writes every few seconds, so workers sharing the volume never lose each other's folders.
 
 ## Serving the output
 

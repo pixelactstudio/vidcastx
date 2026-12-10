@@ -16,7 +16,8 @@ import { env, internalBaseUrl } from "./env";
 import { ingestHlsUrlOf, ingestHostOf, liveInputUrl, liveRenditionUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
-import { createLiveProcessor } from "./live-session";
+import { createLiveProcessor, runPendingCleanups } from "./live-session";
+import { startOutputSweeper } from "./output-sweeper";
 import { startDiskReporter } from "./recording/disk";
 import { startRecordingWorker } from "./recording/recording-worker";
 import { EndAnnouncements } from "./session-end";
@@ -124,6 +125,9 @@ const stopDiskReporter = startDiskReporter({
 
 const stopCapacityReporter = startCapacityReporter({ redis, workerId: internalBaseUrl(), slots });
 
+// Session folders a restart or crash left behind, before their cleanup ran (LIVE-11).
+const stopOutputSweeper = startOutputSweeper(env.LIVE_OUTPUT_DIR);
+
 // A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.
 process.once("exit", killAllFfmpeg);
 
@@ -157,12 +161,15 @@ registerWorkerShutdown(
   {
     name: "live",
     close: async (force?: boolean) => {
+      stopOutputSweeper();
       await Promise.all([
         stopCapacityReporter(),
         liveWorker.close(force),
         recordingWorker.close(force),
         stopDiskReporter(),
       ]);
+      // The sessions that just ended would keep their folders: their linger outlasts the grace.
+      await runPendingCleanups();
     },
   },
   { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 },

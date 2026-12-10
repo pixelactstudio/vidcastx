@@ -457,11 +457,24 @@ function watchArchive(session: LiveSession): () => void {
   };
 }
 
+/** The cleanups waiting out their linger, so a shutdown can run them at once (LIVE-11). */
+const pendingCleanups = new Map<NodeJS.Timeout, () => Promise<void>>();
+
+/**
+ * Run every cleanup still waiting out its linger now: on shutdown the timers would never fire, and
+ * the session folders would stay on the volume.
+ */
+export async function runPendingCleanups(): Promise<void> {
+  const cleanups = [...pendingCleanups];
+  pendingCleanups.clear();
+  for (const [timer] of cleanups) clearTimeout(timer);
+  await Promise.all(cleanups.map(([, cleanup]) => cleanup()));
+}
+
 /** After the linger, stop serving the session, drop the owner registration and delete the files. */
 function scheduleCleanup(session: LiveSession): void {
   const { deps, data, directory } = session;
-  const timer = setTimeout(() => {
-    void (async () => {
+  const cleanup = async (): Promise<void> => {
       try {
         // A reconnect within the window may already serve the stream from the session's next connection.
         if (deps.files.sessionOf(data.streamId) === session.connectionId) {
@@ -472,9 +485,13 @@ function scheduleCleanup(session: LiveSession): void {
       } catch (error) {
         console.error("%s could not clean up after the session", session.tag, error);
       }
-    })();
+  };
+  const timer = setTimeout(() => {
+    pendingCleanups.delete(timer);
+    void cleanup();
   }, deps.lingerMs ?? DEFAULT_LINGER_MS);
   timer.unref();
+  pendingCleanups.set(timer, cleanup);
 }
 
 /** Forward the session to its simulcast targets, each by its own FFmpeg, alongside the HLS output. */

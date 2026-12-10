@@ -471,8 +471,9 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
-    # The sliding HLS windows (a few MB per stream), and MediaMTX's recordings (the whole session,
-    # until it is uploaded: size this volume for your longest streams).
+    # The HLS windows (a few MB per stream, bitrate x window for a DVR stream: LIVE_DVR_MAX_SECONDS),
+    # and MediaMTX's recordings (the whole session, until it is uploaded: size this volume for your
+    # longest streams). The worker deletes session folders a restart or crash left behind.
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings
