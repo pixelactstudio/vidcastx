@@ -171,7 +171,6 @@ describe("SMTP TLS (CFGP-06)", () => {
     await rm(directory, { recursive: true });
   });
 
-
   it("with requireTls, refuses to log in to a server that does not upgrade with STARTTLS", async () => {
     smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
     const mailer = createMailer({

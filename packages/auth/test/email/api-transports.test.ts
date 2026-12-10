@@ -286,7 +286,9 @@ describe("checking the key without sending (CFGP-05)", () => {
   });
 
   it("rejects with the provider's answer when the key is wrong", async () => {
-    const fake = fakeFetch(json(401, { errors: [{ message: "authorization grant is invalid" }, { message: "expired" }] }));
+    const fake = fakeFetch(
+      json(401, { errors: [{ message: "authorization grant is invalid" }, { message: "expired" }] }),
+    );
     const transport: ApiTransportSettings = { ...base, provider: "sendgrid", apiKey: "bad" };
 
     const failure = await failureOf(mailerFor(transport, fake.fetch).verify());
@@ -296,13 +298,20 @@ describe("checking the key without sending (CFGP-05)", () => {
 });
 
 describe("reading a refusal", () => {
-  const transport: ApiTransportSettings = { provider: "mailgun", apiKey: "k", baseUrl: "https://api.test", domain: "d" };
+  const transport: ApiTransportSettings = {
+    provider: "mailgun",
+    apiKey: "k",
+    baseUrl: "https://api.test",
+    domain: "d",
+  };
 
   it("quotes a plain-text body, and says when there is none", async () => {
     const text = await failureOf(
       mailerFor(transport, fakeFetch(new Response("Forbidden", { status: 401 })).fetch).send(MESSAGE),
     );
-    const empty = await failureOf(mailerFor(transport, fakeFetch(new Response(null, { status: 500 })).fetch).send(MESSAGE));
+    const empty = await failureOf(
+      mailerFor(transport, fakeFetch(new Response(null, { status: 500 })).fetch).send(MESSAGE),
+    );
     const shapeless = await failureOf(mailerFor(transport, fakeFetch(json(400, { code: 7 })).fetch).send(MESSAGE));
 
     expect(String(text)).toContain("HTTP 401): Forbidden");
