@@ -20,13 +20,7 @@ import { signingKeyController } from "./signing-keys";
 import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
-<<<<<<< Updated upstream
-||||||| Stash base
-import { videoController } from "./videos";
-=======
-import { videoController } from "./videos";
 import { ltiPlatformController } from "./lti";
->>>>>>> Stashed changes
 import { adminOrganizationUsageController, organizationUsageController } from "./usage";
 import { videoController } from "./videos";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
