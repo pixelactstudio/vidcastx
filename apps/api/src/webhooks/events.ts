@@ -25,11 +25,17 @@ export interface WebhookEventData {
   "video.ready": PublicVideo;
   "video.failed": PublicVideo;
   "video.trashed": PublicVideo;
+  /** A trashed video was restored. */
+  "video.restored": PublicVideo;
   "video.deleted": PublicVideo;
   /** Every AI stage of a run (transcript, captions, chapters, summary, search index) completed. */
   "video.ai.ready": PublicVideo;
+  /** An AI run gave up: its retries ran out, or a failure would repeat (a refusal, a bad key). */
+  "video.ai.failed": PublicVideo;
   /** A caption track was added or replaced (generated, translated or uploaded). */
   "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
+  /** A caption track was deleted. */
+  "video.captions.deleted": { video: PublicVideo; track: CaptionTrackEvent };
   /** A direct upload was created; its draft video exists and the URL is live. */
   "upload.created": PublicUpload;
   /** The browser finished a direct upload; its video is queued for processing. */
@@ -84,9 +90,12 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.ready",
   "video.failed",
   "video.trashed",
+  "video.restored",
   "video.deleted",
   "video.ai.ready",
+  "video.ai.failed",
   "video.captions.ready",
+  "video.captions.deleted",
   "upload.created",
   "upload.completed",
   "upload.cancelled",

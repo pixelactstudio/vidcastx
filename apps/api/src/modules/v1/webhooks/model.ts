@@ -2,16 +2,30 @@ import { SUBSCRIBABLE_EVENT_TYPES } from "@server/webhooks/events";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
-import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
+import { WEBHOOK_DELIVERY_STATUSES, webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 
 const _webhookSelect = createSelectSchema(webhooks);
 const _deliverySelect = createSelectSchema(webhookDeliveries);
 
-const EventType = t.UnionEnum(SUBSCRIBABLE_EVENT_TYPES);
+/** An event type, or every event under a prefix (`video.*`, `video.ai.*`). */
+const EventType = t.Union([
+  t.UnionEnum(SUBSCRIBABLE_EVENT_TYPES),
+  t.String({ pattern: String.raw`^[a-z_]+(\.[a-z_]+)*\.\*$`, description: "Every event under a prefix, e.g. `video.*`" }),
+]);
 
 /** Public endpoint shape: allowlist. The secret is only in the create/rotate responses. */
 export const WebhookResponse = t.Composite([
-  t.Pick(_webhookSelect, ["id", "url", "description", "enabled", "createdAt", "updatedAt"]),
+  t.Pick(_webhookSelect, [
+    "id",
+    "url",
+    "description",
+    "enabled",
+    "consecutiveFailures",
+    "failingSince",
+    "disabledReason",
+    "createdAt",
+    "updatedAt",
+  ]),
   t.Object({ events: t.Array(t.String()) }),
 ]);
 
@@ -27,7 +41,7 @@ export const CreateWebhookBody = t.Object({
   events: t.Optional(
     t.Array(EventType, {
       uniqueItems: true,
-      description: "Event types to receive. Empty or omitted means every event.",
+      description: "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
     }),
   ),
 });
@@ -38,13 +52,41 @@ export const WebhookIdParam = t.Object({ id: t.String({ pattern: "^wh_" }) });
 
 export const SecretResponse = t.Object({ secret: t.String() });
 
+/** How long the replaced secret keeps signing deliveries, next to the new one. */
+export const RotateSecretBody = t.Optional(
+  t.Object({
+    expiresInSeconds: t.Optional(
+      t.Integer({
+        minimum: 0,
+        maximum: 7 * 24 * 60 * 60,
+        description:
+          "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
+      }),
+    ),
+  }),
+);
+
 export const DeleteWebhookResponse = t.Object({ status: t.Literal("deleted"), id: t.String() });
 
 export const TestEventResponse = t.Object({ deliveryId: t.String() });
 
 export const DeliveryListQuery = t.Object({
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 50 })),
+  status: t.Optional(t.UnionEnum(WEBHOOK_DELIVERY_STATUSES)),
+  eventType: t.Optional(t.String({ maxLength: 100 })),
+  /** Only deliveries created at or after this time. */
+  since: t.Optional(t.Date()),
+  cursor: t.Optional(t.String({ maxLength: 200, description: "`nextCursor` of the previous page" })),
 });
+
+export const DeliveryIdParam = t.Object({ id: t.String({ pattern: "^wh_" }), deliveryId: t.String({ pattern: "^whd_" }) });
+
+export const RetryFailedBody = t.Object({
+  /** Resend failed deliveries created at or after this time. */
+  since: t.Date(),
+});
+
+export const RetryFailedResponse = t.Object({ queued: t.Integer() });
 
 export const DeliveryResponse = t.Composite([
   t.Pick(_deliverySelect, [
@@ -54,6 +96,7 @@ export const DeliveryResponse = t.Composite([
     "status",
     "attemptCount",
     "lastResponseCode",
+    "lastResponseBody",
     "lastError",
     "nextAttemptAt",
     "deliveredAt",
@@ -63,6 +106,10 @@ export const DeliveryResponse = t.Composite([
   t.Object({ payload: t.Unknown() }),
 ]);
 
-export const DeliveryListResponse = t.Object({ deliveries: t.Array(DeliveryResponse) });
+export const DeliveryListResponse = t.Object({
+  deliveries: t.Array(DeliveryResponse),
+  /** Pass as `cursor` for the next page; null on the last one. */
+  nextCursor: t.Nullable(t.String()),
+});
 
 export const ErrorResponse = t.Object({ error: t.String() });

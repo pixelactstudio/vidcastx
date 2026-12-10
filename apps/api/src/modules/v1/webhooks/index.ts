@@ -7,9 +7,14 @@ import {
   CreatedWebhookResponse,
   CreateWebhookBody,
   DeleteWebhookResponse,
+  DeliveryIdParam,
   DeliveryListQuery,
   DeliveryListResponse,
+  DeliveryResponse,
   ErrorResponse,
+  RetryFailedBody,
+  RetryFailedResponse,
+  RotateSecretBody,
   SecretResponse,
   TestEventResponse,
   UpdateWebhookBody,
@@ -55,6 +60,7 @@ const webhookItemController = new Elysia({
       const result = await WebhookService.update(principal.orgId, endpoint.id, body);
       if (!result) return status(404, { error: "Webhook not found" });
       if (!result.ok) return status(400, { error: result.error });
+
       return result.endpoint;
     },
     {
@@ -80,8 +86,8 @@ const webhookItemController = new Elysia({
 
   .post(
     "/rotate-secret",
-    async function rotateWebhookSecret({ endpoint, principal, status }) {
-      const secret = await WebhookService.rotateSecret(principal.orgId, endpoint.id);
+    async function rotateWebhookSecret({ endpoint, principal, body, status }) {
+      const secret = await WebhookService.rotateSecret(principal.orgId, endpoint.id, body?.expiresInSeconds ?? 0);
       if (!secret) return status(404, { error: "Webhook not found" });
       return { secret };
     },
@@ -89,8 +95,9 @@ const webhookItemController = new Elysia({
       requireManager: true,
       detail: operation("Webhooks", "Rotate the signing secret", {
         description:
-          "Issues a new signing secret; the old one stops verifying immediately. The secret is shown only in this response.",
+          "Issues a new signing secret, shown only in this response. The old one stops signing at once, or with `expiresInSeconds` keeps signing next to the new one for that long: each delivery then carries two `v1=` signatures, so receivers can switch secrets without rejecting events.",
       }),
+      body: RotateSecretBody,
       response: { 200: SecretResponse, 404: ErrorResponse, ...errors },
     },
   )
@@ -98,15 +105,63 @@ const webhookItemController = new Elysia({
   .get(
     "/deliveries",
     async function listWebhookDeliveries({ endpoint, query }) {
-      return { deliveries: await WebhookService.listDeliveries(endpoint.id, query.limit ?? 50) };
+      return WebhookService.listDeliveries(endpoint.id, { ...query, limit: query.limit ?? 50 });
     },
     {
       requireManager: true,
       detail: operation("Webhooks", "List deliveries", {
-        description: "The delivery log of one endpoint, newest first: status, attempts and the last error.",
+        description:
+          "The delivery log of one endpoint, newest first: status, attempts, the last error and the start of the receiver's last response. Filter by `status`, `eventType` and `since`; page with `nextCursor`.",
       }),
       query: DeliveryListQuery,
       response: { 200: DeliveryListResponse, 404: ErrorResponse, ...errors },
+    },
+  )
+
+  .post(
+    "/deliveries/retry-failed",
+    async function retryFailedWebhookDeliveries({ endpoint, body }) {
+      return { queued: await WebhookService.retryFailed(endpoint.id, body.since) };
+    },
+    {
+      requireManager: true,
+      detail: operation("Webhooks", "Resend failed deliveries", {
+        description:
+          "Sends again every event whose delivery to this endpoint failed since `since` (at most 1000), unless it was delivered since. Each is a new delivery of the same event, with the same event id.",
+      }),
+      body: RetryFailedBody,
+      response: { 200: RetryFailedResponse, 404: ErrorResponse, ...errors },
+    },
+  )
+
+  .get(
+    "/deliveries/:deliveryId",
+    async function getWebhookDelivery({ endpoint, params, status }) {
+      const delivery = await WebhookService.getDelivery(endpoint.id, params.deliveryId);
+      return delivery ?? status(404, { error: "Delivery not found" });
+    },
+    {
+      requireManager: true,
+      detail: operation("Webhooks", "Get a delivery"),
+      params: DeliveryIdParam,
+      response: { 200: DeliveryResponse, 404: ErrorResponse, ...errors },
+    },
+  )
+
+  .post(
+    "/deliveries/:deliveryId/retry",
+    async function retryWebhookDelivery({ endpoint, params, status }) {
+      const deliveryId = await WebhookService.redeliver(endpoint.id, params.deliveryId);
+      return deliveryId ? { deliveryId } : status(404, { error: "Delivery not found" });
+    },
+    {
+      requireManager: true,
+      detail: operation("Webhooks", "Resend a delivery", {
+        description:
+          "Sends the delivery's event again as a new delivery (same event id, fresh attempts), whatever its status.",
+      }),
+      params: DeliveryIdParam,
+      response: { 200: TestEventResponse, 404: ErrorResponse, ...errors },
     },
   )
 
@@ -139,7 +194,7 @@ export const webhookController = new Elysia({
     "/",
     async function createWebhook({ body, principal, status }) {
       const result = await WebhookService.create(principal.orgId, body);
-      if (!result.ok) return status(400, { error: result.error });
+      if (!result.ok) return status(result.code, { error: result.error });
       return result.endpoint;
     },
     {
@@ -149,7 +204,7 @@ export const webhookController = new Elysia({
           "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
       }),
       body: CreateWebhookBody,
-      response: { 200: CreatedWebhookResponse, 400: ErrorResponse, ...errors },
+      response: { 200: CreatedWebhookResponse, 400: ErrorResponse, 409: ErrorResponse, ...errors },
     },
   )
 

@@ -1,5 +1,6 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { enqueueDeliveries } from "@server/webhooks/emit";
 
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -10,6 +11,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 import type { ListCursor } from "./list-cursor";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
+import { stageVideoEvent } from "./events";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
@@ -34,6 +36,9 @@ export interface DraftSettings {
   visibility?: "private" | "public";
   externalId?: string | null;
   passthrough?: string | null;
+  /** False: no AI for this video. Null or absent: the organization's default. */
+  aiEnabled?: boolean | null;
+  aiLanguage?: string | null;
 }
 
 /** Title of a draft created without a title or a file name. */
@@ -167,6 +172,8 @@ export const VideoService = {
       folderId: data.folderId ?? null,
       externalId: data.externalId ?? null,
       passthrough: data.passthrough ?? null,
+      aiEnabled: data.aiEnabled ?? null,
+      aiLanguage: data.aiLanguage ?? null,
     } satisfies typeof videos.$inferInsert;
   },
 
@@ -239,13 +246,15 @@ export const VideoService = {
     return moved.length > 0;
   },
 
-  async restoreFromTrash(videoId: string, orgId: string) {
+  /** Take a video out of the trash. Returns whether it was in the trash. */
+  async restoreFromTrash(videoId: string, orgId: string): Promise<boolean> {
     const restored = await db
       .update(videos)
       .set({ deletedAt: null })
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNotNull(videos.deletedAt)))
       .returning({ playbackId: videos.playbackId });
     await invalidateAll(restored);
+    return restored.length > 0;
   },
 
   /**
@@ -295,6 +304,8 @@ export const VideoService = {
       pinned: boolean;
       externalId: string | null;
       passthrough: string | null;
+      aiEnabled: boolean | null;
+      aiLanguage: string | null;
     }>,
   ) {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
@@ -460,7 +471,11 @@ export const VideoService = {
         })
         .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      return { ok: true as const, previous: existing.status, playbackId: existing.playbackId };
+      // The webhook event commits with the change (AI-09). Heartbeats repeat
+      // `processing`; only the first report is news.
+      const announce = status !== "processing" || existing.status !== "processing";
+      const deliveryIds = announce ? await stageVideoEvent(tx, `video.${status}`, videoId) : [];
+      return { ok: true as const, previous: existing.status, playbackId: existing.playbackId, deliveryIds };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -471,6 +486,7 @@ export const VideoService = {
 
     // After the commit: `ready` makes the video playable, and a re-transcode brings new assets.
     await invalidatePlayable(outcome.playbackId);
+    await enqueueDeliveries(outcome.deliveryIds);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
   },

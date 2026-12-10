@@ -1,6 +1,7 @@
 import type { CaptionTrackEvent } from "@server/webhooks/events";
 import { tryCatch } from "@server/utils/try-catch";
-import { emitEvent } from "@server/webhooks/emit";
+import type { Executor } from "@server/webhooks/emit";
+import { emitEvent, stageEvent } from "@server/webhooks/emit";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -20,14 +21,15 @@ async function bestEffort(label: string, task: Promise<unknown>): Promise<void> 
 }
 
 /** The video's current public shape and its org, or null when it is gone. */
-async function presentedVideo(videoId: string) {
-  const video = await db.query.videos.findFirst({
+async function presentedVideo(videoId: string, executor: Pick<typeof db, "query"> = db) {
+  const video = await executor.query.videos.findFirst({
     where: eq(videos.id, videoId),
     with: { assets: { columns: { type: true, storageKey: true } } },
   });
   if (!video) return null;
   const { assets, ...row } = video;
-  return { orgId: row.orgId, video: await presentVideo(row, assets) };
+  // Stable URLs: the event is stored and may be retried a day later, past any presigned URL's expiry.
+  return { orgId: row.orgId, video: await presentVideo(row, assets, { stableUrls: true }) };
 }
 
 /** Emit a video event with the video's current public shape. */
@@ -39,7 +41,9 @@ export async function emitVideoEvent(
     | "video.ready"
     | "video.failed"
     | "video.trashed"
-    | "video.ai.ready",
+    | "video.restored"
+    | "video.ai.ready"
+    | "video.ai.failed",
   videoId: string,
 ): Promise<void> {
   await bestEffort(
@@ -51,6 +55,20 @@ export async function emitVideoEvent(
   );
 }
 
+/**
+ * Record a video event inside the transaction that changes the video, so
+ * the event exists exactly when the change does (AI-09). Returns the
+ * delivery ids to queue after the commit (`enqueueDeliveries`).
+ */
+export async function stageVideoEvent(
+  tx: Executor & Pick<typeof db, "query">,
+  type: "video.processing" | "video.ready" | "video.failed",
+  videoId: string,
+): Promise<string[]> {
+  const presented = await presentedVideo(videoId, tx);
+  return presented ? stageEvent(tx, presented.orgId, type, presented.video) : [];
+}
+
 /** Emit `video.captions.ready` for a caption track that was just stored. */
 export async function emitCaptionsReady(videoId: string, track: CaptionTrackEvent): Promise<void> {
   await bestEffort(
@@ -58,6 +76,17 @@ export async function emitCaptionsReady(videoId: string, track: CaptionTrackEven
     (async () => {
       const presented = await presentedVideo(videoId);
       if (presented) await emitEvent(presented.orgId, "video.captions.ready", { video: presented.video, track });
+    })(),
+  );
+}
+
+/** Emit `video.captions.deleted` for a caption track that was just removed. */
+export async function emitCaptionsDeleted(videoId: string, track: CaptionTrackEvent): Promise<void> {
+  await bestEffort(
+    `video.captions.deleted for ${videoId}`,
+    (async () => {
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, "video.captions.deleted", { video: presented.video, track });
     })(),
   );
 }

@@ -1,5 +1,6 @@
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
+import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { Elysia } from "elysia";
 
 import {
@@ -49,8 +50,10 @@ const folderItemController = new Elysia({
   .delete(
     "/",
     async ({ folder, principal, status }) => {
-      const ok = await FolderService.delete(folder.id, principal.orgId);
-      if (!ok) return status(404, { error: "Folder not found" });
+      const moved = await FolderService.delete(folder.id, principal.orgId);
+      if (!moved) return status(404, { error: "Folder not found" });
+      // Their videos now sit at the library root (AI-14).
+      for (const videoId of moved) await emitVideoEvent("video.updated", videoId);
       return { status: "deleted" as const, folderId: folder.id };
     },
     {

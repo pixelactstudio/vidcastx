@@ -218,6 +218,9 @@ export function initAuth(options: InitAuthOptions) {
     // bypasses the normal "prove you own both" dance for providers we treat
     // as trustworthy identity sources.
     account: {
+      // OAuth access and refresh tokens are stored encrypted with the auth
+      // secret (DATA-11); tokens stored before this are still read as they are.
+      encryptOAuthTokens: true,
       accountLinking: {
         enabled: true,
         trustedProviders: ["google", "github", "discord", "email-password"],
