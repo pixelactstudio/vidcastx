@@ -10,3 +10,9 @@ export type VideoDetail = Treaty.Data<VideoItem["get"]>;
 export type VideoInsights = Treaty.Data<VideoItem["insights"]["get"]>;
 /** One caption track of a video, as `GET /v1/videos/:id/captions` lists it. */
 export type CaptionTrack = Treaty.Data<VideoItem["captions"]["get"]>["captions"][number];
+/** Who may watch a video and where, as `GET /v1/videos/:id/viewer-settings` returns it. */
+export type VideoViewerSettings = Treaty.Data<VideoItem["viewer-settings"]["get"]>;
+/** What `PATCH /v1/videos/:id/viewer-settings` takes. */
+export type VideoViewerSettingsPatch = NonNullable<Parameters<VideoItem["viewer-settings"]["patch"]>[0]>;
+/** One call to action of a video. */
+export type VideoCallToAction = VideoViewerSettings["callsToAction"][number];

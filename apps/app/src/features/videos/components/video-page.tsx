@@ -17,6 +17,7 @@ import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
@@ -27,6 +28,7 @@ import { VideoDetailsForm } from "#app/features/videos/components/video-details-
 import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
+import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 
@@ -225,6 +227,17 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
             />
           )}
           <ShareCard video={data} />
+          {data.deletedAt ? null : (
+            <>
+              <ViewerAccessCard
+                orgId={orgId}
+                videoId={data.id}
+                isPrivate={data.visibility !== "public"}
+                canManage={canManage}
+              />
+              <CallsToActionCard orgId={orgId} videoId={data.id} canManage={canManage} />
+            </>
+          )}
           <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>
