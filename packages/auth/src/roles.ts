@@ -18,8 +18,11 @@ const viewerAc = defaultAc.newRole({
   ac: ["read"],
 });
 
-/** The roles Better Auth's organization plugin accepts on invitations and role changes. */
+/**
+ * The roles Better Auth's organization plugin accepts on invitations and role changes. No `ac`:
+ * the plugin reads it only for dynamic access control, which is off, and its typed statements
+ * do not fit the option's generic `AccessControl`.
+ */
 export const organizationAccess = {
-  ac: defaultAc,
   roles: { owner: ownerAc, admin: adminAc, member: memberAc, viewer: viewerAc },
 };

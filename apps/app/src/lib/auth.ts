@@ -25,7 +25,6 @@ export const auth = createAuthClient({
   baseURL: env.VITE_API_URL,
   plugins: [
     organizationClient({
-      ac: defaultAc,
       roles,
       schema: inferOrgAdditionalFields<Auth>(),
     }),
