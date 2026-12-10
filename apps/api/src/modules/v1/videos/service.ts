@@ -1,7 +1,7 @@
 import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
-import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
 import type { SQL } from "@vidcastx/database";
+import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
