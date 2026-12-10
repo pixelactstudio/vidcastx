@@ -1,0 +1,54 @@
+---
+title: Administration
+description: Name the instance administrators, then list, suspend and delete accounts and organizations, see each organization's storage and verify email domains from /admin.
+---
+
+An instance administrator looks after the whole server, across every organization. Name them in `prod.env`:
+
+```bash
+INSTANCE_ADMIN_EMAILS=ops@example.com,alex@example.com
+```
+
+Restart the API. An address counts only once its account exists and the address is verified ([Email](/docs/self-hosting/email#address-verification)), so set up SMTP first. Without SMTP, nobody's address is verified and the list does nothing.
+
+## The administration area
+
+Signed in with one of those addresses, open **Instance administration** in the menu under your name, or go to `/admin` on the web app. Anyone else gets a page that does not exist, and the API answers `403`.
+
+**Accounts** lists every account: name, email, status, how many organizations it belongs to and when it was created. Search by name or email.
+
+| Action  | What happens                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Suspend | The account is signed out everywhere and cannot sign in until it is restored. Its organizations keep working for everyone else.       |
+| Restore | The account can sign in again.                                                                                                       |
+| Delete  | The account is signed out and removed after 30 days. An account that is the only owner of an organization cannot be deleted (`409`): give the organization another owner, or delete it. |
+
+You cannot suspend or delete your own account here.
+
+**Organizations** lists every organization: its parent, status, members, videos and **Storage**, the bytes of every file of its videos (originals, renditions, posters, captions).
+
+| Action  | What happens                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Domains | Lists its [email domains](/docs/organizations#email-domains). **Verify** verifies one without the DNS record, for an owner who cannot add it. |
+| Suspend | Members and API keys get `403`, webhooks stop and its videos stop playing, until it is restored. Nothing is deleted.                  |
+| Restore | Everything works again.                                                                                                              |
+| Delete  | The same as an owner deleting it: it stops at once and is erased after 30 days.                                                      |
+
+Each action is recorded in the [audit log](/docs/audit-log) of the organizations it touches, with `instance_admin` as the actor.
+
+## With the API
+
+The same actions are under `/api/v1/admin`, for a signed-in administrator's session only; API keys cannot use them.
+
+| Request                                                    | Does                              |
+| ---------------------------------------------------------- | --------------------------------- |
+| `GET /api/v1/admin/users?search=&limit=&offset=`           | List accounts.                    |
+| `POST /api/v1/admin/users/{id}/ban`, `/unban`              | Suspend or restore an account.    |
+| `DELETE /api/v1/admin/users/{id}`                          | Delete an account.                |
+| `GET /api/v1/admin/organizations?search=&limit=&offset=`   | List organizations with storage.  |
+| `POST /api/v1/admin/organizations/{id}/suspend`, `/unsuspend` | Suspend or restore an organization. |
+| `DELETE /api/v1/admin/organizations/{id}`                  | Delete an organization.           |
+| `GET /api/v1/admin/organizations/{id}/domains`             | List an organization's domains.   |
+| `POST /api/v1/admin/organizations/{id}/domains/{domainId}/verify` | Verify a domain without DNS. |
+
+`ban` and `suspend` take an optional `{"reason": "…"}`, kept with the account or organization.

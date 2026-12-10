@@ -1,0 +1,59 @@
+---
+title: Audit log
+description: Who changed members, API keys, settings, videos, webhooks and live streams, and when. Filter it, page through it with the API and export it as CSV.
+---
+
+Every organization keeps an audit log: one event for each change to its people, keys, settings, videos, webhooks and live streams. Owners and admins read it under **Settings → Audit log** in the web app, or with the API. Members and viewers cannot.
+
+## What an event holds
+
+| Field                           | What it is                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `createdAt`                     | When it happened.                                                                                  |
+| `actorType`                     | `user` (a signed-in person), `api_key`, `instance_admin` or `system`.                              |
+| `actorLabel`                    | The person's name and email, or the key's name and prefix, as they were at the time.               |
+| `actorUserId`, `actorApiKeyId`  | The person or the key, when there is one.                                                          |
+| `action`                        | What happened, such as `member.role_changed`.                                                      |
+| `targetType`, `targetId`        | What it happened to: `member`, `invitation`, `api_key`, `webhook`, `video`, `live_stream`, `organization`, `domain`, `user`. |
+| `targetLabel`                   | The target's name or email at the time.                                                            |
+| `details`                       | What changed, such as `{"from":"member","to":"admin"}`. Never a secret.                            |
+| `ipAddress`                     | The address the request came from, when known.                                                     |
+
+## What is recorded
+
+| Area          | Actions                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| Members       | Invited, invitation cancelled, joined, joined through an email domain, role changed, folder access changed, removed, left |
+| API keys      | Created, renamed, revoked                                                                                       |
+| Settings      | Organization renamed, settings changed (which ones), email domain added, verified, changed and removed          |
+| Videos        | Visibility changed, moved to the trash, restored, deleted for good                                              |
+| Webhooks      | Created, changed, secret rotated, deleted                                                                       |
+| Live streams  | Created, changed, stream key reset, disabled, enabled, deleted                                                  |
+| Organization  | Created, deleted, child organization created, changed and deleted, suspended and restored by the administrator  |
+| Accounts      | A member's account suspended, restored or deleted by the instance administrator                                 |
+
+The web app's **Audit log** page shows the real action names next to a readable label, so you can filter by one.
+
+## Read it with the API
+
+`GET /api/v1/audit-events` answers the newest events first, 50 at a time (`limit` up to 100). Pass `nextCursor` as `cursor` for the next page. Filters, all optional:
+
+| Parameter     | Keeps                                    |
+| ------------- | ---------------------------------------- |
+| `action`      | Exactly this action.                     |
+| `targetType`  | Events on this kind of target.           |
+| `targetId`    | Events on this one target.               |
+| `actorUserId` | Events by this person.                   |
+| `since`       | Events at or after this time (ISO 8601). |
+| `until`       | Events before this time (ISO 8601).      |
+
+```bash
+curl "https://videos.example.com/api/v1/audit-events?targetType=api_key&since=2026-12-01T00:00:00Z" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+`GET /api/v1/audit-events/export` takes the same filters and answers a CSV file, at most 10,000 events. A cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet does not run it.
+
+## How long events are kept
+
+`RETENTION_AUDIT_EVENT_DAYS` (365 by default) sets how many days events are kept. `0` keeps them forever. See [Configuration](/docs/self-hosting/configuration#retention).
