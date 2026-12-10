@@ -110,7 +110,8 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
     {
       requireManager: true,
       detail: operation("Organization", "List the videos under a legal hold", {
-        description: "Videos with a hold of their own, oldest hold first. An organization-wide hold is in `/retention`.",
+        description:
+          "Videos with a hold of their own, oldest hold first. An organization-wide hold is in `/retention`.",
       }),
       response: { 200: t.Object({ data: t.Array(HeldVideo) }), ...errors },
     },

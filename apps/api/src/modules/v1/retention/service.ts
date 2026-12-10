@@ -43,7 +43,11 @@ export type RetentionUpdate = { ok: true; settings: RetentionSettings } | { ok: 
  * admins may put a hold on; only an owner may lift it, so the people it may
  * concern cannot end it themselves.
  */
-export async function updateRetention(orgId: string, patch: RetentionPatch, isOwner: boolean): Promise<RetentionUpdate> {
+export async function updateRetention(
+  orgId: string,
+  patch: RetentionPatch,
+  isOwner: boolean,
+): Promise<RetentionUpdate> {
   const current = await loadOrganizationSettings(orgId);
   const lifting = patch.legalHold === false && current.legalHoldAt !== null;
   if (lifting && !isOwner) return { ok: false, code: 403, error: "Only an owner can lift a legal hold" };
@@ -72,7 +76,11 @@ export async function organizationOnHold(orgId: string): Promise<boolean> {
  * Whether a video may not be deleted for good: it, or its organization, is
  * under a legal hold. A draft never is: it holds nothing yet.
  */
-export async function isUnderHold(video: { orgId: string; status: string; legalHoldAt: Date | null }): Promise<boolean> {
+export async function isUnderHold(video: {
+  orgId: string;
+  status: string;
+  legalHoldAt: Date | null;
+}): Promise<boolean> {
   if (video.status === "draft") return false;
   return video.legalHoldAt !== null || (await organizationOnHold(video.orgId));
 }

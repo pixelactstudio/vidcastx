@@ -9,6 +9,7 @@ import { Elysia } from "elysia";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
+import { isUnderHold } from "../retention/service";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
@@ -44,7 +45,6 @@ import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { shareLinksController } from "./share-links";
 import { scheduleStoryboard } from "./storyboard";
-import { isUnderHold } from "../retention/service";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
 

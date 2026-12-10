@@ -30,7 +30,8 @@ function details(item: DataExport): string {
   if (item.status === "failed") return item.error ?? "The export failed.";
   if (item.status !== "ready") return `Asked for on ${formatDate(item.createdAt)}`;
   const parts = [formatBytes(item.byteSize ?? 0)];
-  if (item.kind !== "account") parts.push(`${String(item.videoCount ?? 0)} ${item.videoCount === 1 ? "video" : "videos"}`);
+  if (item.kind !== "account")
+    parts.push(`${String(item.videoCount ?? 0)} ${item.videoCount === 1 ? "video" : "videos"}`);
   if (item.expiresAt) parts.push(`until ${formatDate(item.expiresAt)}`);
   return parts.join(" · ");
 }
