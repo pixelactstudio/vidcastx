@@ -8,6 +8,9 @@
 # checkout instead, set VIDCASTX_TAG=local and add --build to the command above: until the first release is
 # published that is the only way. VIDCASTX_REGISTRY points the images at a mirror or a fork.
 #
+# The web app and the API must share one host name (a reverse proxy sends /api/* to the API and the rest
+# to the web app): APP_URL and API_PUBLIC_URL with different host names make signing in loop.
+#
 # Published ports: the web app, the API and MinIO (browsers upload parts and load video
 # segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
 # Postgres, Redis and the worker are only reachable inside the compose network.
