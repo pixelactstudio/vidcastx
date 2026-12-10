@@ -1,0 +1,52 @@
+---
+title: External data stores
+description: Run Vidcastx on a managed Postgres and Redis, such as Amazon RDS, Cloud SQL, Neon, Supabase or ElastiCache, instead of the bundled containers.
+---
+
+The Compose file runs Postgres and Redis next to Vidcastx. A managed service takes backups, failover and upgrades off your hands. The bucket moves the same way; [Storage](/docs/self-hosting/storage) covers it.
+
+## Postgres
+
+Vidcastx needs Postgres 16 or newer with the `vector` extension (pgvector). Amazon RDS and Aurora, Google Cloud SQL, Azure Database for PostgreSQL, Neon and Supabase all offer it. The first migration runs `CREATE EXTENSION IF NOT EXISTS vector`, so the owner role needs the right to create it (on RDS, the master user has it).
+
+Two roles connect:
+
+| Role  | Used by                      | Setting                  | Needs                                                  |
+| ----- | ---------------------------- | ------------------------ | ------------------------------------------------------ |
+| Owner | migrate, `postgres-roles`    | `MIGRATION_DATABASE_URL` | Owns the database's `public` schema; may create roles. |
+| API   | the API                      | `DATABASE_URL`           | Created by `postgres-roles`; reads and writes tables.  |
+
+`postgres-roles` creates `POSTGRES_APP_USER` with `POSTGRES_APP_PASSWORD` on the managed database after each migration run, so `DATABASE_URL` uses those two:
+
+```bash title="prod.env"
+MIGRATION_DATABASE_URL=postgresql://vidcastx:<owner password>@db.example.internal:5432/vidcastx?sslmode=verify-full
+DATABASE_URL=postgresql://vidcastx_app:<POSTGRES_APP_PASSWORD>@db.example.internal:5432/vidcastx?sslmode=verify-full
+```
+
+### TLS
+
+Add `sslmode` to both URLs. The API's driver (node-postgres) checks the server's certificate against the system's trusted authorities with `sslmode=require` and `verify-full` alike. When your provider signs with its own authority, as RDS does, mount its bundle into the API and the migrate job with an override file and add `&sslrootcert=/certs/rds.pem` to the URLs. `sslmode=no-verify` encrypts without checking; use it only on a private network.
+
+## Redis
+
+Set `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` in `prod.env`. The API, the transcoder and the live worker read them. Use a Redis reachable on a private network: TLS and ACL user names for Redis are not configurable yet.
+
+BullMQ needs `maxmemory-policy noeviction`. A managed Redis that evicts keys under memory pressure loses queued jobs; set the policy in its parameter group.
+
+## Start without the bundled containers
+
+`docker-compose.external-data.yml` moves the bundled `postgres` and `redis` out of the default set and stops the other services waiting for them. Layer it on top of the main file in every command:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.external-data.yml --env-file prod.env up -d
+```
+
+Compose still reads `POSTGRES_PASSWORD` from `prod.env`: leave any value in it. The bundled `postgres_data` and `redis_data` volumes stay unused; remove them once the move is done.
+
+## Moving an existing install
+
+1. Stop the stack and take a database dump ([Backups](/docs/self-hosting/backups)).
+2. Restore it into the managed database as the owner role: `pg_restore --no-owner --role=<owner> -d "$MIGRATION_DATABASE_URL" vidcastx.dump`.
+3. Set the settings above and start with the override file. `postgres-roles` grants the restored tables to the API's role.
+
+Redis holds work in progress only: queued jobs and sessions. [Backups](/docs/self-hosting/backups#redis) explains what starting on an empty Redis costs.

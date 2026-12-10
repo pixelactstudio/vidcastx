@@ -116,12 +116,12 @@ Live workers and ingest servers scale on their own. [Live on several servers](/d
 
 ## The shared services
 
-Postgres, Redis and the bucket are single instances in the Compose file. To move one off the machine, point the settings at a managed service:
+Postgres, Redis and the bucket are single instances in the Compose file. To move one off the machine, point the settings in `prod.env` at a managed service:
 
-| Service  | Settings                                                                                             |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| Postgres | `DATABASE_URL` on the API and the migrate job. The database needs the `vector` extension (pgvector). |
-| Redis    | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` and `REDIS_DB` on the API and every worker.             |
+| Service  | Settings                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres | `MIGRATION_DATABASE_URL` and `DATABASE_URL`, with `docker-compose.external-data.yml`. See [External data stores](/docs/self-hosting/external-data-stores). |
+| Redis    | `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD`, with the same override file.                                                               |
 | Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage).          |
 
 [Configuration](/docs/self-hosting/configuration) lists where each setting goes.

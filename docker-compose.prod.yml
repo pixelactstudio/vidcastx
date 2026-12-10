@@ -48,7 +48,12 @@ x-api-env: &api-env
   NODE_ENV: production
   PORT: "4001"
   # The API's own role (postgres-roles below): it reads and writes the tables but cannot change the schema.
-  DATABASE_URL: postgresql://${POSTGRES_APP_USER:-vidcastx_app}:${POSTGRES_APP_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-vidcastx}
+  # DATABASE_URL in prod.env replaces it, for a managed Postgres (docs: External data stores).
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-vidcastx_app}:${POSTGRES_APP_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-vidcastx}}
+
+# The owner role, used by migrate and postgres-roles only: migrations change the schema.
+# MIGRATION_DATABASE_URL in prod.env replaces it, for a managed Postgres.
+x-owner-database-url: &owner-database-url ${MIGRATION_DATABASE_URL:-postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}}
 
 # The bucket user minio-init creates: objects in S3_BUCKET_NAME only. The MinIO root keys stay with MinIO.
 x-s3-keys: &s3-keys
@@ -137,8 +142,7 @@ services:
     command: ["/app/migrate"]
     environment:
       <<: *api-env
-      # The owner role: migrations change the schema.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
+      DATABASE_URL: *owner-database-url
     depends_on:
       postgres:
         condition: service_healthy
@@ -151,10 +155,7 @@ services:
     image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
     entrypoint: ["/bin/sh", "/postgres-roles.sh"]
     environment:
-      PGHOST: postgres
-      PGUSER: ${POSTGRES_USER:-vidcastx}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB:-vidcastx}
+      OWNER_URL: *owner-database-url
       APP_USER: ${POSTGRES_APP_USER:-vidcastx_app}
       APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
     volumes:
@@ -173,8 +174,9 @@ services:
     build: *api-build
     environment:
       <<: [*api-env, *s3-keys]
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Storage. The API talks to the bucket on the internal address; presigned URLs handed to
       # browsers are signed for S3_PUBLIC_ENDPOINT, the address browsers reach MinIO at.
@@ -334,8 +336,9 @@ services:
       dockerfile: workers/transcoder/Dockerfile
     environment:
       NODE_ENV: production
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
@@ -484,8 +487,9 @@ services:
       dockerfile: workers/live/Dockerfile
     environment:
       NODE_ENV: production
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       API_URL: http://api:4001
       # The API accepts this client ID with the internal worker secret (TRANSCODER_SECRET).

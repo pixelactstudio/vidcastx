@@ -185,10 +185,11 @@ function filledSettings(example: string, overrides: Record<string, string>): str
  * profile on.
  */
 async function composeConfig(
-  composeFile: string,
+  composeFile: string | string[],
   example: string,
   overrides: Record<string, string> = {},
 ): Promise<ComposeProject> {
+  const composeFiles = typeof composeFile === "string" ? [composeFile] : composeFile;
   const directory = await mkdtemp(path.join(tmpdir(), "vidcastx-compose-"));
   try {
     const envFile = path.join(directory, "settings.env");
@@ -198,8 +199,7 @@ async function composeConfig(
       "docker",
       [
         "compose",
-        "-f",
-        composeFile,
+        ...composeFiles.flatMap((file) => ["-f", file]),
         "--env-file",
         envFile,
         ...PROFILES.flatMap((profile) => ["--profile", profile]),
@@ -316,5 +316,40 @@ describe("the accounts the services use", () => {
     assert.equal(new URL(environmentOf(project, "migrate").DATABASE_URL ?? "").username, "owner");
     assert.equal(environmentOf(project, "minio-init").APP_USER, "vidcastx-app");
     assert.equal(environmentOf(project, "postgres-roles").APP_USER, "vidcastx_app");
+  });
+});
+
+describe("a managed Postgres and Redis", () => {
+  const managed = {
+    MIGRATION_DATABASE_URL: "postgresql://owner:secret@db.example.internal:5432/vidcastx?sslmode=verify-full",
+    DATABASE_URL: "postgresql://vidcastx_app:secret@db.example.internal:5432/vidcastx?sslmode=verify-full",
+    REDIS_HOST: "redis.example.internal",
+    REDIS_PORT: "6380",
+  };
+
+  it("take over from prod.env alone, without editing the compose file (OPS-18)", async () => {
+    const project = await prodConfig(managed);
+    assert.equal(environmentOf(project, "api").DATABASE_URL, managed.DATABASE_URL);
+    assert.equal(environmentOf(project, "migrate").DATABASE_URL, managed.MIGRATION_DATABASE_URL);
+    assert.equal(environmentOf(project, "postgres-roles").OWNER_URL, managed.MIGRATION_DATABASE_URL);
+    for (const name of ["api", "worker", "live-worker"]) {
+      assert.equal(environmentOf(project, name).REDIS_HOST, managed.REDIS_HOST, name);
+      assert.equal(String(environmentOf(project, name).REDIS_PORT), managed.REDIS_PORT, name);
+    }
+  });
+
+  it("start without the bundled containers with the override file (OPS-18)", async () => {
+    const project = await composeConfig(
+      ["docker-compose.prod.yml", "docker-compose.external-data.yml"],
+      "prod.env.example",
+      managed,
+    );
+    assert.equal(project.services.postgres, undefined);
+    assert.equal(project.services.redis, undefined);
+    for (const [name, definition] of Object.entries(project.services)) {
+      const dependsOn = definition.depends_on;
+      const dependencies = typeof dependsOn === "object" && dependsOn !== null ? Object.keys(dependsOn) : [];
+      assert.ok(!dependencies.includes("postgres") && !dependencies.includes("redis"), `${name} waits for them`);
+    }
   });
 });
