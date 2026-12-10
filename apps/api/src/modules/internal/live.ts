@@ -1,13 +1,12 @@
 import { Elysia, t } from "elysia";
 
-import { env } from "../../env";
 import { liveStreamIdFromPath } from "../../live/ingest";
 import { authorizeIngest, countsTowardRateLimit } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { findIngestServer } from "../../live/placement";
 import { liveSettings } from "../../live/settings";
-import { resolveClientIp } from "./client-ip";
+import { requestClientIp } from "./client-ip";
 import { ErrorResponse } from "./model";
 import { liveAuthRateLimiter } from "./rate-limiter";
 
@@ -69,15 +68,10 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
   .post(
     "/auth",
     async function authorizeLiveIngest({ body, query, status, request, server }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
+      const clientIp = requestClientIp({ request, server });
       // The caller (MediaMTX, or anyone calling directly) and the encoder it reports.
       const limitKey = `${clientIp}|${body.ip ?? ""}`;
-      if (liveAuthRateLimiter.isLimited(limitKey)) {
+      if (await liveAuthRateLimiter.isLimited(limitKey)) {
         console.warn(`[live] Ingest auth rate limit exceeded for ${limitKey}`);
         return status(429, { error: "Too many requests. Try again later." });
       }
@@ -105,7 +99,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
       const presented = user !== "" || password !== "" || token !== "";
-      if (presented && countsTowardRateLimit(ingestRequest)) liveAuthRateLimiter.record(limitKey);
+      if (presented && countsTowardRateLimit(ingestRequest)) await liveAuthRateLimiter.record(limitKey);
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);
