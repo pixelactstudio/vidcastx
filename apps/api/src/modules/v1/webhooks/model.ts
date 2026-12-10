@@ -77,7 +77,8 @@ export const TestEventResponse = t.Object({ deliveryId: t.String() });
 
 export const DeliveryListQuery = t.Object({
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 50 })),
-  status: t.Optional(t.UnionEnum(WEBHOOK_DELIVERY_STATUSES)),
+  // Literals, not t.UnionEnum: in a query Elysia fills an enum's first value in as a default (`pending`).
+  status: t.Optional(t.Union(WEBHOOK_DELIVERY_STATUSES.map((value) => t.Literal(value)))),
   eventType: t.Optional(t.String({ maxLength: 100 })),
   // A string, not t.Date(): Elysia's date type fills in a default, which would filter every request.
   since: t.Optional(t.String({ format: "date-time", description: "Only deliveries created at or after this time" })),
