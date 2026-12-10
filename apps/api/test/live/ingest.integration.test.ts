@@ -58,9 +58,9 @@ afterAll(async () => {
 beforeEach(async () => {
   mediaMtx = new FakeMediaMtx();
   setMediaMtxClient(mediaMtx);
-  liveAuthRateLimiter.clear();
-  liveAuthCallerRateLimiter.clear();
-  liveEventsRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
+  await liveAuthCallerRateLimiter.clear();
+  await liveEventsRateLimiter.clear();
   liveSettings.readSecret = READ_SECRET;
   endedMessages.length = 0;
   await liveQueue.obliterate({ force: true });
@@ -410,7 +410,7 @@ describe("POST /internal/live/auth: rate limit", () => {
 describe("POST /internal/live/events: rate limit (LIVE-24)", () => {
   it("answers 429 after 600 calls a minute from one caller", async () => {
     // Test requests have no socket address: the route keys them as "unknown".
-    for (let index = 0; index < 599; index++) liveEventsRateLimiter.isAllowed("unknown");
+    for (let index = 0; index < 599; index++) await liveEventsRateLimiter.isAllowed("unknown");
     const { stream } = await streamWithKey(await createOrganization());
 
     expect((await event(`live/${stream.id}`, "offline")).status).toBe(200);

@@ -13,6 +13,7 @@ import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/r
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
@@ -40,9 +41,6 @@ import {
 } from "./model";
 import { LiveStreamService } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
-
-/** Default playback-token lifetime: one hour, as for videos. */
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,
@@ -171,14 +169,14 @@ const liveStreamItemController = new Elysia({
     async function createLiveStreamPlaybackToken({ liveStream, body }) {
       const { token, expiresAt } = await signPlaybackToken(
         liveStream.playbackId,
-        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+        body?.ttlSeconds ?? (await resolveOrgDefaults(liveStream.orgId)).playbackTokenTtlSeconds,
       );
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Live Streams", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (one hour unless changed) and is at most seven days.",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },

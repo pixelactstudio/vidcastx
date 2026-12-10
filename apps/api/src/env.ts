@@ -6,6 +6,9 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { isCidrList } from "./lib/cidr";
+import { LOG_LEVELS } from "./lib/request-logger";
+import { parseApiRoles } from "./lib/roles";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
@@ -41,6 +44,28 @@ export const env = createEnv({
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),
+    // Addresses and CIDR ranges of your proxies and CDN, comma-separated (172.16.0.0/12,173.245.48.0/20).
+    // Only a peer inside them is believed; X-Forwarded-For is walked from the right past every one of them.
+    // Replaces TRUST_PROXY when set.
+    TRUSTED_PROXIES: z
+      .string()
+      .optional()
+      .refine((value) => value === undefined || isCidrList(value), {
+        message: "Each entry must be an IP address or a CIDR range",
+      }),
+    // A header your proxy or CDN sets to the client's address (CF-Connecting-IP, True-Client-IP), read
+    // before X-Forwarded-For, and only from a trusted peer.
+    CLIENT_IP_HEADER: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+$/, "A header name")
+      .transform((name) => name.toLowerCase())
+      .optional(),
+    // Rate limits, shared by every API process through Redis.
+    RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS: z.coerce.number().int().min(1).default(100),
     // A video stuck in dispatched/processing for this long is re-queued by the reaper.
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
@@ -155,6 +180,41 @@ export const env = createEnv({
     // Languages every transcript's captions are translated into, comma-separated BCP 47 tags (`es,fr,de`).
     // Needs the LLM; config.ts checks each tag.
     AI_CAPTION_LANGUAGES: z.string().optional(),
+    // Optional subsystems (all on by default). Off, their routes answer 404.
+    // The MCP server for AI agents (/mcp).
+    MCP_ENABLED: z.stringbool().default(true),
+    // Upload from a URL (`input.url`): the API fetches files from addresses users choose.
+    URL_INGEST_ENABLED: z.stringbool().default(true),
+    // Webhook endpoints and deliveries. Off: /v1/webhooks answers 404 and no event is sent.
+    WEBHOOKS_ENABLED: z.stringbool().default(true),
+    // Log verbosity: trace, debug, info (default), warn, error, fatal or silent. Applies to the request log,
+    // background work and Better Auth's own log (warnings and errors at the default).
+    LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+    // `json` (default): one JSON object per line, for log shippers (Loki, Datadog, CloudWatch). `text`: readable lines.
+    LOG_FORMAT: z.enum(["json", "text"]).default("json"),
+    // Optional error reporting to a Sentry-compatible server (Sentry, GlitchTip): its DSN.
+    // Every logged error with a stack is sent, at most once a minute per message. Unset: nothing is sent.
+    ERROR_REPORTING_DSN: z.url().optional(),
+    // `read-only` for upgrades, backups and incidents: changes through /api/v1 answer 503 and the dispatcher
+    // pauses, while playback, browsing and sign-in keep working. `off` (default) for normal operation.
+    MAINTENANCE_MODE: z.enum(["off", "read-only"]).default("off"),
+    // Bearer token for GET /status (job queue counts and connected workers). Unset: /status answers 404.
+    STATUS_TOKEN: z.string().min(16).optional(),
+    // Set in the image at build time (the release tag and the commit); /health and /version report them.
+    VIDCASTX_VERSION: z.string().min(1).default("dev"),
+    VIDCASTX_REVISION: z.string().min(1).optional(),
+    // Traces: the API exports OpenTelemetry spans only when an OTLP endpoint is set.
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
+    OTEL_SERVICE_NAME: z.string().min(1).default("vidcastx-api"),
+    // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
+    // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
+    API_ROLES: z
+      .string()
+      .default("all")
+      .refine((value) => parseApiRoles(value) !== null, {
+        message: "all, or a comma-separated list of http, webhooks, ingest, ai and cron",
+      }),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),
     // Comma-separated browser origins allowed to call the API with

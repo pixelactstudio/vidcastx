@@ -1,13 +1,12 @@
 import { Elysia, t } from "elysia";
 
-import { env } from "../../env";
 import { liveStreamIdFromPath } from "../../live/ingest";
 import { authorizeIngest, countsTowardRateLimit } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { findIngestServer } from "../../live/placement";
 import { liveSettings } from "../../live/settings";
-import { resolveClientIp } from "./client-ip";
+import { requestClientIp } from "./client-ip";
 import { ErrorResponse } from "./model";
 import { liveAuthCallerRateLimiter, liveAuthRateLimiter, liveEventsRateLimiter } from "./rate-limiter";
 
@@ -69,15 +68,10 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
   .post(
     "/auth",
     async function authorizeLiveIngest({ body, query, status, request, server }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
+      const clientIp = requestClientIp({ request, server });
       // The caller (MediaMTX, or anyone calling directly) and the encoder it reports.
       const limitKey = `${clientIp}|${body.ip ?? ""}`;
-      if (liveAuthRateLimiter.isLimited(limitKey) || liveAuthCallerRateLimiter.isLimited(clientIp)) {
+      if ((await liveAuthRateLimiter.isLimited(limitKey)) || (await liveAuthCallerRateLimiter.isLimited(clientIp))) {
         console.warn(`[live] Ingest auth rate limit exceeded for ${limitKey}`);
         return status(429, { error: "Too many requests. Try again later." });
       }
@@ -106,8 +100,8 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       // which is the protocol's normal challenge, not a guess.
       const presented = user !== "" || password !== "" || token !== "";
       if (presented && countsTowardRateLimit(ingestRequest)) {
-        liveAuthRateLimiter.record(limitKey);
-        liveAuthCallerRateLimiter.record(clientIp);
+        await liveAuthRateLimiter.record(limitKey);
+        await liveAuthCallerRateLimiter.record(clientIp);
       }
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
@@ -130,13 +124,8 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
     "/events",
     async function receiveLiveIngestEvent({ body, status, request, server }) {
       if (!liveSettings.enabled) return status(404, { error: "Not found" });
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
-      if (!liveEventsRateLimiter.isAllowed(clientIp)) {
+      const clientIp = requestClientIp({ request, server });
+      if (!(await liveEventsRateLimiter.isAllowed(clientIp))) {
         console.warn(`[live] Ingest event rate limit exceeded for ${clientIp}`);
         return status(429, { error: "Too many requests. Try again later." });
       }

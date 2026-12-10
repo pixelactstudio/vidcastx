@@ -7,6 +7,7 @@
  * (type stripping), so there is no extra build step and no server-framework dependency.
  *
  * Env: `PORT` (default 4000), `HOST` (default 0.0.0.0). `GET /healthz` answers 200 without rendering.
+ * Every response gets the security headers of `security-headers.ts` (CSP, nosniff, HSTS over https).
  */
 import { once } from "node:events";
 import { createReadStream } from "node:fs";
@@ -15,6 +16,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+
+import { securityHeaders } from "./security-headers.ts";
 
 interface StartServerEntry {
   fetch: (request: Request) => Promise<Response>;
@@ -71,6 +74,7 @@ async function tryServeStatic(request: IncomingMessage, response: ServerResponse
   if (!info?.isFile()) return false;
 
   response.writeHead(200, {
+    ...securityHeaders(new Headers(), isHttps(request)),
     "content-type": CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream",
     "content-length": info.size,
     // Vite fingerprints everything under /assets, so it never changes under the same name.
@@ -99,10 +103,21 @@ function toWebStream(request: IncomingMessage): ReadableStream<Uint8Array> {
   });
 }
 
-function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
+/** The scheme the client used: the proxy's `X-Forwarded-Proto` (first hop), else plain http. */
+function requestProtocol(request: IncomingMessage): string {
   const forwardedProto = request.headers["x-forwarded-proto"];
-  const protocol = typeof forwardedProto === "string" ? forwardedProto.split(",")[0]?.trim() : "http";
-  const url = new URL(request.url ?? "/", `${protocol ?? "http"}://${request.headers.host ?? "localhost"}`);
+  const first = typeof forwardedProto === "string" ? forwardedProto.split(",")[0]?.trim() : undefined;
+  if (first) return first;
+  return "http";
+}
+
+function isHttps(request: IncomingMessage): boolean {
+  return requestProtocol(request) === "https";
+}
+
+function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
+  const protocol = requestProtocol(request);
+  const url = new URL(request.url ?? "/", `${protocol}://${request.headers.host ?? "localhost"}`);
 
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -122,11 +137,12 @@ function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
   });
 }
 
-async function sendWebResponse(response: ServerResponse, webResponse: Response): Promise<void> {
+async function sendWebResponse(response: ServerResponse, webResponse: Response, https: boolean): Promise<void> {
   const headers: Record<string, string | string[]> = {};
   for (const [name, value] of webResponse.headers) {
     if (name !== "set-cookie") headers[name] = value;
   }
+  Object.assign(headers, securityHeaders(webResponse.headers, https));
   const cookies = webResponse.headers.getSetCookie();
   if (cookies.length > 0) headers["set-cookie"] = cookies;
 
@@ -172,7 +188,7 @@ function createHandler(start: StartServerEntry) {
         return;
       }
       if (await tryServeStatic(request, response, pathname)) return;
-      await sendWebResponse(response, await start.fetch(toWebRequest(request, abort.signal)));
+      await sendWebResponse(response, await start.fetch(toWebRequest(request, abort.signal)), isHttps(request));
     } catch (error) {
       // A client that hung up mid-stream is not a server fault.
       if (abort.signal.aborted) return;

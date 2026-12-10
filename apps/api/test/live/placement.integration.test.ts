@@ -80,7 +80,7 @@ beforeAll(() => {
 beforeEach(async () => {
   useServers(server("a"), server("b"));
   liveSettings.readSecret = "r".repeat(40);
-  liveAuthRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
   await liveQueue.obliterate({ force: true });
   await Promise.all(["a", "b"].map((id) => liveRecordingQueueFor(id).obliterate({ force: true })));
   await redis.del(

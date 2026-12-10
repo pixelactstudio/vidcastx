@@ -1,7 +1,6 @@
 import type { ObjectInfo } from "@vidcastx/storage";
-import { env } from "@server/env";
 import { WHEP_SESSION_ID } from "@server/live/whep";
-import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { requestClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
@@ -416,13 +415,9 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .post(
     "/:playbackId/views",
     async function recordPlaybackView({ params, query, body, request, server, status }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
-      if (!viewRateLimiter.isAllowed(clientIp)) return status(429, { error: "Too many requests. Try again later." });
+      const clientIp = requestClientIp({ request, server });
+      if (!(await viewRateLimiter.isAllowed(clientIp)))
+        return status(429, { error: "Too many requests. Try again later." });
 
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
@@ -450,13 +445,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .post(
     "/:playbackId/whep",
     async function offerWebrtcPlayback({ params, query, body, request, server }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
-      if (!whepRateLimiter.isAllowed(clientIp)) {
+      const clientIp = requestClientIp({ request, server });
+      if (!(await whepRateLimiter.isAllowed(clientIp))) {
         return errorResponse(429, "Too many WebRTC offers; play over HLS or try again later", {
           "retry-after": "60",
         });

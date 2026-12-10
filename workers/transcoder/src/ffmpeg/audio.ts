@@ -1,4 +1,7 @@
-import { spawn } from "node:child_process";
+import { runFfmpeg } from "@vidcastx/worker-kit/ffmpeg/run";
+
+import type { RunLimits } from "./limits";
+import { limitsFor } from "./limits";
 
 /** Speech models resample to 16 kHz mono anyway, so nothing useful is lost. */
 const SAMPLE_RATE = 16_000;
@@ -26,6 +29,8 @@ export function buildAudioExtractArgs(inputPath: string, outputPath: string): st
     "-i",
     inputPath,
     "-vn",
+    "-sn",
+    "-dn",
     "-map",
     "0:a:0",
     "-ac",
@@ -40,14 +45,11 @@ export function buildAudioExtractArgs(inputPath: string, outputPath: string): st
   ];
 }
 
-/** Run the extraction; rejects when FFmpeg exits non-zero. */
-export async function extractAudio(inputPath: string, outputPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const ff = spawn("ffmpeg", buildAudioExtractArgs(inputPath, outputPath));
-    ff.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`audio ffmpeg exited ${String(code)}`));
-    });
-    ff.on("error", reject);
-  });
+/** Run the extraction; rejects with a `MediaToolError` when FFmpeg fails or runs past its limits. */
+export async function extractAudio(
+  inputPath: string,
+  outputPath: string,
+  limits: RunLimits = limitsFor(0),
+): Promise<void> {
+  await runFfmpeg(buildAudioExtractArgs(inputPath, outputPath), { label: "speech track", ...limits });
 }

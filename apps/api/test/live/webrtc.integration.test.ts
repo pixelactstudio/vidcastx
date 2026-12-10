@@ -51,13 +51,13 @@ function setWebrtcUrl(url: string | null): void {
   liveSettings.ingestServers = liveSettings.ingestServers.map((server) => ({ ...server, webrtcUrl: url }));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   mediaMtx.reset();
   secondMediaMtx.reset();
   setWebrtcUrl(mediaMtx.baseUrl);
   liveSettings.readSecret = READ_SECRET;
-  liveAuthRateLimiter.clear();
-  whepRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
+  await whepRateLimiter.clear();
   controlApi = new FakeMediaMtx();
   setMediaMtxClient(controlApi);
 });

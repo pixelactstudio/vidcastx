@@ -2,7 +2,8 @@ import type { PrincipalResult } from "@server/auth/principal";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { resolvePrincipal } from "@server/auth/principal";
 import { env } from "@server/env";
-import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { FEATURE_OFF, features } from "@server/lib/features";
+import { requestClientIp } from "@server/modules/internal/client-ip";
 import { Elysia } from "elysia";
 
 import { mcpRateLimiter } from "./rate-limit";
@@ -48,7 +49,7 @@ function isAllowedOrigin(origin: string | null): boolean {
  */
 export async function serveMcp(request: Request, clientIp: string): Promise<Response> {
   if (!isAllowedOrigin(request.headers.get("origin"))) return jsonRpcError(403, "Origin not allowed");
-  if (!mcpRateLimiter.isAllowed(clientIp)) {
+  if (!(await mcpRateLimiter.isAllowed(clientIp))) {
     return jsonRpcError(429, "Too many requests. Try again later.", { "retry-after": "60" });
   }
 
@@ -76,15 +77,14 @@ function methodNotAllowed(): Response {
  * documented on its own docs page.
  */
 export const mcpController = new Elysia({ name: "mcp-controller" })
+  // MCP_ENABLED=false: /mcp answers 404 as if it did not exist.
+  .onBeforeHandle(function requireMcpEnabled({ status }) {
+    return features.mcp ? undefined : status(404, FEATURE_OFF);
+  })
   .post(
     "/mcp",
     async function handleMcpRequest({ request, server }) {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
+      const clientIp = requestClientIp({ request, server });
       return serveMcp(request, clientIp);
     },
     // The transport reads the body itself, so Elysia must leave it unread.

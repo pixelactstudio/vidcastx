@@ -9,10 +9,11 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 
 import { env } from "./env";
+import { migrationPoolConfig } from "./pool";
 
 const migrationsFolder = env.MIGRATIONS_FOLDER ?? fileURLToPath(new URL("../drizzle", import.meta.url));
 
-const pool = new Pool({ connectionString: env.DATABASE_URL, max: 1 });
+const pool = new Pool(migrationPoolConfig(env));
 
 try {
   console.warn(`[migrate] applying migrations from ${migrationsFolder}`);
