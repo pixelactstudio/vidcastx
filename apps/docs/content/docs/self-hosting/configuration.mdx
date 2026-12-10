@@ -127,6 +127,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `LOG_LEVEL` | No | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. Applies to the request log, background work and Better Auth (warnings and errors at `info`). |
 | `LOG_FORMAT` | No | `json` | `json`: one JSON object per line, for log shippers. `text`: readable lines. |
 | `ERROR_REPORTING_DSN` | No | none | A Sentry or GlitchTip DSN. Logged errors are sent there, at most once a minute per message. See [Error reporting](/docs/self-hosting/monitoring#error-reporting). |
+| `MAINTENANCE_MODE` | No | `off` | `read-only` for upgrades, backups and incidents: changes through `/api/v1` answer `503`, and the dispatcher and the jobs that write pause. Playback, browsing and sign-in keep working. See [Upgrading](/docs/self-hosting/upgrading#read-only-maintenance). |
 | `MCP_ENABLED`        | No       | `true`  | The MCP server for AI agents. `false`: `/mcp` answers `404`.                                                                                  |
 | `URL_INGEST_ENABLED` | No       | `true`  | Upload from a URL, where the API fetches files from addresses users choose. `false`: a video with `input.url` is refused with `400`.          |
 | `WEBHOOKS_ENABLED`   | No       | `true`  | Webhooks. `false`: `/api/v1/webhooks` answers `404`, no event is sent and stored endpoints are kept for when it is turned on again.          |

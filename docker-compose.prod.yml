@@ -227,6 +227,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       ERROR_REPORTING_DSN: ${ERROR_REPORTING_DSN:-}
+      # off, or read-only during upgrades and backups (changes answer 503, playback stays up)
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-off}
       # What this process runs: all, or a subset of http, webhooks, ingest, ai and cron
       API_ROLES: ${API_ROLES:-all}
       # Optional subsystems, on by default; off, their routes answer 404

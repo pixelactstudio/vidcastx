@@ -5,6 +5,7 @@ import { unstorableTextState } from "@vidcastx/database/utils/errors";
 
 import { auth } from "./auth/server";
 import { env } from "./env";
+import { MAINTENANCE_RESPONSE, refusedByMaintenance } from "./lib/maintenance";
 import { apiSecurityHeaders } from "./lib/security-headers";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
@@ -42,6 +43,13 @@ export const app = new Elysia({ name: "api-app" })
       maxAge: 300,
     }),
   )
+  // After CORS, so a browser can read the refusal. Playback views (a write) also pause.
+  .onRequest(function refuseChangesInMaintenance({ request, set }) {
+    if (!refusedByMaintenance(request.method, new URL(request.url).pathname)) return;
+    set.status = 503;
+    set.headers["retry-after"] = "300";
+    return MAINTENANCE_RESPONSE;
+  })
   // Centralized error handling — registered before routes so it catches all of them
   .onError(({ code, error, status }) => {
     // Schema validation failed (body, query, params, headers)

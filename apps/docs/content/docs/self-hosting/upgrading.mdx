@@ -13,6 +13,10 @@ While the version is below 1.0, a breaking change raises the minor version, such
 
 Take a [backup of the database](/docs/self-hosting/backups#back-up-the-database) right before you start. Migrations only go forward, so the backup is how you go back. Upgrade when no stream is live: the live worker restarts with the rest.
 
+### Read-only maintenance
+
+To take the backup without writes landing after it, put the API in read-only mode first: set `MAINTENANCE_MODE=read-only` in `prod.env` and run `up -d api`. Changes through the API (uploads, edits, deletions, new keys) then answer `503` with `Retry-After`, the dispatcher stops sending videos to the transcoder, and the stale-job reaper, trash purge and upload timeout pause. Playback, the library and sign-in keep working, and transcodes already running finish. Set it back to `off` once the upgrade is done.
+
 ## Upgrade to a new release
 
 Run every command from the root of the checkout. Add the same `--profile` flags you start the stack with, such as `--profile live`, to the `pull` and `up` commands.

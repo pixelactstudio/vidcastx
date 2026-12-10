@@ -182,6 +182,9 @@ export const env = createEnv({
     // Optional error reporting to a Sentry-compatible server (Sentry, GlitchTip): its DSN.
     // Every logged error with a stack is sent, at most once a minute per message. Unset: nothing is sent.
     ERROR_REPORTING_DSN: z.url().optional(),
+    // `read-only` for upgrades, backups and incidents: changes through /api/v1 answer 503 and the dispatcher
+    // pauses, while playback, browsing and sign-in keep working. `off` (default) for normal operation.
+    MAINTENANCE_MODE: z.enum(["off", "read-only"]).default("off"),
     // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
     // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
     API_ROLES: z

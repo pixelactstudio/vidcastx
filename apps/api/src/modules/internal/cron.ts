@@ -3,6 +3,7 @@ import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
 import { env } from "../../env";
+import { isReadOnly } from "../../lib/maintenance";
 import { runExclusive } from "../../lib/redis-lock";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
@@ -16,6 +17,7 @@ import { reapStaleVideos } from "./reaper";
 
 /** Purge expired trash once, guarded by a Redis lock so only one API instance runs it. */
 async function purgeTrashOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("trash-purge:lock", 600, async () => {
     const purged = await purgeExpiredTrash(new Date());
     if (purged > 0) console.warn(`[Trash] Purged ${String(purged)} expired video(s)`);
@@ -24,6 +26,7 @@ async function purgeTrashOnce(): Promise<void> {
 
 /** Re-queue (or fail) videos whose worker went away, guarded by a Redis lock. */
 async function reapStaleOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("stale-reaper:lock", 60, async () => {
     await reapStaleVideos({
       timeoutMs: env.STALE_JOB_TIMEOUT_MINUTES * 60_000,
@@ -82,6 +85,7 @@ export async function requeueRecordingsOnce(): Promise<void> {
 
 /** Time out direct uploads past their expiry, guarded by a Redis lock. */
 async function timeOutUploadsOnce(): Promise<void> {
+  if (isReadOnly()) return;
   await runExclusive("upload-timeout:lock", 120, async () => {
     const timedOut = await UploadService.timeOutExpired(new Date());
     if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
