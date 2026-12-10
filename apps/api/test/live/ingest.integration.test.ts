@@ -867,3 +867,71 @@ describe("MediaMTX recording, per session", () => {
     expect(mediaMtx.records(stream.id)).toBe(true);
   });
 });
+
+describe("live worker capacity (LIVE-02)", () => {
+  /** A live worker's report of its session slots, as `workers/live/src/capacity.ts` writes it. */
+  async function reportCapacity(workerId: string, slots: number, busy: number): Promise<void> {
+    const report = { slots, busy, reportedAt: new Date().toISOString() };
+    await redis.set(`live:capacity:${workerId}`, JSON.stringify(report), "EX", 30);
+  }
+
+  afterEach(async () => {
+    await redis.del("live:capacity:worker-a", "live:capacity:worker-b");
+  });
+
+  it("refuses a new session while every live worker is full, and says why", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization());
+    await reportCapacity("worker-a", 2, 2);
+    await reportCapacity("worker-b", 1, 1);
+
+    const { status, error } = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
+
+    expect(status).toBe(403);
+    expect(error?.value).toEqual({ error: "No live worker is free to process the stream" });
+  });
+
+  it("lets a new session in while a worker has a free slot, or while no worker has reported", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization());
+
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+
+    await reportCapacity("worker-a", 2, 2);
+    await reportCapacity("worker-b", 2, 1);
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+
+  it("lets an encoder back in during the reconnect window even when every worker is full", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization(), { status: "disconnected" });
+    await reportCapacity("worker-a", 1, 1);
+
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+
+  it("ends a session no live worker started in time: reason error, a webhook, the encoder disconnected", async () => {
+    const orgId = await createOrganization();
+    const endpoint = await subscribeToEverything(orgId);
+    const { stream } = await streamWithKey(orgId);
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    const session = await openSession(stream.id);
+    // No worker takes the job: the stream stays `connected`.
+
+    expect(await reconcile(new Date(Date.now() + 30_000))).toEqual({ unchanged: 1 });
+    expect(await statusOf(stream.id)).toBe("connected");
+
+    await reconcile(new Date(Date.now() + 10 * 60_000));
+
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect((await sessionsOf(stream.id))[0]).toMatchObject({
+      endReason: "error",
+      endMessage: "No live worker started the stream in time",
+    });
+    expect(mediaMtx.kicked).toHaveLength(1);
+    expect(await liveQueue.getJob(liveJobId(session?.id ?? "", 1))).toBeUndefined();
+    expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual([
+      "live_stream.connected",
+      "live_session.ended",
+      "live_stream.idle",
+    ]);
+  });
+});
