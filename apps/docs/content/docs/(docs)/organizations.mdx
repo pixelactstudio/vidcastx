@@ -49,7 +49,7 @@ Owners and admins invite people from **Settings → Members → Invite**: enter 
 
 ![The Members page: one owner, and a pending invitation with its role, expiry date and a Cancel button](/images/dashboard/members.webp)
 
-Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
+Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address". When the install requires verified addresses ([with SMTP](/docs/self-hosting/email#address-verification)), the account must also have verified that address before it can accept or decline. Without verification, the link itself is the proof: its ID is random, and Vidcastx never lists an invitation to an unverified account.
 
 <Callout type="warn" title="Invitations need SMTP">
   The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), Vidcastx does not send the email, and

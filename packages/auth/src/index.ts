@@ -516,6 +516,11 @@ export function initAuth(options: InitAuthOptions) {
       //   - `beforeDeleteOrganization` hook wired into the soft-delete pattern
       organization({
         invitationExpiresIn: EMAIL_LINK_TTL_SECONDS.invitation,
+        // With verification on, only a verified owner of the address may
+        // accept or decline. With it off (no SMTP), the invitation ID in the
+        // link is the proof: it is random, Better Auth never lists it to an
+        // unverified account, and only the inviter sees it.
+        requireEmailVerificationOnInvitation: options.email.verificationRequired,
         sendInvitationEmail: emails.sendInvitationEmail,
         schema: {
           organization: {
