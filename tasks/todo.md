@@ -192,6 +192,20 @@ Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged in
 
 **Fixes found on the way:** heartbeat race in the transcoder (#123); sign-up forms under Better-Auth's 429 (#138); NUL bytes in string fields answer 400 (#146); `exact-mirror` pinned to the 0.2 line Elysia is built for, which restores field stripping on unions (#159); a lint rule that fought the formatter (#160); a test fixture after B13 (#161); live ingest and placement tests no longer run the cron schedules (#162); the player starts HLS at the seek target when leaving WebRTC for the DVR window (#163).
 
+# Documentation site (2026-12-10)
+
+The owner asked for documentation that covers everything VidcastX does, looks good and ranks in search. It is the only thing hosted: a static site at `vidcastx.damnlabs.com`, which says plainly that there is no hosted app. VidcastX stays open source (MIT). One pull request into `dev` (`feat/docs`); nested pull requests merge into it. The prose follows the [humanizer](https://github.com/blader/humanizer) skill, used for this work only, not installed.
+
+- [ ] Foundation: Fumadocs 16.20, a static build (search index and page data written at build time), SEO (canonical URLs, sitemap, robots, Open Graph and Twitter tags, an image per page, structured data), Geist and the brand colours, a landing page, sidebar tabs, redirects from the old URLs
+- [ ] API reference with `fumadocs-openapi`: a page per operation, code samples, the playground; CI keeps `openapi.json` current
+- [ ] Generated references: environment variables from the `env.ts` schemas, the webhook event catalog
+- [ ] Get started, Video, Live, Integrations
+- [ ] Dashboard guide (with screenshots), Self-hosting and operations
+- [ ] Guides, Architecture, Contributing, FAQ and troubleshooting
+- [ ] Tests: the site build test covers the sitemap, the search index, every operation page and every page's title and description
+
+**Dependencies (owner-approved 2026-12-10):** `fumadocs-openapi`, Fumadocs 16.20 (`fumadocs-core`, `fumadocs-ui`, `fumadocs-mdx` 15.6), `@tanstack/start-static-server-functions` (static page data), `@fontsource-variable/geist` and `geist-mono`, `takumi-js` (page images), `mermaid` (diagrams).
+
 ## Review: open items for the owner
 
 **Before a release**
