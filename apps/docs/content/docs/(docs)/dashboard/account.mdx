@@ -1,6 +1,6 @@
 ---
 title: Account settings
-description: Change your name and password, connect GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
+description: Change your name, email address and password, connect Google, GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
 ---
 
 **Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
@@ -9,11 +9,15 @@ description: Change your name and password, connect GitHub or Discord, sign out 
 
 ## Profile
 
-Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is read-only: it is the address you sign in with and receive invitations at.
+Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is the address you sign in with and receive invitations at.
+
+## Email address
+
+Enter a **New email address** and choose **Change email**. When your current address is verified, Vidcastx sends a link to the new one, and your address changes only once you open it; until then you keep signing in with the old one. On a server that does not verify addresses, the new address replaces the old one at once. An address another account already has is never taken over: the request looks the same, but nothing changes.
 
 ## Password
 
-This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 32 characters) and **Confirm the new password**, then choose **Change password**.
+This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 128 characters) and **Confirm the new password**, then choose **Change password**.
 
 **Sign out every other device** is on by default: every other browser signed in to your account is signed out when the password changes. Turn it off to keep them signed in.
 
@@ -44,4 +48,8 @@ An organization's only owner cannot leave it. Make someone else an owner first (
 
 ## Deleting your account
 
-**Delete account** at the bottom of the page asks you to type `delete my account`, and your password if you have one. You are signed out on every device at once, and the account is removed for good after 30 days.
+**Delete account** at the bottom of the page asks you to type `delete my account`, and your password if you have one. You are signed out on every device at once.
+
+Signing in again within 30 days cancels the deletion. After 30 days, the account is erased for good: your name and email address, your sessions and connected sign-in methods. Videos you uploaded stay in their organizations.
+
+The only owner of an organization cannot delete their account: the request answers with the organizations concerned. Make someone else an owner, or delete those organizations, first.

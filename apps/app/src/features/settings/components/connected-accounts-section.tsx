@@ -12,7 +12,7 @@ import { accountsQueryOptions } from "#app/features/settings/api/account-queries
 import { SettingsSection } from "#app/features/settings/components/settings-section";
 import { formatDate } from "#app/lib/format";
 
-const PROVIDER_LABELS: Record<SocialProviderId, string> = { github: "GitHub", discord: "Discord" };
+const PROVIDER_LABELS: Record<SocialProviderId, string> = { google: "Google", github: "GitHub", discord: "Discord" };
 
 function Initial({ label }: { label: string }) {
   return (
@@ -41,7 +41,7 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
   return (
     <SettingsSection
       title="Sign-in methods"
-      description="Connect GitHub or Discord to sign in with them as well as with your email."
+      description="Connect Google, GitHub or Discord to sign in with them as well as with your email."
     >
       {accounts.isPending ? <Skeleton className="h-24 w-full" /> : null}
       {accounts.isError ? (

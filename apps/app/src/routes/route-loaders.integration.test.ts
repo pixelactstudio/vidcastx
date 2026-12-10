@@ -4,14 +4,15 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { AppSession } from "#app/lib/auth.functions";
+import { DEFAULT_AUTH_CONFIG } from "#app/features/auth/utils/auth-config";
 import { getOrganizationContext } from "#app/features/organizations/api/organization.functions";
 import { loadPlayback } from "#app/features/watch/api/playback.functions";
-import { getSession, getSocialProviders } from "#app/lib/auth.functions";
+import { getAuthConfig, getSession } from "#app/lib/auth.functions";
 import { routeTree } from "#app/routeTree.gen";
 
 // Server functions are the app's RPC boundary: they run on the server, with the request's cookie.
 // The routes are real; these are the only seams faked.
-vi.mock("#app/lib/auth.functions", () => ({ getSession: vi.fn(), getSocialProviders: vi.fn() }));
+vi.mock("#app/lib/auth.functions", () => ({ getSession: vi.fn(), getAuthConfig: vi.fn() }));
 vi.mock("#app/features/organizations/api/organization.functions", () => ({
   getOrganizationContext: vi.fn(),
   listOrganizations: vi.fn(),
@@ -55,7 +56,7 @@ async function visit(url: string) {
 
 beforeEach(() => {
   vi.mocked(getSession).mockResolvedValue(null);
-  vi.mocked(getSocialProviders).mockResolvedValue([]);
+  vi.mocked(getAuthConfig).mockResolvedValue(DEFAULT_AUTH_CONFIG);
   vi.mocked(getOrganizationContext).mockResolvedValue({ organizations: ORGANIZATIONS, role: "admin" });
 });
 
@@ -102,12 +103,14 @@ describe("signed-in screens", () => {
 
 describe("signed-out screens", () => {
   test("show the sign-in page to a visitor, with the social providers the API offers", async () => {
-    vi.mocked(getSocialProviders).mockResolvedValue(["github"]);
+    vi.mocked(getAuthConfig).mockResolvedValue({ ...DEFAULT_AUTH_CONFIG, providers: ["github"] });
 
     const router = await visit("/sign-in");
 
     expect(router.state.location.pathname).toBe("/sign-in");
-    expect(router.state.matches.find((match) => match.routeId === "/_guest/sign-in")?.loaderData).toEqual(["github"]);
+    expect(router.state.matches.find((match) => match.routeId === "/_guest/sign-in")?.loaderData).toMatchObject({
+      providers: ["github"],
+    });
   });
 
   test("send someone who is already signed in home", async () => {
