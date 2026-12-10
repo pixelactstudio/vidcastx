@@ -82,11 +82,11 @@ describe("source retention (CFGM-13)", () => {
 
     const retry = await api.v1.videos({ id: failed.id }).retry.post(undefined, { headers: session.headers });
     expect(retry.status).toBe(409);
-    expect(retry.error?.value).toMatchObject({ error: expect.stringContaining("source retention") });
+    expect(retry.error?.value).toMatchObject({ error: expect.stringContaining("source retention") as string });
 
     const storyboard = await api.v1.videos({ id: ready.id }).storyboard.post(undefined, { headers: session.headers });
     expect(storyboard.status).toBe(409);
-    expect(storyboard.error?.value).toMatchObject({ error: expect.stringContaining("source retention") });
+    expect(storyboard.error?.value).toMatchObject({ error: expect.stringContaining("source retention") as string });
   });
 
   it("lets a manager mark a video to keep its source, and the organization set its retention", async () => {

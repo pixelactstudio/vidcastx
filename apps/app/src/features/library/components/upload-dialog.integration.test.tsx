@@ -102,7 +102,7 @@ describe("Upload dialog", () => {
     await choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByText(/notes\.txt: Choose a video file \(MP4, MOV, WebM/)).toBeVisible();
+    expect(await screen.findByText(/notes\.txt: Choose a video or audio file \(MP4, MOV, WebM/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
