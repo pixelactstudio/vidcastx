@@ -14,9 +14,7 @@ export function formatCueClock(seconds: number): string {
   const secs = Math.floor((totalMillis % 60_000) / 1000);
   const millis = totalMillis % 1000;
   const tail = `${String(secs).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
-  return hours > 0
-    ? `${String(hours)}:${String(minutes).padStart(2, "0")}:${tail}`
-    : `${String(minutes)}:${tail}`;
+  return hours > 0 ? `${String(hours)}:${String(minutes).padStart(2, "0")}:${tail}` : `${String(minutes)}:${tail}`;
 }
 
 /** `1:02.5`, `01:02:03.250` or plain seconds (`62.5`) as seconds; null when it is not a time. */

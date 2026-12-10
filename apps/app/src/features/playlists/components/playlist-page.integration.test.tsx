@@ -47,7 +47,16 @@ describe("Playlist page", () => {
   test("moves a video down and saves the new order", async () => {
     const api = installFakeApi()
       .on("GET", DETAIL, reply(detail([VIDEO_A, VIDEO_B])))
-      .on("PUT", VIDEOS, reply(detail([{ ...VIDEO_B, position: 0 }, { ...VIDEO_A, position: 1 }])));
+      .on(
+        "PUT",
+        VIDEOS,
+        reply(
+          detail([
+            { ...VIDEO_B, position: 0 },
+            { ...VIDEO_A, position: 1 },
+          ]),
+        ),
+      );
     const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
     await user.click(await screen.findByRole("button", { name: "Move Welcome down" }));

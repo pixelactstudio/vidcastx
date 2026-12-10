@@ -107,7 +107,9 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
               close(false);
             }}
           >
-            {picked.length === 0 ? "Add videos" : `Add ${String(picked.length)} ${picked.length === 1 ? "video" : "videos"}`}
+            {picked.length === 0
+              ? "Add videos"
+              : `Add ${String(picked.length)} ${picked.length === 1 ? "video" : "videos"}`}
           </Button>
         </DialogFooter>
       </DialogContent>

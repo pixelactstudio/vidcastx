@@ -54,12 +54,14 @@ function RailItem({
         onClick={onSelect}
         className={cn(
           "flex w-full gap-2 p-2 text-left transition-colors",
-          embed ? "flex-col hover:bg-white/10" : "items-center hover:bg-muted/60",
+          embed ? "flex-col hover:bg-white/10" : "hover:bg-muted/60 items-center",
           playing && (embed ? "bg-white/15" : "bg-muted"),
         )}
       >
         <span className={cn("relative aspect-video shrink-0 overflow-hidden bg-black", embed ? "w-full" : "w-28")}>
-          {video.posterUrl ? <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" /> : null}
+          {video.posterUrl ? (
+            <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
+          ) : null}
           {video.duration === null ? null : (
             <span className="absolute right-1 bottom-1 bg-black/80 px-1 text-[10px] text-white tabular-nums">
               {formatDuration(video.duration)}

@@ -269,13 +269,7 @@ export function VideoPage({ videoId, startAt, moveAction, playlistAction }: Vide
             />
           )}
           {data.deletedAt ? null : (
-            <ReviewCard
-              orgId={orgId}
-              videoId={data.id}
-              status={data.reviewStatus}
-              canDecide={canManage}
-              canRequest
-            />
+            <ReviewCard orgId={orgId} videoId={data.id} status={data.reviewStatus} canDecide={canManage} canRequest />
           )}
           <ShareCard video={data} />
           {data.deletedAt ? null : <PlaybackIdsCard videoId={data.id} canManage={canManage} />}

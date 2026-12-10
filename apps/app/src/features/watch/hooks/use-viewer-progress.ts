@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PlayedRange } from "#app/features/watch/utils/watch-progress";
-import {
-  PlayedRanges,
-  readSavedPosition,
-  resumePoint,
-  savePosition,
-} from "#app/features/watch/utils/watch-progress";
+import { PlayedRanges, readSavedPosition, resumePoint, savePosition } from "#app/features/watch/utils/watch-progress";
 import { ApiError, unwrap } from "#app/lib/api-error";
 import { publicApi } from "#app/lib/public-api";
 
@@ -59,7 +54,11 @@ interface ViewerProgress {
  * Resume and progress for a public player (MKT-27). A token that names a viewer keeps their place
  * and what they watched in the API; anyone else's place stays in this browser.
  */
-export function useViewerProgress(playbackId: string, token: string | undefined, duration: number | null): ViewerProgress {
+export function useViewerProgress(
+  playbackId: string,
+  token: string | undefined,
+  duration: number | null,
+): ViewerProgress {
   const played = useRef(new PlayedRanges());
   const tracked = useRef(false);
   const [resumeAt, setResumeAt] = useState<number | null>(null);

@@ -27,7 +27,15 @@ function isReason(value: string): value is AbuseReason {
   return (ABUSE_REASONS as readonly string[]).includes(value);
 }
 
-function ReportForm({ playbackId, token, onDone }: { playbackId: string; token: string | undefined; onDone: () => void }) {
+function ReportForm({
+  playbackId,
+  token,
+  onDone,
+}: {
+  playbackId: string;
+  token: string | undefined;
+  onDone: () => void;
+}) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const file = useMutation({
     mutationFn: async (values: ReportValues) =>

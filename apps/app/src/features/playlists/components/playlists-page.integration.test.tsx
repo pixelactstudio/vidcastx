@@ -37,7 +37,11 @@ describe("Playlists page", () => {
   test("creates a playlist and opens it", async () => {
     const api = installFakeApi()
       .on("GET", PLAYLISTS, reply({ playlists: [] }))
-      .on("POST", PLAYLISTS, reply({ ...summary({ id: "pls_new", title: "Release notes", visibility: "private" }), videos: [] }));
+      .on(
+        "POST",
+        PLAYLISTS,
+        reply({ ...summary({ id: "pls_new", title: "Release notes", visibility: "private" }), videos: [] }),
+      );
     const { user, router } = await renderInApp(<PlaylistsPage />, { paths: ["/playlists/$playlistId"] });
 
     await screen.findByText("No playlists yet");

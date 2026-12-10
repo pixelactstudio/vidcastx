@@ -5,8 +5,8 @@ import type { AppPlayerOptions } from "#app/components/app-player";
 import type { PlaybackInfo, PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
 import { ReportVideoDialog } from "#app/features/watch/components/report-video-dialog";
-import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
 import { useEmbedBridge } from "#app/features/watch/hooks/use-embed-bridge";
+import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
 import { FAILURE_COPY } from "#app/features/watch/utils/playback-load";
 
 interface EmbedPageProps {

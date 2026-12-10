@@ -18,7 +18,8 @@ export function parseTagsText(text: string): LabelParse<string[]> {
   for (const raw of text.split(",")) {
     const tag = normalizeTag(raw);
     if (tag === "") continue;
-    if (tag.length > MAX_TAG_LENGTH) return { ok: false, error: `Keep each tag to ${String(MAX_TAG_LENGTH)} characters` };
+    if (tag.length > MAX_TAG_LENGTH)
+      return { ok: false, error: `Keep each tag to ${String(MAX_TAG_LENGTH)} characters` };
     if (!tags.includes(tag)) tags.push(tag);
   }
   if (tags.length > MAX_TAGS) return { ok: false, error: `Use at most ${String(MAX_TAGS)} tags` };

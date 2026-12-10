@@ -20,7 +20,9 @@ export function AccessibilityBadge({ accessibility }: { accessibility: VideoDeta
   return (
     <Badge
       variant={accessibility.complete ? "secondary" : "outline"}
-      title={accessibility.complete ? "Reviewed captions and a stated audio description" : `Missing: ${gaps.join(", ")}`}
+      title={
+        accessibility.complete ? "Reviewed captions and a stated audio description" : `Missing: ${gaps.join(", ")}`
+      }
     >
       <Accessibility />
       {accessibility.complete ? "Accessible" : CAPTION_LABELS[accessibility.captions]}

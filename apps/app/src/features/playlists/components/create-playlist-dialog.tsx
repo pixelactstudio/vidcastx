@@ -63,7 +63,11 @@ export function CreatePlaylistDialog({ open, onOpenChange, onCreate }: CreatePla
           </form.AppField>
           <form.Field name="visibility">
             {(field) => (
-              <VisibilitySelect id="playlist-create-visibility" value={field.state.value} onChange={field.handleChange} />
+              <VisibilitySelect
+                id="playlist-create-visibility"
+                value={field.state.value}
+                onChange={field.handleChange}
+              />
             )}
           </form.Field>
           <DialogFooter>

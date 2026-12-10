@@ -56,7 +56,9 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           Review
-          {status ? <Badge variant={status === "approved" ? "default" : "outline"}>{REVIEW_STATUS_LABELS[status]}</Badge> : null}
+          {status ? (
+            <Badge variant={status === "approved" ? "default" : "outline"}>{REVIEW_STATUS_LABELS[status]}</Badge>
+          ) : null}
         </CardTitle>
         <CardDescription>Ask a teammate to check the video before it goes public.</CardDescription>
       </CardHeader>
@@ -72,7 +74,9 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
                     · <LocalDate value={event.createdAt} />
                   </span>
                 </span>
-                {event.comment ? <span className="text-muted-foreground whitespace-pre-wrap">{event.comment}</span> : null}
+                {event.comment ? (
+                  <span className="text-muted-foreground whitespace-pre-wrap">{event.comment}</span>
+                ) : null}
               </li>
             ))}
           </ol>

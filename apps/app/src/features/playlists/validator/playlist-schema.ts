@@ -25,7 +25,11 @@ export interface PlaylistBody {
 
 export function playlistBody(values: PlaylistValues): PlaylistBody {
   const description = values.description.trim();
-  return { title: values.title.trim(), description: description === "" ? null : description, visibility: values.visibility };
+  return {
+    title: values.title.trim(),
+    description: description === "" ? null : description,
+    visibility: values.visibility,
+  };
 }
 
 export function isPlaylistVisibility(value: string): value is PlaylistVisibility {

@@ -194,9 +194,7 @@ function ReportsQueue() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={FILTER_OPTIONS} />
-        {reports.data ? (
-          <span className="text-muted-foreground text-xs">{reports.data.open} open</span>
-        ) : null}
+        {reports.data ? <span className="text-muted-foreground text-xs">{reports.data.open} open</span> : null}
       </div>
       {reports.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {reports.isError ? (

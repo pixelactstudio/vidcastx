@@ -377,13 +377,7 @@ export function CaptionsCard({ orgId, videoId, canManage, translating = false, o
           captions.data.captions.length > 0 ? (
             <ul className="flex flex-col gap-1.5">
               {captions.data.captions.map((track) => (
-                <TrackRow
-                  key={track.language}
-                  track={track}
-                  videoId={videoId}
-                  canManage={canManage}
-                  onEdit={onEdit}
-                />
+                <TrackRow key={track.language} track={track} videoId={videoId} canManage={canManage} onEdit={onEdit} />
               ))}
             </ul>
           ) : (

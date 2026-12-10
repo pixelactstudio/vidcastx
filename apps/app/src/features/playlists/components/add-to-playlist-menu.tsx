@@ -33,20 +33,20 @@ export function AddToPlaylistMenu({ videoId }: { videoId: string }) {
       <DropdownMenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Add to a playlist</DropdownMenuLabel>
-        {playlists.isPending ? <DropdownMenuItem disabled>Loading...</DropdownMenuItem> : null}
-        {playlists.isError ? <DropdownMenuItem disabled>Could not load the playlists</DropdownMenuItem> : null}
-        {playlists.data?.length === 0 ? <DropdownMenuItem disabled>No playlists yet</DropdownMenuItem> : null}
-        {playlists.data?.map((playlist) => (
-          <DropdownMenuCheckboxItem
-            key={playlist.id}
-            checked={playlist.containsVideo === true}
-            onCheckedChange={(checked) => {
-              toggle.mutate({ playlistId: playlist.id, add: checked });
-            }}
-          >
-            {playlist.title}
-          </DropdownMenuCheckboxItem>
-        ))}
+          {playlists.isPending ? <DropdownMenuItem disabled>Loading...</DropdownMenuItem> : null}
+          {playlists.isError ? <DropdownMenuItem disabled>Could not load the playlists</DropdownMenuItem> : null}
+          {playlists.data?.length === 0 ? <DropdownMenuItem disabled>No playlists yet</DropdownMenuItem> : null}
+          {playlists.data?.map((playlist) => (
+            <DropdownMenuCheckboxItem
+              key={playlist.id}
+              checked={playlist.containsVideo === true}
+              onCheckedChange={(checked) => {
+                toggle.mutate({ playlistId: playlist.id, add: checked });
+              }}
+            >
+              {playlist.title}
+            </DropdownMenuCheckboxItem>
+          ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link to="/playlists" />}>Manage playlists</DropdownMenuItem>

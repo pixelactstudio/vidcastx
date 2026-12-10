@@ -32,9 +32,7 @@ export function TakenDownBanner({
       <ShieldOff />
       <AlertTitle>This video is taken down</AlertTitle>
       <AlertDescription className="flex flex-col gap-3">
-        <span>
-          It does not play on the watch page, in embeds or in playlists.{reason ? ` Reason: ${reason}` : ""}
-        </span>
+        <span>It does not play on the watch page, in embeds or in playlists.{reason ? ` Reason: ${reason}` : ""}</span>
         {canManage ? (
           <Button
             size="sm"

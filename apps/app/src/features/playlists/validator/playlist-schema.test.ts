@@ -21,6 +21,8 @@ describe("playlistBody", () => {
       description: null,
       visibility: "private",
     });
-    expect(playlistBody({ title: "Course", description: " Part one ", visibility: "public" }).description).toBe("Part one");
+    expect(playlistBody({ title: "Course", description: " Part one ", visibility: "public" }).description).toBe(
+      "Part one",
+    );
   });
 });

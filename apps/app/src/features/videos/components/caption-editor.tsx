@@ -13,13 +13,7 @@ import { ErrorState } from "#app/components/error-state";
 import { FormError } from "#app/components/form/form-error";
 import { useSaveCaptionCues } from "#app/features/videos/api/video-mutations";
 import { captionCuesQueryOptions } from "#app/features/videos/api/video-queries";
-import {
-  activeCueIndex,
-  cuesProblem,
-  formatCueClock,
-  nextCue,
-  parseCueClock,
-} from "#app/features/videos/utils/cues";
+import { activeCueIndex, cuesProblem, formatCueClock, nextCue, parseCueClock } from "#app/features/videos/utils/cues";
 import { errorMessage } from "#app/lib/api-error";
 
 interface CaptionEditorProps {
