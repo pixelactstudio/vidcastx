@@ -12381,7 +12381,7 @@
                       ]
                     },
                     "callsToAction": {
-                      "description": "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Empty for a live stream.",
+                      "description": "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Absent for a live stream.",
                       "type": "array",
                       "items": {
                         "type": "object",
