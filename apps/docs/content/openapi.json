@@ -15342,7 +15342,6 @@
             "in": "query",
             "required": false,
             "schema": {
-              "default": "pending",
               "type": "string",
               "enum": [
                 "pending",
