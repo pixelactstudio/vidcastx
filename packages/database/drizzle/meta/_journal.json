@@ -169,6 +169,97 @@
       "when": 1796829409814,
       "tag": "0023_live_low_latency",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796918542742,
+      "tag": "0024_r2_org_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796923116782,
+      "tag": "0025_r2_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796924427866,
+      "tag": "0026_r2_auth_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796927058699,
+      "tag": "0027_r2_web_player",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796928097288,
+      "tag": "0028_r2_webhooks_ai_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796933064444,
+      "tag": "0029_r2_api_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796935929919,
+      "tag": "0030_r2_viewer_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796938665322,
+      "tag": "0031_r2_accounts_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796940692475,
+      "tag": "0032_r2_ai_mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796942027965,
+      "tag": "0033_r2_library_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796943043400,
+      "tag": "0034_r2_media_pipeline",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796945769665,
+      "tag": "0035_r2_data_ops",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796946146329,
+      "tag": "0036_r2_data_ops",
+      "breakpoints": true
     }
   ]
 }

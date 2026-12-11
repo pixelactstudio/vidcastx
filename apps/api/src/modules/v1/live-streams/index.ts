@@ -1,9 +1,12 @@
+import type { Principal } from "@server/auth/principal";
 import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { readLiveStreamHealth } from "@server/live/health";
 import { iceServersFor } from "@server/live/ice-servers";
-import { WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
+import { startCompleteCooldown, WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
+import { disconnectPublisherBestEffort } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { ingestServerOf } from "@server/live/placement";
 import { presentLiveStream } from "@server/live/presenter";
@@ -12,7 +15,10 @@ import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/r
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
@@ -40,9 +46,6 @@ import {
 import { LiveStreamService } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
 
-/** Default playback-token lifetime: one hour, as for videos. */
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
-
 /**
  * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,
  * so they must last as long as a broadcast can.
@@ -69,6 +72,24 @@ async function moveTo(id: string, orgId: string, to: LiveStreamStatus, endReason
   return { ok: true as const, stream: presentLiveStream(stream) };
 }
 
+/** An audit entry about a live stream (MKT-15). */
+async function auditLive(
+  principal: Principal,
+  request: Request,
+  stream: { id: string; name: string },
+  action: string,
+  details?: Record<string, string>,
+): Promise<void> {
+  await recordAudit(principal, request, {
+    orgId: principal.orgId,
+    action,
+    targetType: "live_stream",
+    targetId: stream.id,
+    targetLabel: stream.name,
+    details,
+  });
+}
+
 /**
  * Operations on one live stream (/:id and sub-routes). The resolve sits at
  * the top level, as in the video controller, to avoid the Elysia v1.4 bug
@@ -83,7 +104,7 @@ const liveStreamItemController = new Elysia({
     return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
   })
   .use(accessControl)
-  .guard({ principal: true, params: LiveStreamIdParam })
+  .guard({ principal: true, requireFullLibrary: true, params: LiveStreamIdParam })
   .resolve(async ({ params, principal, status }) => {
     const liveStream = await LiveStreamService.get(params.id, principal.orgId);
     if (!liveStream) return status(404, { error: "Live stream not found" });
@@ -105,9 +126,12 @@ const liveStreamItemController = new Elysia({
 
   .patch(
     "/",
-    async function updateLiveStream({ liveStream, body, status }) {
+    async function updateLiveStream({ liveStream, body, principal, request, status }) {
       const result = await LiveStreamService.update(liveStream, body);
       if (!result.ok) return status(400, { error: result.error });
+      await auditLive(principal, request, liveStream, "live_stream.updated", {
+        changed: Object.keys(body).toSorted().join(","),
+      });
       // A name or visibility change reaches viewers at once.
       await invalidatePlayable(liveStream.playbackId);
       await emitLiveStreamEvent("live_stream.updated", liveStream.id);
@@ -116,7 +140,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -125,9 +149,10 @@ const liveStreamItemController = new Elysia({
 
   .delete(
     "/",
-    async function deleteLiveStream({ liveStream, status }) {
+    async function deleteLiveStream({ liveStream, principal, request, status }) {
       const result = await LiveStreamService.delete(liveStream);
       if (!result) return status(404, { error: "Live stream not found" });
+      await auditLive(principal, request, liveStream, "live_stream.deleted");
       await invalidatePlayable(result.deleted.playbackId);
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
@@ -167,17 +192,19 @@ const liveStreamItemController = new Elysia({
 
   .post(
     "/playback-token",
-    async function createLiveStreamPlaybackToken({ liveStream, body }) {
-      const { token, expiresAt } = await signPlaybackToken(
-        liveStream.playbackId,
-        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+    async function createLiveStreamPlaybackToken({ liveStream, body, status }) {
+      const lifetime = playbackTokenTtl(
+        body?.ttlSeconds,
+        (await resolveOrgDefaults(liveStream.orgId)).playbackTokenTtlSeconds,
       );
+      if (!lifetime.ok) return status(400, { error: lifetime.error });
+      const { token, expiresAt } = await signPlaybackToken(liveStream.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Live Streams", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -222,8 +249,10 @@ const liveStreamItemController = new Elysia({
 
   .post(
     "/reset-stream-key",
-    async function resetStreamKey({ liveStream }) {
-      return LiveStreamService.resetStreamKey(liveStream);
+    async function resetStreamKey({ liveStream, principal, request }) {
+      const reset = await LiveStreamService.resetStreamKey(liveStream);
+      await auditLive(principal, request, liveStream, "live_stream.key_reset");
+      return reset;
     },
     {
       detail: operation("Live Streams", "Reset the stream key", {
@@ -237,8 +266,9 @@ const liveStreamItemController = new Elysia({
 
   .post(
     "/disable",
-    async function disableLiveStream({ liveStream, principal, status }) {
+    async function disableLiveStream({ liveStream, principal, request, status }) {
       const result = await moveTo(liveStream.id, principal.orgId, "disabled", "disabled");
+      if (result.ok) await auditLive(principal, request, liveStream, "live_stream.disabled");
       return result.ok ? result.stream : status(result.code, { error: result.error });
     },
     {
@@ -253,9 +283,10 @@ const liveStreamItemController = new Elysia({
 
   .post(
     "/enable",
-    async function enableLiveStream({ liveStream, principal, status }) {
+    async function enableLiveStream({ liveStream, principal, request, status }) {
       if (liveStream.status !== "disabled") return presentLiveStream(liveStream);
       const result = await moveTo(liveStream.id, principal.orgId, "idle", "disconnected");
+      if (result.ok) await auditLive(principal, request, liveStream, "live_stream.enabled");
       return result.ok ? result.stream : status(result.code, { error: result.error });
     },
     {
@@ -273,12 +304,16 @@ const liveStreamItemController = new Elysia({
     async function completeLiveStream({ liveStream, principal, status }) {
       if (!isLive(liveStream.status)) return status(409, { error: `The live stream is ${liveStream.status}` });
       const result = await moveTo(liveStream.id, principal.orgId, "idle", "completed");
-      return result.ok ? result.stream : status(result.code, { error: result.error });
+      if (!result.ok) return status(result.code, { error: result.error });
+      // The encoder goes now, and its automatic reconnect does not open a new session right away (LIVE-25).
+      await startCompleteCooldown(liveStream.id);
+      await disconnectPublisherBestEffort(liveStream.id);
+      return result.stream;
     },
     {
       detail: operation("Live Streams", "End the current session", {
         description:
-          "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
+          "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle`, its recording is finished and the encoder is disconnected. For 30 seconds the stream refuses a new session, so an encoder that reconnects on its own does not start one; to keep it off longer, disable the stream. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: MOVE_RESPONSES,
@@ -312,7 +347,7 @@ export const liveStreamController = new Elysia({
     return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
   })
   .use(accessControl)
-  .guard({ principal: true })
+  .guard({ principal: true, requireFullLibrary: true })
 
   .get(
     "/",
@@ -345,12 +380,18 @@ export const liveStreamController = new Elysia({
 
   .get(
     "/limits",
-    function getLiveStreamLimits() {
-      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    async function getLiveStreamLimits({ principal }) {
+      const limits = await resolveOrgLimits(principal.orgId);
+      return {
+        dvrMaxSeconds: limits.liveDvrMaxSeconds,
+        maxLiveStreams: limits.maxLiveStreams,
+        maxSimulcastTargets: limits.maxSimulcastTargets,
+      };
     },
     {
       detail: operation("Live Streams", "Get the live stream limits", {
-        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        description:
+          "The limits on this organization's live streams: the longest DVR window a stream may set, how many streams the organization may have and how many simulcast targets each may have. The server's values, unless an instance administrator set the organization its own.",
       }),
       response: { 200: LiveStreamLimitsResponse },
     },
@@ -358,19 +399,21 @@ export const liveStreamController = new Elysia({
 
   .post(
     "/",
-    async function createLiveStream({ body, principal, status }) {
+    async function createLiveStream({ body, principal, request, status }) {
       const result = await LiveStreamService.create(principal.orgId, principal.userId, body);
       if (!result.ok) return status(result.code, { error: result.error });
+      await auditLive(principal, request, result.stream, "live_stream.created");
       await emitLiveStreamEvent("live_stream.created", result.stream.id);
       return result.stream;
     },
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has its maximum of streams (`LIVE_MAX_STREAMS_PER_ORG` unless an instance administrator set its own), or the same `Idempotency-Key` is still running. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateLiveStreamBody,
-      response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },
+      response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
     },
   )
 

@@ -7,7 +7,7 @@ Folders group an organization's videos into a tree, the same tree the web app's 
 
 ## Before you start
 
-You need a Vidcastx install and an organization API key (`vcx_live_…`). Any member can create, rename and move folders and videos; deleting a folder needs an owner or admin role, which API keys have.
+You need a Vidcastx install and an organization API key (`vcx_live_…`). Any member can create, rename and move folders, and move the videos they uploaded; deleting a folder needs an owner or admin role, which API keys have.
 
 ```bash
 export VIDCASTX_API_URL="https://videos.example.com"
@@ -27,8 +27,6 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
     "name": "Support 101",
     "description": "Onboarding course for the support team",
     "color": "#2563eb",
-    "visibility": "private",
-    "pinned": false,
     "defaultVideoPrivate": true
   }'
 ```
@@ -49,18 +47,17 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
 }
 ```
 
-| Field                 | Required | Description                                                                 |
-| --------------------- | -------- | --------------------------------------------------------------------------- |
-| `name`                | Yes      | 1 to 60 characters.                                                         |
-| `color`               | Yes      | A hex color such as `#2563eb`, shown in the web app.                        |
-| `visibility`          | Yes      | `private` or `public`.                                                      |
-| `pinned`              | Yes      | Pinned folders are listed apart, at the top of the library.                 |
-| `defaultVideoPrivate` | Yes      | `true` or `false`.                                                          |
-| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level. |
-| `description`         | No       | Up to 280 characters.                                                       |
-| `coverImageUrl`       | No       | An image URL for the folder.                                                |
+| Field                 | Required | Description                                                                     |
+| --------------------- | -------- | ------------------------------------------------------------------------------- |
+| `name`                | Yes      | 1 to 60 characters.                                                             |
+| `color`               | No       | A hex color such as `#2563eb`, shown in the web app. `#64748b` by default.      |
+| `pinned`              | No       | Pinned folders are listed apart, at the top of the library. `false` by default. |
+| `defaultVideoPrivate` | No       | Whether new videos in the folder start private (`true`, the default) or public. |
+| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level.     |
+| `description`         | No       | Up to 280 characters.                                                           |
+| `coverImageUrl`       | No       | An image URL for the folder.                                                    |
 
-A folder's `visibility` and `defaultVideoPrivate` are stored with it. They do not change who can play the videos inside: each video has its own `visibility`.
+A video created in a folder without a `visibility` of its own takes the folder's default: private when `defaultVideoPrivate` is `true`, public when it is `false`. This holds for uploads, direct uploads, uploads from a URL and the MCP server; live recordings take their stream's visibility. After that, each video has its own `visibility`, and changing the folder's default does not change the videos already in it. The folder's own `visibility` field is deprecated and does nothing.
 
 </Step>
 <Step>
@@ -77,8 +74,6 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
     "name": "Module 2: Refunds",
     "parentId": "fld_7QxR2mLp9KdV4nTz8WcYb",
     "color": "#2563eb",
-    "visibility": "private",
-    "pinned": false,
     "defaultVideoPrivate": true
   }'
 ```
@@ -176,25 +171,34 @@ Open the web app's library: the folders show with their colors, and the videos s
 
 ## Delete a folder
 
+An empty folder is deleted as is. A folder with folders or videos inside answers `409 The folder is not empty`, unless you ask for its contents to move up to its parent:
+
 ```bash
-curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa" \
+curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa?moveContents=true" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
 ```json
-{ "status": "deleted", "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa" }
+{
+  "status": "deleted",
+  "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+  "movedTo": null,
+  "movedFolders": 2,
+  "movedVideos": 14
+}
 ```
 
-Deleting a folder also deletes every folder inside it. The videos are kept: every video that was in one of those folders moves to the top level of the library. To remove videos, move them to the trash with `DELETE /api/v1/videos/{id}`.
+`movedTo` is the parent the contents went to, null for the top level of the library. Nothing is deleted but the folder itself: its subfolders keep their own contents. To remove videos, move them to the trash with `DELETE /api/v1/videos/{id}`. The web app's **Delete folder** moves the contents up the same way.
 
 ## Common problems
 
-| Error                                            | Cause                                                                               |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.                 |
-| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                               |
-| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                                    |
-| `400` on create, about a missing property        | `name`, `color`, `visibility`, `pinned` and `defaultVideoPrivate` are all required. |
-| `403` on delete                                  | The caller is a member without the owner or admin role.                             |
+| Error                                            | Cause                                                                       |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.         |
+| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                       |
+| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                            |
+| `400` on create, about a missing property        | `name` is required.                                                         |
+| `403` on delete                                  | The caller is a member without the owner or admin role.                     |
+| `409 The folder is not empty` on delete          | The folder holds folders or videos. Move them, or pass `moveContents=true`. |
 
 For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

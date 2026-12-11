@@ -6,6 +6,7 @@ import { Separator } from "@vidcastx/ui/components/separator";
 import { SidebarTrigger } from "@vidcastx/ui/components/sidebar";
 
 import { env } from "#app/env";
+import { useCanEdit } from "#app/features/organizations";
 import { NewMenu } from "#app/features/shell/components/new-menu";
 import { useCreateActions } from "#app/features/shell/hooks/use-create-actions";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
@@ -15,6 +16,8 @@ export function AppTopbar() {
   const actions = useCreateActions();
   const shortcut = usePaletteShortcutLabel();
   const docsUrl = env.VITE_DOCS_URL;
+  // Viewers only watch (MKT-16): no uploads, folders or streams to create.
+  const canEdit = useCanEdit();
 
   return (
     <header className="bg-background/90 sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b px-3 backdrop-blur md:px-6">
@@ -41,7 +44,7 @@ export function AppTopbar() {
             <span className="hidden sm:inline">Docs</span>
           </a>
         ) : null}
-        <NewMenu actions={actions} />
+        {canEdit ? <NewMenu actions={actions} /> : null}
       </div>
     </header>
   );

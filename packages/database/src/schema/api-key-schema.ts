@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
@@ -24,11 +24,21 @@ export const apiKeys = pgTable(
     /** Hex SHA-256 of the full secret. */
     hash: text("hash").notNull().unique(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /**
+     * What the key may do (`apps/api/src/auth/scopes.ts`): `admin` is everything an API key can do,
+     * the rest one resource read or write. Keys made before scopes existed keep `admin`.
+     */
+    scopes: text("scopes")
+      .array()
+      .notNull()
+      .default(sql`'{admin}'::text[]`),
+    /** When the key stops authenticating on its own; null never. */
+    expiresAt: timestamp("expires_at"),
     lastUsedAt: timestamp("last_used_at"),
     revokedAt: timestamp("revoked_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("api_key_orgId_idx").on(table.orgId)],
+  (table) => [index("api_key_orgId_idx").on(table.orgId), index("api_key_createdBy_idx").on(table.createdBy)],
 );
 
 export const apiKeysRelations = relations(apiKeys, ({ one }) => ({

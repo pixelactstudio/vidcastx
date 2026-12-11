@@ -1,0 +1,74 @@
+---
+title: Accessibility
+description: Track which videos have reviewed captions and a stated audio description, filter the library by it and export a report.
+---
+
+Vidcastx tracks two things for every video, the parts of WCAG 2.2 AA that apply to prerecorded video:
+
+| Check             | WCAG  | Met when                                                                       |
+| ----------------- | ----- | ------------------------------------------------------------------------------ |
+| Captions          | 1.2.2 | A caption track that is not forced has been reviewed by a person.              |
+| Audio description | 1.2.5 | Someone stated it: the video is described, or nothing visual needs describing. |
+
+A video is complete when both are met.
+
+## The accessibility object
+
+Every video carries `accessibility`:
+
+```json
+{
+  "captions": "reviewed",
+  "transcript": true,
+  "audioDescription": "not_needed",
+  "complete": true
+}
+```
+
+| Field              | Values                           | Meaning                                                                            |
+| ------------------ | -------------------------------- | ---------------------------------------------------------------------------------- |
+| `captions`         | `none`, `auto`, `reviewed`       | No track, only machine-made tracks nobody checked, or at least one reviewed track. |
+| `transcript`       | `true`, `false`                  | A finished transcript exists.                                                      |
+| `audioDescription` | `included`, `not_needed` or null | What the team stated. Null: not stated yet.                                        |
+| `complete`         | `true`, `false`                  | Reviewed captions and a stated audio description.                                  |
+
+A track counts as reviewed when someone uploads it, edits its cues, or marks it reviewed. See [Caption tracks](/docs/video/captions#review-and-edit-captions). State the audio description with `PATCH /api/v1/videos/{id}` and `{"audioDescription": "included"}` (or `"not_needed"`, or `null` to clear it).
+
+## Filter the library
+
+| Query parameter on `GET /api/v1/videos` | Keeps                            |
+| --------------------------------------- | -------------------------------- |
+| `accessibility=complete`                | Complete videos.                 |
+| `accessibility=incomplete`              | Every other video.               |
+| `captions=none`, `auto` or `reviewed`   | Videos with that caption status. |
+
+## The report
+
+`GET /api/v1/accessibility/report` counts the organization's ready videos outside the trash:
+
+```json
+{
+  "total": 42,
+  "complete": 30,
+  "captions": { "none": 4, "auto": 8, "reviewed": 30 },
+  "transcript": 38,
+  "audioDescriptionStated": 33
+}
+```
+
+`GET /api/v1/accessibility/report.csv` exports the same videos as CSV, oldest first, at most 50,000 rows:
+
+```text
+video_id,title,playback_id,visibility,captions,transcript,audio_description,complete,created_at
+```
+
+Any member can read the report. API keys need `videos:read`.
+
+## Webhooks
+
+| Event                            | Sent when                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `video.accessibility.complete`   | A video became complete.                                                                           |
+| `video.accessibility.incomplete` | A complete video stopped being complete: its reviewed captions went, or the statement was cleared. |
+
+Both carry the video object. See the [webhook event reference](/docs/integrations/webhook-events).

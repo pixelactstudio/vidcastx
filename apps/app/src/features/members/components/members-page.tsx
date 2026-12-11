@@ -9,21 +9,28 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
+import type { FolderAccessEntry } from "#app/features/members/api/folder-access";
 import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
+import { env } from "#app/env";
+import { folderAccessQueryOptions, useSetFolderAccess } from "#app/features/members/api/folder-access";
 import {
   useCancelInvitation,
   useChangeMemberRole,
   useInviteMember,
   useRemoveMember,
+  useResendInvitation,
 } from "#app/features/members/api/member-mutations";
 import { invitationsQueryOptions, membersQueryOptions } from "#app/features/members/api/member-queries";
+import { FolderAccessDialog } from "#app/features/members/components/folder-access-dialog";
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";
+import { invitationLink, isInvitationExpired } from "#app/features/members/utils/invitation";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate } from "#app/lib/format";
 import { initialsOf } from "#app/lib/initials";
 import { assignableRoles, canManageMembers, canModifyMember, parseOrgRole } from "#app/lib/permissions";
 
@@ -59,16 +66,53 @@ function RoleCell({ member, actorRole, editable }: { member: MemberRow; actorRol
   );
 }
 
+function folderAccessLabel(entry: FolderAccessEntry): string {
+  if (!entry.restricted) return "Everything";
+  if (entry.folders.length === 0) return "No folders";
+  return entry.folders.map((folder) => folder.name).join(", ");
+}
+
+function FolderAccessCell({
+  entry,
+  onEdit,
+}: {
+  entry: FolderAccessEntry | undefined;
+  onEdit: ((entry: FolderAccessEntry) => void) | undefined;
+}) {
+  if (!entry) return <span className="text-muted-foreground text-xs">Everything</span>;
+  const label = folderAccessLabel(entry);
+  if (!onEdit) return <span className="text-muted-foreground text-xs">{label}</span>;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="max-w-full justify-start truncate"
+      aria-label={`Folder access of ${entry.name}`}
+      onClick={() => {
+        onEdit(entry);
+      }}
+    >
+      {entry.restricted ? <Badge variant="outline">Limited</Badge> : null}
+      <span className="truncate">{label}</span>
+    </Button>
+  );
+}
+
 function MembersTable({
   members,
   actorRole,
   currentUserId,
   onRemove,
+  folderAccess,
+  onEditFolders,
 }: {
   members: MemberRow[];
   actorRole: OrgRole;
   currentUserId: string;
   onRemove: (member: MemberRow) => void;
+  /** Folder access by user id, for managers; undefined hides the column. */
+  folderAccess: Map<string, FolderAccessEntry> | undefined;
+  onEditFolders: (entry: FolderAccessEntry) => void;
 }) {
   return (
     <div className="border">
@@ -77,6 +121,7 @@ function MembersTable({
           <TableRow>
             <TableHead>Member</TableHead>
             <TableHead className="w-44">Role</TableHead>
+            {folderAccess ? <TableHead className="hidden w-48 md:table-cell">Folders</TableHead> : null}
             <TableHead className="hidden w-40 sm:table-cell">Joined</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
@@ -110,8 +155,16 @@ function MembersTable({
                 <TableCell>
                   <RoleCell member={member} actorRole={actorRole} editable={editable} />
                 </TableCell>
+                {folderAccess ? (
+                  <TableCell className="hidden max-w-48 md:table-cell">
+                    <FolderAccessCell
+                      entry={folderAccess.get(member.userId)}
+                      onEdit={editable ? onEditFolders : undefined}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(member.createdAt)}
+                  <LocalDate value={member.createdAt} />
                 </TableCell>
                 <TableCell className="text-right">
                   {editable ? (
@@ -139,6 +192,7 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
   const { id: orgId } = useActiveOrg();
   const invitations = useQuery({ ...invitationsQueryOptions(orgId), enabled: canManage });
   const cancel = useCancelInvitation();
+  const resend = useResendInvitation();
   if (!canManage || !invitations.data || invitations.data.length === 0) return null;
 
   return (
@@ -157,36 +211,55 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invitations.data.map((invitation) => (
-              <TableRow key={invitation.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-                      <Mail className="size-3.5" aria-hidden />
-                    </span>
-                    <span className="truncate">{invitation.email}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{ROLE_LABELS[parseOrgRole(invitation.role) ?? "member"]}</Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(invitation.expiresAt)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={cancel.isPending}
-                    onClick={() => {
-                      cancel.mutate(invitation.id);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {invitations.data.map((invitation) => {
+              const expired = isInvitationExpired(invitation.expiresAt);
+              const role = parseOrgRole(invitation.role) ?? "member";
+              return (
+                <TableRow key={invitation.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                        <Mail className="size-3.5" aria-hidden />
+                      </span>
+                      <span className="truncate">{invitation.email}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">
+                    {expired ? <Badge variant="outline">Expired</Badge> : <LocalDate value={invitation.expiresAt} />}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      {expired ? null : (
+                        <CopyButton value={invitationLink(env.VITE_APP_URL, invitation.id)} label="Copy link" />
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={resend.isPending}
+                        onClick={() => {
+                          resend.mutate({ email: invitation.email, role });
+                        }}
+                      >
+                        {expired ? "Re-invite" : "Resend"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={cancel.isPending}
+                        onClick={() => {
+                          cancel.mutate(invitation.id);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -194,14 +267,27 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
   );
 }
 
-export function MembersPage({ currentUserId }: { currentUserId: string }) {
-  const { role } = useActiveOrg();
+export function MembersPage({
+  currentUserId,
+  emailDelivery,
+}: {
+  currentUserId: string;
+  /** `log`: the server has no SMTP, so invitation emails reach nobody. */
+  emailDelivery: "smtp" | "log";
+}) {
+  const { id: orgId, role } = useActiveOrg();
   const members = useMembersData();
   const invite = useInviteMember();
   const remove = useRemoveMember();
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<MemberRow | null>(null);
   const canManage = canManageMembers(role);
+  const folderAccess = useQuery({ ...folderAccessQueryOptions(orgId), enabled: canManage });
+  const setFolderAccess = useSetFolderAccess();
+  const [editingFolders, setEditingFolders] = useState<FolderAccessEntry | null>(null);
+  const accessByUser = folderAccess.data
+    ? new Map(folderAccess.data.members.map((entry) => [entry.userId, entry]))
+    : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -237,7 +323,20 @@ export function MembersPage({ currentUserId }: { currentUserId: string }) {
         />
       ) : null}
       {members.data ? (
-        <MembersTable members={members.data} actorRole={role} currentUserId={currentUserId} onRemove={setRemoving} />
+        <MembersTable
+          members={members.data}
+          actorRole={role}
+          currentUserId={currentUserId}
+          onRemove={setRemoving}
+          folderAccess={accessByUser}
+          onEditFolders={setEditingFolders}
+        />
+      ) : null}
+      {canManage && emailDelivery === "log" ? (
+        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+          This server has no email set up, so invitations are not emailed. Copy each invitation&apos;s link and send it
+          yourself.
+        </p>
       ) : null}
       <PendingInvitations canManage={canManage} />
 
@@ -246,6 +345,15 @@ export function MembersPage({ currentUserId }: { currentUserId: string }) {
         onOpenChange={setInviting}
         roles={assignableRoles(role)}
         onInvite={(input) => invite.mutateAsync(input)}
+        emailDelivery={emailDelivery}
+      />
+      <FolderAccessDialog
+        entry={editingFolders}
+        folders={folderAccess.data?.folders ?? []}
+        onOpenChange={(open) => {
+          if (!open) setEditingFolders(null);
+        }}
+        onSave={(values) => setFolderAccess.mutateAsync({ userId: editingFolders?.userId ?? "", ...values })}
       />
       <ConfirmDialog
         open={removing !== null}

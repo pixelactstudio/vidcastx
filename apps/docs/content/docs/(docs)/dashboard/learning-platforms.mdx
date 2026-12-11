@@ -1,0 +1,53 @@
+---
+title: Learning platforms
+description: Add Vidcastx to Canvas, Moodle, Blackboard, D2L or any LTI 1.3 platform, so teachers pick videos and students watch them in the course.
+---
+
+Vidcastx is an LTI 1.3 tool. Once a learning platform (LMS) knows it, a teacher adds a video to a course from a picker (Deep Linking), and students watch it inside the course. Private videos play without a share link: the launch hands the player a playback token that lasts 6 hours.
+
+**Learning platforms** (sidebar, **Settings**) is for owners and admins.
+
+## Set it up
+
+1. In the platform, add an LTI 1.3 tool (in Canvas a developer key, in Moodle an external tool). Copy the **Tool details** from the page into it:
+
+   | Vidcastx                         | In the platform                                            |
+   | -------------------------------- | ---------------------------------------------------------- |
+   | OIDC login URL                   | Initiate login URL, OpenID Connect login URL               |
+   | Target link URI and redirect URI | Target link URI, tool URL, redirect URI(s)                 |
+   | Deep Linking URL                 | Deep Linking (content selection) URL; turn Deep Linking on |
+   | Public JWK set URL               | Public keyset URL (choose the URL kind, not a pasted key)  |
+
+2. Save it in the platform, then copy its values into **Register a platform**:
+
+   | Field                      | Where the platform shows it                                             |
+   | -------------------------- | ----------------------------------------------------------------------- |
+   | Issuer                     | Platform ID, issuer. Canvas cloud: `https://canvas.instructure.com`.    |
+   | Client ID                  | Client ID, developer key ID                                             |
+   | Deployment ID              | Deployment ID. Leave it empty to accept every deployment of the client. |
+   | Authentication request URL | Authentication request URL, OIDC auth URL                               |
+   | Platform JWK set URL       | Public keyset URL of the platform                                       |
+
+3. Add the tool to a course and choose a video from the picker.
+
+An issuer and client ID can belong to one organization on the server. Removing a platform stops its course links at once; registering it again gives the tool a new key, which the platform reads from the JWK set URL.
+
+## What viewers see
+
+A course link opens the video's [embed](/docs/guides/embed-the-player) in the course. If the organization limits where its videos may be embedded ([viewer access](/docs/video/viewer-access)), add the platform's site to the list. The picker lists ready videos, newest first, and searches titles.
+
+## With the API
+
+| Request                                                  | Does                                          |
+| -------------------------------------------------------- | --------------------------------------------- |
+| `GET /api/v1/organization/lti/platforms`                 | The tool's URLs and the platforms registered. |
+| `POST /api/v1/organization/lti/platforms`                | Register a platform (the fields above).       |
+| `DELETE /api/v1/organization/lti/platforms/{platformId}` | Remove one.                                   |
+
+The platform itself calls `/api/lti/login`, `/api/lti/launch`, `/api/lti/deep-link` and `/api/lti/jwks`. A launch is checked against the platform's keys (fetched from its JWK set URL, kept 10 minutes), its issuer, client ID, deployment and a one-time nonce. Registering and removing platforms is recorded in the [audit log](/docs/audit-log).
+
+## Not available yet
+
+- Grades and completion sent back to the platform (LTI Assignment and Grade Services).
+- xAPI statements to a learning record store, cmi5 course packages and SCORM packages.
+- Names and roles of the course's members (LTI Names and Role Provisioning).

@@ -1,4 +1,5 @@
 import { app } from "@server/app";
+import { UploadService } from "@server/modules/v1/uploads/service";
 import { describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
@@ -280,8 +281,10 @@ describe("the browser's upload, authorized by the token alone", () => {
     expect(init.status).toBe(200);
     expect(init.headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect(init.headers.get("access-control-allow-credentials")).toBeNull();
-    const { uploadId, key: returnedKey } = await json(init);
-    expect(returnedKey).toBe(key);
+    const initBody = await json(init);
+    // KNOWN-03: init hands back the upload id only, never the storage key.
+    expect(Object.keys(initBody)).toEqual(["uploadId"]);
+    const { uploadId } = initBody;
     const id = typeof uploadId === "string" ? uploadId : "";
 
     const signed = await json(await browser(created.url, `/multipart/sign-part?uploadId=${id}&partNumber=1`));
@@ -403,6 +406,19 @@ describe("the browser's upload, authorized by the token alone", () => {
     expect(response.status).toBe(403);
   });
 
+  it("gives a started upload the transfer window to finish, past the URL's own expiry", async () => {
+    const session = await createSession();
+    const created = await createUpload(session, { corsOrigin: ORIGIN, timeoutSeconds: 60 });
+    const uploadId = await startUpload(created.url);
+
+    const { data: started } = await api.v1.uploads({ id: created.id }).get({ headers: session.headers });
+    expect(new Date(started?.expiresAt ?? 0).getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS);
+    // Two minutes later the start deadline has passed, but the transfer goes on.
+    expect(await UploadService.timeOutExpired(new Date(Date.now() + 2 * 60 * 1000))).toBe(0);
+    const response = await browser(created.url, `/multipart/sign-part?uploadId=${uploadId}&partNumber=2`);
+    expect(response.status).toBe(200);
+  });
+
   it("refuses a multipart session the upload did not start", async () => {
     const session = await createSession();
     const created = await createUpload(session);
@@ -467,6 +483,37 @@ function preflight(url: string, origin: string): Promise<Response> {
     }),
   );
 }
+
+describe("a direct upload over the size limit (UPLOAD_MAX_BYTES)", () => {
+  it("deletes the file, refuses completion and leaves the upload waiting", async () => {
+    const session = await createSession();
+    const created = await createUpload(session);
+    const uploadId = await startUpload(created.url);
+    storage().completedObjectSize = 1024 * 1024 + 1;
+
+    const complete = await browser(created.url, "/multipart/complete", {
+      method: "POST",
+      body: { uploadId, parts: [{ ETag: "etag-1", PartNumber: 1 }] },
+    });
+
+    expect(complete.status).toBe(413);
+    expect(storage().objects.has(`raw/${session.orgId}/${created.videoId ?? ""}`)).toBe(false);
+    const { data: upload } = await api.v1.uploads({ id: created.id }).get({ headers: session.headers });
+    expect(upload?.status).toBe("waiting");
+  });
+
+  it("refuses a declared size over the limit at init", async () => {
+    const session = await createSession();
+    const created = await createUpload(session);
+
+    const init = await browser(created.url, "/multipart/init", {
+      method: "POST",
+      body: { contentType: "video/mp4", size: 1024 * 1024 + 1 },
+    });
+
+    expect(init.status).toBe(413);
+  });
+});
 
 describe("the upload URL's CORS preflight", () => {
   it("allows the upload's corsOrigin", async () => {

@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@vidcastx/ui/components/alert-dialog";
 import { Input } from "@vidcastx/ui/components/input";
+import { Textarea } from "@vidcastx/ui/components/textarea";
 
 import { CopyButton } from "#app/components/copy-button";
 
@@ -20,13 +21,15 @@ interface SecretDialogProps {
   title: string;
   description: string;
   onClose: () => void;
+  /** A secret of several lines, such as a PEM private key. */
+  multiline?: boolean;
 }
 
 /**
  * Reveals a secret exactly once. It can only be dismissed with the button, so
  * a stray click outside never loses a secret that cannot be shown again.
  */
-export function SecretDialog({ secret, title, description, onClose }: SecretDialogProps) {
+export function SecretDialog({ secret, title, description, onClose, multiline = false }: SecretDialogProps) {
   return (
     <AlertDialog open={secret !== null}>
       <AlertDialogContent>
@@ -35,15 +38,27 @@ export function SecretDialog({ secret, title, description, onClose }: SecretDial
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex gap-2">
-          <Input
-            readOnly
-            aria-label="Secret"
-            className="font-mono"
-            value={secret ?? ""}
-            onFocus={(event) => {
-              event.currentTarget.select();
-            }}
-          />
+          {multiline ? (
+            <Textarea
+              readOnly
+              aria-label="Secret"
+              className="h-40 font-mono text-xs"
+              value={secret ?? ""}
+              onFocus={(event) => {
+                event.currentTarget.select();
+              }}
+            />
+          ) : (
+            <Input
+              readOnly
+              aria-label="Secret"
+              className="font-mono"
+              value={secret ?? ""}
+              onFocus={(event) => {
+                event.currentTarget.select();
+              }}
+            />
+          )}
           <CopyButton value={secret ?? ""} />
         </div>
         <Alert>

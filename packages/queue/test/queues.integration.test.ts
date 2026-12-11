@@ -2,6 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import {
+  emailQueue,
   liveQueue,
   liveRecordingQueue,
   liveRecordingQueueFor,
@@ -42,6 +43,7 @@ afterAll(async () => {
     liveQueue.close(),
     liveRecordingQueue.close(),
     liveRecordingQueueFor("b").close(),
+    emailQueue.close(),
   ]);
   redis.disconnect();
 });
@@ -51,10 +53,12 @@ describe("queue names", () => {
     expect(QUEUES).toEqual({
       VIDEO_TRANSCODE: "video-transcode",
       VIDEO_AI: "video-ai",
+      VIDEO_IMAGE: "video-image",
       WEBHOOK_DELIVERY: "webhook-delivery",
       VIDEO_INGEST: "video-ingest",
       LIVE: "live",
       LIVE_RECORDING: "live-recording",
+      EMAIL: "email",
     });
     expect(transcodeQueue.name).toBe("video-transcode");
     expect(videoAiQueue.name).toBe("video-ai");
@@ -62,6 +66,7 @@ describe("queue names", () => {
     expect(videoIngestQueue.name).toBe("video-ingest");
     expect(liveQueue.name).toBe("live");
     expect(liveRecordingQueue.name).toBe("live-recording");
+    expect(emailQueue.name).toBe("email");
   });
 
   it("give each ingest server its own recordings queue, the default server the plain one", () => {
@@ -128,14 +133,14 @@ describe("a job on the transcode queue", () => {
 });
 
 describe("retry policy of each queue", () => {
-  it("transcode: 3 attempts, exponential backoff from 1 second, failures kept", async () => {
+  it("transcode: 3 attempts, exponential backoff from 1 second, failures kept a week (10,000 at most)", async () => {
     const job = await transcodeQueue.add("transcode", JOB);
 
     expect(job.opts).toMatchObject({
       attempts: 3,
       backoff: { type: "exponential", delay: 1000 },
       removeOnComplete: true,
-      removeOnFail: false,
+      removeOnFail: { age: WEEK_IN_SECONDS, count: 10_000 },
     });
   });
 
@@ -151,12 +156,12 @@ describe("retry policy of each queue", () => {
     await videoAiQueue.obliterate({ force: true });
   });
 
-  it("webhook delivery: 8 attempts from 30 seconds apart, failures kept for 7 days", async () => {
+  it("webhook delivery: 31 attempts from 30 seconds apart (about a day), failures kept for 7 days", async () => {
     const job = await webhookDeliveryQueue.add("deliver", { deliveryId: "whd_1" });
 
     expect(job.opts).toMatchObject({
-      attempts: 8,
-      backoff: { type: "exponential", delay: 30_000 },
+      attempts: 31,
+      backoff: { type: "webhook", delay: 30_000 },
       removeOnComplete: true,
       removeOnFail: { age: WEEK_IN_SECONDS },
     });

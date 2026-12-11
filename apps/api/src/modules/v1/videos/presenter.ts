@@ -1,8 +1,41 @@
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
+import type { ExtraCodec } from "@vidcastx/queue/types";
 import { objectStorage } from "@server/lib/object-storage";
-import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+import { masterPlaylistUrl, posterUrl, previewUrl as previewRouteUrl } from "@server/modules/v1/playback/urls";
+
+import { EXTRA_CODECS } from "@vidcastx/queue/types";
+
+import { accessibilitySummary } from "./accessibility";
+import { transcoderFailureMessage } from "./failure-reasons";
+
+/** A stored codec name the API knows; the column is plain text. */
+function isExtraCodec(value: string): value is ExtraCodec {
+  return (EXTRA_CODECS as readonly string[]).includes(value);
+}
 
 type Video = typeof videos.$inferSelect;
+
+/**
+ * What the presenter reads beyond the row, for the accessibility summary. Load it with
+ * `PRESENTED_RELATIONS` in every query whose rows are presented; a row without it (a new draft, a
+ * deleted video) has no captions or transcript, which is then true.
+ */
+export interface PresentedRelations {
+  captionTracks?: { forced: boolean; reviewedAt: Date | null }[];
+  transcripts?: { status: string; deletedAt: Date | null }[];
+}
+
+/** The `with` of a relational query whose rows go to `presentVideo`. */
+export const PRESENTED_RELATIONS = {
+  assets: { columns: { type: true, storageKey: true } },
+  captionTracks: { columns: { forced: true, reviewedAt: true } },
+  transcripts: { columns: { status: true, deletedAt: true } },
+} as const;
+
+/** A finished transcript that is not deleted. */
+function hasTranscript(transcripts: PresentedRelations["transcripts"]): boolean {
+  return (transcripts ?? []).some((transcript) => transcript.status === "completed" && transcript.deletedAt === null);
+}
 
 export interface AssetRef {
   type: AssetType;
@@ -19,29 +52,65 @@ export const INGEST_FAILED_REASON = "Could not fetch the source URL";
 export const RECORDING_FAILED_REASON = "Could not save the live recording";
 
 /**
- * Coarse, client-safe failure reason. The raw `errorReason` can hold
- * transcoder output and internal paths, so it never leaves the API.
+ * Client-safe failure reason. The raw `errorReason` can hold transcoder
+ * output and internal paths, so it never leaves the API: a transcoder
+ * failure code becomes a message of the API's own, anything else
+ * "Processing failed".
  */
 export function toFailureReason(video: Pick<Video, "status" | "errorReason">): string | null {
   if (video.status !== "failed") return null;
   if (video.errorReason === UPLOAD_ABORTED_REASON) return "Upload was cancelled";
   if (video.errorReason === INGEST_FAILED_REASON) return INGEST_FAILED_REASON;
   if (video.errorReason === RECORDING_FAILED_REASON) return RECORDING_FAILED_REASON;
-  return "Processing failed";
+  return transcoderFailureMessage(video.errorReason);
 }
 
-async function signedUrlFor(assetsByType: Map<AssetType, AssetRef>, type: AssetType): Promise<string | null> {
-  const asset = assetsByType.get(type);
-  return asset ? objectStorage().signedGetUrl(asset.storageKey) : null;
+/**
+ * Where a client loads a video's poster or hover clip. A public video gets
+ * its playback route, which never expires and shows nothing of the bucket,
+ * so the URL can be stored from a webhook. A signed video gets a presigned
+ * storage URL that lasts an hour: a playback token in the route would open
+ * the whole video, not just its poster.
+ */
+export async function stillUrl(
+  video: Pick<Video, "playbackId" | "playbackPolicy">,
+  asset: Pick<AssetRef, "storageKey"> | undefined,
+  type: "thumbnail" | "preview_gif",
+): Promise<string | null> {
+  if (!asset) return null;
+  if (video.playbackPolicy === "public") {
+    return type === "thumbnail" ? posterUrl(video.playbackId) : previewRouteUrl(video.playbackId);
+  }
+  return objectStorage().signedGetUrl(asset.storageKey);
+}
+
+/**
+ * The image URLs: presigned (they expire after an hour), or with `stable`
+ * the playback routes that redirect to a fresh one, for payloads that are
+ * stored and sent later, such as webhook events (AI-28).
+ */
+async function imageUrls(video: Video, assetsByType: Map<AssetType, AssetRef>, stable: boolean) {
+  if (stable) {
+    return {
+      thumbnailUrl: assetsByType.has("thumbnail") ? posterUrl(video.playbackId) : null,
+      previewUrl: assetsByType.has("preview_gif") ? previewRouteUrl(video.playbackId) : null,
+    };
+  }
+  const [thumbnailUrl, previewUrl] = await Promise.all([
+    stillUrl(video, assetsByType.get("thumbnail"), "thumbnail"),
+    stillUrl(video, assetsByType.get("preview_gif"), "preview_gif"),
+  ]);
+  return { thumbnailUrl, previewUrl };
 }
 
 /** Build the public video shape: an explicit allowlist plus derived URLs. */
-export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
+export async function presentVideo(
+  video: Video & PresentedRelations,
+  assetRefs: AssetRef[] = [],
+  { stableUrls = false } = {},
+) {
   const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
-  const [thumbnailUrl, previewUrl] = await Promise.all([
-    signedUrlFor(assetsByType, "thumbnail"),
-    signedUrlFor(assetsByType, "preview_gif"),
-  ]);
+  const { thumbnailUrl, previewUrl } = await imageUrls(video, assetsByType, stableUrls);
   // Players stream through the API proxy, never straight from the bucket.
   const playbackUrl = assetsByType.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
 
@@ -51,6 +120,8 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     description: video.description,
     externalId: video.externalId,
     passthrough: video.passthrough,
+    aiEnabled: video.aiEnabled,
+    aiLanguage: video.aiLanguage,
     folderId: video.folderId,
     visibility: video.visibility,
     pinned: video.pinned,
@@ -62,14 +133,36 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     resolution: video.resolution,
     aspectRatio: video.aspectRatio,
     views: video.views,
+    tags: video.tags,
+    metadata: video.metadata ?? {},
+    audioDescription: video.audioDescription,
+    accessibility: accessibilitySummary({
+      captionTracks: video.captionTracks ?? [],
+      hasTranscript: hasTranscript(video.transcripts),
+      audioDescription: video.audioDescription,
+    }),
+    reviewStatus: video.reviewStatus,
+    takenDownAt: video.takenDownAt,
+    takedownReason: video.takedownReason,
     scheduledAt: video.scheduledAt,
     publishedAt: video.publishedAt,
     createdAt: video.createdAt,
     updatedAt: video.updatedAt,
     deletedAt: video.deletedAt,
+    keepSource: video.keepSource,
+    sourceDeletedAt: video.sourceDeletedAt,
     thumbnailUrl,
     previewUrl,
     playbackUrl,
+    hasVideo: video.hasVideo,
+    mp4Support: video.mp4Support,
+    maxResolution: video.maxResolution,
+    codecs: video.extraCodecs.filter((codec) => isExtraCodec(codec)),
+    encrypted: video.encrypted,
+    posterTime: video.posterTime,
+    clipOf: video.clipOfId,
+    clipStart: video.clipStart,
+    clipEnd: video.clipEnd,
   };
 }
 

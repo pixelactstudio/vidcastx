@@ -76,11 +76,32 @@ export interface SubtitleTrack {
   name: string;
   /** Absolute URL of the subtitle media playlist (token included for signed videos). */
   uri: string;
+  /** Shown without the viewer turning captions on (`DEFAULT=YES`). */
+  default?: boolean;
+  /** Forced narrative (`FORCED=YES`). */
+  forced?: boolean;
+  /** `captions` (SDH) adds the accessibility characteristics players use to offer it to deaf viewers. */
+  kind?: "subtitles" | "captions";
 }
+
+/** RFC 8216 characteristics of closed captions (SDH) carried as WebVTT. */
+const SDH_CHARACTERISTICS =
+  "public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound";
 
 function subtitleMedia(track: SubtitleTrack): string {
   const name = track.name.replaceAll('"', "'");
-  return `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="${SUBTITLES_GROUP}",NAME="${name}",LANGUAGE="${track.language}",DEFAULT=NO,AUTOSELECT=YES,URI="${track.uri}"`;
+  const attributes = [
+    "TYPE=SUBTITLES",
+    `GROUP-ID="${SUBTITLES_GROUP}"`,
+    `NAME="${name}"`,
+    `LANGUAGE="${track.language}"`,
+    `DEFAULT=${track.default === true ? "YES" : "NO"}`,
+    "AUTOSELECT=YES",
+    ...(track.forced === true ? ["FORCED=YES"] : []),
+    ...(track.kind === "captions" ? [`CHARACTERISTICS="${SDH_CHARACTERISTICS}"`] : []),
+    `URI="${track.uri}"`,
+  ];
+  return `#EXT-X-MEDIA:${attributes.join(",")}`;
 }
 
 /**
@@ -102,6 +123,66 @@ export function addSubtitleRenditions(master: string, tracks: readonly SubtitleT
   return [
     ...linked.slice(0, firstVariant),
     ...tracks.map((track) => subtitleMedia(track)),
+    ...linked.slice(firstVariant),
+  ].join("\n");
+}
+
+const AUDIO_GROUP = "aud";
+
+/** The URI the transcoder writes in `#EXT-X-KEY` of an encrypted ladder (MKT-04); the API swaps in its key route. */
+export const HLS_KEY_URI = "vidcastx-key";
+
+export interface AudioRendition {
+  /** What the player's audio menu shows. */
+  name: string;
+  /** BCP 47 language tag, or null when unknown. */
+  language: string | null;
+  /** Absolute URL of the track's media playlist; null for the audio muxed into the variants. */
+  uri: string | null;
+  default: boolean;
+  /** An audio description adds the characteristic players use to offer it to blind viewers. */
+  describesVideo: boolean;
+}
+
+/** RFC 8216 characteristic of an audio description track. */
+const DESCRIBES_VIDEO = "public.accessibility.describes-video";
+
+function audioMedia(track: AudioRendition): string {
+  const name = track.name.replaceAll('"', "'");
+  const attributes = [
+    "TYPE=AUDIO",
+    `GROUP-ID="${AUDIO_GROUP}"`,
+    `NAME="${name}"`,
+    ...(track.language === null ? [] : [`LANGUAGE="${track.language.replaceAll('"', "")}"`]),
+    `DEFAULT=${track.default ? "YES" : "NO"}`,
+    // An audio description is chosen on purpose, never by language alone.
+    `AUTOSELECT=${track.describesVideo ? "NO" : "YES"}`,
+    ...(track.describesVideo ? [`CHARACTERISTICS="${DESCRIBES_VIDEO}"`] : []),
+    ...(track.uri === null ? [] : [`URI="${track.uri}"`]),
+  ];
+  return `#EXT-X-MEDIA:${attributes.join(",")}`;
+}
+
+/**
+ * Add alternate audio renditions to a master playlist (TX-30, MKT-09): one
+ * `#EXT-X-MEDIA:TYPE=AUDIO` per track before the first variant, and every
+ * `#EXT-X-STREAM-INF` pointed at their group. The track without a URI is the
+ * audio inside the variants. Fewer than two tracks, or no variants, leave
+ * the playlist unchanged: there is nothing to choose between.
+ */
+export function addAudioRenditions(master: string, tracks: readonly AudioRendition[]): string {
+  const lines = master.split("\n");
+  const firstVariant = lines.findIndex((line) => line.startsWith("#EXT-X-STREAM-INF:"));
+  if (firstVariant === -1 || tracks.length < 2) return master;
+
+  const linked = lines.map((line) =>
+    line.startsWith("#EXT-X-STREAM-INF:") && !line.includes("AUDIO=")
+      ? `${line.replace(/\r$/, "")},AUDIO="${AUDIO_GROUP}"${line.endsWith("\r") ? "\r" : ""}`
+      : line,
+  );
+  return [
+    ...linked.slice(0, firstVariant),
+    ...tracks.map((track) => audioMedia(track)),
     ...linked.slice(firstVariant),
   ].join("\n");
 }

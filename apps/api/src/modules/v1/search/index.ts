@@ -1,16 +1,32 @@
+import type { Principal } from "@server/auth/principal";
 import { searchLibrary } from "@server/ai/search";
 import { accessControl } from "@server/auth";
+import { RateLimiter } from "@server/modules/internal/rate-limiter";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 const SearchQuery = t.Object({
   q: t.String({ minLength: 1, maxLength: 500, description: "What to look for" }),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, default: 10 })),
+  folderId: t.Optional(t.String({ pattern: "^fld_", description: "Only videos in this folder" })),
+  createdAfter: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly after this time (ISO 8601)." }),
+  ),
+  createdBefore: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly before this time (ISO 8601)." }),
+  ),
+  groupBy: t.Optional(
+    t.Union([t.Literal("passage"), t.Literal("video")], {
+      description: "`video`: only the best match of each video. Default `passage`: every matching moment.",
+    }),
+  ),
+  cursor: t.Optional(t.String({ minLength: 1, maxLength: 64, description: "`nextCursor` from the previous page" })),
 });
 
 const SearchResponse = t.Object({
-  mode: t.Union([t.Literal("semantic"), t.Literal("text")], {
-    description: "`semantic` with embeddings configured, else `text` (titles and transcripts)",
+  mode: t.Union([t.Literal("hybrid"), t.Literal("text")], {
+    description:
+      "`hybrid` with embeddings configured: full-text and meaning matches merged. `text`: titles, descriptions and transcripts matched as text.",
   }),
   results: t.Array(
     t.Object({
@@ -19,13 +35,27 @@ const SearchResponse = t.Object({
       playbackId: t.String(),
       startSeconds: t.Number({ description: "Where the match starts; seek the player here" }),
       endSeconds: t.Nullable(t.Number()),
-      snippet: t.Nullable(t.String({ description: "The matching transcript text; null for a title match" })),
-      score: t.Nullable(t.Number({ description: "Cosine similarity, semantic mode only" })),
+      snippet: t.Nullable(
+        t.String({ description: "The matching transcript text; null for a title or description match" }),
+      ),
+      score: t.Nullable(t.Number({ description: "Cosine similarity when the passage matched by meaning, else null" })),
     }),
   ),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last one" })),
 });
 
 const ErrorResponse = t.Object({ error: t.String() });
+
+/**
+ * 60 searches per minute per user or API key: each one may cost an
+ * embeddings call, so a script or an unthrottled typeahead cannot run up
+ * the provider bill.
+ */
+export const searchRateLimiter = new RateLimiter({ limit: 60, windowMs: 60_000 });
+
+function principalKey(principal: Principal): string {
+  return `${principal.orgId}:${principal.apiKeyId ?? principal.userId ?? "anonymous"}`;
+}
 
 /** `GET /v1/search?q=` across the organization's library. */
 export const searchController = new Elysia({ prefix: "/search", name: "search-controller" })
@@ -33,15 +63,27 @@ export const searchController = new Elysia({ prefix: "/search", name: "search-co
   .guard({ principal: true })
   .get(
     "/",
-    async function searchVideos({ query, principal }) {
-      return searchLibrary(principal.orgId, query.q.trim(), query.limit ?? 10);
+    async function searchVideos({ query, principal, status, set }) {
+      if (!searchRateLimiter.isAllowed(principalKey(principal))) {
+        set.headers["retry-after"] = "60";
+        return status(429, { error: "Too many searches. Try again in a minute." });
+      }
+      return searchLibrary(principal.orgId, query.q.trim(), {
+        limit: query.limit ?? 10,
+        folderId: query.folderId,
+        folderIds: principal.folderIds,
+        createdAfter: query.createdAfter ? new Date(query.createdAfter) : undefined,
+        createdBefore: query.createdBefore ? new Date(query.createdBefore) : undefined,
+        groupBy: query.groupBy,
+        cursor: query.cursor,
+      });
     },
     {
       detail: operation("Search", "Search the library", {
         description:
-          "Finds moments in the organization's videos (trash excluded). With embeddings configured, results are transcript passages ranked by meaning, each with the second to jump to; otherwise titles and transcripts are matched as text.",
+          "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
       }),
       query: SearchQuery,
-      response: { 200: SearchResponse, 400: ErrorResponse, 401: ErrorResponse },
+      response: { 200: SearchResponse, 400: ErrorResponse, 401: ErrorResponse, 429: ErrorResponse },
     },
   );

@@ -1,44 +1,12 @@
-/** Container formats the API accepts as uploads (mirrors the API's allowlist). */
-export const VIDEO_EXTENSIONS = [
-  "3gp",
-  "avi",
-  "flv",
-  "m2ts",
-  "m4v",
-  "mkv",
-  "mov",
-  "mp4",
-  "mpeg",
-  "mpg",
-  "mts",
-  "ogv",
-  "webm",
-  "wmv",
-] as const;
+import { DEFAULT_MAX_UPLOAD_BYTES, mimeTypeOf, videoFileExtension } from "@vidcastx/media-formats";
 
-export const ACCEPT_ATTRIBUTE = VIDEO_EXTENSIONS.map((extension) => `.${extension}`).join(",");
+// The accepted containers are shared with the API, which enforces them.
+export { ACCEPT_ATTRIBUTE } from "@vidcastx/media-formats";
 
-/** Largest file the studio will try to upload. */
-export const MAX_FILE_BYTES = 50 * 1024 ** 3;
+/** Largest file the studio will try to upload (the API refuses larger ones too). */
+export const MAX_FILE_BYTES = DEFAULT_MAX_UPLOAD_BYTES;
 const MAX_FILENAME_LENGTH = 255;
 const MAX_TITLE_LENGTH = 200;
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  "3gp": "video/3gpp",
-  avi: "video/x-msvideo",
-  flv: "video/x-flv",
-  m2ts: "video/mp2t",
-  m4v: "video/x-m4v",
-  mkv: "video/x-matroska",
-  mov: "video/quicktime",
-  mp4: "video/mp4",
-  mpeg: "video/mpeg",
-  mpg: "video/mpeg",
-  mts: "video/mp2t",
-  ogv: "video/ogg",
-  webm: "video/webm",
-  wmv: "video/x-ms-wmv",
-};
 
 export interface UploadFileInfo {
   name: string;
@@ -46,16 +14,10 @@ export interface UploadFileInfo {
   size: number;
 }
 
-function extensionOf(filename: string): string | null {
-  const dot = filename.lastIndexOf(".");
-  return dot > 0 ? filename.slice(dot + 1).toLowerCase() : null;
-}
-
 /** Why a file cannot be uploaded, or `null` when it can. */
 export function validateUploadFile(file: UploadFileInfo): string | null {
-  const extension = extensionOf(file.name);
-  if (!extension || !(VIDEO_EXTENSIONS as readonly string[]).includes(extension)) {
-    return "Choose a video file (MP4, MOV, WebM, MKV and similar).";
+  if (!videoFileExtension(file.name)) {
+    return "Choose a video or audio file (MP4, MOV, WebM, MKV, MXF, MP3, WAV and similar).";
   }
   if (file.name.length > MAX_FILENAME_LENGTH) return "The file name is too long.";
   if (file.size === 0) return "The file is empty.";
@@ -63,11 +25,11 @@ export function validateUploadFile(file: UploadFileInfo): string | null {
   return null;
 }
 
-/** The `video/*` type to declare for the upload; browsers leave it empty for some containers. */
+/** The type to declare for the upload; browsers leave it empty, or generic, for some containers. */
 export function resolveContentType(file: Pick<UploadFileInfo, "name" | "type">): string {
-  if (file.type.startsWith("video/")) return file.type;
-  const extension = extensionOf(file.name);
-  return (extension && MIME_BY_EXTENSION[extension]) || "video/mp4";
+  if (file.type.startsWith("video/") || file.type.startsWith("audio/")) return file.type;
+  const extension = videoFileExtension(file.name);
+  return extension ? mimeTypeOf(extension) : "video/mp4";
 }
 
 /** `Team sync.final.mp4` becomes `Team sync.final`. */

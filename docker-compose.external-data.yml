@@ -1,0 +1,42 @@
+# Managed Postgres and Redis instead of the bundled containers. Layer it on top of the main file:
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.external-data.yml --env-file prod.env up -d
+#
+# and set in prod.env (see the docs page "External data stores"):
+#
+#   MIGRATION_DATABASE_URL   the database owner's URL: the migrate and postgres-roles jobs (needs pgvector)
+#   DATABASE_URL             the API's URL, with POSTGRES_APP_USER and POSTGRES_APP_PASSWORD, which
+#                            postgres-roles creates on the managed database
+#   REDIS_HOST, REDIS_PORT   the managed Redis; REDIS_PASSWORD its password (or REDIS_URL, rediss:// for TLS)
+#
+# The bundled postgres and redis move to the `bundled-data` profile, so they no longer start, and nothing waits
+# for them. Compose still reads POSTGRES_PASSWORD from prod.env: leave any value in it. The bucket is set
+# separately (docs: Storage).
+
+services:
+  postgres:
+    profiles: ["bundled-data"]
+  redis:
+    profiles: ["bundled-data"]
+
+  migrate:
+    depends_on: !reset {}
+
+  api:
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully
+      postgres-roles:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+
+  worker:
+    depends_on: !override
+      api:
+        condition: service_healthy
+
+  live-worker:
+    depends_on: !override
+      api:
+        condition: service_healthy

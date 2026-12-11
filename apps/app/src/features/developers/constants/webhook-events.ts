@@ -2,12 +2,10 @@ import type { Treaty } from "@elysiajs/eden";
 
 import type { api } from "#app/lib/api";
 
-type CreateWebhookBody = Parameters<typeof api.api.v1.webhooks.post>[0];
+/** An event type an endpoint can subscribe to (the API also takes `prefix.*` filters). */
+export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
-/** An event type an endpoint can subscribe to, as the API accepts it. */
-export type WebhookEventType = NonNullable<CreateWebhookBody["events"]>[number];
-
-/** What each event means. A `Record` over the API's event type: a missing or misspelled event fails type-checking. */
+/** What each event means. A `Record` over the listed types: a listed event without a description fails type-checking. */
 const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "video.created": "A video was created, before its file is uploaded.",
   "video.updated": "A video's details were changed.",
@@ -15,13 +13,18 @@ const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "video.ready": "A video finished processing and can be played.",
   "video.failed": "Processing a video failed.",
   "video.ai.ready": "Captions, chapters, summary and search index are ready.",
+  "video.ai.failed": "AI processing of a video gave up.",
   "video.captions.ready": "A caption track was added or replaced.",
+  "video.captions.deleted": "A caption track was deleted.",
+  "video.static_renditions.ready": "A video's MP4 or M4A downloads are ready.",
   "video.trashed": "A video was moved to the trash.",
+  "video.restored": "A video was restored from the trash.",
   "video.deleted": "A video was deleted permanently.",
   "upload.created": "A direct upload was created, with its draft video.",
   "upload.completed": "A browser finished a direct upload and its video was queued.",
   "upload.cancelled": "A direct upload was cancelled and its draft deleted.",
   "upload.timed_out": "A direct upload expired before it was finished and its draft was deleted.",
+  "upload.errored": "The browser aborted a direct upload and its video failed.",
   "live_stream.created": "A live stream was created.",
   "live_stream.updated": "A live stream's settings were changed.",
   "live_stream.connected": "An encoder connected to a live stream.",
@@ -49,13 +52,18 @@ export const WEBHOOK_EVENT_TYPES = [
   "video.ready",
   "video.failed",
   "video.ai.ready",
+  "video.ai.failed",
   "video.captions.ready",
+  "video.captions.deleted",
+  "video.static_renditions.ready",
   "video.trashed",
+  "video.restored",
   "video.deleted",
   "upload.created",
   "upload.completed",
   "upload.cancelled",
   "upload.timed_out",
+  "upload.errored",
   "live_stream.created",
   "live_stream.updated",
   "live_stream.connected",
@@ -73,7 +81,7 @@ export const WEBHOOK_EVENT_TYPES = [
   "simulcast_target.retrying",
   "simulcast_target.failed",
   "simulcast_target.idle",
-] as const satisfies readonly WebhookEventType[];
+] as const;
 
 export const WEBHOOK_EVENTS = WEBHOOK_EVENT_TYPES.map((type) => ({ type, description: EVENT_DESCRIPTIONS[type] }));
 

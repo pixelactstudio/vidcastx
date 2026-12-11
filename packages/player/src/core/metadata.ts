@@ -1,4 +1,6 @@
+import type { CallToAction } from "./calls-to-action";
 import type { LiveLatency, LiveStatus } from "./live";
+import { readCallsToAction } from "./calls-to-action";
 import { isLiveLatency, isLiveStatus } from "./live";
 import { PLAYBACK_ID_PATTERN } from "./playback-api";
 
@@ -58,6 +60,8 @@ export interface PlaybackMetadata {
    * null otherwise (and always for videos). The player falls back to `playbackUrl` when it fails.
    */
   webrtcUrl: string | null;
+  /** The video's calls to action; empty for live streams and for an API from before them. */
+  callsToAction: CallToAction[];
 }
 
 /** Why the player has nothing to play. */
@@ -204,6 +208,7 @@ export function parsePlaybackMetadata(body: unknown): PlaybackMetadata {
     chapters: readChapters(body.chapters),
     captions: readCaptions(body.captions),
     ...readLive(body),
+    callsToAction: body.live === true ? [] : readCallsToAction(body.callsToAction),
   };
 }
 

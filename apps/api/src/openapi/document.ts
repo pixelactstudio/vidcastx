@@ -51,7 +51,8 @@ export function openApiOptions(): ElysiaOpenAPIConfig {
       },
     },
     // `staticFile: false` keeps master.m3u8, thumbnail.jpg and preview.webm in the document.
-    exclude: { paths: [/^\/api\/internal(\/|$)/], staticFile: false },
+    // The LTI endpoints are a protocol for learning platforms, described in the LMS guide instead.
+    exclude: { paths: [/^\/api\/internal(\/|$)/, /^\/api\/lti(\/|$)/], staticFile: false },
   };
 }
 
@@ -60,7 +61,67 @@ export async function buildOpenApiDocument(): Promise<OpenApiDocument> {
   const docs = new Elysia({ name: "openapi-export" }).use(openapi({ ...openApiOptions(), provider: null })).use(app);
   const response = await docs.handle(new Request(`http://localhost${SPEC_PATH}`));
   if (!response.ok) throw new Error(`OpenAPI document request failed with ${String(response.status)}`);
-  return withoutTrailingSlashes((await response.json()) as OpenApiDocument);
+  return withErrorResponses(withoutTrailingSlashes((await response.json()) as OpenApiDocument));
+}
+
+function errorResponse(description: string) {
+  return {
+    description,
+    content: {
+      "application/json": {
+        schema: { type: "object", properties: { error: { type: "string" } }, required: ["error"] },
+      },
+    },
+  };
+}
+
+/**
+ * Errors any authenticated operation can answer before its handler runs
+ * (the access-control macro), whether or not the route lists them.
+ */
+const AUTH_ERRORS = {
+  "400": errorResponse("A signed-in session with no active organization, or a request that fails validation."),
+  "401": errorResponse("No valid API key or session."),
+  "403": errorResponse(
+    "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+  ),
+  "429": errorResponse("Over the organization's request rate. Wait for the `Retry-After` seconds, then try again."),
+};
+
+/** Errors every operation can answer. */
+const COMMON_ERRORS = {
+  "500": errorResponse(
+    "Something failed on the server. The response says nothing more; the server log has the detail.",
+  ),
+};
+
+interface DocumentedOperation {
+  security?: unknown[];
+  responses?: Record<string, unknown>;
+}
+
+function isOperation(value: unknown): value is DocumentedOperation {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * Elysia documents only the statuses a route's `response` lists. Add the
+ * ones every route shares, keeping a route's own description where it has
+ * one.
+ */
+function withErrorResponses(document: OpenApiDocument): OpenApiDocument {
+  for (const item of Object.values(document.paths)) {
+    for (const operation of Object.values(item)) {
+      if (!isOperation(operation)) continue;
+      const authenticated = (operation.security?.length ?? 0) > 0;
+      operation.responses = {
+        ...(authenticated ? AUTH_ERRORS : {}),
+        ...COMMON_ERRORS,
+        ...operation.responses,
+      };
+    }
+  }
+  return document;
 }
 
 /** Elysia serves `/videos` and `/videos/` alike but registers the latter; document the clean path. */

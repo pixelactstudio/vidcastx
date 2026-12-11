@@ -42,9 +42,20 @@ export async function drainWorker(worker: Pick<Worker, "close">, graceMs: number
  *
  * Standard BullMQ shutdown pattern: https://docs.bullmq.io/guide/going-to-production
  */
+export interface WorkerShutdownOptions {
+  label?: string;
+  graceMs?: number;
+  /**
+   * Runs when the grace period ran out with jobs still going, just before the
+   * process exits: the transcoder kills its FFmpeg children there, so none
+   * is left running without its job.
+   */
+  onGraceElapsed?: () => void;
+}
+
 export function registerWorkerShutdown(
   worker: Pick<Worker, "close" | "name">,
-  { label = worker.name, graceMs = DEFAULT_GRACE_MS }: { label?: string; graceMs?: number } = {},
+  { label = worker.name, graceMs = DEFAULT_GRACE_MS, onGraceElapsed }: WorkerShutdownOptions = {},
 ): void {
   let shuttingDown = false;
 
@@ -55,6 +66,7 @@ export function registerWorkerShutdown(
     const outcome = await drainWorker(worker, graceMs);
     if (outcome === "timed-out") {
       console.warn(`[${label}] grace period elapsed; unfinished jobs will be retried after their lock expires`);
+      onGraceElapsed?.();
     }
     process.exit(0);
   }

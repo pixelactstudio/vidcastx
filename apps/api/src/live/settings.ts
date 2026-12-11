@@ -23,6 +23,12 @@ export const liveSettings = {
   /** With live off, every `/v1/live-streams` route answers 404 and ingest refuses encoders. */
   enabled: env.LIVE_ENABLED,
   maxStreamsPerOrg: env.LIVE_MAX_STREAMS_PER_ORG,
+  /** Seconds a `connected` stream may wait for a live worker before its session ends with an error (LIVE-02). */
+  startTimeoutSeconds: env.LIVE_START_TIMEOUT_SECONDS,
+  /** The longest a session runs before it is ended and a new one started (LIVE-08); 0: no limit. */
+  maxSessionSeconds: env.LIVE_MAX_SESSION_SECONDS,
+  /** WebRTC viewers one stream may have at once; the next offer gets 503 and plays over HLS (LIVE-16). */
+  webrtcMaxViewers: env.LIVE_WEBRTC_MAX_VIEWERS,
   /** The longest DVR window (seconds) a stream may set; 0 means DVR is off on this install. */
   dvrMaxSeconds: env.LIVE_DVR_MAX_SECONDS,
   /** Password of the `live-worker` reader (RTSP); unset, nobody may read a stream. */
@@ -44,10 +50,14 @@ export const liveSettings = {
   ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */
   simulcastEncryptionKey: env.SIMULCAST_ENCRYPTION_KEY ? parseEncryptionKey(env.SIMULCAST_ENCRYPTION_KEY) : null,
+  /** Earlier encryption keys (`SIMULCAST_PREVIOUS_ENCRYPTION_KEYS`), tried after the current one (LIVE-28). */
+  simulcastPreviousKeys: (env.SIMULCAST_PREVIOUS_ENCRYPTION_KEYS?.split(",") ?? []).map((hex) =>
+    parseEncryptionKey(hex),
+  ),
   /** Allow simulcast servers on private networks (SSRF guard off; local development and tests only). */
   simulcastAllowPrivateUrls: env.SIMULCAST_ALLOW_PRIVATE_URLS,
-  /** Simulcast targets one live stream may have. */
-  maxSimulcastTargetsPerStream: 5,
+  /** Simulcast targets one live stream may have (`LIVE_MAX_SIMULCAST_TARGETS`), unless its organization has its own. */
+  maxSimulcastTargetsPerStream: env.LIVE_MAX_SIMULCAST_TARGETS,
   /** Going live from the browser (WHIP): the ICE servers browsers get. Each ingest server has its own WebRTC listener. */
   webrtc: {
     iceServers: { urls: parseIceServerUrls(env.LIVE_TURN_URLS), secret: env.LIVE_TURN_SECRET },

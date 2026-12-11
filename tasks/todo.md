@@ -295,3 +295,38 @@ The base-lyra components stay as they are, since they are vendored. The look com
 - **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke, and its Search group stayed first and took Enter, because cmdk never reorders groups (it now renders last).
 - **First full CI run of the branch** (earlier runs were cancelled by Autofix pushes) caught three test assertions that could never pass: Base UI marks a disabled switch and the current breadcrumb with `aria-disabled`, not `disabled`, and signing in returns to the page that asked for it rather than Home.
 - **Dependencies added** (owner-approved): `@ui-sdk/react`, `@ui-sdk/core`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`.
+
+# R2: gap audit fixes (2026-12-10)
+
+The owner asked for every finding of the R2 gap audit to be fixed, in one pull request into `dev` (`fix/r2-gap-audit`). Each work package below is its own pull request into `fix/r2-gap-audit`, green in CI before it merges. The findings, their evidence and the proposed fixes are in [`tasks/r2-gap-audit.md`](r2-gap-audit.md): 275 findings (2 P0, 46 P1, 157 P2, 70 P3). Work owned by R3–R6 is listed at the end of that file and is not part of R2.
+
+**Wave 1: defects and settings inside the current scope**
+
+- [ ] W1-A Auth and accounts: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, KNOWN-04, OPS-03, WEB-20, DATA-18, DATA-22, DATA-23, DATA-24, DATA-25, DATA-28, CFGP-09, CFGP-10, CFGP-11, CFGP-15, CFGP-20, CFGO-08
+- [ ] W1-B Email: CFGP-02, CFGP-03, CFGP-04, CFGP-05, CFGP-06, CFGP-07, DATA-27
+- [ ] W1-C API runtime hardening: OPS-02, OPS-04, OPS-05, OPS-06, OPS-08, OPS-17, CFGP-13, CFGP-14, CFGP-16, CFGP-18, CFGP-19, CFGP-23, DATA-16, DATA-26, API-31, OPS-09, OPS-32 (version endpoint)
+- [ ] W1-D Self-hosting, images, CI and docs: OPS-01 (docs side), KNOWN-01, KNOWN-07, OPS-07, OPS-10, OPS-11, OPS-12, OPS-18, OPS-19, OPS-20, OPS-21, OPS-22, OPS-23, OPS-24, OPS-25, OPS-26, OPS-28, OPS-29, OPS-30, OPS-31, CFGP-21
+- [ ] W1-E Transcoder worker: TX-01, TX-02, TX-03, TX-04, TX-08, TX-09, TX-10, TX-11, TX-12, TX-13, TX-15, TX-16, TX-17, TX-18, TX-24, TX-25, TX-26, TX-27, TX-28, TX-31, TX-33, TX-37, CFGM-01, CFGM-04, CFGM-14, CFGM-16, CFGP-22, OPS-13
+- [ ] W1-F Pipeline in the API: TX-05, TX-06, TX-07, TX-14, TX-19, KNOWN-02, API-13, API-26, CFGM-05, CFGM-12, LIVE-04
+- [ ] W1-G API core, playback and MCP: API-01, API-02, API-05, API-06, API-08, API-11, API-12, API-16, API-17, API-18, API-20, API-22, API-25, API-27, API-28, API-30, API-32, KNOWN-03, CFGM-11, CFGO-02, CFGO-09, CFGO-10, CFGO-13, MKT-42
+- [ ] W1-H Webhooks, AI and search: AI-01 to AI-17, AI-19 to AI-34 (all but AI-18), CFGM-06, CFGM-07, CFGM-08, DATA-11, DATA-14, DATA-17, DATA-29
+- [ ] W1-I Live: every LIVE finding, KNOWN-05, CFGM-15, CFGO-03
+- [ ] W1-J Web app and player: WEB-02 to WEB-10, WEB-13, WEB-15 to WEB-18, WEB-28, WEB-29, WEB-33 to WEB-37, MKT-02, CFGO-05, CFGO-06, CFGO-07, CFGO-14
+- [ ] W1-K Organization settings (foundation for wave 2): CFGO-01
+
+**Wave 2: new capabilities (owner-approved on 2026-12-10 by "fix all of them")**
+
+Specced after wave 1 merges, since most build on organization settings: API-03, API-09, API-21, API-24, AI-18, CFGM-09, CFGM-13, CFGO-11, CFGO-12, CFGO-15, CFGP-12, DATA-08, DATA-09, DATA-20, TX-30, WEB-19, WEB-27, WEB-31, WEB-32 and every MKT finding. Items that need a new dependency or an outside agreement (passkeys, i18n, GeoIP, VAST ads, Widevine/FairPlay licences) wait for the owner's approval.
+
+Wave 1 merged on 2026-12-11. Wave 2 runs as seven packages, three at a time, each its own pull request into `fix/r2-gap-audit`:
+
+- [ ] W2-A API access: API-03 (key scopes and expiry), API-21 (idempotency keys), API-09 and MKT-31 (playback signing keys, rotation, restriction claims), MKT-30 (several playback IDs per video), WEB-31 (list and revoke share links)
+- [ ] W2-B Viewer access and embeds: MKT-03 (embed domain lock), MKT-17 (password and members-only viewing), MKT-06 (IP restriction; geo waits for GeoIP), CFGO-12 (turn off the watch page and oEmbed), MKT-02 (embed postMessage API), WEB-27 and MKT-22 (per-org branding), MKT-24 (calls to action and end screens)
+- [ ] W2-C Media pipeline: TX-30 and MKT-09 (audio-only uploads, several audio tracks), MKT-07 (MP4 and audio downloads), MKT-08 (opt-in 4K and HEVC), MKT-44 (replace the file), MKT-28 (clips), API-24 (image API), CFGM-13 (source retention), CFGM-09 (per-org media limits), MKT-04 (HLS AES-128; DRM licences wait)
+- [x] W2-D Accounts and permissions: DATA-09 (TOTP two-factor; passkeys wait), CFGP-12 (sign-in policy), DATA-20 (instance administrator), MKT-15 (audit log), MKT-16 (per-folder permissions, viewer role), MKT-21 (sub-organizations)
+  - Review: Better Auth `twoFactor` (TOTP, backup codes, trusted browsers) with an org `requireTwoFactor` setting enforced in the principal resolver; `PASSWORD_SIGN_IN_ENABLED`, `SIGN_UP_ALLOWED_DOMAINS` (invited addresses bypass it) and DNS-verified email domains that auto-join new verified accounts; `INSTANCE_ADMIN_EMAILS` (verified addresses only) and `/v1/admin` + `/admin` to list, suspend and delete users and organizations with storage per org, ban enforced by the admin plugin; an `audit_event` table written from members, keys, settings, video visibility and deletion, webhooks, live streams, domains and admin actions, read at `/v1/audit-events` (filters, keyset pages, CSV export capped at 10,000) and pruned by `RETENTION_AUDIT_EVENT_DAYS`; a `viewer` role refused every write but playback tokens, and per-member folder grants with descendants, enforced on videos, folders, search, uploads, live streams and MCP; one level of child organizations where parent owners and admins act as admins, a parent API key reaching children through `Vidcastx-Organization`. Web app: two-factor setup and sign-in step, blocked-organization screen, folder access dialog, domains and two-factor sections, audit log, child organizations, admin area. Passkeys wait for `@better-auth/passkey`.
+- [ ] W2-E Library and content: CFGO-15 (tags and metadata), MKT-19 (scheduled publishing and approval), MKT-25 (playlists and showcase pages), MKT-10 (caption editing, SRT), MKT-11 (accessibility status), MKT-27 (viewer progress and resume), MKT-36 (abuse reports and takedown)
+- [ ] W2-F AI and MCP: AI-18 (AI cost tracking and limits), MKT-43 (tags, custom prompts, extraction), MKT-42 (more MCP tools)
+- [ ] W2-G Data, operations and compliance: MKT-01 (viewer analytics), MKT-20 (usage metering and quotas), DATA-08 (exports), MKT-18 (retention, legal hold, eDiscovery), WEB-32 (status page), CFGO-11 (notification emails and preferences), MKT-38 (encryption at rest options), MKT-39 (compliance docs), MKT-26 (xAPI, cmi5, LTI 1.3), MKT-37 (watermarking; C2PA waits)
+
+Waiting for the owner (new dependency or outside agreement): WEB-19 (i18n), MKT-05 (VAST ads), MKT-04 DRM licences, passkeys, GeoIP, C2PA, Chromecast.

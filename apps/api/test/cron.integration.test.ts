@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
@@ -19,9 +20,12 @@ const { storage } = useTestApp();
 const LOCKS = [
   "dispatcher:lock",
   "trash-purge:lock",
+  "account-purge:lock",
   "stale-reaper:lock",
   "live-reconciler:lock",
   "upload-timeout:lock",
+  "draft-purge:lock",
+  "scheduled-publish:lock",
 ];
 const HOUR = 60 * 60 * 1000;
 
@@ -103,14 +107,23 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash purge, the stale-job reaper and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, source retention, the trash, draft and account purges, the stale-job reaper, scheduled publishing, the upload timeout, the data exports, the analytics flush and the storage measurement", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
+      "account-purge",
+      "analytics-flush",
+      "data-exports",
+      "draft-purge",
       "fairness-dispatcher",
       "live-reconciler",
       "live-recording-sweeper",
+      "maintenance",
+      "retention",
+      "scheduled-publish",
+      "source-retention",
       "stale-job-reaper",
       "trash-purge",
       "upload-timeout",
+      "usage-storage",
     ]);
   });
 
@@ -119,8 +132,30 @@ describe("the scheduled jobs", () => {
     expect(gap("live-reconciler")).toBe(5000);
     expect(gap("stale-job-reaper")).toBe(60_000);
     expect(gap("upload-timeout")).toBe(60_000);
+    expect(gap("scheduled-publish")).toBe(60_000);
     expect(gap("live-recording-sweeper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
+    expect(gap("maintenance")).toBe(60_000);
+    expect(gap("retention")).toBe(HOUR);
+    expect(gap("draft-purge")).toBe(HOUR);
+    expect(gap("account-purge")).toBe(HOUR);
+    expect(gap("data-exports")).toBe(15_000);
+    expect(gap("analytics-flush")).toBe(10_000);
+    expect(gap("usage-storage")).toBe(HOUR);
+  });
+});
+
+describe("the account-purge job", () => {
+  it("erases an organization deleted more than 30 days ago", async () => {
+    const orgId = await createOrganization();
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(31) })
+      .where(eq(organization.id, orgId));
+
+    await jobs["account-purge"].trigger();
+
+    expect(await db.select().from(organization).where(eq(organization.id, orgId))).toEqual([]);
   });
 });
 
@@ -167,6 +202,42 @@ describe("the trash-purge job", () => {
     await jobs["trash-purge"].trigger();
 
     expect(await videoExists(expired.id)).toBe(false);
+  });
+});
+
+describe("the draft-purge job (API-13)", () => {
+  it("deletes drafts older than DRAFT_RETENTION_HOURS and aborts their open upload sessions", async () => {
+    const orgId = await createOrganization();
+    const abandoned = await insertVideo(orgId, { createdAt: daysAgo(8) });
+    const recent = await insertVideo(orgId, { createdAt: daysAgo(1) });
+    const queued = await insertVideo(orgId, { status: "queued", createdAt: daysAgo(30) });
+    const key = abandoned.masterAccessUrl ?? "";
+    await storage().initMultipartUpload(key);
+
+    await jobs["draft-purge"].trigger();
+
+    expect(await videoExists(abandoned.id)).toBe(false);
+    expect(storage().sweptUploads).toEqual([key]);
+    expect(await videoExists(recent.id)).toBe(true);
+    expect(await videoExists(queued.id)).toBe(true);
+  });
+
+  it("leaves a draft a direct upload is still waiting on to that upload's timeout", async () => {
+    const orgId = await createOrganization();
+    const draft = await insertVideo(orgId, { createdAt: daysAgo(8) });
+    await db.insert(uploads).values({
+      id: `upl_${draft.id}`,
+      orgId,
+      videoId: draft.id,
+      tokenHash: `hash-${draft.id}`,
+      corsOrigin: "https://customer.example",
+      timeoutSeconds: 3600,
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+
+    await jobs["draft-purge"].trigger();
+
+    expect(await videoExists(draft.id)).toBe(true);
   });
 });
 
@@ -281,5 +352,56 @@ describe("the upload-timeout job", () => {
     await jobs["upload-timeout"].trigger();
 
     expect(await uploadStatus(created.id)).toBe("waiting");
+  });
+});
+
+async function visibilityOf(videoId: string) {
+  const [row] = await db
+    .select({ visibility: videos.visibility, scheduledAt: videos.scheduledAt, publishedAt: videos.publishedAt })
+    .from(videos)
+    .where(eq(videos.id, videoId));
+  return row;
+}
+
+describe("the scheduled-publish job", () => {
+  it("publishes a ready private video whose time has come and leaves later ones alone", async () => {
+    const orgId = await createOrganization();
+    const due = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() - 60_000) });
+    const later = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() + HOUR) });
+
+    await jobs["scheduled-publish"].trigger();
+
+    expect(await visibilityOf(due.id)).toMatchObject({ visibility: "public", scheduledAt: null });
+    expect((await visibilityOf(due.id))?.publishedAt).toBeInstanceOf(Date);
+    expect(await visibilityOf(later.id)).toMatchObject({ visibility: "private" });
+  });
+
+  it("waits for a video that is not ready, is trashed, taken down or sent back in review", async () => {
+    const orgId = await createOrganization();
+    const past = new Date(Date.now() - 60_000);
+    const processing = await insertVideo(orgId, { status: "processing", scheduledAt: past });
+    const trashed = await insertVideo(orgId, { status: "ready", scheduledAt: past, deletedAt: new Date() });
+    const takenDown = await insertVideo(orgId, { status: "ready", scheduledAt: past, takenDownAt: new Date() });
+    const sentBack = await insertVideo(orgId, {
+      status: "ready",
+      scheduledAt: past,
+      reviewStatus: "changes_requested",
+    });
+
+    await jobs["scheduled-publish"].trigger();
+
+    for (const video of [processing, trashed, takenDown, sentBack]) {
+      expect(await visibilityOf(video.id)).toMatchObject({ visibility: "private" });
+    }
+  });
+
+  it("does nothing while another API instance holds the lock", async () => {
+    const orgId = await createOrganization();
+    const due = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() - 60_000) });
+    await redis.set("scheduled-publish:lock", "locked", "EX", 60);
+
+    await jobs["scheduled-publish"].trigger();
+
+    expect(await visibilityOf(due.id)).toMatchObject({ visibility: "private" });
   });
 });

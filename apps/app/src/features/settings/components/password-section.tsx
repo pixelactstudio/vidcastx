@@ -44,7 +44,7 @@ export function PasswordSection({ userId }: { userId: string }) {
       }}
       footer={
         <>
-          <SectionHint>Use 8 to 32 characters.</SectionHint>
+          <SectionHint>Use 8 to 128 characters.</SectionHint>
           <form.AppForm>
             <form.SubmitButton pendingLabel="Changing...">Change password</form.SubmitButton>
           </form.AppForm>

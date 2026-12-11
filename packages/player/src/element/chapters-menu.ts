@@ -8,10 +8,10 @@ export interface ChapterSelectDetail {
 }
 
 /** Keys the menu handles itself; they must not reach the player's hotkeys (Space would also pause). */
-const MENU_KEYS = new Set(["Enter", " ", "Escape", "ArrowDown", "ArrowUp", "Home", "End"]);
+export const MENU_KEYS = new Set(["Enter", " ", "Escape", "ArrowDown", "ArrowUp", "Home", "End"]);
 
 /** Pointer and click events stay in the menu, so a click on it never toggles playback underneath. */
-const CONTAINED_EVENTS = ["pointerdown", "pointerup", "click", "dblclick"] as const;
+export const CONTAINED_EVENTS = ["pointerdown", "pointerup", "click", "dblclick"] as const;
 
 /**
  * The chapters list of `<vidcastx-player>`: a button in the corner of the
@@ -178,7 +178,7 @@ export class VidcastxChaptersElement extends HTMLElement {
 }
 
 /** Where an arrow, Home or End key moves focus in the list; null for keys that do not move it. */
-function nextIndex(key: string, focused: number, last: number): number | null {
+export function nextIndex(key: string, focused: number, last: number): number | null {
   switch (key) {
     case "ArrowDown": {
       return focused < 0 || focused >= last ? 0 : focused + 1;

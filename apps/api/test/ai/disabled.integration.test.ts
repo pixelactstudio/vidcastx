@@ -22,7 +22,7 @@ let enqueued: VideoAiJobData[] = [];
 let token = "";
 beforeAll(async () => {
   // Other suites spend this process's M2M token budget; start this one with a fresh window.
-  tokenRateLimiter.clear();
+  await tokenRateLimiter.clear();
   const { data } = await api.internal.token.post({
     clientId: "worker-transcoder",
     clientSecret: env.TRANSCODER_SECRET,
@@ -41,7 +41,17 @@ beforeEach(() => {
 
 describe("with no AI provider configured", () => {
   it("starts with every provider off", () => {
-    expect(aiConfig()).toEqual({ stt: null, llm: null, embeddings: null, captionLanguages: [] });
+    expect(aiConfig()).toEqual({
+      stt: null,
+      llm: null,
+      embeddings: null,
+      captionLanguages: [],
+      features: ["transcript", "insights", "embeddings", "translation", "tags", "extraction"],
+      autoRun: true,
+      tuning: {},
+      prices: {},
+      limits: {},
+    });
   });
 
   it("finishes processing, plays and notifies exactly as before", async () => {
@@ -102,6 +112,8 @@ describe("with no AI provider configured", () => {
       summary: null,
       chapters: [],
       captions: [],
+      aiTags: [],
+      extraction: null,
     });
 
     const transcript = await api.v1.videos({ id: video.id }).transcript.get({ headers: session.headers });

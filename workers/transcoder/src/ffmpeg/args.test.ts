@@ -1,7 +1,7 @@
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { describe, expect, it } from "vitest";
 
-import { buildTranscodeArgs } from "./args";
+import { buildTranscodeArgs, LOUDNORM_FILTER } from "./args";
 
 const BASE = {
   inputPath: "/tmp/in.mp4",
@@ -68,5 +68,57 @@ describe("buildTranscodeArgs", () => {
     const args = buildTranscodeArgs({ ...BASE, variants: [ntsc] });
 
     expect(valueAfter(args, "-g:v:0")).toBe("60");
+  });
+
+  it("defaults to the fast preset, CRF 23, 128 kb/s audio and 6 s segments", () => {
+    const args = buildTranscodeArgs({ ...BASE, variants: [V1080] });
+
+    expect(valueAfter(args, "-preset")).toBe("fast");
+    expect(valueAfter(args, "-crf")).toBe("23");
+    expect(valueAfter(args, "-b:a:0")).toBe("128k");
+    expect(valueAfter(args, "-hls_time")).toBe("6");
+    expect(args).not.toContain("-filter:a:0");
+  });
+
+  it("uses the operator's preset, CRF, audio bitrate and segment length (CFGM-04)", () => {
+    const args = buildTranscodeArgs({
+      ...BASE,
+      variants: [V1080],
+      preset: "slow",
+      crf: 20,
+      audioBitrateKbps: 192,
+      segmentSeconds: 4,
+    });
+
+    expect(valueAfter(args, "-preset")).toBe("slow");
+    expect(valueAfter(args, "-crf")).toBe("20");
+    expect(valueAfter(args, "-b:a:0")).toBe("192k");
+    expect(valueAfter(args, "-hls_time")).toBe("4");
+  });
+
+  it("normalises loudness on every rendition when asked (TX-31)", () => {
+    const args = buildTranscodeArgs({ ...BASE, variants: [V1080, V720_60], loudnorm: true });
+
+    expect(valueAfter(args, "-filter:a:0")).toBe(LOUDNORM_FILTER);
+    expect(valueAfter(args, "-filter:a:1")).toBe(LOUDNORM_FILTER);
+  });
+
+  it("draws an overlay after each rendition's scale, sized for that rendition", () => {
+    const args = buildTranscodeArgs({
+      ...BASE,
+      variants: [V1080, V720_60],
+      overlayFilter: (variant) => `drawtext=textfile=/w.txt:fontsize=${String(variant.height)}`,
+    });
+
+    const first = valueAfter(args, "-filter:v:0") ?? "";
+    const second = valueAfter(args, "-filter:v:1") ?? "";
+    expect(first.endsWith(",drawtext=textfile=/w.txt:fontsize=1080")).toBe(true);
+    expect(second.endsWith(",drawtext=textfile=/w.txt:fontsize=720")).toBe(true);
+    expect(first.indexOf("scale")).toBeLessThan(first.indexOf("drawtext"));
+  });
+
+  it("draws nothing without an overlay", () => {
+    const args = buildTranscodeArgs({ ...BASE, variants: [V1080] });
+    expect(valueAfter(args, "-filter:v:0")).not.toContain("drawtext");
   });
 });

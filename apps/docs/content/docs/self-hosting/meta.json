@@ -8,6 +8,7 @@
     "configuration",
     "---Services---",
     "storage",
+    "external-data-stores",
     "domains-and-tls",
     "email",
     "sign-in-providers",
@@ -22,6 +23,13 @@
     "scaling",
     "monitoring",
     "security",
-    "troubleshooting"
+    "administration",
+    "troubleshooting",
+    "---Compliance---",
+    "compliance",
+    "data-map",
+    "sub-processors",
+    "dpa",
+    "security-policy"
   ]
 }

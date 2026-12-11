@@ -1,60 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { createdAfterFor, matchesQuery, matchesStatus, pageRangeLabel, sortFolders, sortVideos } from "./library-view";
-
-const video = (
-  title: string,
-  overrides: Partial<{ createdAt: string; views: number; duration: number | null; pinned: boolean }> = {},
-) => ({
-  title,
-  createdAt: "2026-12-01T10:00:00Z",
-  views: 0,
-  duration: 60,
-  pinned: false,
-  ...overrides,
-});
-
-function titles(sorted: { title: string }[]) {
-  return sorted.map((item) => item.title);
-}
+import { createdAfterFor, matchesQuery, pageRangeLabel, sortFolders } from "./library-view";
 
 function names(sorted: { name: string }[]) {
   return sorted.map((item) => item.name);
 }
-
-describe("sortVideos", () => {
-  const videos = [
-    video("b roll", { createdAt: "2026-12-02T10:00:00Z", views: 5, duration: 30 }),
-    video("Alpha", { createdAt: "2026-12-03T10:00:00Z", views: 1, duration: null }),
-    video("Clip 10", { createdAt: "2026-12-01T10:00:00Z", views: 9, duration: 600 }),
-    video("Clip 9", { createdAt: "2026-11-30T10:00:00Z", views: 0, duration: 90 }),
-  ];
-
-  it("orders by date either way", () => {
-    expect(titles(sortVideos(videos, "newest"))).toEqual(["Alpha", "b roll", "Clip 10", "Clip 9"]);
-    expect(titles(sortVideos(videos, "oldest"))).toEqual(["Clip 9", "Clip 10", "b roll", "Alpha"]);
-  });
-
-  it("orders names the way people read them, ignoring case and with numbers in order", () => {
-    expect(titles(sortVideos(videos, "name"))).toEqual(["Alpha", "b roll", "Clip 9", "Clip 10"]);
-  });
-
-  it("orders by views and by length, unknown lengths last", () => {
-    expect(titles(sortVideos(videos, "views"))).toEqual(["Clip 10", "b roll", "Alpha", "Clip 9"]);
-    expect(titles(sortVideos(videos, "duration"))).toEqual(["Clip 10", "Clip 9", "b roll", "Alpha"]);
-  });
-
-  it("keeps pinned videos on top whatever the order", () => {
-    const pinned = [...videos, video("Zeta", { pinned: true, views: 0 })];
-    expect(titles(sortVideos(pinned, "views"))[0]).toBe("Zeta");
-  });
-
-  it("does not change the list it was given", () => {
-    const copy = [...videos];
-    sortVideos(videos, "name");
-    expect(videos).toEqual(copy);
-  });
-});
 
 describe("sortFolders", () => {
   const folders = [
@@ -70,25 +20,6 @@ describe("sortFolders", () => {
   it("sorts by date, pinned first", () => {
     expect(names(sortFolders(folders, "newest"))).toEqual(["Sales", "archive", "Marketing"]);
     expect(names(sortFolders(folders, "oldest"))).toEqual(["Sales", "Marketing", "archive"]);
-  });
-});
-
-describe("matchesStatus", () => {
-  it("lets everything through for All", () => {
-    expect(matchesStatus("draft", "all")).toBe(true);
-  });
-
-  it("groups every working status under In progress", () => {
-    for (const status of ["uploaded", "queued", "dispatched", "processing"] as const) {
-      expect(matchesStatus(status, "processing")).toBe(true);
-    }
-    expect(matchesStatus("ready", "processing")).toBe(false);
-  });
-
-  it("matches ready and failed exactly", () => {
-    expect(matchesStatus("ready", "ready")).toBe(true);
-    expect(matchesStatus("failed", "ready")).toBe(false);
-    expect(matchesStatus("failed", "failed")).toBe(true);
   });
 });
 

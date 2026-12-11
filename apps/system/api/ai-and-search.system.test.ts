@@ -68,7 +68,7 @@ describe("AI on a ready video", () => {
       return result.results.length > 0 ? result : null;
     });
 
-    expect(search.mode).toBe("semantic");
+    expect(search.mode).toBe("hybrid");
     // A clip this short is one search passage, so the match starts at the beginning.
     expect(search.results[0]).toEqual(expect.objectContaining({ videoId, startSeconds: 0 }));
     expect(search.results[0]?.snippet).toContain("orange penguins");

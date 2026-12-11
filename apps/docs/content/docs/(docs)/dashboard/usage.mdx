@@ -1,0 +1,46 @@
+---
+title: Usage
+description: See how much storage, transcoding and playback the organization uses, per day, to plan capacity or bill for it.
+---
+
+**Usage** (sidebar, **Settings**) shows what the organization uses. Only owners and admins see it. Pick a period: this month, last month, the last 90 days or the last 12 months.
+
+| Number                  | What it is                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Storage now             | Every file the organization keeps: originals, renditions, posters, previews, captions and exports. Measured every hour.          |
+| Storage over the period | Each day's storage added up, in gigabyte-days (1 GB kept for 30 days is 30 GB-days). The hint shows the most measured.           |
+| Transcoded              | The length of the videos transcoded. A video transcoded again (a new source, a retry) counts again.                              |
+| Played                  | Time viewers watched, as their players reported it ([Analytics](/docs/video/analytics)). Players that do not report are missing. |
+| Views                   | [Views](/docs/video/views) counted.                                                                                              |
+
+**Per day** lists each day something was used, newest first. Days are UTC. A day keeps its last storage measurement; a day the server was off has none.
+
+Usage stays when videos are deleted, so a period's numbers do not drop afterwards. It goes when the organization is erased.
+
+## Quotas
+
+The administrator of the server can give each organization a storage quota and a monthly encoding quota. When one is set, a **Quotas** card shows how much of it is used.
+
+| Quota                 | Counts                                               | When it is reached                                                                    |
+| --------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Storage               | Storage now, measured every hour                     | New uploads are refused (`413`). Delete videos or ask for more.                       |
+| Transcoded this month | The length of the videos transcoded this month (UTC) | New videos wait in the queue until the month ends or the quota is raised. None fails. |
+
+Because storage is measured hourly, an organization can pass its quota by about an hour of uploads. A transcode that started under the encoding quota still finishes. See [Quotas](/docs/self-hosting/configuration#quotas) for how to set them.
+
+## With the API
+
+```bash
+curl "$API/v1/organization/usage?from=2026-11-01&to=2026-11-30" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+`from` and `to` are days (`YYYY-MM-DD`, both included), at most 366 days apart. Without them the report covers this month so far. The answer has `storage` (the latest measurement), `quotas` (null when none is set, and `encodedSecondsThisMonth`, what the encoding quota counts), `totals` (storage in `storageByteDays`: divide by 1,000,000,000 for GB-days) and `daily`.
+
+Instance administrators read any organization's usage at `GET /api/v1/admin/organizations/{id}/usage`, with the same parameters. See [Administration](/docs/self-hosting/administration#with-the-api).
+
+## What is not counted
+
+- AI processing (transcripts, captions, chapters, summaries, search): AI usage is reported on its own.
+- The time live streams run. A recording counts as storage once it is kept.
+- Bytes sent to viewers. Playback goes through the API or a CDN, which keeps no per-organization count; played time stands in for it.

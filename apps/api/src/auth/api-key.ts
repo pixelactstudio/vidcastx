@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { and, eq, isNull } from "@vidcastx/database";
+import { and, eq, gt, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
+
+import type { ApiKeyScope } from "./scopes";
+import { parseScopes } from "./scopes";
 
 /** Every key starts with this, so a bearer token is recognisable as one. */
 export const API_KEY_PREFIX = "vcx_live_";
@@ -31,20 +34,28 @@ export function readApiKey(headers: Headers): string | null {
 
 /**
  * Look a secret up by its hash. Comparing digests in SQL is not a timing
- * oracle: an attacker cannot steer the hash of their guess. Revoked keys do
- * not authenticate. Touches `lastUsedAt` at most once a minute.
+ * oracle: an attacker cannot steer the hash of their guess. Revoked and
+ * expired keys do not authenticate. Touches `lastUsedAt` at most once a minute.
  */
-export async function authenticateApiKey(secret: string): Promise<{ id: string; orgId: string } | null> {
+export async function authenticateApiKey(
+  secret: string,
+): Promise<{ id: string; orgId: string; scopes: ApiKeyScope[] } | null> {
+  const now = new Date();
   const [key] = await db
-    .select({ id: apiKeys.id, orgId: apiKeys.orgId, lastUsedAt: apiKeys.lastUsedAt })
+    .select({ id: apiKeys.id, orgId: apiKeys.orgId, scopes: apiKeys.scopes, lastUsedAt: apiKeys.lastUsedAt })
     .from(apiKeys)
-    .where(and(eq(apiKeys.hash, hashApiKey(secret)), isNull(apiKeys.revokedAt)))
+    .where(
+      and(
+        eq(apiKeys.hash, hashApiKey(secret)),
+        isNull(apiKeys.revokedAt),
+        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, now)),
+      ),
+    )
     .limit(1);
   if (!key) return null;
 
-  const now = new Date();
   if (!key.lastUsedAt || now.getTime() - key.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS) {
     await db.update(apiKeys).set({ lastUsedAt: now }).where(eq(apiKeys.id, key.id));
   }
-  return { id: key.id, orgId: key.orgId };
+  return { id: key.id, orgId: key.orgId, scopes: parseScopes(key.scopes) };
 }

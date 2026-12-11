@@ -59,6 +59,8 @@ personal/
 # Self-host config (copied from prod.env.example)
 prod.env
 live-node.env
+# The backup profile's dumps and bucket copy (BACKUP_DIRECTORY)
+/backups/
 
 # Vitest blob and JSON reports (CI merges them into one coverage report)
 .vitest-reports

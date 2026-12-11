@@ -78,7 +78,7 @@ The `prepare` command of the script below does this for every ready asset.
 
 The `import` command takes each asset whose master file is ready and creates a Vidcastx video from `master.url`. It keeps the Mux asset ID in `externalId`, so running it again skips what is already imported, and it carries over the title, the `passthrough` and the visibility (public when the asset has a public playback ID). It writes one line per asset to `mapping.jsonl`: the Mux asset and playback IDs next to the Vidcastx video and playback IDs.
 
-Since the master URLs expire after 24 hours, run `import` soon after `prepare`, and for a large library work in batches with `--limit`. Vidcastx downloads two files at a time per API process, and each download must finish within `INGEST_TIMEOUT_SECONDS` (an hour by default).
+Since the master URLs expire after 24 hours, run `import` soon after `prepare`, and for a large library work in batches with `--limit`. Vidcastx downloads three files at a time per API process (`INGEST_CONCURRENCY`), at most two of them for one organization (`INGEST_MAX_PER_ORG`), and each download must finish within `INGEST_TIMEOUT_SECONDS` (an hour by default).
 
 </Step>
 <Step>

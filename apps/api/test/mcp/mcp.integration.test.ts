@@ -9,6 +9,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { app } from "@server/app";
 import { setIngestEnqueuer } from "@server/ingest/enqueue";
+import { liveSettings } from "@server/live/settings";
 import { mcpRateLimiter } from "@server/modules/mcp/rate-limit";
 import { MCP_TOOLS } from "@server/modules/mcp/tools";
 import { verifyPlaybackToken } from "@server/modules/v1/playback/token";
@@ -17,19 +18,22 @@ import { z } from "zod";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { aiUsage } from "@vidcastx/database/schema/ai-schema";
+import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { transcripts, videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
+import { insertLiveStream } from "../live/helpers";
 
-useTestApp();
+const { storage } = useTestApp();
 
 const MCP_URL = "http://localhost:4001/mcp";
 
 /** Fields of the video row that must never reach a client. */
-const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"];
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl"];
 
 const VideoShape = z.object({
   id: z.string(),
@@ -43,8 +47,8 @@ const VideoShape = z.object({
 const ingestJobs: VideoIngestJobData[] = [];
 const openClients: Client[] = [];
 
-beforeEach(() => {
-  mcpRateLimiter.clear();
+beforeEach(async () => {
+  await mcpRateLimiter.clear();
   ingestJobs.length = 0;
   setIngestEnqueuer((job) => {
     ingestJobs.push(job);
@@ -151,28 +155,48 @@ const INITIALIZE = {
   params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "raw", version: "1.0.0" } },
 };
 
+/** API-17: the tools a client must not run without asking. */
+const DESTRUCTIVE = new Set(["set_video_visibility", "upload_captions", "delete_captions"]);
+
+const VTT = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello there\n";
+
 describe("MCP server: connecting", () => {
-  it("introduces itself and lists every tool, none destructive", async () => {
+  it("introduces itself and lists every tool, marking the ones that publish or remove something destructive", async () => {
     const { client } = await tenant();
 
     expect(client.getServerVersion()?.name).toBe("vidcastx");
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual(
       [
+        "create_clip",
+        "create_folder",
         "create_video_from_url",
+        "delete_captions",
         "get_insights",
         "get_transcript",
         "get_video",
         "get_watch_link",
+        "list_captions",
+        "list_folders",
         "list_videos",
         "search_videos",
+        "set_video_visibility",
+        "translate_captions",
         "update_video",
+        "upload_captions",
+        "retry_video",
+        "rerun_ai",
+        "create_playback_token",
+        "list_live_streams",
+        "get_live_stream",
+        "get_ai_usage",
       ].toSorted(),
     );
     for (const tool of tools) {
-      expect(tool.annotations?.destructiveHint).toBe(false);
+      expect(tool.annotations?.destructiveHint, tool.name).toBe(DESTRUCTIVE.has(tool.name));
+      expect(tool.annotations?.readOnlyHint === true && DESTRUCTIVE.has(tool.name), tool.name).toBe(false);
       expect(tool.inputSchema.type).toBe("object");
-      expect(tool.name).not.toMatch(/delete|trash/);
+      expect(tool.name).not.toMatch(/delete_video|trash/);
     }
     expect(MCP_TOOLS).toHaveLength(tools.length);
   });
@@ -404,6 +428,8 @@ describe("MCP tools", () => {
         { start: 0, end: 4, title: "Welcome" },
         { start: 4, end: null, title: "Orange penguins" },
       ],
+      aiTags: [],
+      extraction: null,
     });
     expectNoInternalFields(insights, orgId);
 
@@ -427,7 +453,7 @@ describe("MCP tools", () => {
     const url = new URL(z.string().parse(privateLink.url));
     expect(`${url.origin}${url.pathname}`).toBe(`http://localhost:4000/v/${secret.playbackId}`);
     expect(url.searchParams.get("t")).toBe("90");
-    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "", secret.playbackId)).toBe(true);
+    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "", secret)).toBe(true);
     const expiresAt = new Date(z.string().parse(privateLink.expiresAt)).getTime();
     expect(expiresAt - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
     expect(expiresAt - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
@@ -471,6 +497,24 @@ describe("MCP tools", () => {
     expect(untitled.title).toBe("intro.mov");
   });
 
+  it("create_clip queues a clip of a ready video and refuses one whose source is gone", async () => {
+    const { client, orgId } = await tenant();
+    const parent = await insertReadyVideo(orgId, { title: "Keynote" });
+    storage().objects.add(`raw/${orgId}/${parent.id}.mp4`);
+
+    const created = await callOk(client, "create_clip", { videoId: parent.id, start: 10, end: 25 });
+    const clip = VideoShape.parse(created);
+    expect(clip).toEqual(expect.objectContaining({ title: "Keynote (clip)", status: "queued" }));
+    expect(created).toEqual(expect.objectContaining({ clipOf: parent.id, clipStart: 10, clipEnd: 25 }));
+    expectNoInternalFields(created, orgId);
+
+    const gone = await insertReadyVideo(orgId, { sourceDeletedAt: new Date() });
+    expect(await callError(client, "create_clip", { videoId: gone.id, start: 0, end: 5 })).toContain(
+      "no longer stored",
+    );
+    expect(await callError(client, "create_clip", { videoId: parent.id, start: 5, end: 5.5 })).toContain("at least");
+  });
+
   it("create_video_from_url refuses a URL that is not http(s)", async () => {
     const { client } = await tenant();
 
@@ -481,9 +525,24 @@ describe("MCP tools", () => {
     expect(ingestJobs).toEqual([]);
   });
 
-  it("update_video changes the title, description and visibility, only in the caller's organization", async () => {
+  it("update_video lets a member change only the videos they uploaded", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const theirs = await insertReadyVideo(owner.orgId, { title: "Board meeting", visibility: "private" });
+    const mine = await insertReadyVideo(owner.orgId, { title: "My clip", uploaderId: member.userId });
+    const client = await connect(member.headers);
+
+    expect(await callError(client, "set_video_visibility", { videoId: theirs.id, visibility: "public" })).toContain(
+      "only the videos they uploaded",
+    );
+    const updated = await callOk(client, "update_video", { videoId: mine.id, title: "My better clip" });
+    expect(updated.title).toBe("My better clip");
+  });
+
+  it("update_video changes the title, description, folder and own data, only in the caller's organization", async () => {
     const { client, orgId } = await tenant();
     const video = await insertReadyVideo(orgId, { title: "Old", description: "Old text", visibility: "private" });
+    const folder = await callOk(client, "create_folder", { name: "Interviews" });
     const other = await createSession();
     const foreign = await insertReadyVideo(other.orgId, { title: "Theirs" });
 
@@ -491,21 +550,220 @@ describe("MCP tools", () => {
       videoId: video.id,
       title: "New",
       description: null,
-      visibility: "public",
+      folderId: folder.id,
+      externalId: "rec_1",
+      passthrough: '{"a":1}',
     });
     expect(VideoShape.parse(updated)).toEqual(
-      expect.objectContaining({ id: video.id, title: "New", description: null, visibility: "public" }),
+      expect.objectContaining({ id: video.id, title: "New", description: null, visibility: "private" }),
     );
-    expect(updated.playbackPolicy).toBe("public");
+    expect(updated).toEqual(
+      expect.objectContaining({ folderId: folder.id, externalId: "rec_1", passthrough: '{"a":1}' }),
+    );
     expectNoInternalFields(updated, orgId);
+
+    // API-17: visibility is not one of update_video's fields; it is dropped, so nothing is left to change.
+    expect(await callError(client, "update_video", { videoId: video.id, visibility: "public" })).toContain(
+      "at least one",
+    );
+    const published = await callOk(client, "set_video_visibility", { videoId: video.id, visibility: "public" });
+    expect(published.visibility).toBe("public");
+    expect(published.playbackPolicy).toBe("public");
 
     const titleOnly = await callOk(client, "update_video", { videoId: video.id, title: "Newer" });
     expect(VideoShape.parse(titleOnly)).toEqual(expect.objectContaining({ title: "Newer", visibility: "public" }));
+    expect(await callError(client, "set_video_visibility", { videoId: foreign.id, visibility: "public" })).toBe(
+      "Video not found",
+    );
 
     expect(await callError(client, "update_video", { videoId: video.id })).toContain("at least one");
     expect(await callError(client, "update_video", { videoId: foreign.id, title: "Hijacked" })).toBe("Video not found");
     const [theirs] = await db.select({ title: videos.title }).from(videos).where(eq(videos.id, foreign.id));
     expect(theirs?.title).toBe("Theirs");
+  });
+
+  it("list_folders and create_folder file videos, and create_video_from_url takes a folder and the folder's default", async () => {
+    const { client, orgId } = await tenant();
+    const parent = await callOk(client, "create_folder", { name: "Customers", description: "Calls" });
+    expect(parent).toEqual(expect.objectContaining({ name: "Customers", parentId: null, defaultVideoPrivate: true }));
+    const child = await callOk(client, "create_folder", { name: "Acme", parentId: parent.id });
+    expect(await callError(client, "create_folder", { name: "Lost", parentId: "fld_missing" })).toBe(
+      "Parent folder not found",
+    );
+
+    const root = await callOk(client, "list_folders", {});
+    expect(root.folders).toEqual([expect.objectContaining({ id: parent.id, name: "Customers", subfolderCount: 1 })]);
+    const inside = await callOk(client, "list_folders", { parentId: parent.id });
+    expect(inside.folders).toEqual([expect.objectContaining({ id: child.id, name: "Acme", videoCount: 0 })]);
+    expect(await callError(client, "list_folders", { parentId: "fld_missing" })).toBe("Folder not found");
+
+    const created = await callOk(client, "create_video_from_url", {
+      url: "https://media.example.com/call.mp4",
+      folderId: child.id,
+      description: "First call",
+      externalId: "crm_42",
+    });
+    expect(created).toEqual(
+      expect.objectContaining({
+        folderId: child.id,
+        description: "First call",
+        externalId: "crm_42",
+        visibility: "private",
+      }),
+    );
+    expectNoInternalFields(created, orgId);
+
+    const other = await tenant();
+    expect(await callError(other.client, "list_folders", { parentId: parent.id })).toBe("Folder not found");
+    expect(
+      await callError(other.client, "create_video_from_url", {
+        url: "https://media.example.com/x.mp4",
+        folderId: child.id,
+      }),
+    ).toBe("Folder not found");
+  });
+
+  it("caption tools list, upload, delete and translate, writing only for owners and admins", async () => {
+    const { client, owner } = await tenant();
+    const video = await insertReadyVideo(owner.orgId);
+
+    expect(await callOk(client, "list_captions", { videoId: video.id })).toEqual({ videoId: video.id, captions: [] });
+    const track = await callOk(client, "upload_captions", { videoId: video.id, language: "en", vtt: VTT });
+    expect(track).toEqual(expect.objectContaining({ language: "en", label: "English", source: "uploaded" }));
+    expectNoInternalFields(track, owner.orgId);
+    const listed = await callOk(client, "list_captions", { videoId: video.id });
+    expect(listed.captions).toEqual([expect.objectContaining({ language: "en", source: "uploaded" })]);
+    expect(await callError(client, "upload_captions", { videoId: video.id, language: "fr", vtt: "not captions" })).toBe(
+      "Captions must be a WebVTT file starting with WEBVTT",
+    );
+    // No LLM in the test server.
+    expect(await callError(client, "translate_captions", { videoId: video.id, languages: ["fr"] })).toBe(
+      "AI translation is not configured on this server",
+    );
+
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const memberClient = await connect(member.headers);
+    expect(await callOk(memberClient, "list_captions", { videoId: video.id })).toEqual(
+      expect.objectContaining({ captions: [expect.objectContaining({ language: "en" })] }),
+    );
+    for (const [name, args] of [
+      ["upload_captions", { videoId: video.id, language: "de", vtt: VTT }],
+      ["delete_captions", { videoId: video.id, language: "en" }],
+      ["translate_captions", { videoId: video.id, languages: ["fr"] }],
+    ] as const) {
+      expect(await callError(memberClient, name, args), name).toBe("This needs an owner or admin role");
+    }
+
+    const stranger = await tenant();
+    expect(await callError(stranger.client, "list_captions", { videoId: video.id })).toBe("Video not found");
+    expect(await callError(stranger.client, "delete_captions", { videoId: video.id, language: "en" })).toBe(
+      "Video not found",
+    );
+
+    expect(await callOk(client, "delete_captions", { videoId: video.id, language: "en" })).toEqual({
+      videoId: video.id,
+      language: "en",
+      status: "deleted",
+    });
+    expect(await callError(client, "delete_captions", { videoId: video.id, language: "en" })).toBe(
+      "Caption track not found",
+    );
+  });
+
+  it("retry_video queues a failed video again from its kept source (TX-06)", async () => {
+    const { client, orgId } = await tenant();
+    const failed = await insertVideo(orgId, { status: "failed", errorReason: "ffmpeg exited 1" });
+    if (failed.masterAccessUrl) storage().objects.add(failed.masterAccessUrl);
+    const ready = await insertReadyVideo(orgId);
+
+    const retried = await callOk(client, "retry_video", { videoId: failed.id });
+    expect(VideoShape.parse(retried)).toEqual(expect.objectContaining({ id: failed.id, status: "queued" }));
+    expect(await callError(client, "retry_video", { videoId: ready.id })).toBe("The video is ready, not failed");
+  });
+
+  it("rerun_ai refuses without AI on the server and for members", async () => {
+    const { client, owner } = await tenant();
+    const video = await insertReadyVideo(owner.orgId);
+
+    // No AI provider in the test server.
+    expect(await callError(client, "rerun_ai", { videoId: video.id })).toBe("AI is not configured on this server");
+    const member = await connect((await createSession({ role: "member", orgId: owner.orgId })).headers);
+    expect(await callError(member, "rerun_ai", { videoId: video.id })).toBe("This needs an owner or admin role");
+    const stranger = await tenant();
+    expect(await callError(stranger.client, "rerun_ai", { videoId: video.id })).toBe("Video not found");
+  });
+
+  it("create_playback_token mints a token and the playlist URL that carries it", async () => {
+    const { client, orgId } = await tenant();
+    const secret = await insertReadyVideo(orgId, { visibility: "private" });
+
+    const minted = await callOk(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 600 });
+    const token = z.string().parse(minted.token);
+    expect(await verifyPlaybackToken(token, secret)).toBe(true);
+    expect(z.string().parse(minted.playbackUrl)).toContain(`/api/v1/playback/${secret.playbackId}/`);
+    expect(z.string().parse(minted.playbackUrl)).toContain(`token=${token}`);
+    const expiresAt = new Date(z.string().parse(minted.expiresAt)).getTime();
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(600 * 1000);
+    expectNoInternalFields(minted, orgId);
+
+    expect(await callError(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 100_000_000 })).toContain(
+      "longer than this server allows",
+    );
+    const stranger = await tenant();
+    expect(await callError(stranger.client, "create_playback_token", { videoId: secret.id })).toBe("Video not found");
+  });
+
+  it("list_live_streams and get_live_stream show the organization's streams without keys", async () => {
+    const { client, orgId } = await tenant();
+    expect(await callError(client, "list_live_streams", {})).toBe("Live streaming is not enabled on this server");
+
+    liveSettings.enabled = true;
+    try {
+      const stream = await insertLiveStream(orgId);
+      const other = await createSession();
+      const foreign = await insertLiveStream(other.orgId);
+
+      const second = await insertLiveStream(orgId);
+      const firstPage = await callOk(client, "list_live_streams", { limit: 1 });
+      expect(firstPage.total).toBe(2);
+      const nextPage = await callOk(client, "list_live_streams", { limit: 1, cursor: firstPage.nextCursor });
+      expect(
+        [firstPage, nextPage]
+          .flatMap((page) => z.array(z.object({ id: z.string() })).parse(page.liveStreams))
+          .map((s) => s.id)
+          .toSorted(),
+      ).toEqual([stream.id, second.id].toSorted());
+      await db.delete(liveStreams).where(eq(liveStreams.id, second.id));
+
+      const listed = await callOk(client, "list_live_streams", {});
+      expect(listed.total).toBe(1);
+      expect(listed.liveStreams).toEqual([expect.objectContaining({ id: stream.id, status: stream.status })]);
+      expect(JSON.stringify(listed)).not.toMatch(/streamKey|stream_key/);
+
+      const one = await callOk(client, "get_live_stream", { liveStreamId: stream.id });
+      expect(one).toEqual(expect.objectContaining({ id: stream.id, health: null }));
+      expectNoInternalFields(one, orgId);
+      expect(await callError(client, "get_live_stream", { liveStreamId: foreign.id })).toBe("Live stream not found");
+    } finally {
+      liveSettings.enabled = false;
+    }
+  });
+
+  it("get_ai_usage reports the month's AI spend for the caller's organization", async () => {
+    const { client, orgId } = await tenant();
+    await db.insert(aiUsage).values({ orgId, stage: "transcribe", provider: "openai-compatible", audioSeconds: 120 });
+
+    const usage = await callOk(client, "get_ai_usage", {});
+    expect(usage).toEqual(
+      expect.objectContaining({ runs: 1, audioSeconds: 120, limitReached: null, byStage: [expect.anything()] }),
+    );
+    expect(await callOk(client, "get_ai_usage", { month: "2020-01" })).toEqual(
+      expect.objectContaining({ month: "2020-01", runs: 0 }),
+    );
+    expect(await callError(client, "get_ai_usage", { month: "2020-13" })).toBe("month must be YYYY-MM");
+
+    const stranger = await tenant();
+    expect(await callOk(stranger.client, "get_ai_usage", {})).toEqual(expect.objectContaining({ runs: 0 }));
   });
 
   it("reports an unknown tool as a protocol error", async () => {

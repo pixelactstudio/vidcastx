@@ -234,7 +234,7 @@ Each delivery shows its `status` (`pending`, `succeeded` or `failed`), `attemptC
 
 ## Retries and missed events
 
-A delivery that gets no `2xx` within 10 seconds (an error status, a timeout, a refused connection or a redirect) is tried again, 8 attempts in total, waiting 30 seconds and doubling each time. After the last attempt, about an hour after the first, the delivery is `failed` and Vidcastx stops trying.
+A delivery that gets no `2xx` within 10 seconds (an error status, a timeout, a refused connection or a redirect) is tried again, 31 attempts in total over about 24 hours, waiting 30 seconds and doubling each time up to an hour. After the last attempt the delivery is `failed` and Vidcastx stops trying; you can still resend it from the delivery log.
 
 If your receiver was down longer than that, catch up from the API: `GET /api/v1/videos?status=ready` and `GET /api/v1/videos?status=failed` list the videos in each state (page through with the `cursor` from `nextCursor`), and `GET /api/v1/videos?externalId=intro` finds the video of one record. A nightly job that compares these with your rows keeps your data right even when an event never arrives.
 

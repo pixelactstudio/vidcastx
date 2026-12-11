@@ -74,6 +74,20 @@ describe("liveSourceFps", () => {
   });
 });
 
+describe("live encoding settings (CFGM-15)", () => {
+  it("stops the ladder at LIVE_MAX_HEIGHT, and never goes above the input", () => {
+    expect(liveVariants({ height: 1080, fps: 30, hasAudio: true }, 720).map((v) => v.height)).toEqual([720, 480]);
+    expect(liveVariants({ height: 480, fps: 30, hasAudio: true }, 720).map((v) => v.height)).toEqual([480]);
+  });
+
+  it("encodes with LIVE_PRESET when set", () => {
+    const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
+    const args = buildStandardLiveArgs({ ...OPTIONS, preset: "superfast" }, variants, true);
+
+    expect(valuesAfter(args, "-preset")).toEqual(["superfast", "superfast"]);
+  });
+});
+
 describe("buildStandardLiveArgs", () => {
   const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
 

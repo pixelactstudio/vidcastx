@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -27,7 +30,7 @@ describe("GET /api/v1/videos", () => {
   });
 });
 
-const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata", "frameCount"];
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "frameCount"];
 
 function expectNoInternalFields(video: object | undefined): void {
   expect(video).toBeDefined();
@@ -147,17 +150,52 @@ describe("POST /api/v1/videos", () => {
     );
     const id = data?.data.id ?? "";
 
-    const { data: upload } = await api.v1
-      .videos({ id })
-      .multipart.init.post({ contentType: "video/quicktime" }, { headers: session.headers });
-    expect(upload?.key).toBe(`raw/${session.orgId}/${id}.mov`);
+    // The key stays on the server (KNOWN-03): read it from the row.
+    const [row] = await db.select({ key: videos.masterAccessUrl }).from(videos).where(eq(videos.id, id));
+    expect(row?.key).toBe(`raw/${session.orgId}/${id}.mov`);
   });
 });
 
 describe("PATCH /api/v1/videos/:id", () => {
+  it("answers 400, not 500, for an empty body", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1.videos({ id: video.id }).patch({}, { headers: session.headers });
+    expect(status).toBe(400);
+  });
+
+  it("applies the create limits to the title and description", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { title: "Kept" });
+    const item = api.v1.videos({ id: video.id });
+
+    expect((await item.patch({ title: "" }, { headers: session.headers })).status).toBe(400);
+    expect((await item.patch({ title: "x".repeat(201) }, { headers: session.headers })).status).toBe(400);
+    expect((await item.patch({ description: "x".repeat(5001) }, { headers: session.headers })).status).toBe(400);
+    expect((await item.get({ headers: session.headers })).data?.title).toBe("Kept");
+    expect((await item.patch({ title: "x".repeat(200) }, { headers: session.headers })).status).toBe(200);
+  });
+
+  it("sets publishedAt when a video is made public and clears it when it turns private", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id });
+
+    await item.patch({ visibility: "public" }, { headers: session.headers });
+    const published = (await item.get({ headers: session.headers })).data?.publishedAt;
+    expect(published).not.toBeNull();
+    expect(published).toBeDefined();
+    await item.patch({ visibility: "public" }, { headers: session.headers });
+    expect((await item.get({ headers: session.headers })).data?.publishedAt).toEqual(published);
+
+    await item.patch({ visibility: "private" }, { headers: session.headers });
+    expect((await item.get({ headers: session.headers })).data?.publishedAt).toBeNull();
+  });
+
   it("moves a video into a folder of the same organization", async () => {
     const session = await createSession({ role: "member" });
-    const video = await insertVideo(session.orgId);
+    const video = await insertVideo(session.orgId, { uploaderId: session.userId });
     const folder = await insertFolder(session.orgId);
 
     const { status } = await api.v1
@@ -429,5 +467,30 @@ describe("GET /api/v1/videos cursor pagination", () => {
     const session = await createSession();
     const { status } = await api.v1.videos.get({ query: { cursor: "not-a-cursor" }, headers: session.headers });
     expect(status).toBe(400);
+  });
+});
+
+// API-18: a public video's poster and hover clip are stable API routes that never expire, not presigned bucket URLs.
+describe("still image URLs", () => {
+  it("gives a public video its playback routes and a private one short-lived storage URLs", async () => {
+    const session = await createSession();
+    const shown = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+    const hidden = await insertVideo(session.orgId, { status: "ready", visibility: "private" });
+    for (const video of [shown, hidden]) {
+      await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
+      await insertAsset(video.id, "preview_gif", `previews/${session.orgId}/${video.id}.webm`);
+    }
+
+    const { data: open } = await api.v1.videos({ id: shown.id }).get({ headers: session.headers });
+    expect(open?.thumbnailUrl).toBe(`http://localhost:4001/api/v1/playback/${shown.playbackId}/thumbnail.jpg`);
+    expect(open?.previewUrl).toBe(`http://localhost:4001/api/v1/playback/${shown.playbackId}/preview.webm`);
+
+    const { data: closed } = await api.v1.videos({ id: hidden.id }).get({ headers: session.headers });
+    expect(closed?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${session.orgId}/${hidden.id}.jpg?signed=1`);
+
+    const { data: browse } = await api.v1.folders.browse.get({ query: {}, headers: session.headers });
+    const listed = new Map(browse?.videos.map((video) => [video.id, video.thumbnailUrl]));
+    expect(listed.get(shown.id)).toBe(open?.thumbnailUrl);
+    expect(listed.get(hidden.id)).toBe(closed?.thumbnailUrl);
   });
 });

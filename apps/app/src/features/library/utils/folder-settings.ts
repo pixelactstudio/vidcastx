@@ -5,7 +5,6 @@ export interface FolderSettingsSource {
   name: string;
   description?: string | null | undefined;
   color: string;
-  visibility: "private" | "public";
   defaultVideoPrivate?: boolean | undefined;
   pinned: boolean;
 }
@@ -16,7 +15,6 @@ export function settingsFromFolder(folder: FolderSettingsSource): FolderSettings
     name: folder.name,
     description: folder.description ?? "",
     color: folder.color,
-    visibility: folder.visibility,
     defaultVideoPrivate: folder.defaultVideoPrivate ?? true,
     pinned: folder.pinned,
   };
@@ -31,7 +29,6 @@ export function buildFolderPatch(folder: FolderSettingsSource, values: FolderSet
   const description = values.description.trim();
   if (description !== before.description.trim()) patch.description = description === "" ? null : description;
   if (values.color.toLowerCase() !== before.color.toLowerCase()) patch.color = values.color;
-  if (values.visibility !== before.visibility) patch.visibility = values.visibility;
   if (values.defaultVideoPrivate !== before.defaultVideoPrivate) patch.defaultVideoPrivate = values.defaultVideoPrivate;
   if (values.pinned !== before.pinned) patch.pinned = values.pinned;
   return patch;

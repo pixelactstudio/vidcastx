@@ -18,11 +18,14 @@ describe("validateUploadFile", () => {
 
   it("accepts a container the browser reports no type for", () => {
     expect(validateUploadFile({ ...ok, name: "demo.MKV", type: "" })).toBeNull();
+    // CFGM-12: broadcast and camera containers, from the list the API shares.
+    expect(validateUploadFile({ ...ok, name: "master.mxf", type: "application/mxf" })).toBeNull();
+    expect(validateUploadFile({ ...ok, name: "capture.ts", type: "video/mp2t" })).toBeNull();
   });
 
   it("rejects other file types and names without an extension", () => {
-    expect(validateUploadFile({ ...ok, name: "notes.pdf" })).toMatch(/video file/);
-    expect(validateUploadFile({ ...ok, name: "mp4" })).toMatch(/video file/);
+    expect(validateUploadFile({ ...ok, name: "notes.pdf" })).toMatch(/video or audio file/);
+    expect(validateUploadFile({ ...ok, name: "mp4" })).toMatch(/video or audio file/);
   });
 
   it("rejects empty and oversized files", () => {
@@ -43,6 +46,7 @@ describe("resolveContentType", () => {
   it("derives the type from the extension when the browser gives none", () => {
     expect(resolveContentType({ name: "a.mkv", type: "" })).toBe("video/x-matroska");
     expect(resolveContentType({ name: "a.MOV", type: "" })).toBe("video/quicktime");
+    expect(resolveContentType({ name: "master.mxf", type: "" })).toBe("application/mxf");
   });
 
   it("ignores a non-video type from the browser", () => {

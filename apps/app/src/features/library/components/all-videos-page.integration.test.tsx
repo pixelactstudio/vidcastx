@@ -18,6 +18,8 @@ const DEFAULTS: AllVideosFilters = {
   status: undefined,
   created: "any",
   externalId: undefined,
+  tag: undefined,
+  access: undefined,
   view: "list",
 };
 
@@ -38,21 +40,29 @@ function fakeListServer(count: number) {
   const videos = Array.from({ length: count }, (_, index) =>
     videoDetail({ id: `vid_${String(index + 1)}`, title: `Episode ${String(index + 1)}` }),
   );
-  return installFakeApi()
-    .on("GET", LIST, ({ query }) => {
-      const page = Number(query.get("page") ?? "1");
-      const limit = Number(query.get("limit") ?? "20");
-      const status = query.get("status");
-      const matching = status ? videos.filter((video) => video.status === status) : videos;
-      return reply({
-        page,
-        limit,
-        total: matching.length,
-        nextCursor: null,
-        videos: matching.slice((page - 1) * limit, page * limit),
-      });
-    })
-    .on("GET", "/api/v1/folders/browse", reply({ folders: [], videos: [], pinnedVideos: [] }));
+  return (
+    installFakeApi()
+      .on("GET", LIST, ({ query }) => {
+        const page = Number(query.get("page") ?? "1");
+        const limit = Number(query.get("limit") ?? "20");
+        const status = query.get("status");
+        const matching = status ? videos.filter((video) => video.status === status) : videos;
+        return reply({
+          page,
+          limit,
+          total: matching.length,
+          nextCursor: null,
+          videos: matching.slice((page - 1) * limit, page * limit),
+        });
+      })
+      .on(
+        "GET",
+        "/api/v1/folders/browse",
+        reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }),
+      )
+      // The tag filter lists the organization's tags.
+      .on("GET", "/api/v1/videos/tags", reply({ tags: [] }))
+  );
 }
 
 describe("All videos page", () => {
@@ -140,5 +150,20 @@ describe("All videos page", () => {
 
     expect(await screen.findByText("No videos yet")).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
+  });
+
+  test("filters by tag and by accessibility", async () => {
+    const api = fakeListServer(3).on("GET", "/api/v1/videos/tags", reply({ tags: [{ tag: "onboarding", count: 2 }] }));
+    const { user } = await renderInApp(<Harness />, { paths: ROUTES });
+
+    await screen.findByRole("option", { name: "onboarding (2)" });
+    await user.selectOptions(screen.getByLabelText("Tag"), "onboarding (2)");
+    await user.selectOptions(screen.getByLabelText("Accessibility"), "No captions");
+
+    await waitFor(() => {
+      const last = api.requestsTo("GET", LIST).at(-1);
+      expect(last?.query.get("tag")).toBe("onboarding");
+      expect(last?.query.get("captions")).toBe("none");
+    });
   });
 });

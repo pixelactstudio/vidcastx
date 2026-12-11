@@ -14,6 +14,7 @@ import type { LiveStream, LiveStreamWithKey } from "#app/features/live-streams/a
 import type { LiveFilter } from "#app/features/live-streams/utils/live-status";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { useCreateLiveStream } from "#app/features/live-streams/api/live-stream-mutations";
 import { liveStreamsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
@@ -24,7 +25,6 @@ import { StreamKeyDialog } from "#app/features/live-streams/components/stream-ke
 import { LIVE_FILTER_LABELS, LIVE_FILTERS, matchesLiveFilter } from "#app/features/live-streams/utils/live-status";
 import { useActiveOrg } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
-import { formatDate } from "#app/lib/format";
 
 const MODE_LABELS = { standard: "Standard", passthrough: "Passthrough" } as const;
 
@@ -84,7 +84,9 @@ function StreamsTable({ streams }: { streams: LiveStream[] }) {
                   {stream.visibility === "public" ? "Public" : "Private"}
                 </span>
               </TableCell>
-              <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
+              <TableCell className="text-muted-foreground">
+                <LocalDate value={stream.createdAt} />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

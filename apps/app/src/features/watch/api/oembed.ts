@@ -1,14 +1,15 @@
-import { loadPlayback } from "#app/features/watch/api/playback.functions";
+import { loadPlayback, loadPlaybackSettings } from "#app/features/watch/api/playback.functions";
 import { embedSize } from "#app/features/watch/utils/embed-size";
-import { buildShareLinks } from "#app/lib/share-links";
+import { buildShareLinks, iframeHtml } from "#app/lib/share-links";
 
-const PROVIDER_NAME = "Vidcastx";
 // Only the watch and embed pages of a playback ID are links this endpoint answers for.
 const LINK_PATH = /^\/(?:v|embed)\/(pb_[A-Za-z0-9]+)\/?$/;
 
 interface OembedOptions {
   /** The app's public URL (`VITE_APP_URL`). */
   appUrl: string;
+  /** This install's product name (`VITE_PRODUCT_NAME`), the provider unless the organization has a brand name. */
+  productName: string;
 }
 
 function json(body: Record<string, unknown>, status: number, headers: Record<string, string> = {}): Response {
@@ -33,16 +34,13 @@ function limitOf(raw: string | null): number | undefined {
   return raw && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-function iframe(src: string, width: number, height: number): string {
-  return `<iframe src="${src}" width="${width}" height="${height}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
-}
-
 /**
  * `GET /oembed?url=…&maxwidth=…&maxheight=…&format=json`: the oEmbed
  * description of a public video's watch link. The lookup carries no token,
- * so a private (signed) video answers like an unknown link: 404.
+ * so a private (signed) video answers like an unknown link: 404. So does a video
+ * whose watch page or embed is turned off.
  */
-export async function handleOembed(request: Request, { appUrl }: OembedOptions): Promise<Response> {
+export async function handleOembed(request: Request, { appUrl, productName }: OembedOptions): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const format = query.get("format");
   if (format && format !== "json") return json({ error: "Only the json format is supported" }, 501);
@@ -50,7 +48,11 @@ export async function handleOembed(request: Request, { appUrl }: OembedOptions):
   const playbackId = playbackIdOf(query.get("url"), appUrl);
   if (!playbackId) return notFound();
 
-  const load = await loadPlayback({ data: { playbackId } });
+  const [settings, load] = await Promise.all([
+    loadPlaybackSettings({ data: { playbackId } }),
+    loadPlayback({ data: { playbackId } }),
+  ]);
+  if (settings === "missing" || (settings && (!settings.watchPage || !settings.embed))) return notFound();
   if (!load.ok) return load.failure === "unavailable" ? json({ error: "Video lookup failed" }, 502) : notFound();
 
   const { playback } = load;
@@ -63,13 +65,17 @@ export async function handleOembed(request: Request, { appUrl }: OembedOptions):
     {
       version: "1.0",
       type: "video",
-      provider_name: PROVIDER_NAME,
+      provider_name: settings?.branding.name ?? productName,
       provider_url: new URL(appUrl).origin,
       title: playback.title,
       ...(playback.posterUrl ? { thumbnail_url: playback.posterUrl } : {}),
       width,
       height,
-      html: iframe(embedUrl, width, height),
+      html: iframeHtml(
+        embedUrl,
+        playback.title,
+        `width="${String(width)}" height="${String(height)}" style="border:0"`,
+      ),
     },
     200,
     { "cache-control": "public, max-age=300" },

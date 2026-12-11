@@ -1,4 +1,6 @@
-import { and, cosineDistance, desc, eq, ilike, isNotNull, isNull, or, sql } from "@vidcastx/database";
+import type { SQL } from "@vidcastx/database";
+
+import { and, cosineDistance, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { transcriptEmbeddings, transcripts } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -7,6 +9,7 @@ import type { EmbeddingsProvider } from "./types";
 import { aiConfig } from "./config";
 import { AiProviderError } from "./providers/errors";
 import { createOpenAiEmbeddings } from "./providers/openai-compatible";
+import { cachedQueryVector } from "./query-cache";
 import { parseSegments } from "./transcript-store";
 
 export interface SearchHit {
@@ -16,18 +19,45 @@ export interface SearchHit {
   /** Where to start playing, in seconds. */
   startSeconds: number;
   endSeconds: number | null;
-  /** The matching stretch of transcript, or null for a title match. */
+  /** The matching stretch of transcript, or null for a title or description match. */
   snippet: string | null;
-  /** Cosine similarity (semantic mode only). */
+  /** Cosine similarity of the passage when the vector search found it, else null. */
   score: number | null;
 }
 
+/**
+ * `hybrid`: full-text matches on titles, descriptions and transcripts merged
+ * with vector matches on transcript passages. `text`: full text only (no
+ * embeddings configured, or the provider failed).
+ */
+export type SearchMode = "hybrid" | "text";
+
 export interface SearchResult {
-  mode: "semantic" | "text";
+  mode: SearchMode;
   results: SearchHit[];
+  /** Pass as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null;
 }
 
+export interface SearchOptions {
+  limit: number;
+  folderId?: string;
+  /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
+  folderIds?: readonly string[] | null;
+  createdAfter?: Date;
+  createdBefore?: Date;
+  /** `video`: the best match of each video only. Default `passage`: every match. */
+  groupBy?: "passage" | "video";
+  cursor?: string;
+}
+
+/** How deep paging may go: candidates are ranked in memory, so the depth stays bounded. */
+export const MAX_SEARCH_DEPTH = 500;
+/** Reciprocal rank fusion constant: dampens the weight of the top ranks of each list. */
+const RRF_K = 60;
 const SNIPPET_MAX_CHARS = 300;
+/** Text-search configuration: language-neutral, so every library's language matches the same way. */
+const TS_CONFIG = sql.raw("'simple'");
 
 function snippet(text: string): string {
   return text.length > SNIPPET_MAX_CHARS ? `${text.slice(0, SNIPPET_MAX_CHARS - 1)}…` : text;
@@ -38,101 +68,282 @@ export function likePattern(query: string): string {
   return `%${query.replaceAll(/[%\\_]/g, (char) => `\\${char}`)}%`;
 }
 
-async function semanticSearch(
+/** The page offset a cursor encodes; 0 for none or anything unreadable. */
+export function decodeSearchCursor(cursor: string | undefined): number {
+  if (!cursor) return 0;
+  const match = /^o(\d{1,4})$/.exec(Buffer.from(cursor, "base64url").toString("utf8"));
+  const offset = match?.[1] ? Number(match[1]) : 0;
+  return Math.min(offset, MAX_SEARCH_DEPTH);
+}
+
+export function encodeSearchCursor(offset: number): string {
+  return Buffer.from(`o${String(offset)}`, "utf8").toString("base64url");
+}
+
+/** Lower-case words of the query, for picking the segment a full-text hit points at. */
+function queryWords(query: string): string[] {
+  return query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/** Library filters every candidate list shares: the org, no trash, and the caller's filters. */
+function videoFilters(orgId: string, options: SearchOptions): SQL[] {
+  return [
+    eq(videos.orgId, orgId),
+    isNull(videos.deletedAt),
+    // A file replacement (MKT-44) is part of the video it replaces.
+    isNull(videos.replacesVideoId),
+    ...(options.folderId ? [eq(videos.folderId, options.folderId)] : []),
+    ...(options.folderIds
+      ? [options.folderIds.length > 0 ? inArray(videos.folderId, [...options.folderIds]) : sql`false`]
+      : []),
+    ...(options.createdAfter ? [gt(videos.createdAt, options.createdAfter)] : []),
+    ...(options.createdBefore ? [lt(videos.createdAt, options.createdBefore)] : []),
+  ];
+}
+
+/** One ranked candidate of one list, keyed so the lists can be fused. */
+export interface Candidate {
+  key: string;
+  hit: SearchHit;
+}
+
+let iterativeScanSupport: Promise<boolean> | null = null;
+
+/** pgvector 0.8 added iterative index scans, which keep scanning until enough rows pass the filters. */
+async function supportsIterativeScan(): Promise<boolean> {
+  iterativeScanSupport ??= (async () => {
+    const result = await db.execute<{ extversion: string }>(
+      sql`SELECT extversion FROM pg_extension WHERE extname = 'vector'`,
+    );
+    const [major = 0, minor = 0] = (result.rows[0]?.extversion ?? "0.0").split(".").map(Number);
+    return major > 0 || minor >= 8;
+  })();
+  return iterativeScanSupport;
+}
+
+/**
+ * The org's transcript windows nearest to the query vector. The HNSW index
+ * is scanned iteratively (pgvector ≥ 0.8), so the org filter cannot starve
+ * the result the way a plain scan of the global top `ef_search` does; on an
+ * older pgvector the index is skipped and the org's rows are ranked exactly.
+ */
+async function vectorCandidates(
+  orgId: string,
+  vector: number[],
+  model: string,
+  depth: number,
+  options: SearchOptions,
+): Promise<Candidate[]> {
+  const distance = cosineDistance(transcriptEmbeddings.embedding, vector);
+  const iterative = await supportsIterativeScan();
+  const rows = await db.transaction(async (tx) => {
+    if (iterative) {
+      await tx.execute(sql`SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)`);
+      await tx.execute(sql`SELECT set_config('hnsw.ef_search', ${String(Math.max(100, depth))}, true)`);
+    } else {
+      await tx.execute(sql`SELECT set_config('enable_indexscan', 'off', true)`);
+    }
+    return tx
+      .select({
+        videoId: videos.id,
+        title: videos.title,
+        playbackId: videos.playbackId,
+        startTime: transcriptEmbeddings.startTime,
+        endTime: transcriptEmbeddings.endTime,
+        text: transcriptEmbeddings.text,
+        distance: sql<number>`${distance}`,
+      })
+      .from(transcriptEmbeddings)
+      .innerJoin(videos, eq(transcriptEmbeddings.videoId, videos.id))
+      .where(
+        and(
+          eq(transcriptEmbeddings.orgId, orgId),
+          eq(transcriptEmbeddings.model, model),
+          isNotNull(transcriptEmbeddings.embedding),
+          ...videoFilters(orgId, options),
+        ),
+      )
+      .orderBy(distance)
+      .limit(depth);
+  });
+
+  // `relaxed_order` may return rows slightly out of order; rank them exactly.
+  return rows
+    .toSorted((a, b) => a.distance - b.distance)
+    .map((row) => ({
+      key: `${row.videoId}@${String(row.startTime)}`,
+      hit: {
+        videoId: row.videoId,
+        title: row.title,
+        playbackId: row.playbackId,
+        startSeconds: row.startTime,
+        endSeconds: row.endTime,
+        snippet: snippet(row.text),
+        score: 1 - row.distance,
+      },
+    }));
+}
+
+/** Videos whose title or description match, best first. */
+async function videoTextCandidates(
   orgId: string,
   query: string,
-  limit: number,
-  embeddings: EmbeddingsProvider,
-): Promise<SearchHit[]> {
-  const {
-    vectors: [vector],
-  } = await embeddings.embed([query]);
-  if (!vector) return [];
-  const distance = cosineDistance(transcriptEmbeddings.embedding, vector);
-
+  depth: number,
+  options: SearchOptions,
+): Promise<Candidate[]> {
+  const document = sql`to_tsvector(${TS_CONFIG}, coalesce(${videos.title}, '') || ' ' || coalesce(${videos.description}, ''))`;
+  const tsQuery = sql`websearch_to_tsquery(${TS_CONFIG}, ${query})`;
+  const titleMatch = ilike(videos.title, likePattern(query));
   const rows = await db
-    .select({
-      videoId: videos.id,
-      title: videos.title,
-      playbackId: videos.playbackId,
-      startTime: transcriptEmbeddings.startTime,
-      endTime: transcriptEmbeddings.endTime,
-      text: transcriptEmbeddings.text,
-      distance: sql<number>`${distance}`,
-    })
-    .from(transcriptEmbeddings)
-    .innerJoin(videos, eq(transcriptEmbeddings.videoId, videos.id))
-    .where(and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNotNull(transcriptEmbeddings.embedding)))
-    .orderBy(distance)
-    .limit(limit);
-
+    .select({ videoId: videos.id, title: videos.title, playbackId: videos.playbackId })
+    .from(videos)
+    .where(and(...videoFilters(orgId, options), or(sql`${document} @@ ${tsQuery}`, titleMatch)))
+    .orderBy(desc(sql`${titleMatch}`), desc(sql`ts_rank_cd(${document}, ${tsQuery})`), desc(videos.createdAt))
+    .limit(depth);
   return rows.map((row) => ({
-    videoId: row.videoId,
-    title: row.title,
-    playbackId: row.playbackId,
-    startSeconds: row.startTime,
-    endSeconds: row.endTime,
-    snippet: snippet(row.text),
-    score: 1 - row.distance,
+    key: `${row.videoId}@title`,
+    hit: { ...row, startSeconds: 0, endSeconds: null, snippet: null, score: null },
   }));
 }
 
-/** Title and transcript ILIKE search, for when embeddings are not configured. */
-async function textSearch(orgId: string, query: string, limit: number): Promise<SearchHit[]> {
-  const pattern = likePattern(query);
-  const titleMatch = ilike(videos.title, pattern);
+/** Transcripts that match, best first, each pointing at its best matching segment. */
+async function transcriptTextCandidates(
+  orgId: string,
+  query: string,
+  depth: number,
+  options: SearchOptions,
+): Promise<Candidate[]> {
+  const document = sql`to_tsvector(${TS_CONFIG}, ${transcripts.content})`;
+  const tsQuery = sql`websearch_to_tsquery(${TS_CONFIG}, ${query})`;
   const rows = await db
     .select({
       videoId: videos.id,
       title: videos.title,
       playbackId: videos.playbackId,
       segments: transcripts.segments,
-      titleMatch: sql<boolean>`${titleMatch}`,
     })
-    .from(videos)
-    .leftJoin(transcripts, and(eq(transcripts.videoId, videos.id), eq(transcripts.status, "completed")))
-    .where(and(eq(videos.orgId, orgId), isNull(videos.deletedAt), or(titleMatch, ilike(transcripts.content, pattern))))
-    .orderBy(desc(sql`${titleMatch}`), desc(videos.createdAt))
-    .limit(limit);
+    .from(transcripts)
+    .innerJoin(videos, eq(transcripts.videoId, videos.id))
+    .where(and(eq(transcripts.status, "completed"), ...videoFilters(orgId, options), sql`${document} @@ ${tsQuery}`))
+    .orderBy(desc(sql`ts_rank_cd(${document}, ${tsQuery})`), desc(videos.createdAt))
+    .limit(depth);
 
-  const needle = query.toLowerCase();
+  const words = queryWords(query);
   return rows.map((row) => {
-    const segment = parseSegments(row.segments ?? []).find((s) => s.text.toLowerCase().includes(needle));
+    const segment = bestSegment(parseSegments(row.segments), words);
+    const start = segment ? Math.floor(segment.start) : 0;
     return {
-      videoId: row.videoId,
-      title: row.title,
-      playbackId: row.playbackId,
-      startSeconds: segment ? Math.floor(segment.start) : 0,
-      endSeconds: segment ? Math.ceil(segment.end) : null,
-      snippet: segment ? snippet(segment.text) : null,
-      score: null,
+      key: `${row.videoId}@text${String(start)}`,
+      hit: {
+        videoId: row.videoId,
+        title: row.title,
+        playbackId: row.playbackId,
+        startSeconds: start,
+        endSeconds: segment ? Math.ceil(segment.end) : null,
+        snippet: segment ? snippet(segment.text) : null,
+        score: null,
+      },
     };
   });
 }
 
+/** The segment holding the most query words (the first on a tie), or undefined when none holds any. */
+export function bestSegment<T extends { text: string }>(segments: T[], words: string[]): T | undefined {
+  let best: T | undefined;
+  let bestCount = 0;
+  for (const segment of segments) {
+    const text = segment.text.toLowerCase();
+    const count = words.filter((word) => text.includes(word)).length;
+    if (count > bestCount) {
+      best = segment;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
 /**
- * Search the organization's library (trash excluded). With embeddings
- * configured: nearest transcript windows by cosine distance, so a hit jumps
- * to its moment. Otherwise, or when the query cannot be embedded: a text
- * match on titles and transcripts.
+ * Reciprocal rank fusion: each list adds 1 / (k + rank) to the candidates
+ * it holds, so a match found by several lists, or high in one, comes first.
+ */
+export function fuseRankings(lists: Candidate[][]): SearchHit[] {
+  const fused = new Map<string, { hit: SearchHit; score: number; order: number }>();
+  let order = 0;
+  for (const list of lists) {
+    for (const [rank, candidate] of list.entries()) {
+      const entry = fused.get(candidate.key);
+      const add = 1 / (RRF_K + rank + 1);
+      if (entry) {
+        entry.score += add;
+        entry.hit.score ??= candidate.hit.score;
+      } else {
+        fused.set(candidate.key, { hit: { ...candidate.hit }, score: add, order: order++ });
+      }
+    }
+  }
+  return [...fused.values()].toSorted((a, b) => b.score - a.score || a.order - b.order).map((entry) => entry.hit);
+}
+
+/** The first hit of each video, in order. */
+function bestPerVideo(hits: SearchHit[]): SearchHit[] {
+  const seen = new Set<string>();
+  return hits.filter((hit) => {
+    if (seen.has(hit.videoId)) return false;
+    seen.add(hit.videoId);
+    return true;
+  });
+}
+
+/**
+ * Search the organization's library (trash excluded). Titles, descriptions
+ * and transcripts are always matched as full text; with embeddings
+ * configured, transcript passages are also matched by meaning, and the
+ * lists are merged with reciprocal rank fusion. When the query cannot be
+ * embedded the full-text results still answer.
  */
 export async function searchLibrary(
   orgId: string,
   query: string,
-  limit: number,
+  options: SearchOptions,
   embeddings: EmbeddingsProvider | null = aiEmbeddings(),
 ): Promise<SearchResult> {
-  if (embeddings) {
-    try {
-      return { mode: "semantic", results: await semanticSearch(orgId, query, limit, embeddings) };
-    } catch (error) {
-      // Provider down, timed out (DOMException) or unreachable (TypeError): search still answers.
-      if (!(error instanceof AiProviderError || error instanceof DOMException || error instanceof TypeError))
-        throw error;
-      console.error("[search] Semantic search failed; falling back to text search", error);
-    }
+  const offset = decodeSearchCursor(options.cursor);
+  // One more than the page, so we know whether there is a next one; grouping needs extra depth.
+  const depth = Math.min(MAX_SEARCH_DEPTH, (offset + options.limit) * (options.groupBy === "video" ? 4 : 1) + 1);
+
+  const [vectorList, titleList, transcriptList] = await Promise.all([
+    embeddings ? semanticCandidates(orgId, query, depth, options, embeddings) : Promise.resolve(null),
+    videoTextCandidates(orgId, query, depth, options),
+    transcriptTextCandidates(orgId, query, depth, options),
+  ]);
+  const mode: SearchMode = vectorList ? "hybrid" : "text";
+
+  let hits = fuseRankings([vectorList ?? [], transcriptList, titleList]);
+  if (options.groupBy === "video") hits = bestPerVideo(hits);
+  const page = hits.slice(offset, offset + options.limit);
+  const end = offset + page.length;
+  const nextCursor = hits.length > end && end < MAX_SEARCH_DEPTH ? encodeSearchCursor(end) : null;
+  return { mode, results: page, nextCursor };
+}
+
+/** The vector list, or null when the provider cannot embed the query right now. */
+async function semanticCandidates(
+  orgId: string,
+  query: string,
+  depth: number,
+  options: SearchOptions,
+  embeddings: EmbeddingsProvider,
+): Promise<Candidate[] | null> {
+  try {
+    const vector = await cachedQueryVector(embeddings, query);
+    if (!vector) return [];
+    return await vectorCandidates(orgId, vector, embeddings.model, depth, options);
+  } catch (error) {
+    // Provider down, timed out (DOMException) or unreachable (TypeError): search still answers.
+    if (!(error instanceof AiProviderError || error instanceof DOMException || error instanceof TypeError)) throw error;
+    console.error("[search] The query could not be embedded; answering with full-text matches only", error);
+    return null;
   }
-  return { mode: "text", results: await textSearch(orgId, query, limit) };
 }
 
 function aiEmbeddings(): EmbeddingsProvider | null {

@@ -8,7 +8,13 @@ import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const AUTH = "/api/auth";
-const USER = { id: "usr_maya", name: "Maya Chen", email: "maya@acme.test" };
+const USER = {
+  id: "usr_maya",
+  name: "Maya Chen",
+  email: "maya@acme.test",
+  emailVerified: true,
+  twoFactorEnabled: false,
+};
 const CHROME_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FIREFOX_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
@@ -57,11 +63,36 @@ const LAPTOP: SessionFixture = {
 function fakeAccountServer({ providers = ["credential"] }: { providers?: string[] } = {}) {
   const sessions = [CURRENT, LAPTOP];
   const accounts = [...providers];
+  const exports: unknown[] = [];
+  const notifications = { videoFailed: true, videoReady: false, recordingReady: true, memberJoined: true };
   return installFakeApi()
+    .on("GET", "/api/v1/me/notifications", () => reply(notifications))
+    .on("GET", "/api/v1/me/exports", () => reply({ data: exports }))
+    .on("POST", "/api/v1/me/exports", () => {
+      const queued = {
+        id: "exp_mine",
+        kind: "account",
+        query: null,
+        status: "queued",
+        byteSize: null,
+        videoCount: null,
+        error: null,
+        createdAt: "2026-12-10T08:00:00.000Z",
+        completedAt: null,
+        expiresAt: null,
+      };
+      exports.push(queued);
+      return reply(queued, 202);
+    })
+    .on("PATCH", "/api/v1/me/notifications", ({ body }) => {
+      Object.assign(notifications, z.record(z.string(), z.boolean()).parse(body));
+      return reply(notifications);
+    })
     .on("GET", `${AUTH}/get-session`, reply(null))
     .on("GET", `${AUTH}/list-sessions`, () => reply(sessions.map((session) => sessionRow(session))))
     .on("GET", `${AUTH}/list-accounts`, () => reply(accounts.map((providerId) => accountRow(providerId))))
     .on("POST", `${AUTH}/update-user`, reply({ status: true }))
+    .on("POST", `${AUTH}/change-email`, reply({ status: true }))
     .on("POST", `${AUTH}/change-password`, ({ body }) => {
       const { currentPassword } = z.object({ currentPassword: z.string() }).parse(body);
       return currentPassword === "wrong-pass" ? failure(400, "Invalid password") : reply({ token: null, user: USER });
@@ -109,6 +140,36 @@ describe("Account settings page", () => {
         { name: "Maya R. Chen" },
       ]);
     });
+  });
+
+  test("asks to move the account to another address, confirmed from that address", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    expect(screen.getByText("We send a link to the new address. Nothing changes until you open it.")).toBeVisible();
+    await user.type(screen.getByLabelText("New email address"), " Maya@NewCo.test ");
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${AUTH}/change-email`).map((request) => request.body)).toEqual([
+        { newEmail: "maya@newco.test", callbackURL: "http://localhost:4000/settings/account" },
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("New email address")).toHaveValue("");
+    });
+    expect(screen.getByLabelText("Email")).toHaveValue("maya@acme.test");
+  });
+
+  test("refuses an invalid new address before asking the API", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    await user.type(screen.getByLabelText("New email address"), "not-an-email");
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+
+    expect(await screen.findByText("Enter a valid email address")).toBeVisible();
+    expect(api.requestsTo("POST", `${AUTH}/change-email`)).toHaveLength(0);
   });
 
   test("changes the password and signs out the other devices", async () => {
@@ -214,6 +275,36 @@ describe("Account settings page", () => {
     expect(api.requestsTo("POST", `${AUTH}/revoke-other-sessions`)).toHaveLength(1);
   });
 
+  test("turns an email notification on", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    const ready = await screen.findByRole("switch", { name: "A video I uploaded is ready" });
+    expect(ready).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "A video I uploaded failed" })).toBeChecked();
+    await user.click(ready);
+
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "A video I uploaded is ready" })).toBeChecked();
+    });
+    expect(api.requestsTo("PATCH", "/api/v1/me/notifications").map((request) => request.body)).toEqual([
+      { videoReady: true },
+    ]);
+  });
+
+  test("exports the person's own data", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Export my data" }));
+
+    const list = within(await screen.findByRole("list", { name: "Your exports" }));
+    expect(list.getByText("Your data")).toBeVisible();
+    expect(list.getByText("Queued")).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/me/exports")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Export my data" })).toBeDisabled();
+  });
+
   test("asks for the phrase and the password before deleting the account", async () => {
     fakeAccountServer();
     const { user } = await renderPage();
@@ -228,5 +319,36 @@ describe("Account settings page", () => {
     expect(confirm).toBeDisabled();
     await user.type(dialog.getByLabelText("Your password"), "old-password");
     expect(confirm).toBeEnabled();
+  });
+
+  test("sets up two-factor authentication with the password and a code from the app", async () => {
+    const api = fakeAccountServer()
+      .on(
+        "POST",
+        `${AUTH}/two-factor/enable`,
+        reply({
+          totpURI: "otpauth://totp/Vidcastx:maya%40acme.test?secret=JBSWY3DPEHPK3PXP&issuer=Vidcastx",
+          backupCodes: ["aaaa-1111", "bbbb-2222"],
+        }),
+      )
+      .on("POST", `${AUTH}/two-factor/verify-totp`, reply({ token: "tok", user: USER }));
+    const { user } = await renderPage();
+
+    await user.type(await screen.findByLabelText("Account password"), "correct-horse");
+    await user.click(screen.getByRole("button", { name: "Set up two-factor" }));
+
+    expect(await screen.findByLabelText("Setup key")).toHaveValue("JBSW Y3DP EHPK 3PXP");
+    expect(within(screen.getByRole("list", { name: "Backup codes" })).getByText("aaaa-1111")).toBeVisible();
+    await user.type(screen.getByLabelText("Code from the app"), "123456");
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${AUTH}/two-factor/verify-totp`).map((request) => request.body)).toEqual([
+        { code: "123456" },
+      ]);
+    });
+    expect(api.requestsTo("POST", `${AUTH}/two-factor/enable`).map((request) => request.body)).toEqual([
+      { password: "correct-horse" },
+    ]);
   });
 });

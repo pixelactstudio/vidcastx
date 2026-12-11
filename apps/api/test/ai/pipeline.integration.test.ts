@@ -58,7 +58,7 @@ const INSIGHTS = {
 let token = "";
 beforeAll(async () => {
   // Other suites spend this process's M2M token budget; start this one with a fresh window.
-  tokenRateLimiter.clear();
+  await tokenRateLimiter.clear();
   await fake.start();
   const { data } = await api.internal.token.post({
     clientId: "worker-transcoder",
@@ -145,7 +145,7 @@ describe("with AI configured", () => {
     await api.internal
       .videos({ id: video.id })
       .status.patch(
-        { status: "ready", playbackKey: `processed/${video.id}/master.m3u8` },
+        { status: "ready", playbackKey: `processed/${session.orgId}/${video.id}/master.m3u8` },
         { headers: { authorization: `Bearer ${token}` } },
       );
 
@@ -191,7 +191,7 @@ describe("with AI configured", () => {
     expect(storage().contentTypes.get(captionsKey)).toBe("text/vtt; charset=utf-8");
 
     const { data: search } = await api.v1.search.get({ query: { q: "softbox key light" }, headers: session.headers });
-    expect(search?.mode).toBe("semantic");
+    expect(search?.mode).toBe("hybrid");
     expect(search?.results[0]).toMatchObject({
       videoId: video.id,
       title: "Studio tour",
@@ -334,7 +334,7 @@ describe("with AI configured", () => {
     fake.overrides.messages = () =>
       Response.json({ type: "error", error: { type: "api_error", message: "boom" } }, { status: 500 });
 
-    expect(await processVideoAi(video.id)).toEqual({ status: "failed", failedStages: ["generate_metadata"] });
+    expect(await processVideoAi(video.id)).toMatchObject({ status: "failed", failedStages: ["generate_metadata"] });
     const { data: failed } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
     expect(failed?.status).toBe("failed");
     expect(failed?.stages.map((s) => s.status)).toEqual(["completed", "failed", "completed"]);
@@ -353,7 +353,7 @@ describe("with AI configured", () => {
     const video = await transcodedVideo(session);
     fake.overrides.transcriptions = () => Response.json({ error: { message: "bad audio" } }, { status: 400 });
 
-    expect(await processVideoAi(video.id)).toEqual({
+    expect(await processVideoAi(video.id)).toMatchObject({
       status: "failed",
       failedStages: ["transcribe", "generate_metadata", "embed"],
     });
@@ -406,6 +406,7 @@ describe("with only speech-to-text configured", () => {
           score: null,
         },
       ],
+      nextCursor: null,
     });
   });
 });

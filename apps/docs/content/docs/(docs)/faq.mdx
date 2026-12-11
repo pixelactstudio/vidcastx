@@ -50,7 +50,7 @@ Back up the PostgreSQL database, the bucket and your `prod.env`. Redis does not 
 <Accordions type="single">
 <Accordion title="Which file formats can I upload?">
 
-Files ending in `.3gp`, `.avi`, `.flv`, `.m2ts`, `.m4v`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.mts`, `.ogv`, `.webm` or `.wmv`. FFmpeg reads the content, so what matters is that FFmpeg can decode it. See [Uploads](/docs/video/uploads).
+Files ending in `.3gp`, `.avi`, `.dv`, `.f4v`, `.flv`, `.m2ts`, `.m4v`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.mts`, `.mxf`, `.ogv`, `.ts`, `.vob`, `.webm` or `.wmv`, and audio files ending in `.aac`, `.flac`, `.m4a`, `.mp3`, `.oga`, `.ogg`, `.opus` or `.wav`, which become [audio-only videos](/docs/video/audio). FFmpeg reads the content, so what matters is that FFmpeg can decode it. See [Uploads](/docs/video/uploads).
 
 </Accordion>
 <Accordion title="How large can a video be?">
@@ -60,12 +60,12 @@ Vidcastx sets no limit on multipart and direct uploads; the bucket allows 10,000
 </Accordion>
 <Accordion title="What does Vidcastx make from my video?">
 
-HLS with H.264 video and AAC stereo audio, in renditions of 1080p, 720p and 480p that never go above the source's height, with 60 fps renditions for 60 fps sources. A 4K source plays at up to 1080p. It also makes a poster, a six-second hover preview and a storyboard for scrub previews. There is no MP4 download. See [Transcoding](/docs/architecture/transcoding).
+HLS with H.264 video and AAC stereo audio, in renditions of 1080p, 720p, 480p and 360p that never go above the source's size, with 50 or 60 fps renditions for high-frame-rate sources. A 4K source plays at up to 1080p unless you raise `TRANSCODE_MAX_HEIGHT` or the organization's `maxResolution`; HDR sources are tone-mapped to SDR in H.264, and keep their HDR in the optional HEVC and AV1 ladders. It also makes a poster, a six-second hover preview and a storyboard for scrub previews, and, when you turn them on, an MP4 and an M4A [download](/docs/video/downloads). See [Renditions and transcoding](/docs/video/transcoding).
 
 </Accordion>
 <Accordion title="Does Vidcastx support DRM?">
 
-No. Segments are not encrypted. A private video plays only with a [signed playback token](/docs/video/signed-playback), and the segment URLs the API hands out expire after two hours, but a viewer who can play a video can also save it.
+No. Widevine, FairPlay and PlayReady are out of scope. A private video plays only with a [signed playback token](/docs/video/signed-playback), and the segment URLs the API hands out expire after two hours. An organization can also turn on [HLS encryption](/docs/video/transcoding#encryption) (AES-128, keys served under the same token rules), which makes copied segments useless on their own. Still, a viewer who can play a video can also save it.
 
 </Accordion>
 <Accordion title="Can I use my own player?">

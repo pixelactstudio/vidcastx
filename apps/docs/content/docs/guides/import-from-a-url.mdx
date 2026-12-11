@@ -78,7 +78,7 @@ When the download fails, the video becomes `failed` with `"failureReason": "Coul
 
 ## What the API accepts
 
-The fetch runs in the API process, two at a time. For each request it checks:
+The fetch runs in the API process, three at a time (`INGEST_CONCURRENCY`), and at most two at a time for one organization across every API process (`INGEST_MAX_PER_ORG`), so one organization's import never holds up everyone else's. For each request it checks:
 
 - The address. The host of the URL, and of every redirect, must resolve only to public IP addresses. Loopback, private and link-local addresses are refused, so an import cannot reach services on the server's own network.
 - Redirects. Up to 3 are followed, each one checked again.
@@ -90,7 +90,7 @@ The request carries the `User-Agent` header `Vidcastx-Ingest/1`, in case the sou
 
 ## Import many files
 
-To bring over a library, loop over your list and create one video per URL. The API queues the downloads and runs two at a time, so you can send them all at once. Put each file's ID in `externalId` so you can match the results later:
+To bring over a library, loop over your list and create one video per URL. The API queues the downloads and runs two of your organization's at a time, so you can send them all at once. Put each file's ID in `externalId` so you can match the results later:
 
 ```ts title="import.ts"
 const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
@@ -131,6 +131,6 @@ The API keeps the reason for a failed fetch out of the response; the API log has
 | `larger than INGEST_MAX_BYTES`                                               | The file is over the limit. Raise `INGEST_MAX_BYTES`, or upload the file with the [multipart flow](/docs/guides/upload-from-your-server).                               |
 | A timeout                                                                    | The source is slow or the file is large. Raise `INGEST_TIMEOUT_SECONDS`, or upload the file yourself.                                                                   |
 
-A video that downloads but then fails in processing has `"failureReason": "Processing failed"`: the file was fetched, and the transcoder could not use it, for example because it is not a video FFmpeg can read.
+A video that downloads but then fails in processing has the transcoder's reason instead, for example `"failureReason": "The file could not be read as a video; it may be damaged or in an unsupported format"` when it is not a video FFmpeg can read. [Why a video fails](/docs/video/transcoding#why-a-video-fails) lists them.
 
 For how imports fit with the other ways in, see [Uploads](/docs/video/uploads).

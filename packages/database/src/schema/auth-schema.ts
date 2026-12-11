@@ -1,5 +1,6 @@
-import { relations } from "drizzle-orm";
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { aiJobs } from "./ai-schema";
 import { videos } from "./video-schema";
@@ -22,6 +23,15 @@ export const user = pgTable("user", {
   lastActiveOrganizationId: text("last_active_organization_id").references(() => organization.id, {
     onDelete: "set null",
   }),
+  // Better Auth's twoFactor plugin: on once the user confirmed a TOTP code.
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  // Better Auth's admin plugin. `role` is the instance role ("user"); instance
+  // administrators are named by INSTANCE_ADMIN_EMAILS instead. A banned user
+  // cannot sign in until `banExpires` (null: for good).
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
 });
 
 export const session = pgTable(
@@ -40,8 +50,14 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
+    // Better Auth's admin plugin: the administrator acting as this user, if any.
+    impersonatedBy: text("impersonated_by"),
   },
-  (table) => [index("session_userId_idx").on(table.userId)],
+  (table) => [
+    index("session_userId_idx").on(table.userId),
+    // The retention job removes sessions past their expiry.
+    index("session_expiresAt_idx").on(table.expiresAt),
+  ],
 );
 
 export const account = pgTable(
@@ -81,18 +97,36 @@ export const verification = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
+  (table) => [
+    index("verification_identifier_idx").on(table.identifier),
+    index("verification_expiresAt_idx").on(table.expiresAt),
+  ],
 );
 
-export const organization = pgTable("organization", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  logo: text("logo"),
-  createdAt: timestamp("created_at").notNull(),
-  metadata: text("metadata"),
-  deletedAt: timestamp("deleted_at"),
-});
+export const organization = pgTable(
+  "organization",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    logo: text("logo"),
+    createdAt: timestamp("created_at").notNull(),
+    metadata: text("metadata"),
+    deletedAt: timestamp("deleted_at"),
+    /** Set by an instance administrator: nobody can use the organization or play its videos until it is lifted. */
+    suspendedAt: timestamp("suspended_at"),
+    suspendedReason: text("suspended_reason"),
+    /**
+     * The organization that created this one (a sub-organization). Owners
+     * and admins of the parent act in it as admins, and the parent's API
+     * keys reach it. One level only: a child has no children.
+     */
+    parentOrganizationId: text("parent_organization_id").references((): AnyPgColumn => organization.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [index("organization_parentOrganizationId_idx").on(table.parentOrganizationId)],
+);
 
 export const member = pgTable(
   "member",
@@ -106,8 +140,19 @@ export const member = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").default("member").notNull(),
     createdAt: timestamp("created_at").notNull(),
+    /**
+     * A member or viewer limited to the folders in `member_folder_access`
+     * (and the folders inside them). Kept apart from the grants, so deleting
+     * the last granted folder leaves an empty library, never the whole one.
+     */
+    folderRestricted: boolean("folder_restricted").default(false).notNull(),
   },
-  (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)],
+  (table) => [
+    index("member_organizationId_idx").on(table.organizationId),
+    index("member_userId_idx").on(table.userId),
+    // One membership per person and organization, even when accept is clicked twice.
+    uniqueIndex("member_organizationId_userId_uidx").on(table.organizationId, table.userId),
+  ],
 );
 
 export const invitation = pgTable(
@@ -129,7 +174,33 @@ export const invitation = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
+    index("invitation_inviterId_idx").on(table.inviterId),
+    // The retention job removes invitations past their expiry.
+    index("invitation_expiresAt_idx").on(table.expiresAt),
+    // One pending invitation per address and organization (Better Auth
+    // stores invited addresses in lower case); expired ones are cancelled
+    // before an address is invited again.
+    uniqueIndex("invitation_pending_organizationId_email_uidx")
+      .on(table.organizationId, table.email)
+      .where(sql`${table.status} = 'pending'`),
   ],
+);
+
+/** Better Auth's twoFactor plugin: one TOTP secret and the hashed backup codes per user. */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until"),
+  },
+  (table) => [index("twoFactor_secret_idx").on(table.secret), index("twoFactor_userId_idx").on(table.userId)],
 );
 
 export const userRelations = relations(user, ({ one, many }) => ({

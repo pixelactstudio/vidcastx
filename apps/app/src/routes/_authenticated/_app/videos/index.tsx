@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import type { AllVideosFilters } from "#app/features/library";
-import { AllVideosPage, CREATED_RANGES, LIBRARY_VIEWS, PAGE_SIZES } from "#app/features/library";
+import { ACCESS_FILTERS, AllVideosPage, CREATED_RANGES, LIBRARY_VIEWS, PAGE_SIZES } from "#app/features/library";
 import { VIDEO_STATUSES } from "#app/features/videos";
 
 export const Route = createFileRoute("/_authenticated/_app/videos/")({
@@ -13,6 +13,8 @@ export const Route = createFileRoute("/_authenticated/_app/videos/")({
     status: z.enum(VIDEO_STATUSES).optional().catch(undefined),
     created: z.enum(CREATED_RANGES).optional().catch(undefined),
     externalId: z.string().trim().min(1).max(128).optional().catch(undefined),
+    tag: z.string().trim().min(1).max(50).optional().catch(undefined),
+    access: z.enum(ACCESS_FILTERS).optional().catch(undefined),
     view: z.enum(LIBRARY_VIEWS).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: "All videos · Vidcastx" }] }),
@@ -28,6 +30,8 @@ function AllVideosRoute() {
     status: search.status,
     created: search.created ?? "any",
     externalId: search.externalId,
+    tag: search.tag,
+    access: search.access,
     view: search.view ?? "list",
   };
 
@@ -44,6 +48,8 @@ function AllVideosRoute() {
             status: next.status,
             created: next.created === "any" ? undefined : next.created,
             externalId: next.externalId,
+            tag: next.tag,
+            access: next.access,
             view: next.view === "list" ? undefined : next.view,
           },
           replace: change.page === undefined,

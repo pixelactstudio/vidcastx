@@ -108,6 +108,7 @@ interface FakeTarget {
   id: string;
   publishUrl: string;
   streamKey: string;
+  reconnects?: number;
 }
 
 class FakeApi {
@@ -212,8 +213,29 @@ function newTarget(): FakeTarget {
   return { id: `sct_${randomUUID().slice(0, 8)}`, publishUrl: `${server}/${streamKey}`, streamKey };
 }
 
-/** Publish a generated 720p stream with a tone to our ingest, the way an encoder would. */
-function publish(streamId: string): ChildProcess {
+/** The codecs of a browser publishing over WebRTC (WHIP): VP8 video and Opus audio. */
+const BROWSER_CODECS = ["-c:v", "libvpx", "-deadline", "realtime", "-b:v", "1M", "-c:a", "libopus", "-b:a", "64k"];
+
+/** An encoder's codecs: H.264 and AAC. */
+const ENCODER_CODECS = [
+  "-c:v",
+  "libx264",
+  "-preset",
+  "ultrafast",
+  "-tune",
+  "zerolatency",
+  "-g",
+  "30",
+  "-pix_fmt",
+  "yuv420p",
+  "-c:a",
+  "aac",
+  "-b:a",
+  "64k",
+];
+
+/** Publish a generated 720p stream with a tone to our ingest, the way an encoder (or a browser) would. */
+function publish(streamId: string, codecs: readonly string[] = ENCODER_CODECS): ChildProcess {
   const publisher = spawn(
     "ffmpeg",
     [
@@ -229,20 +251,7 @@ function publish(streamId: string): ChildProcess {
       "lavfi",
       "-i",
       "sine=frequency=440:sample_rate=48000",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-tune",
-      "zerolatency",
-      "-g",
-      "30",
-      "-pix_fmt",
-      "yuv420p",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "64k",
+      ...codecs,
       "-f",
       "rtsp",
       "-rtsp_transport",
@@ -391,6 +400,44 @@ describe("simulcast during a live session", () => {
   });
 });
 
+describe("simulcast of a browser (WHIP) session", () => {
+  it("turns VP8 and Opus into the H.264 and AAC an RTMP platform takes", async () => {
+    const data = { ...newSession(), mode: "standard" as const, protocol: "webrtc" as const };
+    const destination = newTarget();
+    api.targets.set(data.sessionId, [destination]);
+    const publisher = publish(data.streamId, BROWSER_CODECS);
+    await waitUntilReadable(data.streamId);
+
+    const deps: LiveWorkerDeps = {
+      api: liveApi(),
+      redis,
+      announcements: started(announcements, "the end announcements"),
+      files: new LiveFiles(),
+      outputRoot,
+      baseUrl: "http://127.0.0.1:1",
+      inputUrl: ({ streamId }) => inputUrl(streamId),
+      readSecret: READ_SECRET,
+      encoder: "libx264",
+      lingerMs: 0,
+      readinessPollMs: 200,
+      endGraceMs: 500,
+      simulcast: { refreshMs: 1000 },
+    };
+    const session = runLiveSession(data, deps);
+    try {
+      await until(async () => ((await arrived(destination.streamKey)) ? true : undefined), "the stream at the target");
+      const streams = await probeTarget(destination.streamKey);
+      expect(streams.find((s) => s.codec_type === "video")).toMatchObject({ codec_name: "h264" });
+      expect(streams.find((s) => s.codec_type === "audio")).toMatchObject({ codec_name: "aac" });
+    } finally {
+      publisher.kill("SIGINT");
+      await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
+      await redis.publish(LIVE_ENDED_CHANNEL, data.sessionId);
+      await session;
+    }
+  });
+});
+
 describe("a simulcast target that drops", () => {
   it("is retried and goes live again", async () => {
     const data = newSession();
@@ -476,6 +523,39 @@ describe("a simulcast target that drops", () => {
     for (const error of errors) {
       expect(error).not.toContain(unreachable.streamKey);
       expect(error).not.toContain(READ_SECRET);
+    }
+  });
+
+  it("tries a failed target again when someone asks to reconnect it, with the same URL (KNOWN-05)", async () => {
+    const data = newSession();
+    const unreachable: FakeTarget = { id: "sct_reconnect", streamKey: `sk-${randomUUID()}`, publishUrl: "" };
+    unreachable.publishUrl = `rtmp://127.0.0.1:9/live/${unreachable.streamKey}`;
+    api.targets.set(data.sessionId, [unreachable]);
+    publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const simulcast = new SessionSimulcast({
+      api: liveApi(),
+      sessionId: data.sessionId,
+      inputUrl: inputUrl(data.streamId),
+      redact: redactRead,
+      policy: { maxFailures: 1, baseDelayMs: 200, maxDelayMs: 400, stableAfterMs: 60_000 },
+      refreshMs: 300,
+      tag: "[test]",
+    });
+    simulcast.start();
+    try {
+      await until(() => (api.statusesOf(unreachable.id).includes("failed") ? true : undefined), "the failed report");
+      const reportsWhenFailed = api.statusesOf(unreachable.id).length;
+
+      api.targets.set(data.sessionId, [{ ...unreachable, reconnects: 1 }]);
+
+      await until(
+        () => (api.statusesOf(unreachable.id).slice(reportsWhenFailed).includes("starting") ? true : undefined),
+        "a new attempt",
+      );
+    } finally {
+      await simulcast.stop();
     }
   });
 

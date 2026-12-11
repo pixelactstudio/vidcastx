@@ -13,10 +13,11 @@ export const CaptionUploadSchema = z.object({
 export type CaptionUploadValues = z.infer<typeof CaptionUploadSchema>;
 
 /** The `POST /v1/videos/:id/captions` body: an empty label is left out, so the API names the language. */
-export function captionUploadBody(values: CaptionUploadValues, vtt: string) {
+export function captionUploadBody(values: CaptionUploadValues, text: string, fileName = "captions.vtt") {
   const language = values.language.trim();
   const label = values.label.trim();
-  return label === "" ? { language, vtt } : { language, label, vtt };
+  const file = fileName.toLowerCase().endsWith(".srt") ? { srt: text } : { vtt: text };
+  return label === "" ? { language, ...file } : { language, label, ...file };
 }
 
 /** Most languages one translation request may ask for (the API's limit). */
