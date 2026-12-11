@@ -6,7 +6,8 @@ export interface Mailbox {
 
 /** One `@`, no spaces or angle brackets, a host name after the `@`. */
 const ADDRESS = /^[^\s@<>()",;:]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
-const NAME_AND_ADDRESS = /^(?<name>.*?)\s*<(?<address>[^<>]+)>$/;
+/** The `<address>` at the end of `Name <address>`; what comes before it is the name. */
+const ANGLE_ADDRESS = /<(?<address>[^<>]+)>$/;
 
 function unquote(name: string): string {
   const trimmed = name.trim();
@@ -23,8 +24,8 @@ function unquote(name: string): string {
  */
 export function parseMailbox(value: string, setting: string): Mailbox {
   const trimmed = value.trim();
-  const match = NAME_AND_ADDRESS.exec(trimmed);
-  const quotedName = match?.groups?.name;
+  const match = ANGLE_ADDRESS.exec(trimmed);
+  const quotedName = match ? trimmed.slice(0, match.index) : undefined;
   const name = quotedName === undefined || unquote(quotedName) === "" ? null : unquote(quotedName);
   const address = (match?.groups?.address ?? trimmed).trim();
   if (!ADDRESS.test(address)) {

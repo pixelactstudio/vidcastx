@@ -137,6 +137,13 @@ function resolveSmtp(env: EmailEnvValues): SmtpTransportSettings {
   };
 }
 
+/** `url` without its trailing slashes, in linear time (a regex like `/\/+$/` backtracks on long runs). */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 function resolveApi(provider: ApiEmailProvider, env: EmailEnvValues): ApiTransportSettings {
   if (!env.EMAIL_API_KEY) throw new TypeError(`EMAIL_PROVIDER=${provider} needs EMAIL_API_KEY`);
   if (provider === "mailgun" && !env.MAILGUN_DOMAIN) {
@@ -145,7 +152,7 @@ function resolveApi(provider: ApiEmailProvider, env: EmailEnvValues): ApiTranspo
   return {
     provider,
     apiKey: env.EMAIL_API_KEY,
-    baseUrl: (env.EMAIL_API_BASE_URL ?? DEFAULT_API_BASE_URLS[provider]).replace(/\/+$/, ""),
+    baseUrl: withoutTrailingSlashes(env.EMAIL_API_BASE_URL ?? DEFAULT_API_BASE_URLS[provider]),
     domain: provider === "mailgun" ? (env.MAILGUN_DOMAIN ?? null) : null,
   };
 }
