@@ -77,7 +77,7 @@ export function checkCues(cues: readonly EditableCue[]): CueCheck {
     if (cue.text.length > MAX_CUE_TEXT) {
       return { ok: false, error: `${position} is longer than ${String(MAX_CUE_TEXT)} characters` };
     }
-    if (cue.settings !== undefined && /[\n\r]|-->/.test(cue.settings)) {
+    if (cue.settings !== undefined && (/[\n\r]/.test(cue.settings) || cue.settings.includes("-->"))) {
       return { ok: false, error: `${position} has invalid cue settings` };
     }
   }

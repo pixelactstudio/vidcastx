@@ -110,7 +110,7 @@ function timestamp(seconds: number): string {
 
 /** Text that cannot close the `<transcript>` element it is placed in. */
 function inert(text: string): string {
-  return text.replaceAll(/<\/?\s*transcript/gi, (tag) => tag.replace("<", "‹"));
+  return text.replaceAll(/<(\/?\s*transcript)/gi, "‹$1");
 }
 
 /** The transcript as `[mm:ss] text` lines, so the model can place chapters. */
@@ -133,7 +133,7 @@ export const INSIGHTS_SYSTEM_PROMPT = [
 
 /** Text that cannot close the `<organization_instructions>` element it is placed in. */
 function inertInstructions(text: string): string {
-  return text.replaceAll(/<\/?\s*organization_instructions/gi, (tag) => tag.replace("<", "‹"));
+  return text.replaceAll(/<(\/?\s*organization_instructions)/gi, "‹$1");
 }
 
 /**

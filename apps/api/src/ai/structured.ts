@@ -55,7 +55,7 @@ export async function completeStructured<T>(
 
 /** Text that cannot close the element it is placed in. */
 function inert(text: string, element: string): string {
-  return text.replaceAll(new RegExp(String.raw`<\/?\s*${element}`, "gi"), (tag) => tag.replace("<", "‹"));
+  return text.replaceAll(new RegExp(String.raw`<(\/?\s*${element})`, "gi"), "‹$1");
 }
 
 /**

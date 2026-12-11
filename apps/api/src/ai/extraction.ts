@@ -21,7 +21,7 @@ const EXTRACTION_RULES = [
 
 /** Text that cannot close the `<extraction_instructions>` element it is placed in. */
 function inert(text: string): string {
-  return text.replaceAll(/<\/?\s*extraction_instructions/gi, (tag) => tag.replace("<", "‹"));
+  return text.replaceAll(/<(\/?\s*extraction_instructions)/gi, "‹$1");
 }
 
 export function extractionSystemPrompt(prompt: string): string {
