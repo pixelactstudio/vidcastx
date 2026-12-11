@@ -15,9 +15,11 @@ import {
   getObjectText,
   getUploadUrl,
   headObject,
+  listObjects,
   objectExists,
   putObject,
   uploadFile,
+  type ListedObject,
 } from "@vidcastx/storage";
 
 let workDirectory = "";
@@ -251,5 +253,27 @@ describe("files on disk", () => {
     expect((await getFileMetadata("files/large.bin")).size).toBe(bytes.length);
     const stored = await getObjectBytes("files/large.bin");
     expect(stored && sha256(stored)).toBe(sha256(bytes));
+  });
+});
+
+describe("listing", () => {
+  it("lists every object under a prefix with its size, and nothing else", async () => {
+    await putObject("listed/org_a/one.txt", "abc", "text/plain");
+    await putObject("listed/org_a/nested/two.bin", Uint8Array.from([1, 2, 3, 4, 5]), "application/octet-stream");
+    await putObject("listed/org_b/three.txt", "x", "text/plain");
+
+    const listed: ListedObject[] = [];
+    for await (const object of listObjects("listed/org_a/")) listed.push(object);
+
+    expect(listed.toSorted((a, b) => a.key.localeCompare(b.key))).toEqual([
+      { key: "listed/org_a/nested/two.bin", size: 5 },
+      { key: "listed/org_a/one.txt", size: 3 },
+    ]);
+  });
+
+  it("lists nothing under a prefix with no objects", async () => {
+    const listed: ListedObject[] = [];
+    for await (const object of listObjects("listed/nobody/")) listed.push(object);
+    expect(listed).toEqual([]);
   });
 });

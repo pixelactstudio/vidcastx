@@ -4,6 +4,7 @@ import path from "node:path";
 import type { StaticRenditionName } from "@vidcastx/queue/types";
 import type { ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
 import type { AudioStreamInfo, ProbeResult } from "@vidcastx/worker-kit/ffmpeg/probe";
+import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import type { Logger } from "@vidcastx/worker-kit/logger";
 
 import { uploadFile } from "@vidcastx/storage";
@@ -27,6 +28,8 @@ export interface MediaContext {
   encoding: EncodingSettings;
   limits: RunLimits;
   log: Logger;
+  /** The watermark (MKT-37): drawn on the MP4 download. */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 function logged(log: Logger, message: string, error: MediaToolError): void {
@@ -165,6 +168,7 @@ async function renderOne(
           preset: encoding.preset,
           crf: encoding.crf,
           audioBitrateKbps: encoding.audioBitrateKbps,
+          ...(context.overlayFilter ? { overlayFilter: context.overlayFilter } : {}),
         })
       : buildM4aDownloadArgs(inputPath, outputPath, encoding.audioBitrateKbps);
   await runFfmpeg(args, { label: `download ${name}`, ...context.limits });

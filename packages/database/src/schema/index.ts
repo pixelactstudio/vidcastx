@@ -19,3 +19,8 @@ export * from "./audit-schema";
 export * from "./access-schema";
 export * from "./viewer-settings-schema";
 export * from "./playback-schema";
+export * from "./notification-schema";
+export * from "./export-schema";
+export * from "./analytics-schema";
+export * from "./usage-schema";
+export * from "./lti-schema";

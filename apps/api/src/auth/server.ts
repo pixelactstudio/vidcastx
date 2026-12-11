@@ -5,6 +5,7 @@ import { queuedMailSender } from "../email/sender";
 import { env } from "../env";
 import { authLogLevel } from "../lib/request-logger";
 import { refreshOrganizationPlayback } from "../modules/v1/playback/organization-offline";
+import { notifyMemberJoined } from "../notifications/notify";
 import { webAppOrigin } from "./app-origin";
 import { captchaSettings } from "./captcha";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
@@ -35,6 +36,8 @@ export const auth = initAuth({
   sessionUpdateAgeSeconds: env.SESSION_UPDATE_AGE_HOURS * 60 * 60,
   // Its videos and live streams stop playing at once, not when a cached lookup expires.
   onOrganizationDeleted: refreshOrganizationPlayback,
+  // Owners and admins hear who joined, if they asked to (CFGO-11).
+  onMemberJoined: async ({ organizationId, userId }) => notifyMemberJoined(organizationId, userId),
   githubClientId: env.GITHUB_CLIENT_ID,
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,

@@ -154,6 +154,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `CLIENT_IP_HEADER`                         | No       | none                        | A header your proxy or CDN sets to the client's address, such as `CF-Connecting-IP`, read before `X-Forwarded-For` and only from a trusted peer.                                                                                                                                                  |
 | `RATE_LIMIT_IMAGES_PER_MINUTE`             | No       | `30`                        | New images rendered on request (a thumbnail at a time, an animated GIF or WebP) per minute per client address. Cached images are not counted.                                                                                                                                                     |
 | `RATE_LIMIT_VIEWS_PER_MINUTE`              | No       | `30`                        | View reports per minute per client address.                                                                                                                                                                                                                                                       |
+| `RATE_LIMIT_WATCH_PER_MINUTE`              | No       | `240`                       | Watch-time reports per minute per client address. A player sends one every 15 seconds while it plays.                                                                                                                                                                                             |
 | `RATE_LIMIT_MCP_PER_MINUTE`                | No       | `120`                       | MCP requests per minute per client address.                                                                                                                                                                                                                                                       |
 | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      | No       | `10`                        | Worker token requests (`/api/internal/token`) per minute per client address.                                                                                                                                                                                                                      |
 | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` | No       | `10`                        | Refused stream keys per minute per encoder address.                                                                                                                                                                                                                                               |
@@ -202,15 +203,17 @@ A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs
 
 ### Storage
 
-| Variable               | Required | Default       | Description                                                                                                                                          |
-| ---------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                       |
-| `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                       |
-| `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                            |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                       |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                   |
-| `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                 |
-| `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`. |
+| Variable               | Required | Default       | Description                                                                                                                                                                    |
+| ---------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                                                 |
+| `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                                                 |
+| `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                                                      |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                                                 |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                                             |
+| `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                                           |
+| `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`.                           |
+| `S3_SSE`               | No       | empty         | Encryption at rest for every object written: `AES256` (SSE-S3) or `aws:kms` (SSE-KMS). Empty: the bucket's default. See [Storage](/docs/self-hosting/storage#encrypt-at-rest). |
+| `S3_SSE_KMS_KEY_ID`    | No       | empty         | With `S3_SSE=aws:kms`: the key ID, ARN or alias. Empty: the account's default KMS key. Set without `aws:kms`, it stops startup.                                                |
 
 To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting/storage).
 
@@ -297,18 +300,20 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 
 ### Transcoding jobs
 
-| Variable                       | Required | Default | Description                                                                                                                                                                                                                                      |
-| ------------------------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MAX_TRANSCODES_PER_ORG`       | No       | `2`     | Videos one organization may have `dispatched` or `processing` at once. Workers still cap the total with `CONCURRENT_JOBS`.                                                                                                                       |
-| `STALE_JOB_TIMEOUT_MINUTES`    | No       | `180`   | A video with no progress report for this long while `dispatched` or `processing` is re-queued by the reaper. At least 1.                                                                                                                         |
-| `STALE_JOB_MAX_REQUEUES`       | No       | `2`     | Re-queues before the reaper marks such a video `failed`.                                                                                                                                                                                         |
-| `TRANSCODE_MAX_ATTEMPTS`       | No       | `3`     | Attempts of a transcode before the video is `failed`, from 1 to 20. A source FFmpeg cannot read is not retried.                                                                                                                                  |
-| `TRANSCODE_RETRY_BASE_SECONDS` | No       | `30`    | Seconds before the first retry; each next retry waits twice as long. From 0 to 3600. Keep it long enough to ride out a storage or API restart.                                                                                                   |
-| `DRAFT_RETENTION_HOURS`        | No       | `168`   | A `draft` whose upload never finished (an API or dashboard upload left half done) is deleted after this many hours, with any multipart upload session still open on it. An hourly job checks. Direct uploads keep their own timeout. At least 1. |
+| Variable                         | Required | Default | Description                                                                                                                                                                                                                                      |
+| -------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MAX_TRANSCODES_PER_ORG`         | No       | `2`     | Videos one organization may have `dispatched` or `processing` at once. Workers still cap the total with `CONCURRENT_JOBS`.                                                                                                                       |
+| `STORAGE_QUOTA_BYTES_PER_ORG`    | No       | `0`     | Bytes one organization may store, `0` for no quota. Storage is measured hourly; over the quota, new uploads are refused with `413`. See [Quotas](#quotas).                                                                                       |
+| `ENCODING_QUOTA_MINUTES_PER_ORG` | No       | `0`     | Minutes of video one organization may transcode per calendar month (UTC), `0` for no quota. Over it, its queued videos wait for the next month. See [Quotas](#quotas).                                                                           |
+| `STALE_JOB_TIMEOUT_MINUTES`      | No       | `180`   | A video with no progress report for this long while `dispatched` or `processing` is re-queued by the reaper. At least 1.                                                                                                                         |
+| `STALE_JOB_MAX_REQUEUES`         | No       | `2`     | Re-queues before the reaper marks such a video `failed`.                                                                                                                                                                                         |
+| `TRANSCODE_MAX_ATTEMPTS`         | No       | `3`     | Attempts of a transcode before the video is `failed`, from 1 to 20. A source FFmpeg cannot read is not retried.                                                                                                                                  |
+| `TRANSCODE_RETRY_BASE_SECONDS`   | No       | `30`    | Seconds before the first retry; each next retry waits twice as long. From 0 to 3600. Keep it long enough to ride out a storage or API restart.                                                                                                   |
+| `DRAFT_RETENTION_HOURS`          | No       | `168`   | A `draft` whose upload never finished (an API or dashboard upload left half done) is deleted after this many hours, with any multipart upload session still open on it. An hourly job checks. Direct uploads keep their own timeout. At least 1. |
 
 ### Per-organization limits
 
-`MAX_TRANSCODES_PER_ORG`, `LIVE_MAX_STREAMS_PER_ORG`, `LIVE_DVR_MAX_SECONDS`, `LIVE_MAX_SIMULCAST_TARGETS` and the largest upload are install-wide defaults. An instance administrator (`INSTANCE_ADMIN_EMAILS`) can raise or lower them for one organization, without a restart:
+`MAX_TRANSCODES_PER_ORG`, `LIVE_MAX_STREAMS_PER_ORG`, `LIVE_DVR_MAX_SECONDS`, `LIVE_MAX_SIMULCAST_TARGETS`, the largest upload and the two quotas are install-wide defaults. An instance administrator (`INSTANCE_ADMIN_EMAILS`) can raise or lower them for one organization, without a restart:
 
 ```bash
 curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/limits \
@@ -317,15 +322,28 @@ curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/li
   -d '{"maxConcurrentTranscodes": 6, "maxLiveStreams": 50}'
 ```
 
-| Field                     | Install-wide default         |
-| ------------------------- | ---------------------------- |
-| `maxConcurrentTranscodes` | `MAX_TRANSCODES_PER_ORG`     |
-| `maxLiveStreams`          | `LIVE_MAX_STREAMS_PER_ORG`   |
-| `liveDvrMaxSeconds`       | `LIVE_DVR_MAX_SECONDS`       |
-| `maxSimulcastTargets`     | `LIVE_MAX_SIMULCAST_TARGETS` |
-| `maxUploadBytes`          | `UPLOAD_MAX_BYTES`           |
+| Field                       | Install-wide default             |
+| --------------------------- | -------------------------------- |
+| `maxConcurrentTranscodes`   | `MAX_TRANSCODES_PER_ORG`         |
+| `maxLiveStreams`            | `LIVE_MAX_STREAMS_PER_ORG`       |
+| `liveDvrMaxSeconds`         | `LIVE_DVR_MAX_SECONDS`           |
+| `maxSimulcastTargets`       | `LIVE_MAX_SIMULCAST_TARGETS`     |
+| `maxUploadBytes`            | `UPLOAD_MAX_BYTES`               |
+| `maxStorageBytes`           | `STORAGE_QUOTA_BYTES_PER_ORG`    |
+| `maxEncodedMinutesPerMonth` | `ENCODING_QUOTA_MINUTES_PER_ORG` |
 
 `null` puts a field back on the default. `GET` on the same address shows the organization's overrides and the limits in effect. Members of the organization see the limits in effect with `GET /api/v1/organization/limits`.
+
+#### Quotas
+
+The quotas compare against the organization's [usage](/docs/dashboard/usage). `0` means no quota.
+
+| Quota                       | Checked                                                              | Over it                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `maxStorageBytes`           | When an upload starts (with its declared size) and when it completes | The upload is refused with `413`, and a completed file is deleted. What is already stored stays.           |
+| `maxEncodedMinutesPerMonth` | By the dispatcher, before each transcode starts                      | The organization's queued videos stay `queued` until the month ends or the quota is raised. Nothing fails. |
+
+Storage is the hourly measurement, so an organization can pass its quota by up to an hour of uploads. Encoded time counts when a transcode finishes, so transcodes that started under the quota still finish. Imports from a URL, live recordings and clips are not checked against the storage quota.
 
 ### Webhooks
 
@@ -352,11 +370,12 @@ An hourly job deletes rows past their window. `0` keeps them forever.
 | `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                                                                                                                         |
 | `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                                                                                                                    |
 | `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold).                                                                                             |
+| `EXPORT_RETENTION_DAYS`           | No       | `7`     | Data exports can be downloaded for this many days, then the file and its record are deleted. 1 to 7.                                                                                             |
 | `SOURCE_RETENTION_DAYS`           | No       | none    | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
 
 #### Source retention
 
-The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting. Videos in the trash are left to the trash purge.
+The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting, as does a video under a [legal hold](/docs/dashboard/data#legal-hold) or in an organization under one. Videos in the trash are left to the trash purge.
 Once the original is gone, a video still plays, but whatever reads the original is refused with `409`: retrying a failed transcode, generating a storyboard, adding MP4 downloads and making clips. Replace the video's file (`POST /api/v1/videos/{id}/replace`) to bring those back.
 
 ### Live streaming

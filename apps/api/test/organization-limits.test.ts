@@ -8,6 +8,8 @@ const INSTANCE = {
   liveDvrMaxSeconds: 14_400,
   maxSimulcastTargets: 5,
   maxUploadBytes: 1000,
+  maxStorageBytes: 0,
+  maxEncodedMinutesPerMonth: 600,
 };
 
 describe("effectiveLimits", () => {
@@ -23,6 +25,11 @@ describe("effectiveLimits", () => {
       liveDvrMaxSeconds: 0,
       maxSimulcastTargets: 12,
     });
+  });
+
+  it("takes a quota of 0 as an override: no quota for that organization", () => {
+    const overrides = { ...NO_OVERRIDES, maxStorageBytes: 5000, maxEncodedMinutesPerMonth: 0 };
+    expect(effectiveLimits(overrides, INSTANCE)).toMatchObject({ maxStorageBytes: 5000, maxEncodedMinutesPerMonth: 0 });
   });
 
   it("reads no overrides from a missing row", () => {

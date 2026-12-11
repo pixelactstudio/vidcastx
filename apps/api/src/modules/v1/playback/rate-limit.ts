@@ -13,6 +13,15 @@ export const viewRateLimiter: Limiter = new RedisRateLimiter("views", {
 });
 
 /**
+ * `POST /v1/playback/:playbackId/watch`: watch-time reports per minute per client address
+ * (RATE_LIMIT_WATCH_PER_MINUTE). A player sends one every 15 seconds while it plays.
+ */
+export const watchRateLimiter: Limiter = new RedisRateLimiter("watch", {
+  limit: env.RATE_LIMIT_WATCH_PER_MINUTE,
+  windowMs: 60_000,
+});
+
+/**
  * `POST /v1/playback/:playbackId/whep`: 10 offers per minute per client address. Each offer opens a
  * WebRTC session on the stream's ingest server, which also takes the encoders (LIVE-16); a player
  * makes one per watch, and falls back to HLS when refused.

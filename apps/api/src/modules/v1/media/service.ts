@@ -3,7 +3,9 @@ import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
+import { resolveWatermark } from "@server/watermark/service";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
 import { and, desc, eq, inArray, isNull, ne } from "@vidcastx/database";
@@ -151,15 +153,21 @@ export const MediaService = {
     if (!(await sourceIsStored(video)) || !video.masterAccessUrl) return "no_source";
 
     await markStaticRenditionsPreparing(video.id, missing);
+    const source = video.masterAccessUrl;
     const [, error] = await tryCatch(
-      enqueueMediaJob({
-        kind: "static_renditions",
-        videoId: video.id,
-        orgId: video.orgId,
-        userId: video.uploaderId,
-        s3InputKey: video.masterAccessUrl,
-        output: { staticRenditions: missing },
-      }),
+      (async () => {
+        // The MP4 carries the watermark as the setting is now (MKT-37).
+        const watermark = await resolveWatermark(video.orgId, video.id);
+        await enqueueMediaJob({
+          kind: "static_renditions",
+          videoId: video.id,
+          orgId: video.orgId,
+          userId: video.uploaderId,
+          s3InputKey: source,
+          output: { staticRenditions: missing },
+          ...(watermark ? { watermark } : {}),
+        });
+      })(),
     );
     if (error) {
       console.error(`[media] Could not queue the downloads of ${video.id}`, error);
@@ -217,8 +225,10 @@ export const MediaService = {
     if (video.encrypted) return refuse(409, "An encrypted video takes no uploaded audio tracks");
     const extension = videoFileExtension(input.filename);
     if (!extension) return refuse(400, "Unsupported file type");
-    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-    const tooLarge = refuseDeclaredSize(input.size, maxUploadBytes);
+    const limits = await resolveOrgLimits(video.orgId);
+    const tooLarge =
+      refuseDeclaredSize(input.size, limits.maxUploadBytes) ??
+      (await refuseOverStorageQuota(video.orgId, input.size, limits));
     if (tooLarge) return tooLarge;
 
     const id = generateId("atr");
@@ -255,10 +265,14 @@ export const MediaService = {
     if (track.status !== "waiting") return refuse(409, `The audio track is ${track.status}, not waiting for its file`);
     const stored = await objectStorage().stat(track.uploadKey);
     if (!stored) return refuse(400, "Uploaded file not found in storage");
-    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-    if (stored.size > maxUploadBytes) {
+    const limits = await resolveOrgLimits(video.orgId);
+    const refusal =
+      stored.size > limits.maxUploadBytes
+        ? fileTooLarge(limits.maxUploadBytes)
+        : await refuseOverStorageQuota(video.orgId, stored.size, limits);
+    if (refusal) {
       await objectStorage().deleteObject(track.uploadKey);
-      return fileTooLarge(maxUploadBytes);
+      return refusal;
     }
 
     const [moved] = await db

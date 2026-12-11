@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 
 import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
+import { recordEncoding } from "../../usage/meter";
 import { tryCatch } from "../../utils/try-catch";
 import { MediaService } from "../v1/media/service";
 import { VideoService } from "../v1/videos/service";
@@ -126,6 +127,9 @@ export default new Elysia({
         return status(result.code, { error: result.error });
       }
       if (body.status === "ready") {
+        // Usage is counted after the fact: a failure to count it never fails the report.
+        const [, usageError] = await tryCatch(recordEncoding(params.id, body.duration));
+        if (usageError) console.error(`[usage] Could not count the transcode of ${params.id}`, usageError);
         // AI is optional: a failure to plan it never fails the transcoder's report.
         // A replacement's media now belongs to the video it replaced (MKT-44): that is the one to process.
         const [, error] = await tryCatch(scheduleVideoAi(result.videoId, { trigger: "auto" }));

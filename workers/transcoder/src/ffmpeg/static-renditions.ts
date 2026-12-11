@@ -1,4 +1,5 @@
 import type { SourcePicture, ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
+import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 import { rungScale } from "@vidcastx/worker-kit/ffmpeg/encode-args";
 import { bt709TagArgs, pictureFilterChain } from "@vidcastx/worker-kit/ffmpeg/filters";
@@ -19,6 +20,8 @@ export interface Mp4DownloadOptions {
   preset: string;
   crf: number;
   audioBitrateKbps: number;
+  /** Drawn after scaling: the watermark (MKT-37), so the download carries it like the stream. */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /**
@@ -28,7 +31,8 @@ export interface Mp4DownloadOptions {
 export function buildMp4DownloadArgs(options: Mp4DownloadOptions): string[] {
   const { picture, toneMapping, encoder } = options;
   const height = Math.min(DOWNLOAD_MAX_HEIGHT, options.sourceShortSide);
-  const scale = rungScale({ name: "download", height, fps: 30, bitrate: 0, portrait: options.portrait });
+  const rung: StreamVariant = { name: "download", height, fps: 30, bitrate: 0, portrait: options.portrait };
+  const overlay = options.overlayFilter ? [options.overlayFilter(rung)] : [];
   return [
     "-i",
     options.inputPath,
@@ -41,7 +45,7 @@ export function buildMp4DownloadArgs(options: Mp4DownloadOptions): string[] {
     "-c:v",
     encoder,
     "-vf",
-    pictureFilterChain(picture, [scale], toneMapping),
+    [pictureFilterChain(picture, [rungScale(rung)], toneMapping), ...overlay].join(","),
     "-pix_fmt",
     "yuv420p",
     ...bt709TagArgs(picture),

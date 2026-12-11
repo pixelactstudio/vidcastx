@@ -38,7 +38,12 @@ export type { EmailContent } from "./templates";
 export {
   accountDeletionScheduledEmail,
   emailChangedEmail,
+  exportReadyEmail,
   invitationEmail,
+  memberJoinedEmail,
+  recordingEmail,
+  videoFailedEmail,
+  videoReadyEmail,
   passwordChangedEmail,
   resetPasswordEmail,
   roleChangedEmail,

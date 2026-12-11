@@ -154,6 +154,12 @@ export interface InitAuthOptions {
    * change: the consumer drops what it caches about the organization's content.
    */
   onOrganizationDeleted?: ((organizationId: string) => Promise<void>) | undefined;
+  /**
+   * Someone became a member of an organization: they accepted an invitation
+   * or were added. The API emails the owners and admins (CFGO-11). Its
+   * failures are its own to log; they never undo the membership.
+   */
+  onMemberJoined?: ((joined: { organizationId: string; userId: string }) => Promise<void>) | undefined;
   /** Transactional email: how it is delivered and whether sign-in waits for verification. */
   email: {
     /** Where emails go: the API's email queue, which delivers and retries in the background. */
@@ -764,6 +770,12 @@ export function initAuth(options: InitAuthOptions) {
           },
           beforeAddMember: async ({ organization: org }) => {
             await assertOrganizationLive(org.id);
+          },
+          afterAcceptInvitation: async ({ member: joined }) => {
+            await options.onMemberJoined?.({ organizationId: joined.organizationId, userId: joined.userId });
+          },
+          afterAddMember: async ({ member: joined }) => {
+            await options.onMemberJoined?.({ organizationId: joined.organizationId, userId: joined.userId });
           },
           beforeUpdateMemberRole: async ({ organization: org }) => {
             await assertOrganizationLive(org.id);

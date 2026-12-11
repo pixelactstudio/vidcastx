@@ -30,7 +30,7 @@ interface ExpiredSource {
  * Ready videos whose source is past their organization's retention
  * (`sourceRetentionDays`, else `instanceDays`), counted from when they
  * became ready (from their creation for videos older than that column).
- * Videos marked `keepSource`, in the trash, or with a retention of 0 are left alone.
+ * Videos marked `keepSource`, under a legal hold, in the trash, or with a retention of 0 are left alone.
  */
 async function expiredSources(now: Date, instanceDays: number, limit: number): Promise<ExpiredSource[]> {
   const retentionDays = sql`coalesce(${organizationSettings.sourceRetentionDays}, ${instanceDays})`;
@@ -45,6 +45,9 @@ async function expiredSources(now: Date, instanceDays: number, limit: number): P
         isNull(videos.deletedAt),
         isNull(videos.sourceDeletedAt),
         eq(videos.keepSource, false),
+        // A legal hold, on the video or its organization, keeps every file (MKT-18).
+        isNull(videos.legalHoldAt),
+        isNull(organizationSettings.legalHoldAt),
         isNotNull(videos.masterAccessUrl),
         sql`${retentionDays} > 0`,
         sql`coalesce(${videos.readyAt}, ${videos.createdAt}) < ${cutoff}`,
@@ -70,6 +73,7 @@ async function deleteSource(source: ExpiredSource, now: Date): Promise<boolean> 
         eq(videos.status, "ready"),
         isNull(videos.sourceDeletedAt),
         eq(videos.keepSource, false),
+        isNull(videos.legalHoldAt),
         eq(videos.masterAccessUrl, source.key),
       ),
     )

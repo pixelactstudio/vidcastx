@@ -3,7 +3,9 @@ import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
 import { maintainSearchIndex } from "../../ai/maintenance";
+import { flushAnalytics } from "../../analytics/flush";
 import { env } from "../../env";
+import { purgeExpiredExports, runQueuedExports } from "../../exports/service";
 import { isReadOnly } from "../../lib/maintenance";
 import { runExclusive } from "../../lib/redis-lock";
 import { emitLiveStreamEvent } from "../../live/events";
@@ -12,8 +14,10 @@ import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
+import { measureStorage } from "../../usage/meter";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
+import { applyVideoRetention } from "../v1/retention/service";
 import { UploadService } from "../v1/uploads/service";
 import { publishScheduledVideos } from "../v1/videos/publishing";
 import { deleteExpiredSources } from "../v1/videos/source-retention";
@@ -151,6 +155,36 @@ async function applyRetentionOnce(): Promise<void> {
     const report = await applyRetention(new Date());
     const pruned = Object.entries(report).filter(([, rows]) => rows > 0);
     if (pruned.length > 0) console.warn("[Retention] Pruned", Object.fromEntries(pruned));
+    const trashed = await applyVideoRetention(new Date());
+    if (trashed > 0) console.warn(`[Retention] Moved ${String(trashed)} video(s) past their retention to the trash`);
+    const exports = await purgeExpiredExports(new Date());
+    if (exports > 0) console.warn(`[Exports] Deleted ${String(exports)} expired export(s)`);
+  });
+}
+
+/** Write the data exports people asked for (DATA-08, MKT-18), guarded by a Redis lock. */
+async function runExportsOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("exports:lock", 600, async () => {
+    const ran = await runQueuedExports();
+    if (ran > 0) console.warn(`[Exports] Wrote ${String(ran)} export(s)`);
+  });
+}
+
+/** Add the buffered views and watch time to the daily analytics (MKT-01), guarded by a Redis lock. */
+async function flushAnalyticsOnce(): Promise<void> {
+  // Read-only: the counters wait in Redis until writes are allowed again.
+  if (isReadOnly()) return;
+  await runExclusive("analytics:lock", 60, async () => {
+    await flushAnalytics();
+  });
+}
+
+/** Measure each organization's storage for its usage (MKT-20), guarded by a Redis lock. */
+async function measureStorageOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("usage-storage:lock", 1800, async () => {
+    await measureStorage();
   });
 }
 
@@ -269,6 +303,36 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(maintainOnce());
         if (err) console.error("[CRON ERROR] Failed to run maintenance:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "data-exports",
+      pattern: "*/15 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(runExportsOnce());
+        if (err) console.error("[CRON ERROR] Failed to write data exports:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "analytics-flush",
+      pattern: "*/10 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(flushAnalyticsOnce());
+        if (err) console.error("[CRON ERROR] Failed to write the viewer analytics:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "usage-storage",
+      pattern: "0 53 * * * *", // hourly: it lists the whole bucket
+      async run() {
+        const [, err] = await tryCatch(measureStorageOnce());
+        if (err) console.error("[CRON ERROR] Failed to measure storage:", err);
       },
     }),
   )

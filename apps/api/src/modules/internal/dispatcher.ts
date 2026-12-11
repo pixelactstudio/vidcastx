@@ -5,7 +5,9 @@ import { runExclusive } from "@server/lib/redis-lock";
 import { transcodeJobMedia } from "@server/modules/v1/media/options";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { failVideo } from "@server/modules/v1/videos/events";
+import { organizationsOverEncodingQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
+import { resolveWatermark } from "@server/watermark/service";
 
 import { and, count, eq, inArray, isNotNull, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -76,7 +78,8 @@ async function failUnprocessable(video: QueuedVideo): Promise<void> {
 
 /** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
 async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promise<void> {
-  if (!video.masterAccessUrl) return failUnprocessable(video);
+  const source = video.masterAccessUrl;
+  if (!source) return failUnprocessable(video);
 
   const [claimed] = await db
     .update(videos)
@@ -85,13 +88,20 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
     .returning({ id: videos.id });
   if (!claimed) return;
 
-  const source = video.masterAccessUrl;
   const [, enqueueError] = await tryCatch(
     (async () => {
-      // The video's and organization's media settings, read now so a change before dispatch applies.
+      // Read now, so a change to the video's or organization's settings before dispatch applies (MKT-37 too).
       const media = await transcodeJobMedia(video.id);
+      const watermark = await resolveWatermark(video.orgId, video.id);
       return enqueue(
-        { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: source, ...media },
+        {
+          videoId: video.id,
+          orgId: video.orgId,
+          userId: video.uploaderId,
+          s3InputKey: source,
+          ...media,
+          ...(watermark ? { watermark } : {}),
+        },
         transcodeJobId(video.id, video.requeueCount),
       );
     })(),
@@ -158,7 +168,10 @@ export async function dispatchQueuedVideos(
     .leftJoin(organizationLimits, eq(organizationLimits.orgId, ranked.orgId))
     .where(lte(ranked.place, sql`coalesce(${organizationLimits.maxConcurrentTranscodes}, ${maxPerOrg})`));
 
-  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), limitOf);
+  // An organization past its monthly encoding quota (MKT-20) keeps its videos queued until the month ends.
+  const overQuota = await organizationsOverEncodingQuota();
+  const eligible = overQuota.size === 0 ? queued : queued.filter((video) => !overQuota.has(video.orgId));
+  const plan = planDispatch(eligible, new Map(active.map((row) => [row.orgId, row.running])), limitOf);
   if (plan.length === 0) return;
 
   console.warn(`[Dispatcher] Found ${String(plan.length)} fair jobs to dispatch...`);

@@ -200,6 +200,12 @@ export const videos = pgTable(
       .$onUpdate(() => new Date())
       .notNull(), // The timestamp when the video was last updated
     deletedAt: timestamp("deleted_at"), // The timestamp when the video was deleted
+    /** When a legal hold was put on this video (MKT-18): it cannot be deleted for good while set. */
+    legalHoldAt: timestamp("legal_hold_at"),
+    /** This video's own watermark text (MKT-37), burned in when it is transcoded. Null: the organization's. */
+    watermarkText: text("watermark_text"),
+    /** No watermark on this video, whatever the organization sets. */
+    watermarkOff: boolean("watermark_off").notNull().default(false),
   },
   (table) => [
     index("video_orgId_idx").on(table.orgId),

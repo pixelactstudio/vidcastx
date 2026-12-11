@@ -8,6 +8,7 @@ import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { Elysia } from "elysia";
 
 import { presentStaticRenditions } from "../media/presenter";
@@ -17,7 +18,9 @@ import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
+import { isUnderHold } from "../retention/service";
 import { trackAccessibility } from "./accessibility-events";
+import { videoAnalyticsController } from "./analytics";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { parseMetadataFilter, parseTagFilter } from "./labels";
@@ -63,6 +66,7 @@ import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
 import { viewersController } from "./viewers";
+import { videoWatermarkController } from "./watermark";
 
 /** Why a storyboard backfill was refused, as the client sees it. */
 const STORYBOARD_REFUSALS = {
@@ -365,7 +369,10 @@ const videoItemController = new Elysia({
   // Permanently delete: removes the row and every stored object
   .delete(
     "/permanent",
-    async ({ video, principal, request }) => {
+    async ({ video, principal, request, status }) => {
+      if (await isUnderHold(video)) {
+        return status(409, { error: "This video is under a legal hold and cannot be deleted for good" });
+      }
       await deleteVideoPermanently(video);
       await recordAudit(principal, request, videoChange(video, "video.deleted"));
       return { status: "deleted_permanently", videoId: video.id };
@@ -373,14 +380,14 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Permanently delete a video", {
         description:
-          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
+          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished. A video under a legal hold, its own or its organization's, is refused with 409.",
       }),
       beforeHandle: function requireManagerOrOwnDraft({ video, principal, status }) {
         return canManage(principal.role) || isOwnDraft(video, principal.userId)
           ? undefined
           : status(403, { error: "This action requires an owner or admin role" });
       },
-      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 
@@ -392,15 +399,18 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size, maxUploadBytes);
+          const limits = await resolveOrgLimits(video.orgId);
+          const refusal =
+            VideoService.requireDraft(video) ??
+            refuseDeclaredSize(body.size, limits.maxUploadBytes) ??
+            (await refuseOverStorageQuota(video.orgId, body.size, limits));
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
           detail: operation("Videos", "Start a multipart upload", {
             description:
-              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`. So is an upload that would take the organization past its storage quota.",
           }),
           body: MultipartInitBody,
           response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },
@@ -612,4 +622,10 @@ export const videoController = new Elysia({
   .use(playbackIdsController)
 
   // Share links: /:id/share-links and /:id/share-links/:linkId
-  .use(shareLinksController);
+  .use(shareLinksController)
+
+  // Watermark chosen before transcoding: /:id/watermark
+  .use(videoWatermarkController)
+
+  // Viewer analytics: /:id/analytics
+  .use(videoAnalyticsController);

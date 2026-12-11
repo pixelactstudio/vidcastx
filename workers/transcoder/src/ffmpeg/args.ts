@@ -30,6 +30,8 @@ export interface TranscodeArgsOptions {
   picture?: SourcePicture;
   toneMapping?: ToneMapping;
   loudnorm?: boolean;
+  /** A filter drawn on each rendition after scaling, such as a watermark (MKT-37). */
+  overlayFilter?: (variant: StreamVariant) => string;
   /** FFmpeg's key info file: encrypt every segment with AES-128 (MKT-04). */
   keyInfoPath?: string;
 }
@@ -47,6 +49,7 @@ export function buildTranscodeArgs(options: TranscodeArgsOptions): string[] {
     ...(options.picture ? { picture: options.picture } : {}),
     ...(options.toneMapping ? { toneMapping: options.toneMapping } : {}),
     ...(options.loudnorm === true ? { audioFilter: LOUDNORM_FILTER } : {}),
+    ...(options.overlayFilter ? { overlayFilter: options.overlayFilter } : {}),
   };
 
   return [

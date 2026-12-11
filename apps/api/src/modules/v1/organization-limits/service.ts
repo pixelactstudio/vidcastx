@@ -21,6 +21,10 @@ export interface OrgLimits {
   liveDvrMaxSeconds: number;
   maxSimulcastTargets: number;
   maxUploadBytes: number;
+  /** Storage quota in bytes (MKT-20); 0: none. */
+  maxStorageBytes: number;
+  /** Minutes transcoded per calendar month (UTC); 0: none. */
+  maxEncodedMinutesPerMonth: number;
 }
 
 /** An organization's overrides: null uses the instance's value. */
@@ -32,6 +36,8 @@ export const NO_OVERRIDES: LimitOverrides = {
   liveDvrMaxSeconds: null,
   maxSimulcastTargets: null,
   maxUploadBytes: null,
+  maxStorageBytes: null,
+  maxEncodedMinutesPerMonth: null,
 };
 
 /**
@@ -40,6 +46,8 @@ export const NO_OVERRIDES: LimitOverrides = {
  */
 export const instanceLimitSettings = {
   maxConcurrentTranscodes: env.MAX_TRANSCODES_PER_ORG,
+  maxStorageBytes: env.STORAGE_QUOTA_BYTES_PER_ORG,
+  maxEncodedMinutesPerMonth: env.ENCODING_QUOTA_MINUTES_PER_ORG,
 };
 
 /** The install-wide limits (env vars), which an organization's null overrides fall back to. */
@@ -50,6 +58,8 @@ export function instanceLimits(): OrgLimits {
     liveDvrMaxSeconds: liveSettings.dvrMaxSeconds,
     maxSimulcastTargets: liveSettings.maxSimulcastTargetsPerStream,
     maxUploadBytes: uploadSettings.maxBytes,
+    maxStorageBytes: instanceLimitSettings.maxStorageBytes,
+    maxEncodedMinutesPerMonth: instanceLimitSettings.maxEncodedMinutesPerMonth,
   };
 }
 
@@ -62,6 +72,8 @@ export function overridesOf(row: OrganizationLimitsRow | undefined): LimitOverri
     liveDvrMaxSeconds: row.liveDvrMaxSeconds,
     maxSimulcastTargets: row.maxSimulcastTargets,
     maxUploadBytes: row.maxUploadBytes,
+    maxStorageBytes: row.maxStorageBytes,
+    maxEncodedMinutesPerMonth: row.maxEncodedMinutesPerMonth,
   };
 }
 
@@ -73,6 +85,8 @@ export function effectiveLimits(overrides: LimitOverrides, instance: OrgLimits =
     liveDvrMaxSeconds: overrides.liveDvrMaxSeconds ?? instance.liveDvrMaxSeconds,
     maxSimulcastTargets: overrides.maxSimulcastTargets ?? instance.maxSimulcastTargets,
     maxUploadBytes: overrides.maxUploadBytes ?? instance.maxUploadBytes,
+    maxStorageBytes: overrides.maxStorageBytes ?? instance.maxStorageBytes,
+    maxEncodedMinutesPerMonth: overrides.maxEncodedMinutesPerMonth ?? instance.maxEncodedMinutesPerMonth,
   };
 }
 

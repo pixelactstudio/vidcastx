@@ -104,6 +104,8 @@ export const env = createEnv({
       .optional(),
     // Rate limits, shared by every API process through Redis.
     RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    // A player reports watch time every 15 seconds: 4 a minute per viewer, many viewers behind one address.
+    RATE_LIMIT_WATCH_PER_MINUTE: z.coerce.number().int().min(1).default(240),
     // New images rendered on request (thumbnails at a time, animated GIF/WebP) per minute per client address.
     RATE_LIMIT_IMAGES_PER_MINUTE: z.coerce.number().int().min(1).default(30),
     RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
@@ -138,6 +140,11 @@ export const env = createEnv({
       ),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
+    // Quotas (MKT-20), 0 for none: bytes one organization may store (measured hourly), and minutes of
+    // video it may transcode per calendar month (UTC). Over the storage quota uploads are refused with
+    // 413; over the encoding quota its queued videos wait for the next month.
+    STORAGE_QUOTA_BYTES_PER_ORG: z.coerce.number().int().min(0).default(0),
+    ENCODING_QUOTA_MINUTES_PER_ORG: z.coerce.number().int().min(0).default(0),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
@@ -362,6 +369,9 @@ export const env = createEnv({
     RETENTION_AUDIT_EVENT_DAYS: z.coerce.number().int().min(0).default(365),
     // Trashed videos are deleted for good after this many days (0: never, a legal hold).
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
+    // Days a data export (organization, account or discovery) can be downloaded before it is deleted.
+    // At most 7: the file links inside an export stop working after a week.
+    EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(7).default(7),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z

@@ -14,6 +14,7 @@ import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
+import { VideoAnalyticsCard } from "#app/features/analytics";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
@@ -290,6 +291,7 @@ export function VideoPage({ videoId, startAt, moveAction, playlistAction }: Vide
               onEdit={setEditingCaptions}
             />
           )}
+          {ready ? <VideoAnalyticsCard orgId={orgId} videoId={data.id} /> : null}
           {data.deletedAt ? null : (
             <ReviewCard orgId={orgId} videoId={data.id} status={data.reviewStatus} canDecide={canManage} canRequest />
           )}

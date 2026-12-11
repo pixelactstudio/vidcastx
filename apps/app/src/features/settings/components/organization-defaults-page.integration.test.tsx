@@ -7,6 +7,7 @@ import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const SETTINGS = "/api/v1/organization/settings";
+const WATERMARK = "/api/v1/organization/watermark";
 
 const stored = {
   defaultVisibility: "private",
@@ -61,6 +62,15 @@ function fakeSettingsServer() {
       "GET",
       "/api/v1/folders/browse",
       reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }),
+    )
+    .on("GET", WATERMARK, reply({ text: null, position: "bottom-right", opacity: 60 }))
+    .on("PATCH", WATERMARK, ({ body }) =>
+      reply({
+        text: null,
+        position: "bottom-right",
+        opacity: 60,
+        ...(typeof body === "object" && body !== null ? body : {}),
+      }),
     );
 }
 
@@ -137,6 +147,7 @@ describe("Defaults page", () => {
     const api = installFakeApi()
       .on("GET", SETTINGS, reply({ ...stored, defaultMp4Support: "audio-only", maxResolution: 1440 }))
       .on("PATCH", SETTINGS, reply(stored))
+      .on("GET", WATERMARK, reply({ text: null, position: "bottom-right", opacity: 60 }))
       .on(
         "GET",
         "/api/v1/folders/browse",
@@ -224,5 +235,23 @@ describe("Defaults page", () => {
     );
     expect(screen.getByLabelText("Keep trashed videos for (days)")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  test("burns a watermark into new videos (MKT-37)", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.type(await screen.findByLabelText("Watermark text"), "Acme confidential");
+    await user.selectOptions(screen.getByLabelText("Position"), "Top left");
+    const opacity = screen.getByLabelText("Opacity (%)");
+    await user.clear(opacity);
+    await user.type(opacity, "40");
+    await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1) ?? opacity);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", WATERMARK).map((request) => request.body)).toEqual([
+        { text: "Acme confidential", position: "top-left", opacity: 40 },
+      ]);
+    });
   });
 });

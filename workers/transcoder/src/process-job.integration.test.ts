@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { TranscodeJobData, VideoImageJobData } from "@vidcastx/queue/types";
+import type { TranscodeJobData, TranscodeWatermark, VideoImageJobData } from "@vidcastx/queue/types";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import { Queue, QueueEvents, Worker } from "bullmq";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -263,6 +263,8 @@ interface JobOptions {
   kind?: TranscodeJobData["kind"];
   /** Change the environment's settings for this job. */
   settings?: (defaults: TranscoderSettings) => TranscoderSettings;
+  /** Text to burn into the renditions. */
+  watermark?: TranscodeWatermark;
   /** The video's own output options, clip range or uploaded audio track. */
   extra?: Pick<TranscodeJobData, "output" | "clip" | "audioTrack">;
 }
@@ -288,7 +290,7 @@ const QUIET_HEARTBEAT_MS = 3_600_000;
 
 async function runJob(
   upload: Upload,
-  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind, settings, extra }: JobOptions = {},
+  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind, settings, watermark, extra }: JobOptions = {},
 ): Promise<Outcome> {
   const queueName = `transcode-test-${randomUUID()}`;
   const connection = fileRedisConnection();
@@ -321,7 +323,15 @@ async function runJob(
     await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
     const job = await queue.add(
       "process-video",
-      { videoId: upload.videoId, orgId: upload.orgId, s3InputKey: upload.sourceKey, userId: null, kind, ...extra },
+      {
+        videoId: upload.videoId,
+        orgId: upload.orgId,
+        s3InputKey: upload.sourceKey,
+        userId: null,
+        kind,
+        ...extra,
+        ...(watermark ? { watermark } : {}),
+      },
       { jobId: upload.jobId, attempts, backoff: { type: "fixed", delay: 10 } },
     );
     try {
@@ -743,6 +753,22 @@ describe("a clip shorter than one segment", () => {
     const preview = await inspectMedia((await storedBytes(`previews/${ORG_ID}/${upload.videoId}.webm`)).body, "webm");
     expect(preview.duration).toBeGreaterThan(0.3);
     expect(preview.duration).toBeLessThanOrEqual(1.1);
+  });
+});
+
+describe("a clip with a watermark (MKT-37)", () => {
+  it("burns the text into every rendition and still finishes", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 640, height: 360 });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, {
+      watermark: { text: "Confidential: 100% %{pts} 'draft'", position: "bottom-right", opacity: 60 },
+    });
+
+    expect(outcome.failedReason).toBeUndefined();
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
+    expect(variants[0]).toMatchObject({ width: 640, height: 360 });
   });
 });
 

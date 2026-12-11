@@ -37,6 +37,7 @@ import { AUDIO_ONLY_RENDITION, buildUploadedTrackArgs } from "./ffmpeg/audio-hls
 import { detectToneMapping } from "./ffmpeg/capabilities";
 import { limitsFor } from "./ffmpeg/limits";
 import { planRenditions } from "./ffmpeg/transcode";
+import { prepareWatermark } from "./ffmpeg/watermark";
 import { checkSource, checkSourceSize } from "./guardrails";
 import { ladderContentType, playlistDurationSeconds } from "./hls";
 import { Liveness } from "./liveness";
@@ -379,6 +380,8 @@ interface LadderStep {
   toneMapping: ToneMapping;
   limits: RunLimits;
   keyInfoPath: string | undefined;
+  /** The watermark (MKT-37), drawn on every rendition and download. */
+  overlayFilter: ((variant: StreamVariant) => string) | undefined;
   log: Logger;
 }
 
@@ -416,6 +419,7 @@ async function encodeLadder(step: LadderStep): Promise<LadderResult> {
     toneMapping,
     limits,
     ...encrypted,
+    ...(step.overlayFilter ? { overlayFilter: step.overlayFilter } : {}),
     onProgress: (percent) => {
       logProgress(percent);
       void job.updateProgress(transcodeProgress(percent));
@@ -445,6 +449,7 @@ async function encodeExtraCodecs(
       encoding: step.encoding,
       limits: step.limits,
       log: step.log,
+      ...(step.overlayFilter ? { overlayFilter: step.overlayFilter } : {}),
     },
     codecs,
   );
@@ -527,6 +532,7 @@ async function transcodeVideo(
         liveness.tick();
       },
     };
+    const overlayFilter = job.data.watermark ? await prepareWatermark(job.data.watermark, jobWorkspace) : undefined;
     const step: LadderStep = {
       job,
       probe,
@@ -537,6 +543,7 @@ async function transcodeVideo(
       toneMapping,
       limits,
       keyInfoPath: hlsKey?.infoPath,
+      overlayFilter,
       log,
     };
     const { variants, topPlaylist } = await encodeLadder(step);
@@ -575,7 +582,7 @@ async function transcodeVideo(
       log,
     });
     const staticRenditions = await renderStaticRenditions(
-      { ...media, limits: derivedLimits },
+      { ...media, limits: derivedLimits, ...(overlayFilter ? { overlayFilter } : {}) },
       output.staticRenditions ?? [],
       toneMapping,
     );
@@ -683,6 +690,7 @@ async function backfillStaticRenditions(
     await downloadSource(s3InputKey, inputPath, settings, new Liveness());
     await job.updateProgress(downloadProgress());
     const probe = await probeVideo(inputPath, [], undefined, AUDIO_ONLY);
+    const overlayFilter = job.data.watermark ? await prepareWatermark(job.data.watermark, jobWorkspace) : undefined;
     const renditions = await renderStaticRenditions(
       {
         orgId,
@@ -693,6 +701,7 @@ async function backfillStaticRenditions(
         encoding: settings.encoding,
         limits: limitsFor(probe.duration, settings.limits),
         log,
+        ...(overlayFilter ? { overlayFilter } : {}),
       },
       names,
       await toneMappingFor(probe, log),

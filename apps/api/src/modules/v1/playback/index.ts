@@ -28,6 +28,7 @@ import {
   reportRateLimiter,
   unlockRateLimiter,
   viewRateLimiter,
+  watchRateLimiter,
   whepRateLimiter,
 } from "./rate-limit";
 import { PlaybackService } from "./service";
@@ -121,13 +122,30 @@ const PlaybackTranscriptResponse = t.Object({
 });
 
 // The player makes this up once and keeps it (e.g. in localStorage).
-const ViewBody = t.Object({
-  viewerId: t.String({
-    pattern: "^[A-Za-z0-9_-]{8,64}$",
-    description: "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
-  }),
+const ViewerId = t.String({
+  pattern: "^[A-Za-z0-9_-]{8,64}$",
+  description: "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
 });
+const Referrer = t.String({
+  maxLength: 253,
+  description:
+    "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+});
+const ViewBody = t.Object({ viewerId: ViewerId, referrer: t.Optional(Referrer) });
 const ViewResponse = t.Object({ counted: t.Boolean() });
+
+const WatchBody = t.Object({
+  viewerId: ViewerId,
+  seconds: t.Number({
+    minimum: 0,
+    maximum: 3600,
+    description: "Seconds played since the last report; at most 60 count.",
+  }),
+  position: t.Optional(t.Number({ minimum: 0, description: "The playhead, in seconds." })),
+  duration: t.Optional(t.Number({ minimum: 0, description: "The video's length as the player sees it." })),
+  ended: t.Optional(t.Boolean({ description: "Playback reached the end." })),
+  referrer: t.Optional(Referrer),
+});
 
 // Explicit allowlist: nothing from the video row reaches a public page by default.
 const PlaybackMetadataResponse = t.Object({
@@ -434,7 +452,7 @@ function allowAnyOrigin(headers: HeaderMap): void {
   delete headers.vary;
 }
 
-const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/(views|progress|reports)$/;
+const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/(?:views|watch|progress|reports)$/;
 const WHEP_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep$/;
 const UNLOCK_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/unlock$/;
 const WHEP_SESSION_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep\/[0-9a-f-]+$/;
@@ -729,7 +747,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
-      return { counted: await PlaybackService.recordView(access.playable, body.viewerId, client) };
+      return { counted: await PlaybackService.recordView(access.playable, body.viewerId, client, body.referrer) };
     },
     {
       params: PlaybackParams,
@@ -830,6 +848,36 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       body: FileReportBody,
       response: {
         200: FileReportResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
+    },
+  )
+  .post(
+    "/:playbackId/watch",
+    async function recordPlaybackWatchTime({ params, query, body, request, server, status }) {
+      const client = playbackClient({ request, server });
+      if (!(await watchRateLimiter.isAllowed(client.ip)))
+        return status(429, { error: "Too many requests. Try again later." });
+
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      return { counted: await PlaybackService.recordWatch(access.playable, body, client) };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Report watch time", {
+        auth: "public",
+        description:
+          'Call every 15 seconds or so while the video plays, on pause, at the end (`ended: true`) and when the page closes, with the seconds played since the last report (seeks excluded). It counts only for a `viewerId` whose view was counted, or who reported, in the last 30 minutes; at most 60 seconds count per report. Feeds the video\'s analytics: watch time, and completions once per viewer and view window. Live streams answer `{ "counted": false }`. Signed videos need `?token=`.',
+      }),
+      body: WatchBody,
+      response: {
+        200: ViewResponse,
         401: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,

@@ -25,6 +25,10 @@ export const organizationLimits = pgTable("organization_limits", {
   maxSimulcastTargets: integer("max_simulcast_targets"),
   /** Largest upload, in bytes. Null: `UPLOAD_MAX_BYTES`. */
   maxUploadBytes: bigint("max_upload_bytes", { mode: "number" }),
+  /** Storage quota in bytes, 0 for none (MKT-20). Null: `STORAGE_QUOTA_BYTES_PER_ORG`. */
+  maxStorageBytes: bigint("max_storage_bytes", { mode: "number" }),
+  /** Minutes of video transcoded per calendar month (UTC), 0 for none. Null: `ENCODING_QUOTA_MINUTES_PER_ORG`. */
+  maxEncodedMinutesPerMonth: integer("max_encoded_minutes_per_month"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")

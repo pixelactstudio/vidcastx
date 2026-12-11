@@ -69,6 +69,8 @@ export interface CodecLadderOptions {
   preset: string;
   audioBitrateKbps: number;
   segmentSeconds: number;
+  /** Drawn on each rendition after scaling: the watermark (MKT-37), the same as on the H.264 ladder. */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /** Whether a codec ladder keeps the source's HDR (10-bit, PQ or HLG) instead of tone-mapping it. */
@@ -143,10 +145,15 @@ function encoderArgs(options: CodecLadderOptions, variant: StreamVariant, idx: n
 function variantArgs(options: CodecLadderOptions, variant: StreamVariant, idx: number): string[] {
   const { picture, hasAudio, encoder } = options;
   const hdr = keepsHdr(picture);
+  const overlay = options.overlayFilter ? [options.overlayFilter(variant)] : [];
   // HDR stays HDR: deinterlace and scale, never tone-map; the 10-bit format follows the scaling.
   const chain = hdr
-    ? pictureFilterChain({ interlaced: picture.interlaced, hdr: null }, [rungScale(variant), "format=yuv420p10le"])
-    : pictureFilterChain(picture, [rungScale(variant)]);
+    ? pictureFilterChain({ interlaced: picture.interlaced, hdr: null }, [
+        rungScale(variant),
+        ...overlay,
+        "format=yuv420p10le",
+      ])
+    : [pictureFilterChain(picture, [rungScale(variant)]), ...overlay].join(",");
   return [
     "-map",
     "0:v:0",

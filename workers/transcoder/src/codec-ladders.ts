@@ -28,6 +28,8 @@ export interface CodecLadderContext {
   encoding: EncodingSettings;
   limits: RunLimits;
   log: Logger;
+  /** The watermark (MKT-37), drawn on these renditions too. */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /** The master playlist entry of one rendition an extra codec run wrote. */
@@ -87,6 +89,7 @@ async function renderCodec(context: CodecLadderContext, codec: ExtraCodec): Prom
         preset: encoding.preset,
         audioBitrateKbps: encoding.audioBitrateKbps,
         segmentSeconds: encoding.segmentSeconds,
+        ...(context.overlayFilter ? { overlayFilter: context.overlayFilter } : {}),
       }),
       { label: `${codec} ladder`, ...context.limits },
     );

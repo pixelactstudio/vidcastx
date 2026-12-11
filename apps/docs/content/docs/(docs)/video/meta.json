@@ -5,6 +5,7 @@
     "videos",
     "uploads",
     "transcoding",
+    "watermarks",
     "audio",
     "playback",
     "signed-playback",
@@ -21,6 +22,7 @@
     "folders-and-trash",
     "views",
     "viewer-progress",
-    "abuse-reports"
+    "abuse-reports",
+    "analytics"
   ]
 }

@@ -276,6 +276,123 @@ export function roleChangedEmail({ brand, ...input }: RoleChangedEmailInput): Em
 }
 
 // -----------------------------------------------------------------------------
+// Product notifications (CFGO-11): each one says how to turn it off
+// -----------------------------------------------------------------------------
+
+interface NotificationInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  /** The account settings page, where every notification can be turned off. */
+  preferencesUrl: string;
+}
+
+function notificationFootnote(preferencesUrl: string): string {
+  return `You get this email because of your notification settings. Change them at ${preferencesUrl}`;
+}
+
+export interface VideoOutcomeEmailInput extends NotificationInput {
+  videoTitle: string;
+  organizationName: string;
+  /** The video's page in the web app. */
+  videoUrl: string;
+  /** Why it failed, as the video shows it; only for a failure. */
+  reason?: string | null | undefined;
+}
+
+export function videoFailedEmail({ brand, ...input }: VideoOutcomeEmailInput): EmailContent {
+  const reason = input.reason?.trim();
+  return render(brand, `"${input.videoTitle}" could not be processed`, {
+    heading: "Your video could not be processed",
+    paragraphs: [
+      greeting(input.userName),
+      `"${input.videoTitle}" in ${input.organizationName} failed to process.`,
+      ...(reason ? [`Reason: ${reason}`] : []),
+      "Open the video to retry it or upload the file again.",
+    ],
+    action: { label: "Open the video", url: input.videoUrl },
+    footnote: notificationFootnote(input.preferencesUrl),
+  });
+}
+
+export function videoReadyEmail({ brand, ...input }: VideoOutcomeEmailInput): EmailContent {
+  return render(brand, `"${input.videoTitle}" is ready`, {
+    heading: "Your video is ready",
+    paragraphs: [greeting(input.userName), `"${input.videoTitle}" in ${input.organizationName} is ready to play.`],
+    action: { label: "Open the video", url: input.videoUrl },
+    footnote: notificationFootnote(input.preferencesUrl),
+  });
+}
+
+export interface RecordingEmailInput extends VideoOutcomeEmailInput {
+  streamName: string;
+  ready: boolean;
+}
+
+export function recordingEmail({ brand, ...input }: RecordingEmailInput): EmailContent {
+  const reason = input.reason?.trim();
+  return render(
+    brand,
+    input.ready ? `The recording of ${input.streamName} is ready` : `The recording of ${input.streamName} failed`,
+    {
+      heading: input.ready ? "Your recording is ready" : "Your recording failed",
+      paragraphs: [
+        greeting(input.userName),
+        input.ready
+          ? `The recording of the live stream ${input.streamName} in ${input.organizationName} is ready to play as "${input.videoTitle}".`
+          : `The recording of the live stream ${input.streamName} in ${input.organizationName} could not be saved.`,
+        ...(!input.ready && reason ? [`Reason: ${reason}`] : []),
+      ],
+      action: { label: input.ready ? "Open the recording" : "Open the video", url: input.videoUrl },
+      footnote: notificationFootnote(input.preferencesUrl),
+    },
+  );
+}
+
+export interface MemberJoinedEmailInput extends NotificationInput {
+  memberName: string;
+  memberEmail: string;
+  organizationName: string;
+  role: string;
+  /** The members page in the web app. */
+  membersUrl: string;
+}
+
+export function memberJoinedEmail({ brand, ...input }: MemberJoinedEmailInput): EmailContent {
+  return render(brand, `${input.memberName} joined ${input.organizationName}`, {
+    heading: `${input.memberName} joined ${input.organizationName}`,
+    paragraphs: [
+      greeting(input.userName),
+      `${input.memberName} (${input.memberEmail}) is now a ${input.role} of ${input.organizationName}.`,
+    ],
+    action: { label: "See the members", url: input.membersUrl },
+    footnote: notificationFootnote(input.preferencesUrl),
+  });
+}
+
+export interface ExportReadyEmailInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  /** What was exported, such as "your account data" or "Acme's data". */
+  subject: string;
+  /** Where the download is: the page that lists exports. */
+  downloadUrl: string;
+  expiresAt: Date;
+}
+
+export function exportReadyEmail({ brand, ...input }: ExportReadyEmailInput): EmailContent {
+  return render(brand, `The export of ${input.subject} is ready`, {
+    heading: "Your export is ready",
+    paragraphs: [
+      greeting(input.userName),
+      `The export of ${input.subject} you asked for is ready to download until ${describeDate(input.expiresAt)}.`,
+    ],
+    action: { label: "Download the export", url: input.downloadUrl },
+    footnote:
+      "You get this email because you asked for the export. If it was not you, tell the owner of your organization.",
+  });
+}
+
+// -----------------------------------------------------------------------------
 // Setup check
 // -----------------------------------------------------------------------------
 
