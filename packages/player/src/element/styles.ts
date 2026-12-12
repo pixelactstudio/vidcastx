@@ -75,30 +75,125 @@ vidcastx-player[data-live-state="reconnecting"] > .vidcastx-live-screen {
 vidcastx-player > .vidcastx-live-screen[hidden] {
   display: none;
 }
-`;
 
-/** Styles inside the chapters menu's shadow root. */
-export const CHAPTERS_CSS = `
-:host {
+vidcastx-player > .vidcastx-end-screen {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
+  inset: 0;
   z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
   font-family: var(--media-font-family, system-ui, sans-serif);
   font-size: 0.875rem;
-  line-height: 1.25;
-  transition: opacity 0.2s ease;
+  line-height: 1.3;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  border-radius: inherit;
 }
 
-:host(:not([data-has-chapters])) {
+vidcastx-player > .vidcastx-end-screen[hidden] {
   display: none;
 }
 
-:host([data-hidden]:not(:focus-within)) {
-  opacity: 0;
-  pointer-events: none;
+vidcastx-player > .vidcastx-end-screen button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  max-width: 18rem;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: var(--media-border-radius, 0.375rem);
 }
 
+vidcastx-player > .vidcastx-end-screen button:hover,
+vidcastx-player > .vidcastx-end-screen button:focus-visible {
+  background: var(--media-accent-color, rgb(255 255 255 / 0.25));
+  outline: none;
+}
+
+vidcastx-player > .vidcastx-end-screen .vidcastx-end-next span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+vidcastx-player > .vidcastx-cta {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 4rem;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: min(24rem, calc(100% - 1.5rem));
+  padding: 0.625rem 0.75rem;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: #fff;
+  background: rgb(0 0 0 / 0.7);
+  border-radius: var(--media-border-radius, 0.375rem);
+}
+
+vidcastx-player > .vidcastx-cta[hidden] {
+  display: none;
+}
+
+vidcastx-player .vidcastx-cta-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+vidcastx-player > .vidcastx-end-screen .vidcastx-cta-body {
+  flex-basis: 100%;
+  align-items: center;
+  text-align: center;
+}
+
+vidcastx-player .vidcastx-cta-body p {
+  margin: 0;
+}
+
+vidcastx-player .vidcastx-cta-link {
+  display: inline-block;
+  padding: 0.375rem 0.875rem;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  background: var(--media-accent-color, #3b82f6);
+  border-radius: var(--media-border-radius, 0.375rem);
+}
+
+vidcastx-player .vidcastx-cta-link:focus-visible,
+vidcastx-player .vidcastx-cta-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+vidcastx-player .vidcastx-cta-close {
+  padding: 0 0.25rem;
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+`;
+
+/** The rules both corner menus (chapters, audio) share inside their shadow roots. */
+const CORNER_MENU_CSS = `
 button {
   font: inherit;
   color: #fff;
@@ -172,6 +267,62 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 `;
+
+/** Styles inside the chapters menu's shadow root: the top right corner. */
+export const CHAPTERS_CSS = `
+:host {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  transition: opacity 0.2s ease;
+}
+
+:host(:not([data-has-chapters])) {
+  display: none;
+}
+
+:host([data-hidden]:not(:focus-within)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+${CORNER_MENU_CSS}`;
+
+/**
+ * Styles inside the audio menu's shadow root: the top right corner like the
+ * chapters menu, below it when the video has chapters (whose open list then
+ * covers it).
+ */
+export const AUDIO_MENU_CSS = `
+:host {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  transition: opacity 0.2s ease;
+}
+
+:host([data-below-chapters]) {
+  top: 3rem;
+}
+
+:host(:not([data-has-tracks])) {
+  display: none;
+}
+
+:host([data-hidden]:not(:focus-within)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+${CORNER_MENU_CSS}`;
 
 /**
  * Styles inside the DVR bar's shadow root: a slider across the video above

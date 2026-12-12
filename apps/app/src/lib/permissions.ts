@@ -1,5 +1,5 @@
 /** Organization roles, lowest privilege first. Mirrors the API. */
-export const ORG_ROLES = ["member", "admin", "owner"] as const;
+export const ORG_ROLES = ["viewer", "member", "admin", "owner"] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
 function isOrgRole(value: string): value is OrgRole {
@@ -24,6 +24,14 @@ export function parseOrgRole(raw: string): OrgRole | null {
  */
 export function canManage(role: OrgRole): boolean {
   return role === "owner" || role === "admin";
+}
+
+/**
+ * Whether the role may change anything: upload, edit its own videos,
+ * organize folders. A viewer only watches and lists (MKT-16).
+ */
+export function canEdit(role: OrgRole): boolean {
+  return role !== "viewer";
 }
 
 /** API keys and webhooks are credentials: owners and admins only, as on the API. */

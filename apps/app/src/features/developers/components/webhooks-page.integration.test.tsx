@@ -19,6 +19,9 @@ function endpoint(overrides: Partial<WebhookEndpoint> = {}): WebhookEndpoint {
     description: "Production",
     enabled: true,
     events: [],
+    consecutiveFailures: 0,
+    failingSince: null,
+    disabledReason: null,
     createdAt: new Date("2026-12-01T10:00:00Z"),
     updatedAt: new Date("2026-12-01T10:00:00Z"),
     ...overrides,
@@ -33,6 +36,7 @@ function delivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
     status: "succeeded",
     attemptCount: 1,
     lastResponseCode: 200,
+    lastResponseBody: null,
     lastError: null,
     nextAttemptAt: null,
     deliveredAt: new Date("2026-12-08T09:00:00Z"),
@@ -69,7 +73,13 @@ function fakeWebhookServer(initial: WebhookEndpoint[], initialDeliveries: Webhoo
       webhooks.splice(index, 1);
       return reply({ status: "deleted", id });
     })
-    .on("GET", "/api/v1/webhooks/:id/deliveries", () => reply({ deliveries }))
+    .on("GET", "/api/v1/webhooks/:id/deliveries", () => reply({ deliveries, nextCursor: null }))
+    .on("POST", "/api/v1/webhooks/:id/deliveries/:deliveryId/retry", (_request, { deliveryId }) => {
+      const source = deliveries.find((item) => item.id === deliveryId);
+      if (!source) return failure(404, "Delivery not found");
+      deliveries.unshift({ ...source, id: "dlv_resent", status: "pending", attemptCount: 0, lastResponseCode: null });
+      return reply({ deliveryId: "dlv_resent" });
+    })
     .on("POST", "/api/v1/webhooks/:id/test", () => {
       deliveries.unshift(
         delivery({
@@ -242,6 +252,55 @@ describe("Webhooks page", () => {
 
     await user.click(row.getByRole("button", { name: "Hide details" }));
     expect(dialog.queryByText("evt_ready")).toBeNull();
+  });
+
+  test("resends a failed delivery and shows the receiver's response", async () => {
+    const { api } = fakeWebhookServer(
+      [endpoint()],
+      [
+        delivery({
+          id: "dlv_failed",
+          status: "failed",
+          attemptCount: 31,
+          lastResponseCode: 500,
+          lastResponseBody: "upstream exploded",
+          lastError: "Endpoint responded with HTTP 500",
+          deliveredAt: null,
+        }),
+      ],
+    );
+    const { user } = await renderInApp(<WebhooksPage />);
+    await screen.findByText("https://example.com/hooks/vidcastx");
+
+    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
+    const row = within(await dialog.findByRole("row", { name: /video\.ready/ }));
+    await user.click(row.getByRole("button", { name: "Show details" }));
+
+    expect(dialog.getByText("upstream exploded")).toBeVisible();
+    await user.click(dialog.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/webhooks/wh_prod/deliveries/dlv_failed/retry")).toHaveLength(1);
+    });
+    expect(await dialog.findByText("Pending")).toBeVisible();
+  });
+
+  test("shows an endpoint that is failing or was turned off", async () => {
+    fakeWebhookServer([
+      endpoint({ failingSince: new Date("2026-12-05T10:00:00Z"), consecutiveFailures: 3 }),
+      endpoint({
+        id: "wh_dead",
+        url: "https://dead.example.com/hook",
+        enabled: false,
+        disabledReason: "Turned off after 5 days of failing deliveries",
+      }),
+    ]);
+    await renderInApp(<WebhooksPage />);
+    await screen.findByText("https://example.com/hooks/vidcastx");
+
+    expect(cardOf("https://example.com/hooks/vidcastx").getByText(/Failing since/)).toBeVisible();
+    expect(cardOf("https://dead.example.com/hook").getByText(/Turned off after 5 days/)).toBeVisible();
   });
 
   test("shows older deliveries on request, up to what the API returns at once", async () => {

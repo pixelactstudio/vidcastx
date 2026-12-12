@@ -55,6 +55,50 @@ describe("variantEncodeArgs", () => {
   });
 });
 
+describe("variantEncodeArgs for real-world sources", () => {
+  it("downmixes every rendition's audio to stereo 48 kHz, indexed among audio streams (TX-10)", () => {
+    const args = variantEncodeArgs(V480, 1, ON_DEMAND);
+    expect(valueAfter(args, "-ac:a:1")).toBe("2");
+    expect(valueAfter(args, "-ar:a:1")).toBe("48000");
+    expect(args).not.toContain("-ac:1");
+  });
+
+  it("scales a portrait rendition by its width", () => {
+    const portrait = { ...V720, portrait: true };
+    expect(valueAfter(variantEncodeArgs(portrait, 0, ON_DEMAND), "-filter:v:0")).toBe("scale=720:-2");
+  });
+
+  it("passes the exact NTSC rate to -r", () => {
+    const ntsc = { ...V720, fps: 30_000 / 1001, frameRate: "30000/1001" };
+    expect(valueAfter(variantEncodeArgs(ntsc, 0, ON_DEMAND), "-r:v:0")).toBe("30000/1001");
+  });
+
+  it("uses the configured CRF and audio bitrate (CFGM-04)", () => {
+    const args = variantEncodeArgs(V720, 0, { ...ON_DEMAND, crf: 20, audioBitrateKbps: 192 });
+    expect(valueAfter(args, "-crf")).toBe("20");
+    expect(valueAfter(args, "-b:a:0")).toBe("192k");
+  });
+
+  it("deinterlaces before scaling and tone maps an HDR source to BT.709 (TX-04, TX-17)", () => {
+    const args = variantEncodeArgs(V720, 0, { ...ON_DEMAND, picture: { interlaced: true, hdr: "hlg" } });
+    const filter = valueAfter(args, "-filter:v:0") ?? "";
+    expect(filter.startsWith("bwdif=")).toBe(true);
+    expect(filter.indexOf("scale=-2:720")).toBeLessThan(filter.indexOf("tonemap="));
+    expect(valueAfter(args, "-color_trc:v:0")).toBe("bt709");
+  });
+
+  it("leaves an SDR source untagged and only scales it", () => {
+    const args = variantEncodeArgs(V720, 0, ON_DEMAND);
+    expect(valueAfter(args, "-filter:v:0")).toBe("scale=-2:720");
+    expect(args).not.toContain("-color_trc:v:0");
+  });
+
+  it("runs the audio filter on each rendition when one is given (TX-31)", () => {
+    const args = variantEncodeArgs(V720, 0, { ...ON_DEMAND, audioFilter: "loudnorm" });
+    expect(valueAfter(args, "-filter:a:0")).toBe("loudnorm");
+  });
+});
+
 describe("varStreamMap", () => {
   it("names one HLS stream per rendition, with or without audio", () => {
     expect(varStreamMap([V720, V480], true)).toBe("v:0,a:0,name:720p v:1,a:1,name:480p");

@@ -22,6 +22,7 @@ export const LiveStreamResponse = t.Composite([
     "reconnectWindowSeconds",
     "dvrWindowSeconds",
     "recordingEnabled",
+    "recordingVisibility",
     "liveCaptions",
     "liveCaptionsLanguage",
     "webrtcPlayback",
@@ -73,6 +74,7 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "startedAt",
   "endedAt",
   "endReason",
+  "endMessage",
   "latency",
   "recordingVideoId",
 ]);
@@ -125,6 +127,12 @@ export const CreateLiveStreamBody = t.Object({
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
   dvrWindowSeconds: t.Optional(DvrWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),
+  recordingVisibility: t.Optional(
+    t.Union([Visibility, t.Null()], {
+      description:
+        "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+    }),
+  ),
   liveCaptions: t.Optional(LiveCaptions),
   liveCaptionsLanguage: t.Optional(LiveCaptionsLanguage),
   webrtcPlayback: t.Optional(
@@ -258,7 +266,16 @@ export const LiveStreamLimitsResponse = t.Object({
   dvrMaxSeconds: t.Integer({
     minimum: 0,
     description:
-      "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+      "The longest `dvrWindowSeconds` a stream may set (`LIVE_DVR_MAX_SECONDS`, or the organization's own limit); 0: DVR is off.",
+  }),
+  maxLiveStreams: t.Integer({
+    minimum: 1,
+    description: "Live streams the organization may have (`LIVE_MAX_STREAMS_PER_ORG`, or its own limit).",
+  }),
+  maxSimulcastTargets: t.Integer({
+    minimum: 1,
+    description:
+      "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
   }),
 });
 

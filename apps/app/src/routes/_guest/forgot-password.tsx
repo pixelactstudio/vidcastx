@@ -1,8 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { ForgotPasswordForm } from "#app/features/auth";
+import { getAuthConfig } from "#app/lib/auth.functions";
 
 export const Route = createFileRoute("/_guest/forgot-password")({
+  loader: () => getAuthConfig(),
   head: () => ({ meta: [{ title: "Forgot password · Vidcastx" }] }),
-  component: ForgotPasswordForm,
+  component: ForgotPasswordRoute,
 });
+
+function ForgotPasswordRoute() {
+  const { captcha } = Route.useLoaderData();
+  return <ForgotPasswordForm captcha={captcha} />;
+}

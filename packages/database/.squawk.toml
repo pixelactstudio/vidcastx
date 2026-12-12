@@ -17,7 +17,8 @@ excluded_rules = [
   # drizzle-kit emits foreign keys as validated constraints, almost always on tables the same migration creates.
   "adding-foreign-key-constraint",
   "constraint-missing-not-valid",
-  # Migrations run in a one-shot container before the API starts, so nothing else holds locks or runs queries.
+  # migrate.ts sets lock_timeout on its connection (MIGRATIONS_LOCK_TIMEOUT_MS), so a migration never waits
+  # on a lock long enough to queue every query behind it. No statement timeout: index builds may take long.
   "require-lock-timeout",
   "require-statement-timeout",
   # Schema conventions: integer counts and durations, and UTC timestamps without a time zone.

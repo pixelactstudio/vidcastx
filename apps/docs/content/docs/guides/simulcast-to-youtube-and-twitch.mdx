@@ -76,7 +76,7 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sim
   -d "{ \"name\": \"Twitch\", \"url\": \"$TWITCH_SERVER_URL\", \"streamKey\": \"$TWITCH_STREAM_KEY\" }"
 ```
 
-A stream takes up to 5 targets.
+A stream takes up to 5 targets by default; `GET /api/v1/live-streams/limits` returns your organization's `maxSimulcastTargets`.
 
 </Step>
 <Step>

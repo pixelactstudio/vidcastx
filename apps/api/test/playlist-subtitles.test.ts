@@ -56,6 +56,21 @@ https://api.test/1_playlist.m3u8
   });
 });
 
+describe("caption track settings in the master playlist (CFGO-05)", () => {
+  it("writes DEFAULT, FORCED and the SDH characteristics", () => {
+    const master = addSubtitleRenditions(MASTER, [
+      { ...TRACK, default: true, kind: "captions" },
+      { ...SPANISH, forced: true },
+    ]);
+    expect(master).toContain(
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound",URI="https://api.test/subtitles/en.m3u8?token=abc"',
+    );
+    expect(master).toContain(
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Spanish",LANGUAGE="es",DEFAULT=NO,AUTOSELECT=YES,FORCED=YES,URI="https://api.test/subtitles/es.m3u8?token=abc"',
+    );
+  });
+});
+
 describe("subtitleMediaPlaylist", () => {
   it("serves the whole WebVTT file as one segment spanning the video", () => {
     expect(subtitleMediaPlaylist("https://storage.test/captions/en.vtt?signed=1", 125.4)).toBe(`#EXTM3U

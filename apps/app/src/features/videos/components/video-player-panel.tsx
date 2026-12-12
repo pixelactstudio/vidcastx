@@ -67,6 +67,7 @@ function SignedPlayer({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanel
       handle={handle}
       onTimeUpdate={onTimeUpdate}
       startAt={startAt}
+      countViews={false}
     />
   );
 }
@@ -76,5 +77,13 @@ export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
   const { video, handle, onTimeUpdate, startAt } = props;
   if (video.status !== "ready" || !video.playbackUrl) return <NotPlayable video={video} />;
   if (video.playbackPolicy === "signed") return <SignedPlayer {...props} />;
-  return <AppPlayer playbackId={video.playbackId} handle={handle} onTimeUpdate={onTimeUpdate} startAt={startAt} />;
+  return (
+    <AppPlayer
+      playbackId={video.playbackId}
+      handle={handle}
+      onTimeUpdate={onTimeUpdate}
+      startAt={startAt}
+      countViews={false}
+    />
+  );
 }

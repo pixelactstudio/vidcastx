@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signedInAfterSignUp, toAuthResult } from "./auth-result";
+import { needsSecondFactor, signedInAfterSignUp, toAuthResult } from "./auth-result";
 
 describe("toAuthResult", () => {
   it("is ok when there is no error", () => {
@@ -41,5 +41,13 @@ describe("signedInAfterSignUp", () => {
     expect(signedInAfterSignUp({ token: null })).toBe(false);
     expect(signedInAfterSignUp(null)).toBe(false);
     expect(signedInAfterSignUp(undefined)).toBe(false);
+  });
+});
+
+describe("needsSecondFactor (DATA-09)", () => {
+  it("spots the two-factor redirect of a sign-in", () => {
+    expect(needsSecondFactor({ twoFactorRedirect: true, twoFactorMethods: ["totp"] })).toBe(true);
+    expect(needsSecondFactor({ token: "abc", user: {} })).toBe(false);
+    expect(needsSecondFactor(null)).toBe(false);
   });
 });

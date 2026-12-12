@@ -1,4 +1,4 @@
-export { cancelUpload, startUpload } from "./api/upload-manager";
+export { cancelUpload, startReplacementUpload, startUpload } from "./api/upload-manager";
 export { UploadStatusLine } from "./components/upload-status-line";
 export { UploadsTray } from "./components/uploads-tray";
 export { useUpload } from "./hooks/use-uploads";

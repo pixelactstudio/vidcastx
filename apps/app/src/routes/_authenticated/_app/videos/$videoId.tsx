@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { MoveVideoButton } from "#app/features/library";
+import { AddToPlaylistMenu } from "#app/features/playlists";
 import { VideoPage } from "#app/features/videos";
 import { parseStartTime } from "#app/lib/start-time";
 
@@ -25,6 +26,7 @@ function VideoRoute() {
       videoId={videoId}
       startAt={t}
       moveAction={(video) => <MoveVideoButton videoId={video.id} title={video.title} folderId={video.folderId} />}
+      playlistAction={(video) => <AddToPlaylistMenu videoId={video.id} />}
     />
   );
 }

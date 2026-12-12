@@ -4,6 +4,7 @@ import { moveLiveStream } from "@server/live/lifecycle";
 import { liveSettings } from "@server/live/settings";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
+import { ENDED_PLAYLIST_GRACE_MS } from "@server/modules/v1/playback/live";
 import { playbackTokenExpiry, signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -82,6 +83,8 @@ const MetadataKeys = [
   "recordingPlaybackId",
   "recordingToken",
   "webrtcUrl",
+  "hasVideo",
+  "downloads",
 ];
 
 function get(path: string, method = "GET"): Promise<Response> {
@@ -155,6 +158,8 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      hasVideo: true,
+      downloads: [],
     });
   });
 
@@ -432,6 +437,43 @@ describe("live playlists and segments", () => {
     expect(await json(res)).toEqual({ error: "The live stream has ended" });
   });
 
+  it("finishes the playlists of a session that just ended, so standard players end instead of failing (LIVE-14)", async () => {
+    const { stream, playbackId, sessionId } = await activeStream();
+    // A viewer was watching: the session's playlists were read while it was live.
+    expect((await get(`${playbackId}/master.m3u8`)).status).toBe(200);
+    expect((await get(`${playbackId}/720p.m3u8`)).status).toBe(200);
+
+    await endSession(stream.id);
+
+    const master = await get(`${playbackId}/master.m3u8`);
+    expect(master.status).toBe(200);
+    expect(await master.text()).toContain(`${API}/${playbackId}/720p.m3u8`);
+    const media = await get(`${playbackId}/720p.m3u8`);
+    expect(media.status).toBe(200);
+    const body = await media.text();
+    expect(body.trimEnd().endsWith("#EXT-X-ENDLIST")).toBe(true);
+    expect(body).toContain(`${API}/${playbackId}/segments/public/${sessionId}/${sessionId}_720p_00008.ts`);
+    // Its last segments still load while the worker keeps them.
+    const segment = await get(`${playbackId}/segments/public/${sessionId}/${sessionId}_720p_00008.ts`);
+    expect(segment.status).toBe(200);
+  });
+
+  it("stops finishing an ended session's playlists after the grace period", async () => {
+    const { stream, playbackId } = await activeStream();
+    expect((await get(`${playbackId}/720p.m3u8`)).status).toBe(200);
+    const ended = await endSession(stream.id);
+    await db
+      .update(liveSessions)
+      .set({ endedAt: new Date(Date.now() - ENDED_PLAYLIST_GRACE_MS - 1000) })
+      .where(eq(liveSessions.id, ended.id));
+    await invalidatePlayable(playbackId);
+
+    const media = await get(`${playbackId}/720p.m3u8`);
+
+    expect(media.status).toBe(404);
+    expect(await json(media)).toEqual({ error: "The live stream has ended" });
+  });
+
   it("asks the worker for a playlist at most once a second", async () => {
     const { stream, playbackId } = await activeStream();
 
@@ -563,11 +605,11 @@ describe("the recording token", () => {
     const recordingToken = body.recordingToken;
     if (typeof recordingToken !== "string") throw new TypeError("expected a recording token");
 
-    const expiresAt = await playbackTokenExpiry(recordingToken, recording.playbackId);
+    const expiresAt = await playbackTokenExpiry(recordingToken, recording);
     expect(expiresAt).not.toBeNull();
     expect(expiresAt?.getTime()).toBeLessThanOrEqual(streamToken.expiresAt.getTime());
     // It plays the recording and nothing else.
-    expect(await playbackTokenExpiry(recordingToken, playbackId)).toBeNull();
+    expect(await playbackTokenExpiry(recordingToken, { playbackId, orgId: stream.orgId })).toBeNull();
     expect((await get(`${recording.playbackId}?token=${encodeURIComponent(recordingToken)}`)).status).toBe(200);
     expect((await get(recording.playbackId)).status).toBe(401);
   });

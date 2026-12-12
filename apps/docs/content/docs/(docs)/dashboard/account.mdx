@@ -1,6 +1,6 @@
 ---
 title: Account settings
-description: Change your name and password, connect GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
+description: Change your name, email address and password, turn on two-factor authentication, choose your notification emails, export your data, connect Google, GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
 ---
 
 **Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
@@ -9,13 +9,34 @@ description: Change your name and password, connect GitHub or Discord, sign out 
 
 ## Profile
 
-Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is read-only: it is the address you sign in with and receive invitations at.
+Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is the address you sign in with and receive invitations at.
+
+## Email address
+
+Enter a **New email address** and choose **Change email**. When your current address is verified, Vidcastx sends a link to the new one, and your address changes only once you open it; until then you keep signing in with the old one. On a server that does not verify addresses, the new address replaces the old one at once. An address another account already has is never taken over: the request looks the same, but nothing changes.
 
 ## Password
 
-This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 32 characters) and **Confirm the new password**, then choose **Change password**.
+This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 128 characters) and **Confirm the new password**, then choose **Change password**.
 
 **Sign out every other device** is on by default: every other browser signed in to your account is signed out when the password changes. Turn it off to keep them signed in.
+
+## Email notifications
+
+Each switch saves at once and applies in every organization you belong to:
+
+| Switch                                   | Default | You get an email when                                      |
+| ---------------------------------------- | ------- | ---------------------------------------------------------- |
+| A video I uploaded failed                | on      | A video you uploaded fails to process, with the reason.    |
+| A video I uploaded is ready              | off     | A video you uploaded finishes processing.                  |
+| The recording of my live stream is ready | on      | The recording of a stream you created is ready, or failed. |
+| Someone joined my organization           | on      | Someone joins an organization you own or administer.       |
+
+Security notices, such as a changed password, are always sent. Nothing is sent when the server has no email set up ([Email](/docs/self-hosting/email)).
+
+## Export your data
+
+**Export my data** writes a JSON file with your profile, sign-in methods, sessions (with their IP addresses and browsers), memberships, notification settings and a list of the videos you uploaded. The videos themselves belong to their organizations: an owner or admin exports them from [Data](/docs/dashboard/data). You get an email when the file is ready; **Download** it within 7 days.
 
 ## Sign-in methods
 
@@ -25,6 +46,23 @@ This section shows only when your account has a password. Enter the **Current pa
 
 - **Connect GitHub** or **Connect Discord** sends you to that site to approve, then lets you sign in with it as well as with your email.
 - **Disconnect** removes a connected account. Your last way to sign in cannot be removed, so the button is disabled when it is the only one.
+
+## Two-factor authentication
+
+Two-factor authentication asks for a six-digit code from an authenticator app (such as 1Password, Google Authenticator or Aegis) after your password.
+
+1. Under **Two-factor authentication**, enter your **Account password** (an account that signs in only with a provider has no password field) and choose **Set up two-factor**.
+2. Add the account to your app: copy the **Setup key**, or open the link on a phone that has the app.
+3. Save the ten **Backup codes** somewhere safe. Each one signs you in once when you do not have your phone.
+4. Enter the **Code from the app** and choose **Turn on**.
+
+From then on, signing in with your password opens a second step: enter the code from your app, or choose **Use a backup code instead**. **Trust this browser for 30 days** skips the code on that browser.
+
+**New backup codes** replaces all of them; the old ones stop working. **Turn off two-factor…** turns it off after you enter your password.
+
+Two-factor authentication covers email and password sign-in. Signing in with Google, GitHub or Discord relies on that provider's own two-factor. API keys are not affected.
+
+When an organization [requires two-factor sign-in](/docs/organizations#require-two-factor-sign-in), people without it see **Two-factor authentication required** instead of the organization, with a link to set it up.
 
 ## Sessions
 
@@ -44,4 +82,8 @@ An organization's only owner cannot leave it. Make someone else an owner first (
 
 ## Deleting your account
 
-**Delete account** at the bottom of the page asks you to type `delete my account`, and your password if you have one. You are signed out on every device at once, and the account is removed for good after 30 days.
+**Delete account** at the bottom of the page asks you to type `delete my account`, and your password if you have one. You are signed out on every device at once.
+
+Signing in again within 30 days cancels the deletion. After 30 days, the account is erased for good: your name and email address, your sessions and connected sign-in methods. Videos you uploaded stay in their organizations.
+
+The only owner of an organization cannot delete their account: the request answers with the organizations concerned. Make someone else an owner, or delete those organizations, first.

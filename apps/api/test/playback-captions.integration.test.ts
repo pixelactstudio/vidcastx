@@ -125,14 +125,29 @@ describe("captions and chapters on playback", () => {
     const res = await get(`${API}/${playbackId}/captions/en.vtt`);
 
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`https://storage.test/${captionsKey}?signed=1`);
+    expect(res.headers.get("location")).toBe(`https://storage.test/${captionsKey}?signed=1&expires=7200`);
+  });
+
+  it("presigns a signed video's captions for no longer than its playback token", async () => {
+    const { playbackId } = await seedVideo(storage(), { private: true });
+    const { token } = await signPlaybackToken(playbackId, 90);
+
+    const file = await get(`${API}/${playbackId}/captions/en.vtt?token=${token}`);
+    expect(file.status).toBe(302);
+    expect(Number(new URL(file.headers.get("location") ?? "").searchParams.get("expires"))).toBeLessThanOrEqual(90);
+    const playlist = await (await get(`${API}/${playbackId}/subtitles/en.m3u8?token=${token}`)).text();
+    // The token's expiry is in whole seconds and the requests take time on a busy runner: what matters is that the
+    // segment URL lives about as long as the token, not the default 7200 s.
+    const expires = Number(/expires=(\d+)\n/.exec(playlist)?.[1]);
+    expect(expires).toBeGreaterThanOrEqual(80);
+    expect(expires).toBeLessThanOrEqual(90);
   });
 
   it("looks up caption files and subtitle playlists by language", async () => {
     const { playbackId, spanishKey } = await seedVideo(storage());
 
     const file = await get(`${API}/${playbackId}/captions/es.vtt`);
-    expect(file.headers.get("location")).toBe(`https://storage.test/${spanishKey}?signed=1`);
+    expect(file.headers.get("location")).toBe(`https://storage.test/${spanishKey}?signed=1&expires=7200`);
     const playlist = await (await get(`${API}/${playbackId}/subtitles/es.m3u8`)).text();
     expect(playlist).toContain(`https://storage.test/${spanishKey}?signed=1&expires=7200`);
   });

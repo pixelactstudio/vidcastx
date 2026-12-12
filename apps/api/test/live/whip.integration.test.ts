@@ -39,11 +39,11 @@ function setWebrtcUrl(url: string | null): void {
   liveSettings.ingestServers = liveSettings.ingestServers.map((server) => ({ ...server, webrtcUrl: url }));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   mediaMtx.reset();
   setWebrtcUrl(mediaMtx.baseUrl);
   liveSettings.readSecret = READ_SECRET;
-  liveAuthRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
 });
 
 type StreamOverrides = Parameters<typeof insertLiveStream>[1];

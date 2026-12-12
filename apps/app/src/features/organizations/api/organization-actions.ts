@@ -1,5 +1,6 @@
 import { uniqueSlug } from "#app/features/organizations/utils/slug";
-import { errorMessage } from "#app/lib/api-error";
+import { api } from "#app/lib/api";
+import { errorMessage, unwrap } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 
 export type OrganizationResult = { ok: true } | { ok: false; message: string };
@@ -23,6 +24,17 @@ export function createOrganization(name: string): Promise<OrganizationResult> {
   return run(() => auth.organization.create({ name, slug: uniqueSlug(name) }), "Could not create the organization");
 }
 
-export function switchOrganization(organizationId: string): Promise<OrganizationResult> {
-  return run(() => auth.organization.setActive({ organizationId }), "Could not switch organization");
+/**
+ * Makes another organization the active one. Through the API rather than Better Auth, so a child
+ * organization opened through its parent works too (MKT-21).
+ */
+export async function switchOrganization(organizationId: string): Promise<OrganizationResult> {
+  const fallback = "Could not switch organization";
+  try {
+    unwrap(await api.api.v1.me["active-organization"].put({ organizationId }));
+    return { ok: true };
+  } catch (error) {
+    console.error(fallback, error);
+    return { ok: false, message: errorMessage(error, fallback) };
+  }
 }

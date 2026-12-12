@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/env-files": "workspace:*",
     "@vidcastx/m2m": "workspace:^",
     "@vidcastx/queue": "workspace:^",
     "@vidcastx/redis": "workspace:^",

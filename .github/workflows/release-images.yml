@@ -5,7 +5,8 @@
 #
 #   plan     the version, the tags it floats (1.2, 1, latest) and the images, read from the compose file
 #   build    one job per image and architecture, each on a native runner (no emulation); pushes by digest
-#   merge    one multi-architecture manifest per image under every tag
+#   merge    scans each architecture's image (Trivy: a CRITICAL vulnerability with a fix stops the release), then one
+#            multi-architecture manifest per image under every tag, signed with cosign (keyless, GitHub OIDC)
 #   verify   a fresh runner per architecture pulls the images anonymously, as a self-hoster does, and runs the stack
 #            from them: the smoke test, then the API system suite (sign-up, upload, transcode, play, webhooks)
 #
@@ -173,6 +174,8 @@ jobs:
     env:
       VIDCASTX_REGISTRY: ${{ needs.plan.outputs.registry }}
       VIDCASTX_TAG: ${{ needs.plan.outputs.version }}
+      # Baked into the API image (the compose file's build args): /version reports the commit.
+      VIDCASTX_REVISION: ${{ needs.plan.outputs.sha }}
       PUBLISH: ${{ needs.plan.outputs.publish }}
     steps:
       - name: Check out the repository
@@ -196,6 +199,8 @@ jobs:
         run: echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
 
       # Image labels GitHub reads: `source` links the package to this repository, which lets the workflow push it.
+      # The workers ship Debian's FFmpeg (GPL, with libx264), so their license is not MIT alone
+      # (THIRD_PARTY_NOTICES.md).
       - name: Write the image labels
         env:
           TARGET: ${{ matrix.image.target }}
@@ -207,7 +212,8 @@ jobs:
               "org.opencontainers.image.source": $source,
               "org.opencontainers.image.version": $version,
               "org.opencontainers.image.revision": $revision,
-              "org.opencontainers.image.licenses": "MIT",
+              "org.opencontainers.image.licenses":
+                (if ($target == "worker" or $target == "live-worker") then "MIT AND GPL-2.0-or-later" else "MIT" end),
               "org.opencontainers.image.title": ("Vidcastx " + $target)
             }}}}' > "$RUNNER_TEMP/labels.json"
 
@@ -307,15 +313,25 @@ jobs:
     needs: [plan, build]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      # cosign's keyless signature: a certificate for this workflow from GitHub's OIDC token
+      id-token: write
+      # the scan's SARIF reports in code scanning
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.images) }}
     steps:
+      # The scan script and .trivyignore, from this workflow's own commit.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download the digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -327,6 +343,24 @@ jobs:
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
         run: echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Scan each architecture's image for vulnerabilities
+        env:
+          REPOSITORY: ${{ matrix.image.repository }}
+          SCAN_SARIF_DIRECTORY: ${{ runner.temp }}/sarif
+        run: |
+          set -euo pipefail
+          mkdir -p "$SCAN_SARIF_DIRECTORY"
+          images=()
+          for file in digests/*/digest; do images+=("$REPOSITORY@$(cat "$file")"); done
+          scripts/ci-scan-images.sh "${images[@]}"
+
+      - name: Upload the scan to code scanning
+        if: always() && hashFiles(format('{0}/sarif/*.sarif', runner.temp)) != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/sarif
+          category: trivy-${{ matrix.image.target }}
 
       - name: Create the multi-architecture manifest under every tag
         env:
@@ -354,6 +388,21 @@ jobs:
             docker buildx imagetools inspect "$REPOSITORY:$VERSION"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Keyless: the signature carries a certificate naming this workflow and commit, logged in Rekor. Self-hosters
+      # check it with `cosign verify` (docs: Security).
+      - name: Sign the manifest
+        env:
+          REPOSITORY: ${{ matrix.image.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "$REPOSITORY:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)"
+          cosign sign --yes "$REPOSITORY@$digest"
+          echo "Signed $REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"
 
   # A fresh machine, no login: pull the published images and run the stack from them, on each architecture.
   verify:

@@ -9,8 +9,8 @@ import { renderInApp } from "#app/test/render";
 
 const LIST = "/api/v1/videos";
 
-/** A fake API whose trash shrinks as the page restores or deletes videos. */
-function fakeTrashServer(titles: string[]) {
+/** A fake API whose trash shrinks as the page restores or deletes videos; the organization keeps `retentionDays`. */
+function fakeTrashServer(titles: string[], retentionDays: number | null = null) {
   const trashed = titles.map((title, index) =>
     videoDetail({
       id: `vid_${String(index + 1)}`,
@@ -23,6 +23,11 @@ function fakeTrashServer(titles: string[]) {
     if (index !== -1) trashed.splice(index, 1);
   };
   const api = installFakeApi()
+    .on(
+      "GET",
+      "/api/v1/organization/settings",
+      reply({ trashRetentionDays: retentionDays, instanceDefaults: { trashRetentionDays: 30 } }),
+    )
     .on("GET", LIST, ({ query }) => {
       const page = Number(query.get("page") ?? "1");
       const limit = Number(query.get("limit") ?? "20");
@@ -56,6 +61,16 @@ describe("Trash page", () => {
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
     expect(row.getByText("Deleted in 29 days")).toBeVisible();
     expect(within(screen.getByRole("row", { name: /Product demo/ })).getByText("Deleted in 28 days")).toBeVisible();
+  });
+
+  test("counts down from the organization's own retention", async () => {
+    fakeTrashServer(["Board meeting"], 7);
+    await renderInApp(<TrashPage />);
+
+    expect(await screen.findByText("Deleted in 6 days")).toBeVisible();
+    expect(
+      screen.getByText(/deleted for good 7 days after they were trashed|deleted for good after 7 days/),
+    ).toBeVisible();
   });
 
   test("restores one video from its row", async () => {
@@ -122,14 +137,14 @@ describe("Trash page", () => {
     expect(api.requestsTo("POST", `${LIST}/:id/restore`)).toHaveLength(2);
   });
 
-  test("lets members restore but not delete for good", async () => {
+  test("shows members the trash read-only: only owners and admins restore or delete", async () => {
     fakeTrashServer(["Board meeting"]);
     await renderInApp(<TrashPage />, { role: "member" });
 
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
-    expect(row.getByRole("button", { name: "Restore" })).toBeVisible();
+    expect(row.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
     expect(row.queryByRole("button", { name: "Delete Board meeting permanently" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Empty trash" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Restore all" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Restore all" })).not.toBeInTheDocument();
   });
 });

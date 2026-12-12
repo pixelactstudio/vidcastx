@@ -18,10 +18,17 @@ function hmacHex(secret: string, timestamp: number, body: string): string {
     .digest("hex");
 }
 
-/** The `Vidcastx-Signature` header value for `body` sent at `now`. */
-export function signWebhookPayload(secret: string, body: string, now: Date = new Date()): string {
+/**
+ * The `Vidcastx-Signature` header value for `body` sent at `now`. With
+ * several secrets (during a rotation's overlap window) the header carries
+ * one `v1=` per secret, and a receiver holding either one verifies it.
+ */
+export function signWebhookPayload(secrets: string | readonly string[], body: string, now: Date = new Date()): string {
   const timestamp = Math.floor(now.getTime() / 1000);
-  return `t=${String(timestamp)},v1=${hmacHex(secret, timestamp, body)}`;
+  const signatures = (typeof secrets === "string" ? [secrets] : secrets).map(
+    (secret) => `v1=${hmacHex(secret, timestamp, body)}`,
+  );
+  return [`t=${String(timestamp)}`, ...signatures].join(",");
 }
 
 function parseHeader(header: string): { timestamp: number; signatures: string[] } | null {

@@ -50,6 +50,14 @@ function fakeLiveServer(initial: SimulcastTarget[]) {
       targets[index] = updated;
       return reply(updated);
     })
+    .on("POST", `${BASE}/simulcast-targets/:targetId/reconnect`, (_request, { targetId }) => {
+      const index = targets.findIndex((t) => t.id === targetId);
+      const current = targets[index];
+      if (!current) return failure(404, "Simulcast target not found");
+      const reconnected = { ...current, status: "idle" as const, lastError: null };
+      targets[index] = reconnected;
+      return reply(reconnected);
+    })
     .on("DELETE", `${BASE}/simulcast-targets/:targetId`, (_request, { targetId }) => {
       const index = targets.findIndex((t) => t.id === targetId);
       if (index === -1) return failure(404, "Simulcast target not found");
@@ -161,6 +169,25 @@ describe("Simulcast targets", () => {
 
     expect(await screen.findByText("No simulcast targets")).toBeVisible();
     expect(api.requestsTo("DELETE", `${BASE}/simulcast-targets/sct_youtube`)).toHaveLength(1);
+  });
+
+  test("reconnects a failed target, and offers it only for failed ones (KNOWN-05)", async () => {
+    const { api } = fakeLiveServer([
+      target(),
+      target({ id: "sct_twitch", name: "Twitch", status: "failed", lastError: "3 failures in a row" }),
+    ]);
+    const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
+    await screen.findByText("Twitch");
+
+    expect(screen.queryByRole("button", { name: "Reconnect YouTube" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconnect Twitch" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${BASE}/simulcast-targets/sct_twitch/reconnect`)).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Reconnect Twitch" })).not.toBeInTheDocument();
+    });
   });
 
   test("shows members the targets without the controls to change them", async () => {

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { LIVE_ENDED_CHANNEL, liveEndedKey, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
-import { claimStream, releaseStream } from "./ownership";
+import { claimStream, refreshClaim, releaseStream } from "./ownership";
 import { EndAnnouncements, SessionEnd } from "./session-end";
 
 const announcements = new EndAnnouncements(redis.duplicate());
@@ -27,20 +27,44 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 describe("stream ownership", () => {
-  it("registers the worker's base URL under live:owner:<stream id> with a TTL", async () => {
-    await claimStream(redis, "ls_own", "http://live-worker:4200", 30);
+  const runA = { streamId: "ls_own", baseUrl: "http://worker-a:4200", run: "run-a" };
 
-    expect(await redis.get("live:owner:ls_own")).toBe("http://live-worker:4200");
+  it("registers the worker's base URL under live:owner:<stream id> with a TTL", async () => {
+    await claimStream(redis, runA, 30);
+
+    expect(await redis.get("live:owner:ls_own")).toBe("http://worker-a:4200");
     expect(await redis.ttl(liveOwnerKey("ls_own"))).toBeGreaterThan(25);
   });
 
   it("releases only its own registration", async () => {
-    await claimStream(redis, "ls_moved", "http://worker-b:4200", 30);
+    const moved = { streamId: "ls_moved", baseUrl: "http://worker-b:4200", run: "run-b" };
+    await claimStream(redis, moved, 30);
 
-    expect(await releaseStream(redis, "ls_moved", "http://worker-a:4200")).toBe(false);
+    expect(await releaseStream(redis, { ...moved, baseUrl: "http://worker-a:4200", run: "run-a" })).toBe(false);
     expect(await redis.get(liveOwnerKey("ls_moved"))).toBe("http://worker-b:4200");
-    expect(await releaseStream(redis, "ls_moved", "http://worker-b:4200")).toBe(true);
+    expect(await releaseStream(redis, moved)).toBe(true);
     expect(await redis.exists(liveOwnerKey("ls_moved"))).toBe(0);
+  });
+
+  it("stops refreshing a claim another run took, even on the same worker (LIVE-23)", async () => {
+    const stalled = { streamId: "ls_rerun", baseUrl: "http://worker-a:4200", run: "run-1" };
+    const rerun = { ...stalled, run: "run-2" };
+    await claimStream(redis, stalled, 30);
+    expect(await refreshClaim(redis, stalled, 30)).toBe(true);
+
+    await claimStream(redis, rerun, 30);
+
+    expect(await refreshClaim(redis, stalled, 30)).toBe(false);
+    expect(await refreshClaim(redis, rerun, 30)).toBe(true);
+    expect(await releaseStream(redis, stalled)).toBe(false);
+    expect(await redis.get(liveOwnerKey("ls_rerun"))).toBe("http://worker-a:4200");
+  });
+
+  it("takes the stream back after its keys expired, when nobody claimed it meanwhile", async () => {
+    const claim = { streamId: "ls_outage", baseUrl: "http://worker-a:4200", run: "run-1" };
+
+    expect(await refreshClaim(redis, claim, 30)).toBe(true);
+    expect(await redis.get(liveOwnerKey("ls_outage"))).toBe("http://worker-a:4200");
   });
 });
 

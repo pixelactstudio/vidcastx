@@ -10,6 +10,7 @@ interface PublicEnv {
   VITE_APP_URL?: string | undefined;
   VITE_API_URL?: string | undefined;
   VITE_DOCS_URL?: string | undefined;
+  VITE_PRODUCT_NAME?: string | undefined;
 }
 
 declare global {
@@ -40,6 +41,9 @@ export const env = createEnv({
     VITE_API_URL: z.url().default("http://localhost:4001"),
     // Address of the docs site (apps/docs); the developer pages link to its API reference. Unset: no link.
     VITE_DOCS_URL: z.url().optional(),
+    // The product's name on the public watch page, page titles and oEmbed, for an install under its own
+    // name. An organization's brand name replaces it on its own videos.
+    VITE_PRODUCT_NAME: z.string().trim().min(1).max(60).default("Vidcastx"),
   },
 
   // Every value is read at runtime, never inlined at build time: a container sets the public addresses and points
@@ -55,6 +59,7 @@ export function publicEnvScript(): string {
     VITE_APP_URL: env.VITE_APP_URL,
     VITE_API_URL: env.VITE_API_URL,
     VITE_DOCS_URL: env.VITE_DOCS_URL,
+    VITE_PRODUCT_NAME: env.VITE_PRODUCT_NAME,
   };
   // `<` is escaped so a value can never close the script element.
   return `window.__VIDCASTX_ENV__=${JSON.stringify(publicEnv).replaceAll("<", String.raw`\u003c`)};`;

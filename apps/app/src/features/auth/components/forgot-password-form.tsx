@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
+import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { requestPasswordReset } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
+import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { ForgotPasswordSchema } from "#app/features/auth/validator/auth-schema";
 
 const BACK_TO_SIGN_IN = (
@@ -13,16 +17,22 @@ const BACK_TO_SIGN_IN = (
   </Link>
 );
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const answer = useCaptchaAnswer();
 
   const form = useAppForm({
     defaultValues: { email: "" },
     validators: { onSubmit: ForgotPasswordSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      const result = await requestPasswordReset(value.email);
+      if (captcha && !answer.token) {
+        setSubmitError(CAPTCHA_MISSING);
+        return;
+      }
+      const result = await requestPasswordReset(value.email, answer.token);
+      if (captcha) answer.renew();
       if (result.ok) setSentTo(value.email);
       else setSubmitError(result.message);
     },
@@ -61,6 +71,7 @@ export function ForgotPasswordForm() {
             <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" autoFocus />
           )}
         </form.AppField>
+        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Sending...">Send reset link</form.SubmitButton>

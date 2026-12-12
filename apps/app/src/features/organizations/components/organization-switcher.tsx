@@ -48,7 +48,9 @@ export function OrganizationSwitcher() {
             </span>
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{active.name}</span>
-              <span className="text-muted-foreground truncate text-[11px] capitalize">{active.role}</span>
+              <span className="text-muted-foreground truncate text-[11px] capitalize">
+                {active.viaParent ? `${active.role}, through the parent` : active.role}
+              </span>
             </span>
             <ChevronsUpDown className="ml-auto" />
           </DropdownMenuTrigger>
@@ -62,7 +64,12 @@ export function OrganizationSwitcher() {
                     void choose(organization.id);
                   }}
                 >
-                  <span className="flex-1 truncate">{organization.name}</span>
+                  <span className="flex flex-1 flex-col truncate">
+                    <span className="truncate">{organization.name}</span>
+                    {organization.parentName ? (
+                      <span className="text-muted-foreground truncate text-[11px]">in {organization.parentName}</span>
+                    ) : null}
+                  </span>
                   {organization.id === active.id ? <Check /> : null}
                 </DropdownMenuItem>
               ))}

@@ -39,7 +39,7 @@ The values in `.env.example` match `docker-compose.yml`, so the stack runs witho
 pnpm install
 ```
 
-`postinstall` checks workspace consistency with sherif, and `prepare` installs the git hooks.
+`prepare` installs the git hooks. Workspace consistency (sherif) is checked in CI only.
 
 </Step>
 <Step>
@@ -95,9 +95,12 @@ Open [http://localhost:4000](http://localhost:4000), sign up, create an organiza
 | MinIO console     | `http://localhost:9001`                   | `docker-compose.yml`                             |
 | Mailpit SMTP, web | `localhost:1025`, `http://localhost:8025` | `docker-compose.yml`                             |
 
+PostgreSQL, Redis, MinIO and Mailpit listen on `127.0.0.1` only. Docker bypasses host firewalls such as ufw, so on a VPS or a cloud dev box reach them through an SSH tunnel rather than publishing them.
+
 <Callout title="Redis is on 6380">
   Compose maps Redis to host port 6380 so it does not collide with a Redis you may already run on 6379. `.env.example`
-  sets `REDIS_PORT=6380` to match.
+  sets `REDIS_PORT=6380` to match, and `REDIS_PASSWORD=vidcastx-dev`, which Compose starts Redis with. An older `.env`
+  without `REDIS_PASSWORD` makes `docker compose up` stop and ask for it.
 </Callout>
 
 The player's test page plays a public video, a signed video and a live stream from the API you point it at, and logs the player's events. Use it when you change `packages/player`.

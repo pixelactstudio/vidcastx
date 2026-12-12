@@ -24,7 +24,7 @@ export function LiveStatusBadge({ status, className }: { status: LiveStreamStatu
       {tone === "progress" ? <Spinner className="size-3" /> : null}
       {tone === "live" ? (
         <span aria-hidden className="relative flex size-1.5">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-white/80" />
+          <span className="absolute inline-flex size-full rounded-full bg-white/80 motion-safe:animate-ping" />
           <span className="relative inline-flex size-1.5 rounded-full bg-white" />
         </span>
       ) : null}

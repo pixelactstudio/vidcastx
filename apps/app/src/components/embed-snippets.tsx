@@ -27,12 +27,29 @@ function SnippetField({
   );
 }
 
-/** The two ways to put a video on another site: the `<iframe>` of the embed page, and the player web component. */
-export function EmbedSnippets({ playbackId }: { playbackId: string }) {
-  const { iframe } = buildShareLinks(env.VITE_APP_URL, playbackId);
+interface EmbedSnippetsProps {
+  playbackId: string;
+  /** Names the frame for screen readers. */
+  title?: string | null;
+  /** Shapes the responsive frame, such as `9:16`. */
+  aspectRatio?: string | null;
+}
+
+/**
+ * The ways to put a video on another site: the `<iframe>` of the embed page (a responsive one that
+ * fills its container, and a fixed-size one), and the player web component.
+ */
+export function EmbedSnippets({ playbackId, title, aspectRatio }: EmbedSnippetsProps) {
+  const { iframe, responsiveIframe } = buildShareLinks(env.VITE_APP_URL, playbackId, { title, aspectRatio });
   return (
     <>
-      <SnippetField id="embed-code" label="Embed code" value={iframe} copyLabel="Copy embed code" />
+      <SnippetField
+        id="embed-code-responsive"
+        label="Embed code (responsive)"
+        value={responsiveIframe}
+        copyLabel="Copy responsive embed code"
+      />
+      <SnippetField id="embed-code" label="Embed code (fixed size)" value={iframe} copyLabel="Copy embed code" />
       <SnippetField
         id="player-code"
         label="Web component"

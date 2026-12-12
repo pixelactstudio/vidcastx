@@ -14,13 +14,14 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs --since 30m a
 
 ## The stack does not start
 
-| What you see                                                              | Cause and fix                                                                                                                                                               |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `required variable POSTGRES_PASSWORD is missing a value` from Compose     | A required setting in `prod.env` is empty. Fill it in, as in [Install](/docs/self-hosting/install). The message names the setting.                                          |
-| The API exits with `❌ Invalid environment variables:` and a list         | A setting has the wrong format, such as a URL without a scheme or a `PLAYBACK_SIGNING_SECRET` shorter than 32 characters. The list names each one.                          |
-| The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai). |
-| `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                |
-| The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                 |
+| What you see                                                              | Cause and fix                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required variable POSTGRES_PASSWORD is missing a value` from Compose     | A required setting in `prod.env` is empty. Fill it in, as in [Install](/docs/self-hosting/install). The message names the setting.                                                                                                                                                                                  |
+| The API exits with `❌ Invalid environment variables:` and a list         | A setting has the wrong format, such as a URL without a scheme, or a `PLAYBACK_SIGNING_SECRET`, `BETTER_AUTH_SECRET`, `JWT_SECRET` or `TRANSCODER_SECRET` shorter than 32 characters. The list names each one.                                                                                                      |
+| The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai).                                                                                                                                         |
+| `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                                                                                                                                                        |
+| The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                                                                                                                                                         |
+| `[config] ...` lines, then `Invalid configuration` from the API           | Two settings contradict each other, such as an `APP_URL` missing from `TRUSTED_ORIGINS` or `EMAIL_VERIFICATION_REQUIRED=true` without `SMTP_HOST`. Each line names the settings and why. `[config]` warnings, such as different host names for the app and the API or `http://` in production, do not stop the API. |
 
 ## Migrations fail
 
@@ -54,11 +55,12 @@ Read the API log for `[email]` lines while you trigger an email, such as **Forgo
 docker compose -f docker-compose.prod.yml --env-file prod.env logs -f api | grep '\[email\]'
 ```
 
-| Log line                                                     | Cause and fix                                                                                                                                                                                         |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[email] SMTP is not configured, so this email was not sent` | `SMTP_HOST` is empty. Set it and the other `SMTP_*` settings, then run `up -d`.                                                                                                                       |
-| `[email] failed to send "<subject>"` and an SMTP error       | The server refused the mail. Check `SMTP_USER` and `SMTP_PASSWORD`, use `SMTP_PORT=465` with `SMTP_SECURE=true` or `587` with `false`, and send from an address your provider allows in `EMAIL_FROM`. |
-| No `[email]` line                                            | The email left the API. Check the recipient's spam folder and your provider's sending log.                                                                                                            |
+| Log line                                                                                                    | Cause and fix                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[email] Email is not configured, so this email was not sent`                                               | No transport is set. Set `EMAIL_PROVIDER` and its key, or `SMTP_HOST` and the other `SMTP_*` settings, then run `up -d`.                                                                                                                                                           |
+| `[email] attempt <n> to send "<subject>" failed; retrying` or `[email] gave up on "<subject>"` and an error | The server or provider refused the mail. Check `SMTP_USER` and `SMTP_PASSWORD` (or `EMAIL_API_KEY`), use `SMTP_PORT=465` with `SMTP_SECURE=true` or `587` with `false`, and send from an address your provider allows in `EMAIL_FROM`. Send a test email to see the error at once. |
+| `[email] Sending through smtp will fail: the check was refused` at startup                                  | The startup check could not connect or log in: wrong host, port, login or TLS setting. An error about STARTTLS means the server does not offer it while `SMTP_REQUIRE_TLS` is on.                                                                                                  |
+| No `[email]` line                                                                                           | The email left the API. Check the recipient's spam folder and your provider's sending log.                                                                                                                                                                                         |
 
 With `EMAIL_VERIFICATION_REQUIRED=true` and no working SMTP, new accounts cannot sign in. [Email](/docs/self-hosting/email) covers the settings.
 
@@ -89,35 +91,43 @@ The dispatcher in the API moves `queued` videos to the transcode queue every 5 s
 
 ## Videos stay processing
 
-A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines.
+A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines. A `dispatched` video whose job is still waiting in the queue for a free worker is left alone: it is in line, not lost.
 
-When the worker log shows `[Worker API] Network error notifying API`, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+Once the cause is fixed, retry a failed video with **Retry** on its page or `POST /api/v1/videos/{id}/retry`.
+
+When the worker log shows `could not report to the API; retrying` or `API request failed` lines, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+
+A transcode whose FFmpeg stops making progress stops reporting too, so the reaper takes the video back; the worker log shows `stopped making progress`. Raise `TRANSCODE_STALL_TIMEOUT_SECONDS` only if a slow network mount makes healthy runs pause for that long.
 
 ## A video failed
 
-The API shows only `Processing failed`. The cause is in the database:
+The API shows a short reason in `failureReason`, such as `The file could not be read as a video; it may be damaged or in an unsupported format` ([the full list](/docs/video/transcoding#why-a-video-fails)). The worker's code for it is in the database:
 
 ```sql
 SELECT id, error_reason, updated_at FROM video WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
 ```
 
-| `error_reason`               | Cause                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `Source file is missing`     | The video reached the queue with no source file recorded.                                                              |
-| `Processing timed out`       | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                         |
-| An FFmpeg or storage message | The transcode failed on its last attempt. The worker log has each attempt as `[Job <id>] Failed:` with the full error. |
+| `error_reason`                              | Cause                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source file is missing`                    | The video reached the queue with no source file recorded.                                                                                         |
+| `Processing timed out`                      | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                                                    |
+| `unreadable_input: …`, `no_video_stream: …` | FFmpeg cannot read the file. It failed at once, without retries.                                                                                  |
+| `input_too_long: …`, `input_too_large: …`   | The source is over one of the `TRANSCODE_MAX_*` limits.                                                                                           |
+| `insufficient_storage: …`                   | The scratch volume (`transcoder_tmp`) is full. Free space or lower `CONCURRENT_JOBS`.                                                             |
+| `timed_out: …`                              | An FFmpeg run stalled or went past `TRANSCODE_TIMEOUT_FACTOR` times the duration.                                                                 |
+| `storage_error: …`, `internal: …`           | Storage or something else failed on every attempt. The worker log has a `transcode failed` line per attempt, with FFmpeg's own words in `stderr`. |
 
-A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
+The worker logs JSON lines; filter them by video with `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker | grep vid_…`. A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
 
 ## The workers cannot reach the API
 
-The transcoder and the live worker ask the API for a token with `TRANSCODER_SECRET`. A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
+The transcoder asks the API for a token with `TRANSCODER_SECRET`, the live worker with `LIVE_WORKER_SECRET` (or `TRANSCODER_SECRET` when the API has none). A refusal shows in their log as `Failed to authenticate worker-transcoder: <status>` (`worker-live` for the live worker):
 
-| Status                        | Cause and fix                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401`                         | The worker's `TRANSCODER_SECRET` differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
-| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                             |
-| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                                         |
+| Status                        | Cause and fix                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`                         | The worker's secret differs from the API's. The API logs `[M2M] Invalid credentials for client`. Use one value everywhere, including other machines. |
+| `429`                         | More than 10 token requests a minute from one address. Start workers on that address a few at a time.                                                |
+| None, a network error instead | The worker cannot reach `API_URL` at all. Check the address and the network between them.                                                            |
 
 After a change of `JWT_SECRET`, restart every worker so it fetches a new token.
 
@@ -125,13 +135,13 @@ After a change of `JWT_SECRET`, restart every worker so it fetches a new token.
 
 The player's network tab shows which request fails:
 
-| Response                                       | Cause and fix                                                                                                                                                                              |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `404` with `Playback not found`                | The playback ID is wrong, the video is not `ready`, or it is in the trash.                                                                                                                 |
-| `401` with `Playback token required`           | The video has the `signed` policy. Add a token, as in [Signed playback](/docs/video/signed-playback).                                                                                      |
-| `403` with `Invalid or expired playback token` | The token expired, belongs to another video, or was signed with an older `PLAYBACK_SIGNING_SECRET`.                                                                                        |
-| Segment requests to the bucket fail            | The same causes as for uploads: `S3_PUBLIC_ENDPOINT` not reachable, mixed content, or a proxy that rewrites `Host`. See [Uploads fail with a CORS error](#uploads-fail-with-a-cors-error). |
-| Segment requests to your CDN fail              | See [CDN](/docs/self-hosting/cdn).                                                                                                                                                         |
+| Response                                       | Cause and fix                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `404` with `Playback not found`                | The playback ID is wrong, the video is not `ready`, or it is in the trash.                                                                                                                                                                                                               |
+| `401` with `Playback token required`           | The video has the `signed` policy. Add a token, as in [Signed playback](/docs/video/signed-playback).                                                                                                                                                                                    |
+| `403` with `Invalid or expired playback token` | The token expired, belongs to another playback ID, or was signed with an older `PLAYBACK_SIGNING_SECRET` (set it as `PLAYBACK_SIGNING_SECRET_PREVIOUS` while you rotate), a revoked signing key or another organization's key. A share link's token also fails once the link is revoked. |
+| Segment requests to the bucket fail            | The same causes as for uploads: `S3_PUBLIC_ENDPOINT` not reachable, mixed content, or a proxy that rewrites `Host`. See [Uploads fail with a CORS error](#uploads-fail-with-a-cors-error).                                                                                               |
+| Segment requests to your CDN fail              | See [CDN](/docs/self-hosting/cdn).                                                                                                                                                                                                                                                       |
 
 ## AI features do not run
 
@@ -161,5 +171,6 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs api | grep '\
 | `The live stream is already live`                    | Another encoder publishes with the same key. Stop it first.                                           |
 | `The live stream publishes to another ingest server` | With several servers, the encoder uses the wrong address. Use the stream's own `rtmpUrl` or `srtUrl`. |
 | `Recording storage is nearly full`                   | The recordings volume is below `LIVE_RECORDING_MIN_FREE_MB`. Free space on that machine.              |
+| `No live worker is free to process the stream`       | Every live worker runs `LIVE_MAX_STREAMS_PER_WORKER` sessions. Add a worker or raise the limit.       |
 
 After 10 refused attempts in a minute, the API logs `[live] Ingest auth rate limit exceeded` and refuses further attempts from that address for up to a minute. No `Refused` line at all means the connection never reached the API: check the ports, then the `mediamtx` log. [Live streaming](/docs/self-hosting/live) covers the setup.

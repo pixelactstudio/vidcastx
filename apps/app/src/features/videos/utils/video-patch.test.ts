@@ -8,6 +8,10 @@ const video = {
   visibility: "private" as const,
   externalId: null,
   passthrough: null,
+  tags: ["onboarding"],
+  metadata: { customer_id: "cus_42" },
+  audioDescription: null,
+  scheduledAt: null,
 };
 const values = { ...detailsFromVideo(video) };
 
@@ -19,6 +23,10 @@ describe("detailsFromVideo", () => {
       visibility: "private",
       externalId: "",
       passthrough: "",
+      tags: "onboarding",
+      metadata: "customer_id=cus_42",
+      audioDescription: "",
+      scheduledAt: "",
     });
   });
 
@@ -68,5 +76,32 @@ describe("buildVideoPatch", () => {
         { ...values, externalId: "", passthrough: "" },
       ),
     ).toEqual({ externalId: null, passthrough: null });
+  });
+});
+
+describe("labels in the patch", () => {
+  it("sends tags and metadata only when they changed", () => {
+    expect(buildVideoPatch(video, { ...values, tags: "Onboarding, " })).toEqual({});
+    expect(buildVideoPatch(video, { ...values, tags: "onboarding, Sales Demo" })).toEqual({
+      tags: ["onboarding", "sales demo"],
+    });
+    expect(buildVideoPatch(video, { ...values, metadata: "customer_id=cus_42\ntier = gold" })).toEqual({
+      metadata: { customer_id: "cus_42", tier: "gold" },
+    });
+  });
+
+  it("states or clears the audio description", () => {
+    expect(buildVideoPatch(video, { ...values, audioDescription: "not_needed" })).toEqual({
+      audioDescription: "not_needed",
+    });
+  });
+
+  it("schedules publishing and clears the schedule", () => {
+    const patch = buildVideoPatch(video, { ...values, scheduledAt: "2030-01-02T09:30" });
+    expect(patch.scheduledAt).toEqual(new Date("2030-01-02T09:30"));
+    const scheduled = { ...video, scheduledAt: new Date("2030-01-02T09:30") };
+    expect(buildVideoPatch(scheduled, { ...detailsFromVideo(scheduled), scheduledAt: "" })).toEqual({
+      scheduledAt: null,
+    });
   });
 });

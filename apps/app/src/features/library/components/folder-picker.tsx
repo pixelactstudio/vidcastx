@@ -5,7 +5,7 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import { ErrorState } from "#app/components/error-state";
-import { browseQueryOptions } from "#app/features/library/api/library-queries";
+import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
 import { ROOT_LABEL } from "#app/features/library/utils/browse";
 import { useActiveOrg } from "#app/features/organizations";
 
@@ -23,7 +23,7 @@ interface FolderPickerProps {
  */
 export function FolderPicker({ value, onChange, disabledId = null }: FolderPickerProps) {
   const { id: orgId } = useActiveOrg();
-  const level = useQuery(browseQueryOptions(orgId, value));
+  const level = useQuery(folderLevelQueryOptions(orgId, value));
 
   return (
     <div className="flex flex-col gap-2 border p-2">

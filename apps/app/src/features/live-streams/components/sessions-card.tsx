@@ -27,6 +27,13 @@ const END_REASONS = {
   error: "Failed",
 } as const satisfies Record<NonNullable<LiveSession["endReason"]>, string>;
 
+/** How a session ended, with the reason an `error` end gives. */
+function EndedAs({ session }: { session: LiveSession }) {
+  const label = session.endReason ? END_REASONS[session.endReason] : "Ended";
+  if (session.endMessage === null) return label;
+  return <span title={session.endMessage}>{`${label}: ${session.endMessage}`}</span>;
+}
+
 function dateTime(value: Date | string): string {
   return new Date(value).toLocaleString("en-US", {
     month: "short",
@@ -75,9 +82,7 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
           <TableRow key={session.id}>
             <TableCell>{dateTime(session.startedAt)}</TableCell>
             <TableCell>{sessionLength(session)}</TableCell>
-            <TableCell>
-              {session.endedAt ? session.endReason ? END_REASONS[session.endReason] : "Ended" : <Badge>Live now</Badge>}
-            </TableCell>
+            <TableCell>{session.endedAt ? <EndedAs session={session} /> : <Badge>Live now</Badge>}</TableCell>
             <TableCell>
               <Recording session={session} recordingEnabled={recordingEnabled} />
             </TableCell>

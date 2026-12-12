@@ -53,6 +53,7 @@ describe("parsePlaybackMetadata", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      callsToAction: [],
     });
   });
 
@@ -85,6 +86,7 @@ describe("parsePlaybackMetadata", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      callsToAction: [],
     });
   });
 
@@ -101,6 +103,44 @@ describe("parsePlaybackMetadata", () => {
     });
     expect(metadata.chapters).toEqual([{ start: 10, title: "Good" }]);
     expect(metadata.captions).toEqual([{ language: "de", label: "Deutsch", url: "https://x/de.vtt" }]);
+  });
+
+  it("reads a video's calls to action and skips unsafe or malformed ones", () => {
+    const overlay = {
+      id: "cta_1",
+      placement: "overlay",
+      text: "Get the course",
+      buttonLabel: "Enroll",
+      url: "https://example.com/course",
+      startSeconds: 10,
+      endSeconds: 20,
+    };
+    const metadata = parsePlaybackMetadata({
+      ...signedResponse,
+      callsToAction: [
+        overlay,
+        { ...overlay, id: "cta_2", url: "javascript:alert(1)" },
+        { ...overlay, id: "cta_3", startSeconds: null },
+        { ...overlay, id: "cta_4", buttonLabel: " " },
+        { ...overlay, id: "cta_5", placement: "end", startSeconds: null, endSeconds: null },
+        "nope",
+      ],
+    });
+    expect(metadata.callsToAction).toEqual([
+      overlay,
+      { ...overlay, id: "cta_5", placement: "end", startSeconds: null, endSeconds: null },
+    ]);
+  });
+
+  it("gives a live stream no calls to action", () => {
+    const metadata = parsePlaybackMetadata({
+      ...signedResponse,
+      live: true,
+      callsToAction: [
+        { id: "cta_1", placement: "end", text: "", buttonLabel: "Go", url: "https://x.example", startSeconds: null },
+      ],
+    });
+    expect(metadata.callsToAction).toEqual([]);
   });
 
   it("ignores a duration that is not a finite number", () => {

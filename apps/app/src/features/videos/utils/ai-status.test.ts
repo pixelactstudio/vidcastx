@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiStageLabel, aiStatusLabel, canRerunAi, languageName } from "./ai-status";
+import { aiRunCostLabel, aiStageLabel, aiStatusLabel, canRerunAi, languageName } from "./ai-status";
 
 describe("canRerunAi", () => {
   const base = { videoStatus: "ready", aiStatus: "completed", canManage: true } as const;
@@ -40,6 +40,25 @@ describe("aiStageLabel", () => {
     expect(aiStageLabel({ stage: "translate", language: "es" })).toBe("Spanish captions");
     expect(aiStageLabel({ stage: "translate", language: "pt-BR" })).toBe("Brazilian Portuguese captions");
     expect(aiStageLabel({ stage: "translate", language: null })).toBe("Translation");
+    expect(aiStageLabel({ stage: "generate_tags", language: null })).toBe("Tags");
+    expect(aiStageLabel({ stage: "extract", language: null })).toBe("Extraction");
+  });
+});
+
+describe("aiRunCostLabel", () => {
+  it("sums the priced stages", () => {
+    expect(aiRunCostLabel([{ estimatedCostUsd: 0.25 }, { estimatedCostUsd: null }, { estimatedCostUsd: 1.5 }])).toBe(
+      "Estimated cost: $1.75",
+    );
+  });
+
+  it("says when the run cost less than a cent", () => {
+    expect(aiRunCostLabel([{ estimatedCostUsd: 0.004 }])).toBe("Estimated cost: under $0.01");
+  });
+
+  it("shows nothing when no stage was priced", () => {
+    expect(aiRunCostLabel([{ estimatedCostUsd: null }, { estimatedCostUsd: 0 }])).toBeNull();
+    expect(aiRunCostLabel([])).toBeNull();
   });
 });
 

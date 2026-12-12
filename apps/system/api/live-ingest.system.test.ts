@@ -235,8 +235,15 @@ describe("live playback", () => {
     const ended = await playbackOf(stream.playbackId);
     expect(ended).toMatchObject({ liveStatus: "idle", playbackUrl: null });
     expect(ended.lastSessionEndedAt).not.toBeNull();
+    // Viewers who were watching get the session's final playlists for a minute, finished with
+    // #EXT-X-ENDLIST, so standard players end the stream instead of failing on a 404 (LIVE-14).
     const master = await fetch(`${urls.api}/api/v1/playback/${stream.playbackId}/master.m3u8`);
-    expect(master.status).toBe(404);
+    expect(master.status).toBe(200);
+    const rendition = (await master.text()).split("\n").find((line) => line.startsWith("http"));
+    expect(rendition).toBeDefined();
+    const media = await fetch(rendition ?? "");
+    expect(media.status).toBe(200);
+    expect((await media.text()).trimEnd().endsWith("#EXT-X-ENDLIST")).toBe(true);
   });
 
   it("a signed passthrough stream plays only with a playback token", async () => {

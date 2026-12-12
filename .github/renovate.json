@@ -63,6 +63,11 @@
       "groupSlug": "bun-runtime"
     },
     {
+      "description": "Images are pinned by digest (Dockerfiles, compose files), so a moved tag never changes what is built or run",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "pinDigests": true
+    },
+    {
       "description": "Workspace packages are versioned in-repo",
       "matchPackageNames": ["/^@vidcastx\\//"],
       "enabled": false

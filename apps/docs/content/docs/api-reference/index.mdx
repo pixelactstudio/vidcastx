@@ -39,21 +39,38 @@ const { videos, total, nextCursor } = await response.json();
 
 ## Authentication
 
-| Credential     | How to send it                                   | Used for                                                                                           |
-| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization.                              |
-| Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                    |
-| Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`).                               |
-| Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                    |
-| Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)). |
+| Credential     | How to send it                                   | Used for                                                                                                                             |
+| -------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization, within the key's scopes.                                       |
+| Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                                                      |
+| Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`). Minted by the API, or signed by your server with a signing key. |
+| Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                                                      |
+| Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)).                                   |
 
-An API key belongs to one organization and can do what an owner or admin can, except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
+An API key belongs to one organization and can do what an owner or admin can, within its [scopes](/docs/authentication#scopes), except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
 
 ## Requests and responses
 
 Send request bodies as JSON with `Content-Type: application/json`. Every response is JSON, except where an operation says otherwise: HLS playlists, images and caption files from the playback endpoints, and SDP for WebRTC (WHIP and WHEP). Uploaded files never go through the API: you send them straight to object storage, to presigned URLs the API gives you ([Uploads](/docs/video/uploads)).
 
 A field without a value is usually present as `null` rather than missing. Each operation's page shows which fields can be null.
+
+### Idempotent requests
+
+A network error can leave you not knowing whether a create went through. Send an `Idempotency-Key` header (1 to 255 printable ASCII characters, such as a UUID) on these calls, and retry with the same key:
+
+- `POST /api/v1/videos`, `/uploads`, `/live-streams`, `/webhooks`, `/folders`, `/api-keys` and `/signing-keys`
+- `POST /api/v1/videos/{id}/playback-ids` and `/api/v1/videos/{id}/share-links`
+
+| Case                                              | Answer                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| First request with the key                        | Runs as usual. A `2xx` answer is kept for 24 hours, per organization.                   |
+| Same key, same request, within 24 hours           | The kept answer, with the header `Idempotent-Replayed: true`. Nothing is created again. |
+| Same key, another body or another endpoint        | `422` `This Idempotency-Key was already used with a different request`                  |
+| Same key while the first request is still running | `409`. Retry a little later.                                                            |
+| The first request failed (`4xx` or `5xx`)         | Nothing is kept: the next request with the key runs again.                              |
+
+A replay returns secrets the first answer had (an API key's `secret`, a signing key's `privateKey`), so keep idempotency keys as private as the request itself. When the server sets `DATA_ENCRYPTION_KEY`, kept answers are encrypted in Redis.
 
 ## Errors
 
@@ -75,7 +92,9 @@ An error is a JSON object with one `error` string, and the HTTP status tells you
 | 500    | `Internal server error`. The cause is in the API's log, never in the response.                                                                    |
 | 503    | A part of the server the request needs is not available, such as the live server. Retry later; some responses carry `Retry-After`.                |
 
-Every authenticated operation can answer 401 and 403, even where its page does not list them. Two more 400 answers can come from any operation: `No active organization. Please select an organization first.` for a session with no organization selected, and `Request contains characters that cannot be stored, such as a null byte`.
+Every authenticated operation can answer 401, 403 and 429, and every operation 500; each operation's page lists them. Two more 400 answers can come from any operation: `No active organization. Please select an organization first.` for a session with no organization selected, and `Request contains characters that cannot be stored, such as a null byte`.
+
+Every response carries an `X-Request-Id` header. Send your own (up to 128 letters, digits, `.`, `_` or `-`) and the API uses it; otherwise it makes one. The server's log quotes it next to any `500`, so give it to whoever runs your Vidcastx server when you report a problem.
 
 When validation fails, `error` holds the message of the first check that failed, for example on a string that is too long or a value outside the allowed list. Compare your request with the schema on the operation's page to find the field.
 
@@ -118,19 +137,21 @@ do {
 
 IDs are strings: a prefix that names the type, an underscore and 21 letters and digits, such as `vid_7Qm2XkP9bTzR4nWc8LhJd`. Treat them as opaque and compare them as whole strings.
 
-| Prefix | Object                                           |
-| ------ | ------------------------------------------------ |
-| `vid_` | Video                                            |
-| `pb_`  | Playback ID, the public ID in playback URLs      |
-| `fld_` | Folder                                           |
-| `upl_` | Direct upload                                    |
-| `ls_`  | Live stream                                      |
-| `lss_` | Live session                                     |
-| `sct_` | Simulcast target                                 |
-| `key_` | API key (the key itself starts with `vcx_live_`) |
-| `wh_`  | Webhook endpoint                                 |
-| `whd_` | Webhook delivery                                 |
-| `evt_` | Webhook event                                    |
+| Prefix  | Object                                           |
+| ------- | ------------------------------------------------ |
+| `vid_`  | Video                                            |
+| `pb_`   | Playback ID, the public ID in playback URLs      |
+| `fld_`  | Folder                                           |
+| `upl_`  | Direct upload                                    |
+| `ls_`   | Live stream                                      |
+| `lss_`  | Live session                                     |
+| `sct_`  | Simulcast target                                 |
+| `key_`  | API key (the key itself starts with `vcx_live_`) |
+| `skey_` | Playback signing key                             |
+| `shl_`  | Share link                                       |
+| `wh_`   | Webhook endpoint                                 |
+| `whd_`  | Webhook delivery                                 |
+| `evt_`  | Webhook event                                    |
 
 A video's `id` is for the API. Its `playbackId` is the one to put in pages and players: it is all a viewer sees.
 
@@ -140,7 +161,18 @@ Times are ISO 8601 strings in UTC with milliseconds, such as `2026-12-10T09:30:0
 
 ## Rate limits
 
-Most of the API has no rate limit. These operations do:
+Every authenticated call (an API key or a session) counts against its organization's budget: 1,200 requests a minute by default, set by the server's `API_RATE_LIMIT_PER_MINUTE` ([Configuration](/docs/self-hosting/configuration)). The count lives in Redis, so it is the same on every API instance. Each response carries how much is left:
+
+| Header                | Value                                           |
+| --------------------- | ----------------------------------------------- |
+| `RateLimit-Limit`     | The organization's requests per minute.         |
+| `RateLimit-Remaining` | Requests left in this minute.                   |
+| `RateLimit-Reset`     | Seconds until the minute ends.                  |
+| `Retry-After`         | On a `429` only: seconds to wait before trying. |
+
+Over the budget, the API answers `429 Too many requests for this organization. Try again later.` Wait the `Retry-After` seconds, then retry. Public playback and direct-upload URLs do not count.
+
+These operations have limits of their own as well:
 
 | Operation                                                 | Limit                                    |
 | --------------------------------------------------------- | ---------------------------------------- |
@@ -148,7 +180,7 @@ Most of the API has no rate limit. These operations do:
 | Presigning a part of a direct upload                      | 100 requests every 5 seconds per upload  |
 | `POST /mcp` ([MCP server](/docs/integrations/mcp))        | 120 requests a minute per client address |
 
-Over the limit, the API answers 429. Each API process counts on its own, so with several API instances behind a load balancer every instance allows the full amount. Behind a reverse proxy, the API sees the proxy's address unless `TRUST_PROXY=true` is set; see [Configuration](/docs/self-hosting/configuration).
+Over one of these, the API answers 429. Each API process counts these on its own, so with several API instances behind a load balancer every instance allows the full amount. Behind a reverse proxy, the API sees the proxy's address unless `TRUST_PROXY=true` is set; see [Configuration](/docs/self-hosting/configuration).
 
 ## Versioning
 
@@ -158,7 +190,7 @@ Expect new fields in responses and new event types in webhooks over time, and ig
 
 ## CORS
 
-Browsers may call the API from the origins in `TRUSTED_ORIGINS` (a comma-separated list of scheme, host and port), with cookies. List the web app's origin first: invitation emails link to it. Pages on any other origin get no CORS headers, and the browser blocks their requests.
+Browsers may call the API from the origins in `TRUSTED_ORIGINS` (a comma-separated list of scheme, host and port), with cookies. They may send `Idempotency-Key` and read `Idempotent-Replayed`. List the web app's origin first: invitation emails link to it. Pages on any other origin get no CORS headers, and the browser blocks their requests.
 
 A few routes are meant to be called from anywhere and answer every origin: the playback endpoints, including counting views and WebRTC playback, and WHIP publishing. A direct upload's URL answers the one origin given as its `corsOrigin`.
 

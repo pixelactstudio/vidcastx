@@ -42,6 +42,11 @@ describe("frame spacing", () => {
     }
   });
 
+  it("spaces frames out further when the operator lowers the frame cap (CFGM-14)", () => {
+    expect(storyboardIntervalSeconds(3600, 100)).toBe(36);
+    expect(storyboardIntervalSeconds(60, 100)).toBe(2);
+  });
+
   it("falls back to the closest spacing when the duration is unknown", () => {
     expect(storyboardIntervalSeconds(0)).toBe(2);
     expect(storyboardIntervalSeconds(Number.NaN)).toBe(2);
@@ -161,6 +166,14 @@ describe("FFmpeg arguments", () => {
     expect(valueAfter(args, "-start_number")).toBe("0");
     expect(args.at(-1)).toBe("/tmp/frames/frame-%05d.jpg");
     expect(args).toContain("-an");
+  });
+
+  it("deinterlaces and tone maps an HDR or interlaced source before taking frames", () => {
+    const args = buildFrameExtractArgs("/tmp/in.mp4", "/tmp/frames", 2, { interlaced: true, hdr: "pq" });
+    const filter = valueAfter(args, "-vf") ?? "";
+    expect(filter.startsWith("bwdif=")).toBe(true);
+    expect(filter).toContain("fps=1/2,scale=160:-2");
+    expect(filter).toContain("tonemap=");
   });
 
   it("tiles the frames into sheets of the layout", () => {

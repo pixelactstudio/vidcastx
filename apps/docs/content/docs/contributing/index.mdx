@@ -69,6 +69,17 @@ git switch -c feat/<short-name>
 
 On a branch that lives longer than a day, merge `origin/dev` in regularly rather than rebasing a shared branch. If upstream added a migration and your branch has one too, take `dev`'s files in `packages/database/drizzle/`, drop your branch's generated migration and push: CI generates yours again with the next number. After a merge that changed the schema, `pnpm db:migrate` keeps your local database in step.
 
+### Migrations work with the previous release
+
+During an upgrade the old API keeps serving while the new release's migrations run, and rolling back means running the old release on the new schema. So every migration must work with the release before it (expand, then contract):
+
+- **Add** a column as nullable or with a default; a new table is always safe. The old release ignores both.
+- **Rename** a column or table in three releases: add the new one and write both, then read the new one, then drop the old one.
+- **Drop** a column or table only in the release after the code stopped using it.
+- **Change a type** or tighten a constraint the same way as a rename: add, backfill, switch, then drop.
+
+drizzle-kit asks about a rename or a drop with an add, and Autofix fails when it does; splitting the change as above leaves nothing to ask. The migrate job holds a Postgres advisory lock, so two of them started together run one after the other.
+
 The `pre-push` hook refuses pushes to `main`, `dev`, `master` and `develop`, and refuses force-pushes. On your own branch, use `--force-with-lease` when you must.
 
 ## Commits

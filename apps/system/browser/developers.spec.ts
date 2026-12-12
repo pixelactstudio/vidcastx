@@ -21,7 +21,7 @@ test("an owner creates an API key that works against the API", async ({ page }) 
   const secret = await page.getByLabel("Secret").inputValue();
   expect(secret).toMatch(/^vcx_live_/);
   await page.getByRole("button", { name: "I have saved it" }).click();
-  await expect(page.getByRole("cell", { name: "Render farm" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Render farm", exact: true })).toBeVisible();
 
   expect((await new ApiClient(secret).request("GET", "/api/v1/videos")).status).toBe(200);
 });

@@ -52,7 +52,8 @@ describe("v1 principal resolution", () => {
   });
 
   it("ends every session of a user who requests account deletion, at once", async () => {
-    const session = await createSession();
+    // Not an owner: the only owner of an organization cannot delete their account.
+    const session = await createSession({ role: "admin" });
     const { status: before } = await api.v1.videos.get({ query: {}, headers: session.headers });
     expect(before).toBe(200);
 

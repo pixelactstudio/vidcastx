@@ -33,3 +33,23 @@ export function checkWorkerCredentials(
   const matches = safeEqual(clientSecret, expected ?? NO_SUCH_WORKER_SECRET);
   return expected !== undefined && matches;
 }
+
+/** Client ID of the VOD transcoder, the only worker that may report on videos. */
+export const TRANSCODER_WORKER_ID = "worker-transcoder";
+
+interface WorkerSecrets {
+  TRANSCODER_SECRET: string;
+  LIVE_WORKER_SECRET?: string | undefined;
+}
+
+/**
+ * Each worker's client ID and secret. The live worker has its own secret
+ * when LIVE_WORKER_SECRET is set, so a live node never has to hold the
+ * transcoder's; unset, it shares TRANSCODER_SECRET as before.
+ */
+export function workerSecrets(secrets: WorkerSecrets, liveWorkerId: string): Readonly<Record<string, string>> {
+  return {
+    [TRANSCODER_WORKER_ID]: secrets.TRANSCODER_SECRET,
+    [liveWorkerId]: secrets.LIVE_WORKER_SECRET ?? secrets.TRANSCODER_SECRET,
+  };
+}

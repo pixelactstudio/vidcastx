@@ -30,6 +30,7 @@ export function presentLiveStream(stream: LiveStream) {
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
     dvrWindowSeconds: stream.dvrWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
+    recordingVisibility: stream.recordingVisibility,
     liveCaptions: stream.liveCaptions,
     liveCaptionsLanguage: stream.liveCaptionsLanguage,
     webrtcPlayback: stream.webrtcPlayback,
@@ -62,6 +63,8 @@ export function presentLiveSession(session: LiveSession) {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     endReason: session.endReason,
+    // Why an `error` end happened, in words the customer can act on.
+    endMessage: session.endMessage,
     latency: session.latency,
     recordingVideoId: session.recordingVideoId,
   };

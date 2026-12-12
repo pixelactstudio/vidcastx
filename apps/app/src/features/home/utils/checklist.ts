@@ -5,9 +5,11 @@ export interface SetupFacts {
   webhooks: number | null;
   members: number | null;
   liveStreams: number | null;
+  /** Server issues that need action (errors and warnings, WEB-32); `null` for anyone but an owner. */
+  systemIssues: number | null;
 }
 
-export type SetupStepId = "upload" | "api-key" | "webhook" | "invite" | "live";
+export type SetupStepId = "system" | "upload" | "api-key" | "webhook" | "invite" | "live";
 
 export interface SetupStep {
   id: SetupStepId;
@@ -20,6 +22,7 @@ export interface SetupStep {
  */
 export function setupSteps(facts: SetupFacts): SetupStep[] {
   const steps: (SetupStep | null)[] = [
+    facts.systemIssues === null ? null : { id: "system", done: facts.systemIssues === 0 },
     facts.videos === null ? null : { id: "upload", done: facts.videos > 0 },
     facts.apiKeys === null ? null : { id: "api-key", done: facts.apiKeys > 0 },
     facts.webhooks === null ? null : { id: "webhook", done: facts.webhooks > 0 },

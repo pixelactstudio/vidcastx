@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { SourcePicture, ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
 
 import { uploadFile } from "@vidcastx/storage";
 
+import type { RunLimits } from "./ffmpeg/limits";
 import { generateStoryboard, storyboardStoragePrefix, storyboardVttKey } from "./ffmpeg";
 
 interface StoryboardTarget {
@@ -12,6 +14,10 @@ interface StoryboardTarget {
   /** Scratch directory of the job; the storyboard works in a folder inside it. */
   jobWorkspace: string;
   durationSeconds: number;
+  picture?: SourcePicture;
+  toneMapping?: ToneMapping;
+  maxFrames?: number;
+  limits?: RunLimits;
 }
 
 /**
@@ -25,6 +31,7 @@ export async function createStoryboard(target: StoryboardTarget): Promise<string
     target.inputPath,
     path.join(target.jobWorkspace, "storyboard"),
     target.durationSeconds,
+    { picture: target.picture, toneMapping: target.toneMapping, maxFrames: target.maxFrames, limits: target.limits },
   );
   const prefix = storyboardStoragePrefix(orgId, videoId);
   for (const file of rendered.files) {

@@ -61,6 +61,9 @@ async function createStream(
       visibility: "public",
       mode: "passthrough",
       webrtcPlayback,
+      // These tests check the stream's own screens. With a recording, the player switches to it once it is
+      // ready, which for a few seconds of test video can be before the "ended" screen is ever checked.
+      recordingEnabled: false,
     }),
     StreamSchema,
     "create a live stream",

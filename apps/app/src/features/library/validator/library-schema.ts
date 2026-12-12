@@ -70,7 +70,6 @@ export const FOLDER_COLORS = [
 export const FolderSettingsSchema = FolderNameSchema.extend({
   description: z.string().max(280, "Use at most 280 characters"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a color"),
-  visibility: z.enum(["private", "public"]),
   defaultVideoPrivate: z.boolean(),
   pinned: z.boolean(),
 });

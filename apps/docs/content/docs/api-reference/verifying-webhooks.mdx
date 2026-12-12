@@ -344,7 +344,9 @@ The check relies on both clocks being right. Keep the clocks of your server and 
 
 ## After a secret rotation
 
-Rotating the secret replaces it at once: from then on every attempt is signed with the new secret only, including retries of older events. Deliveries your server rejects in the meantime are retried later and go through once you deploy the new secret. To bridge the gap, check each request against both the new and the old secret for a few minutes, then drop the old one.
+By default rotating the secret replaces it at once: from then on every attempt is signed with the new secret only, including retries of older events. Deliveries your server rejects in the meantime are retried later and go through once you deploy the new secret.
+
+To switch without failures, rotate with an overlap (`{ "expiresInSeconds": 86400 }`). Until it ends, the header carries one `v1` per secret, `t=…,v1=<new>,v1=<old>`, so code that accepts any matching `v1` passes with either secret. Deploy the new secret within the overlap.
 
 ## Test your check
 

@@ -32,14 +32,31 @@ function downKey(serverId: string): string {
   return `live:ingest:down:${serverId}`;
 }
 
+/** When the server's outage started: kept until it answers again (LIVE-09). */
+function downSinceKey(serverId: string): string {
+  return `live:ingest:down-since:${serverId}`;
+}
+
+/** A day: an outage older than that is long over by the time anyone reads it. */
+const DOWN_SINCE_TTL_SECONDS = 24 * 60 * 60;
+
 /** The reconciliation cron could not reach the server's control API. */
-export async function markIngestServerDown(serverId: string): Promise<void> {
+export async function markIngestServerDown(serverId: string, now: Date = new Date()): Promise<void> {
   await redis.set(downKey(serverId), "1", "EX", DOWN_TTL_SECONDS);
+  await redis.set(downSinceKey(serverId), now.toISOString(), "EX", DOWN_SINCE_TTL_SECONDS, "NX");
 }
 
 /** The reconciliation cron reached the server again. */
 export async function markIngestServerUp(serverId: string): Promise<void> {
-  await redis.del(downKey(serverId));
+  await redis.del(downKey(serverId), downSinceKey(serverId));
+}
+
+/** Since when the cron has failed to reach the server, without one success in between; null when it is up. */
+export async function ingestServerDownSince(serverId: string): Promise<Date | null> {
+  const since = await redis.get(downSinceKey(serverId));
+  if (since === null) return null;
+  const parsed = Date.parse(since);
+  return Number.isNaN(parsed) ? null : new Date(parsed);
 }
 
 /** The servers the cron currently sees as unreachable. */
@@ -89,14 +106,24 @@ export async function placeNewStream(
   return chooseIngestServer(servers, await streamCounts(tx, servers), unreachable);
 }
 
+export interface Replacement {
+  /** Streams given a server, placed for the first time or moved. */
+  placed: number;
+  /**
+   * Streams moved off a server they had: their RTMP and SRT addresses changed, so their encoders must
+   * be set up again. The caller sends `live_stream.updated` for each (LIVE-10).
+   */
+  moved: string[];
+}
+
 /**
  * Place the streams that are not live and have no usable server: none yet, a
  * server no longer configured, or one the operator marked `down`. Live
- * streams keep theirs until they end. Returns how many moved.
+ * streams keep theirs until they end.
  */
 export async function replaceStrandedStreams(
   servers: readonly IngestServer[] = liveSettings.ingestServers,
-): Promise<number> {
+): Promise<Replacement> {
   const usable = servers.filter((server) => !server.down).map((server) => server.id);
   const notLive = inArray(liveStreams.status, ["idle", "disabled"]);
   const stranded = usable.length > 0 ? notInArray(liveStreams.ingestServerId, usable) : undefined;
@@ -105,11 +132,11 @@ export async function replaceStrandedStreams(
 
   return db.transaction(async (tx) => {
     const rows = await tx
-      .select({ id: liveStreams.id })
+      .select({ id: liveStreams.id, ingestServerId: liveStreams.ingestServerId })
       .from(liveStreams)
       .where(where)
       .for("update", { skipLocked: true });
-    if (rows.length === 0) return 0;
+    if (rows.length === 0) return { placed: 0, moved: [] };
     const unreachable = await unreachableIngestServers(servers);
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('live_stream_placement'))`);
     const load = await streamCounts(tx, servers);
@@ -119,13 +146,25 @@ export async function replaceStrandedStreams(
       load.set(server.id, (load.get(server.id) ?? 0) + 1);
       moves.set(server.id, [...(moves.get(server.id) ?? []), row.id]);
     }
+    const moved = new Set(rows.filter((row) => row.ingestServerId !== null).map((row) => row.id));
     for (const [serverId, ids] of moves) {
-      // Keep updated_at: it times the reconnect window and tells callers when the stream changed.
-      await tx
-        .update(liveStreams)
-        .set({ ingestServerId: serverId, updatedAt: sql`${liveStreams.updatedAt}` })
-        .where(and(inArray(liveStreams.id, ids), notLive));
+      // A first placement is not a change its owner made: updated_at stays. A move changes the
+      // stream's ingest addresses, which callers must hear about.
+      const placedOnly = ids.filter((id) => !moved.has(id));
+      const movedHere = ids.filter((id) => moved.has(id));
+      if (placedOnly.length > 0) {
+        await tx
+          .update(liveStreams)
+          .set({ ingestServerId: serverId, updatedAt: sql`${liveStreams.updatedAt}` })
+          .where(and(inArray(liveStreams.id, placedOnly), notLive));
+      }
+      if (movedHere.length > 0) {
+        await tx
+          .update(liveStreams)
+          .set({ ingestServerId: serverId, updatedAt: new Date() })
+          .where(and(inArray(liveStreams.id, movedHere), notLive));
+      }
     }
-    return rows.length;
+    return { placed: rows.length, moved: [...moved] };
   });
 }

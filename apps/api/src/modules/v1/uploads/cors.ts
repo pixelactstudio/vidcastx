@@ -1,13 +1,17 @@
-import { RateLimiter } from "@server/modules/internal/rate-limiter";
+import type { Limiter } from "@server/modules/internal/rate-limiter";
+import { env } from "@server/env";
+import { RedisRateLimiter } from "@server/modules/internal/rate-limiter";
 
 import { DIRECT_UPLOADS_PATH } from "./token";
 
 /**
- * Part signing per upload: 100 parts per 5 seconds. Uppy signs each part
- * once (S3 allows at most 10,000), so this only bites a script hammering
- * the URL.
+ * Part signing per upload: RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS (default 100). Uppy signs each
+ * part once (S3 allows at most 10,000), so this only bites a script hammering the URL.
  */
-export const partSigningRateLimiter = new RateLimiter({ limit: 100, windowMs: 5000 });
+export const partSigningRateLimiter: Limiter = new RedisRateLimiter("upload-parts", {
+  limit: env.RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS,
+  windowMs: 5000,
+});
 
 const DIRECT_UPLOAD_ROUTE = new RegExp(`^${DIRECT_UPLOADS_PATH}/([^/]+)/`);
 

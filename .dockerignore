@@ -18,6 +18,13 @@
 .env.*
 !.env.example
 !.env.prod.example
+# Self-host settings, certificates and data: never in a build context (a builder, its cache or a remote builder)
+prod.env
+live-node.env
+*.env
+mediamtx-certs
+.live-recordings
+backups
 
 # Not part of any image
 reports

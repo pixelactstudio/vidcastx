@@ -59,68 +59,70 @@ flowchart TD
 ffprobe -v error -show_streams -show_format -of json source-video.mp4
 ```
 
-It asks for full stream information so rotation metadata is included. `parseProbeOutput` (`probe-output.ts`) keeps four facts:
+It asks for full stream information so rotation metadata is included, and runs through `runFfprobe` with a time limit like every other child (see [Running FFmpeg](#running-ffmpeg)). `parseProbeOutput` (`probe-output.ts`) keeps what the pipeline needs:
 
-| Field      | Source                                                                                                     | Fallback |
-| ---------- | ---------------------------------------------------------------------------------------------------------- | -------- |
-| `height`   | The first video stream's height as a viewer sees it: its width when the video is rotated 90 or 270 degrees | `1080`   |
-| `fps`      | `r_frame_rate` (a fraction such as `30000/1001`), rounded                                                  | `30`     |
-| `duration` | The video stream's `duration`, else the container's `format.duration`                                      | `0`      |
-| `hasAudio` | Whether any stream has `codec_type: audio`                                                                 | none     |
+| Field                       | Source                                                                                                                                                           | Fallback        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `width`, `height`           | The first video stream's size as a viewer sees it: swapped when the video is rotated 90 or 270 degrees                                                           | fails the probe |
+| `frameRate`, `fps`          | `avg_frame_rate`, else `r_frame_rate`, ignoring anything above 240 (a time base such as Matroska's 1000/1); NTSC rates kept exact (`30000/1001`), others rounded | `30`            |
+| `duration`                  | The video stream's `duration`, else the container's `format.duration`; `durationKnown` says whether either was there                                             | `0`             |
+| `hasAudio`, `audioChannels` | The first audio stream                                                                                                                                           | none            |
+| `hdr`                       | `pq` for `color_transfer` `smpte2084`, `hlg` for `arib-std-b67`                                                                                                  | `null`          |
+| `interlaced`                | `field_order` `tt`, `bb`, `tb` or `bt`                                                                                                                           | `false`         |
+| `streamCount`               | Streams of every kind                                                                                                                                            | none            |
 
-A file with no video stream fails the probe. `hasAudio` matters because mapping an audio stream that does not exist makes FFmpeg fail. Rotation matters because a phone video stored as 1920 by 1080 with a 90 degree rotation plays as a 1080 by 1920 portrait video, so its ladder is sized from 1920 rows.
+A file with no video stream, or one ffprobe cannot read, throws a `MediaInputError` (`no_video_stream`, `unreadable_input`): the job fails at once instead of retrying, because the file will not get better. `hasAudio` matters because mapping an audio stream that does not exist makes FFmpeg fail. Rotation matters because a phone video stored as 1920 by 1080 with a 90 degree rotation plays as a 1080 by 1920 portrait video.
+
+After the probe, `checkSource` (`guardrails.ts`) refuses a source over `TRANSCODE_MAX_DURATION_SECONDS`, `TRANSCODE_MAX_PIXELS` or `TRANSCODE_MAX_STREAMS` with the same kind of error. The size limit (`TRANSCODE_MAX_SOURCE_BYTES`) and the free-space check run earlier, from the object's size, before the download.
 
 ## Build the ladder
 
-`buildStreamVariants` in `packages/worker-kit/src/ffmpeg/variants.ts` starts from three base rungs, sized for 30 fps:
+`buildStreamVariants(sourceHeight, sourceFrameRate, { ladder, maxHeight, sourceWidth })` in `packages/worker-kit/src/ffmpeg/variants.ts` picks the renditions from a list of rungs, each a short-side size and a bitrate at up to 30 fps. `STANDARD_RUNGS` holds 2160, 1440, 1080, 720, 480, 360 and 240. The transcoder passes `TRANSCODE_LADDER` when set, else the standard rungs down to 360, capped at `TRANSCODE_MAX_HEIGHT` (default 1080). The live worker passes nothing and gets `DEFAULT_LADDER`: 1080, 720 and 480.
 
-| Rung  | Height | Base bitrate |
-| ----- | ------ | ------------ |
-| 1080p | 1080   | 5000 kb/s    |
-| 720p  | 720    | 2800 kb/s    |
-| 480p  | 480    | 1400 kb/s    |
+1. A rung sizes the short side: the height of a landscape source, the width of a portrait one. Comparing heights alone capped a 1080 × 1920 phone video at 608 × 1080. Every rung larger than the source's short side, or than `maxHeight`, is skipped. A source smaller than every rung gets one rung at its own size (rounded down to an even number), with the lowest rung's bitrate scaled by the pixel count.
+2. Every rung gets a variant at the source rate divided by the smallest whole number that brings it to 30 or below (`divideFrameRate`): 25 stays 25, 50 becomes 25, 60 becomes 30, 59.94 becomes 29.97. Dividing drops every other frame, which keeps motion even; asking FFmpeg for 30 from a 50 fps source would repeat frames unevenly.
+3. Rungs of 720p and up get a high frame rate variant when the source has 47 fps or more: the source rate divided down to 60 or below (`720p50`, `1080p60`), and the source rate itself above that (`720p120`).
+4. More frames cost more bits: 1.5 × the base bitrate above 30 fps, 2.4 × above 60.
 
-A 2160p rung at 15000 kb/s is in the file, commented out.
-
-`buildStreamVariants(sourceHeight, sourceFps)` then applies these rules:
-
-1. It skips every rung taller than the source. A 1080p source gets all three rungs, and a 720p source gets 720p and 480p. A source shorter than 480 rows gets one rung at its own height (rounded down to an even number), with a bitrate scaled from the 480p one by the pixel count.
-2. Every rung gets a variant at `min(sourceFps, 30)`. A 24 fps film stays at 24 fps, and a 60 fps game capture gets a 30 fps variant.
-3. Rungs of 720p and up get high frame rate variants: 60 fps when the source has at least 58 fps, 120 between 115 and 139 fps, and 144 from 140 fps. The thresholds sit just below each target so that 59.94 and 119.88 fps sources qualify.
-4. More frames cost more bits. The base bitrate is multiplied by 1.5 up to 60 fps, 2.4 up to 120 fps and 3 above that. High frame rate variants carry the rate in their name, such as `1080p60`.
-
-<Tabs items={["1080p30 source", "4K60 source", "720p30 source", "360p source"]}>
+<Tabs items={["1080p30 source", "4K50 source", "Portrait 1080 × 1920", "320 × 240 source"]}>
   <Tab value="1080p30 source">
-    | Variant | Height | fps | Bitrate   |
-    | ------- | ------ | --- | --------- |
-    | 1080p   | 1080   | 30  | 5000 kb/s |
-    | 720p    | 720    | 30  | 2800 kb/s |
-    | 480p    | 480    | 30  | 1400 kb/s |
+    | Variant | Short side | fps | Bitrate   |
+    | ------- | ---------- | --- | --------- |
+    | 1080p   | 1080       | 30  | 5000 kb/s |
+    | 720p    | 720        | 30  | 2800 kb/s |
+    | 480p    | 480        | 30  | 1400 kb/s |
+    | 360p    | 360        | 30  | 800 kb/s  |
   </Tab>
-  <Tab value="4K60 source">
-    With no 4K rung enabled, 1080p is the top of the ladder.
+  <Tab value="4K50 source">
+    With the default `TRANSCODE_MAX_HEIGHT` of 1080, 1080p is the top of the ladder.
 
-    | Variant | Height | fps | Bitrate   |
-    | ------- | ------ | --- | --------- |
-    | 1080p   | 1080   | 30  | 5000 kb/s |
-    | 1080p60 | 1080   | 60  | 7500 kb/s |
-    | 720p    | 720    | 30  | 2800 kb/s |
-    | 720p60  | 720    | 60  | 4200 kb/s |
-    | 480p    | 480    | 30  | 1400 kb/s |
+    | Variant | Short side | fps | Bitrate   |
+    | ------- | ---------- | --- | --------- |
+    | 1080p   | 1080       | 25  | 5000 kb/s |
+    | 1080p50 | 1080       | 50  | 7500 kb/s |
+    | 720p    | 720        | 25  | 2800 kb/s |
+    | 720p50  | 720        | 50  | 4200 kb/s |
+    | 480p    | 480        | 25  | 1400 kb/s |
+    | 360p    | 360        | 25  | 800 kb/s  |
 
   </Tab>
-  <Tab value="720p30 source">
-    | Variant | Height | fps | Bitrate   |
-    | ------- | ------ | --- | --------- |
-    | 720p    | 720    | 30  | 2800 kb/s |
-    | 480p    | 480    | 30  | 1400 kb/s |
-  </Tab>
-  <Tab value="360p source">
-    No rung fits, so the source gets one rung at its own height. The bitrate is (360 / 480)² × 1400 kb/s.
+  <Tab value="Portrait 1080 × 1920">
+    The rung sets the width; `rungScale` scales with `scale=W:-2` instead of `scale=-2:H`.
 
-    | Variant | Height | fps | Bitrate  |
-    | ------- | ------ | --- | -------- |
-    | 360p    | 360    | 30  | 788 kb/s |
+    | Variant | Output      | fps | Bitrate   |
+    | ------- | ----------- | --- | --------- |
+    | 1080p   | 1080 × 1920 | 30  | 5000 kb/s |
+    | 720p    | 720 × 1280  | 30  | 2800 kb/s |
+    | 480p    | 480 × 854   | 30  | 1400 kb/s |
+    | 360p    | 360 × 640   | 30  | 800 kb/s  |
+
+  </Tab>
+  <Tab value="320 × 240 source">
+    No rung fits, so the source gets one rung at its own size. The bitrate is (240 / 360)² × 800 kb/s.
+
+    | Variant | Short side | fps | Bitrate  |
+    | ------- | ---------- | --- | -------- |
+    | 240p    | 240        | 25  | 356 kb/s |
 
   </Tab>
 </Tabs>
@@ -129,7 +131,7 @@ A 2160p rung at 15000 kb/s is in the file, commented out.
 
 `buildTranscodeArgs` in `workers/transcoder/src/ffmpeg/args.ts` builds one `ffmpeg` invocation, and `variantEncodeArgs` in `packages/worker-kit/src/ffmpeg/encode-args.ts` adds the options of each rendition. FFmpeg decodes the source once and feeds the frames to one encoder per rendition, which costs much less than decoding the file once per rendition.
 
-For a 16:9, 1080p30 source with audio and the default `libx264` encoder, the command is:
+For a 16:9, 1080p30 source with audio and the default settings, the command is (the 360p rendition is left out here, and every run starts with the [global options](#running-ffmpeg)):
 
 ```bash
 ffmpeg -i source-video.mp4 -y \
@@ -137,17 +139,17 @@ ffmpeg -i source-video.mp4 -y \
   -c:v:0 libx264 -b:v:0 5000k -maxrate:v:0 5250k -bufsize:v:0 7500k \
   -filter:v:0 scale=-2:1080 -r:v:0 30 -pix_fmt:v:0 yuv420p \
   -g:v:0 60 -keyint_min:v:0 60 -sc_threshold:v:0 0 -preset fast -crf 23 \
-  -c:a:0 aac -b:a:0 128k -ac:0 2 \
+  -c:a:0 aac -b:a:0 128k -ac:a:0 2 -ar:a:0 48000 \
   -map 0:v:0 -map 0:a:0 \
   -c:v:1 libx264 -b:v:1 2800k -maxrate:v:1 2940k -bufsize:v:1 4200k \
   -filter:v:1 scale=-2:720 -r:v:1 30 -pix_fmt:v:1 yuv420p \
   -g:v:1 60 -keyint_min:v:1 60 -sc_threshold:v:1 0 -preset fast -crf 23 \
-  -c:a:1 aac -b:a:1 128k -ac:1 2 \
+  -c:a:1 aac -b:a:1 128k -ac:a:1 2 -ar:a:1 48000 \
   -map 0:v:0 -map 0:a:0 \
   -c:v:2 libx264 -b:v:2 1400k -maxrate:v:2 1470k -bufsize:v:2 2100k \
   -filter:v:2 scale=-2:480 -r:v:2 30 -pix_fmt:v:2 yuv420p \
   -g:v:2 60 -keyint_min:v:2 60 -sc_threshold:v:2 0 -preset fast -crf 23 \
-  -c:a:2 aac -b:a:2 128k -ac:2 2 \
+  -c:a:2 aac -b:a:2 128k -ac:a:2 2 -ar:a:2 48000 \
   -f hls -hls_time 6 -hls_playlist_type vod \
   -hls_segment_filename output_hls/%v_segment%03d.ts \
   -master_pl_name master.m3u8 \
@@ -165,7 +167,18 @@ Options such as `-c:v:1` carry a stream specifier after the colon. `v:1` is the 
 
 ### Scaling and frame rate
 
-`scale=-2:1080` sets the height to 1080 and computes the width from the aspect ratio. The `-2` rounds the width to an even number, because H.264 with 4:2:0 chroma needs even dimensions. `-r:v:0 30` sets the frame rate of that stream, and FFmpeg drops or duplicates frames to reach it.
+`scale=-2:1080` sets the height to 1080 and computes the width from the aspect ratio. The `-2` rounds the width to an even number, because H.264 with 4:2:0 chroma needs even dimensions. A portrait source gets `scale=1080:-2`: the rung is its width. `-r:v:0 30` sets the frame rate of that stream; it is always the source rate divided by a whole number (or exactly `30000/1001` for NTSC), so FFmpeg only drops frames evenly and never duplicates them.
+
+### Interlaced and HDR sources
+
+`pictureFilterChain` (`packages/worker-kit/src/ffmpeg/filters.ts`) builds each rendition's `-filter:v` around the scale. An interlaced source gets `bwdif=mode=send_frame:parity=auto:deint=interlaced` in front, so the scaler sees whole frames. An HDR source gets a tone map after the scale, where there are fewer pixels to process:
+
+```text
+scale=-2:720,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,
+  tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p
+```
+
+That converts PQ or HLG to linear light, maps it into SDR with the Hable curve, and goes back to BT.709 limited range. `-colorspace`, `-color_primaries` and `-color_trc` then tag the output `bt709`. `zscale` needs FFmpeg built with zimg; the worker checks `ffmpeg -filters` the first time it sees an HDR source, and without zimg it only converts to 8 bits and logs a warning. The poster, the preview and the storyboard use the same chain.
 
 ### Keyframes and pixel format
 
@@ -189,7 +202,7 @@ With another encoder in `HW_ENCODER`, the transcoder does not pass `-crf`. `-b:v
 
 ### Audio
 
-Each rendition gets AAC at 128 kb/s, requested as stereo. Every rendition carries its own copy of the audio muxed into its segments, so the player gets picture and sound from the same file.
+Each rendition gets AAC at `TRANSCODE_AUDIO_BITRATE_KBPS` (default 128), downmixed to stereo at 48 kHz with `-ac:a:N 2 -ar:a:N 48000`. The `a:` matters: a bare `-ac:1` would address the second output stream of any kind, which is a video stream, and leave 5.1 in every rendition after the first. Every rendition carries its own copy of the audio muxed into its segments, so the player gets picture and sound from the same file. With `TRANSCODE_LOUDNORM=true` each copy also goes through `loudnorm=I=-16:TP=-1.5:LRA=11`, a single-pass EBU R128 normalisation.
 
 ### The HLS muxer
 
@@ -249,11 +262,29 @@ Every URI in these playlists is relative, so the folder works wherever it is hos
 
 ### Progress
 
-FFmpeg prints lines such as `frame= 1234 ... time=00:00:41.20 ...` to stderr. The worker reads the `time=` value, divides it by the probed duration (capped at 99 percent until FFmpeg exits) and maps the result into the 10 to 90 band of the BullMQ job's progress. The download counts as 5, and the upload moves the progress from 90 to 99.
+FFmpeg writes `-progress pipe:1` blocks to stdout. The worker reads `out_time_us`, divides it by the probed duration (capped at 99 percent until FFmpeg exits) and maps the result into the 10 to 90 band of the BullMQ job's progress. The download counts as 5, and the upload moves the progress from 90 to 99. A source with no duration in its header moves no percentage, but its progress still keeps the job alive.
+
+## Running FFmpeg
+
+Every FFmpeg and ffprobe child goes through `runFfmpeg` or `runFfprobe` in `packages/worker-kit/src/ffmpeg/run.ts`:
+
+| Concern     | What the runner does                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Output      | Adds `-nostdin -hide_banner -nostats -loglevel error -progress pipe:1`. stderr is always read (a child writing into a full pipe blocks forever), and its last 4 KB are kept for the error and the log, never for the API. |
+| Stalls      | A run whose `out_time` has not moved for `TRANSCODE_STALL_TIMEOUT_SECONDS` is stopped: SIGTERM, then SIGKILL 5 seconds later.                                                                                             |
+| Time budget | A run longer than `TRANSCODE_TIMEOUT_FACTOR` × the duration + 30 minutes is stopped the same way.                                                                                                                         |
+| Shutdown    | When the grace period of a stopping worker runs out, every child still running is stopped, so none is left orphaned.                                                                                                      |
+| Errors      | A `MediaToolError` says whether the child exited, timed out, stalled, was cancelled or could not start.                                                                                                                   |
+
+The heartbeat that keeps a `processing` video away from the stale-job reaper only beats while the job moves: FFmpeg progress, a growing download, an uploaded file. A hung job therefore stops beating, and the reaper takes the video back.
+
+`classifyFailure` (`workers/transcoder/src/failure.ts`) turns the error into a code. Input problems (`unreadable_input` from FFmpeg's own words such as `moov atom not found`, `no_video_stream`, `input_too_long`, `input_too_large`) and a run past its time budget are permanent: the job is failed at once with BullMQ's `UnrecoverableError`. Stalls, a full disk, storage errors and anything else get the usual three attempts. The worker sends `<code>: <message>` as `errorReason`, and the API maps the code to the `failureReason` clients see.
+
+Before downloading, the worker checks that the scratch directory has 2.5 × the source plus `TRANSCODE_MIN_FREE_MB` free. At start-up it deletes the scratch directories of jobs that are no longer active, which a crash or a kill past the grace period leaves on the `transcoder_tmp` volume.
 
 ## Poster, preview, speech track and storyboard
 
-After the HLS upload, the worker makes smaller assets. If one fails, the error is logged and the video still becomes `ready`, without that asset. The poster and the preview are made in parallel, then the speech track, then the storyboard.
+After the HLS upload, the worker makes smaller assets. If one fails, the error is logged and the video still becomes `ready`, without that asset. The poster and the preview are made in parallel, then the speech track, then the storyboard. `TRANSCODE_OUTPUTS` turns the preview, the speech track and the storyboard off; the poster is always made.
 
 The poster and the preview start 3 seconds in, or a quarter of the way through for clips shorter than 12 seconds (`workers/transcoder/src/ffmpeg/offsets.ts`). An unknown duration starts at the first frame.
 
@@ -262,10 +293,12 @@ The poster and the preview start 3 seconds in, or a quarter of the way through f
 `workers/transcoder/src/ffmpeg/poster.ts`:
 
 ```bash
-ffmpeg -y -ss 3 -i source-video.mp4 -frames:v 1 -vf scale=1280:-2 -q:v 3 poster.jpg
+ffmpeg -ss 3 -t 10 -i source-video.mp4 -an -sn -dn -frames:v 1 \
+  -vf "fps=2,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,thumbnail=n=20" \
+  -q:v 3 -y poster.jpg
 ```
 
-`-ss 3` before `-i` is input seeking: FFmpeg jumps close to the 3 second mark using the container index instead of decoding everything before it. Three seconds in usually skips black frames and fade-ins. `-frames:v 1` writes one frame, `scale=1280:-2` makes it 1280 pixels wide with an even height, and `-q:v 3` sets the JPEG quality on FFmpeg's scale of 2 to 31, where lower is better.
+`-ss 3` before `-i` is input seeking: FFmpeg jumps close to the 3 second mark using the container index instead of decoding everything before it. From there it looks at two frames a second for 10 seconds, and `thumbnail` picks the most representative of those 20, so a fade from black or a slate does not become the poster. The scale fits the frame within 1280 × 1280 without upscaling, keeping portrait posters portrait. `-q:v 3` sets the JPEG quality on FFmpeg's scale of 2 to 31, where lower is better. With `TRANSCODE_POSTER_SECONDS`, the worker takes exactly the frame at that second instead, without the search.
 
 The JPEG is uploaded to `thumbnails/{orgId}/{videoId}.jpg` and recorded as the `thumbnail` asset.
 
@@ -274,13 +307,12 @@ The JPEG is uploaded to `thumbnails/{orgId}/{videoId}.jpg` and recorded as the `
 `workers/transcoder/src/ffmpeg/preview.ts`:
 
 ```bash
-ffmpeg -y -ss 3 -i source-video.mp4 -t 6 -an \
-  -vf scale=480:-2,fps=15 \
-  -c:v libvpx-vp9 -b:v 400k -deadline realtime -cpu-used 5 \
-  preview.webm
+ffmpeg -ss 3 -i source-video.mp4 -t 6 -an -sn -dn \
+  -vf "scale=w='min(iw,480)':h='min(ih,480)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15" \
+  -c:v libvpx-vp9 -b:v 400k -deadline realtime -cpu-used 5 -y preview.webm
 ```
 
-The clip is 6 seconds long with no audio, since browsers only start muted video without a click. It is 480 pixels wide at 15 fps because it plays in a thumbnail-sized card. VP9 at 400 kb/s keeps it near 300 KB (400 kb/s for 6 seconds is 2400 kb). `-deadline realtime -cpu-used 5` are libvpx's fastest settings: for a small clip, encoding time matters more than the last few bytes.
+The clip is `TRANSCODE_PREVIEW_SECONDS` long (default 6) with no audio, since browsers only start muted video without a click. It fits within 480 × 480 at 15 fps because it plays in a thumbnail-sized card, and a smaller source is not enlarged. VP9 at 400 kb/s keeps it near 300 KB (400 kb/s for 6 seconds is 2400 kb). `-deadline realtime -cpu-used 5` are libvpx's fastest settings: for a small clip, encoding time matters more than the last few bytes.
 
 The file is uploaded to `previews/{orgId}/{videoId}.webm` and recorded as an asset of type `preview_gif`. The type name is historical; the file is WebM. The library's video card plays it in a muted `<video>` element while the pointer is over a ready video.
 
@@ -305,11 +337,11 @@ ffmpeg -y -framerate 1 -start_number 0 -i frames/frame-%05d.jpg -vf tile=10x10 -
   -q:v 5 -start_number 0 sheets/sheet-%d.jpg
 ```
 
-| Setting      | Value                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Interval     | One frame every 2 seconds, or every `ceil(duration / 200)` seconds for videos longer than 400 seconds, so no video needs more than 200 frames. |
-| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                                                                  |
-| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.                                               |
+| Setting      | Value                                                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interval     | One frame every 2 seconds, or every `ceil(duration / max)` seconds for longer videos, so no video needs more than `TRANSCODE_STORYBOARD_MAX_FRAMES` (default 200) frames. |
+| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                                                                                             |
+| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.                                                                          |
 
 The frames come out first so the worker can count them. It then writes `storyboard.vtt` with one cue per frame: frame `k` covers `k × interval` to `(k + 1) × interval`, clipped to the duration, and points at its tile with a `#xywh=x,y,w,h` media fragment, such as `sheet-0.jpg#xywh=160,0,160,90`. The sheets go up first, then `storyboard.vtt`, all under `storyboards/{orgId}/{videoId}/`, and the VTT is recorded as the `storyboard` asset. The VTT names its sheets relative to itself, and the playback API presigns them when it serves the file.
 
@@ -317,9 +349,9 @@ For a video that has no storyboard, [`POST /api/v1/videos/{id}/storyboard`](/doc
 
 ## Hardware encoders
 
-`HW_ENCODER` names the FFmpeg H.264 encoder that every rendition uses, and the worker requires it. `.env.example` and `docker-compose.prod.yml` set it to `libx264` (CPU). Other values are FFmpeg encoder names such as `h264_nvenc` (NVIDIA) and `h264_videotoolbox` (Apple). The FFmpeg build must include the encoder, and `prod.env.example` notes that `h264_nvenc` needs a GPU-enabled image and runtime, which the shipped stack does not set up. GPU encoders are much faster, but at the same bitrate they usually compress less well than libx264.
+`HW_ENCODER` names the FFmpeg H.264 encoder that every rendition uses: `libx264` (CPU, the default), `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`; any other value stops the worker at start-up. In Compose, `TRANSCODER_HW_ENCODER` and `LIVE_HW_ENCODER` set the two workers apart, and `HW_ENCODER` sets both. Other values are FFmpeg encoder names such as `h264_nvenc` (NVIDIA) and `h264_videotoolbox` (Apple). The FFmpeg build must include the encoder, and `prod.env.example` notes that `h264_nvenc` needs a GPU-enabled image and runtime, which the shipped stack does not set up. GPU encoders are much faster, but at the same bitrate they usually compress less well than libx264.
 
-`-preset fast` is passed whichever encoder you choose. Not every hardware encoder has a preset with that name; check with `ffmpeg -h encoder=<name>`.
+`-preset` (`TRANSCODE_PRESET`, default `fast`) is passed whichever encoder you choose. Not every hardware encoder has a preset with that name; check with `ffmpeg -h encoder=<name>`.
 
 ## How many videos transcode at once
 
@@ -340,10 +372,8 @@ The workers still cap the total. With the defaults, one worker transcodes at mos
 
 These are deliberate simplifications. Know them before you change the ladder.
 
-| Limit                                         | Detail                                                                                                                                                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frame rates from 31 to 57 fps become 30 fps   | A 50 fps source gets only 30 fps variants.                                                                                                                                                                     |
-| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                                                    |
-| `-ac:${idx}` addresses the wrong stream       | A bare number in a stream specifier selects the output stream with that index. Output streams alternate video and audio, so `-ac:0 2` targets a video stream. The form for the audio stream is `-ac:a:${idx}`. |
-| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built.                      |
-| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                                                   |
+| Limit                                         | Detail                                                                                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                               |
+| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built. |
+| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                              |

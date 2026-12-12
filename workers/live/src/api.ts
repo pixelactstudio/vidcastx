@@ -8,7 +8,10 @@ export type SimulcastTargetStatus = "idle" | "starting" | "live" | "retrying" | 
 
 const SimulcastTargetsSchema = z.object({
   ended: z.boolean(),
-  targets: z.array(z.object({ id: z.string(), publishUrl: z.string(), streamKey: z.string() })),
+  targets: z.array(
+    // `reconnects` defaults for an API from before KNOWN-05.
+    z.object({ id: z.string(), publishUrl: z.string(), streamKey: z.string(), reconnects: z.number().default(0) }),
+  ),
 });
 
 /** Where to forward a session: `ended` means stop everything. Publish URLs and keys are secrets. */

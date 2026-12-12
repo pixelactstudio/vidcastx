@@ -1,0 +1,306 @@
+import type { Principal } from "@server/auth/principal";
+import { canEditVideo } from "@server/auth/principal";
+import { stillUrl } from "@server/modules/v1/videos/presenter";
+
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, sql } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
+import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
+
+import { posterUrl } from "../playback/urls";
+import { MAX_PLAYLIST_VIDEOS } from "./model";
+
+type Playlist = typeof playlists.$inferSelect;
+type Visibility = Playlist["visibility"];
+
+export type PlaylistResult<T> = { ok: true; value: T } | { ok: false; code: 400 | 404; error: string };
+
+/** Playlists one organization lists at most (newest first). */
+const MAX_LISTED = 500;
+
+/** Who may change a playlist: owners, admins and API keys any, a member only the ones they made. */
+export function canEditPlaylist(principal: Pick<Principal, "role" | "userId">, playlist: Pick<Playlist, "createdBy">) {
+  return canEditVideo(principal, { uploaderId: playlist.createdBy });
+}
+
+export const EDIT_PLAYLIST_FORBIDDEN =
+  "Members can change only the playlists they made; this needs an owner or admin role";
+
+function present(playlist: Playlist, videoCount: number) {
+  return {
+    id: playlist.id,
+    title: playlist.title,
+    description: playlist.description,
+    visibility: playlist.visibility,
+    playbackId: playlist.playbackId,
+    createdBy: playlist.createdBy,
+    createdAt: playlist.createdAt,
+    updatedAt: playlist.updatedAt,
+    videoCount,
+  };
+}
+
+/** The same IDs once each, or the first duplicate. */
+function duplicateOf(videoIds: readonly string[]): string | null {
+  const seen = new Set<string>();
+  for (const id of videoIds) {
+    if (seen.has(id)) return id;
+    seen.add(id);
+  }
+  return null;
+}
+
+/** Of `videoIds`, the ones that are not videos of the organization outside the trash. */
+async function unknownVideos(orgId: string, videoIds: readonly string[]): Promise<string[]> {
+  if (videoIds.length === 0) return [];
+  const rows = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(eq(videos.orgId, orgId), inArray(videos.id, [...videoIds]), isNull(videos.deletedAt)));
+  const known = new Set(rows.map((row) => row.id));
+  return videoIds.filter((id) => !known.has(id));
+}
+
+async function checkVideoIds(orgId: string, videoIds: readonly string[]): Promise<string | null> {
+  const duplicate = duplicateOf(videoIds);
+  if (duplicate) return `Video ${duplicate} is listed twice`;
+  const [unknown] = await unknownVideos(orgId, videoIds);
+  return unknown ? `Video ${unknown} not found` : null;
+}
+
+async function videoCount(playlistId: string): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(playlistItems).where(eq(playlistItems.playlistId, playlistId));
+  return row?.n ?? 0;
+}
+
+export const PlaylistService = {
+  async list(orgId: string, videoId: string | undefined) {
+    const rows = await db
+      .select({
+        playlist: playlists,
+        videoCount: count(playlistItems.id),
+      })
+      .from(playlists)
+      .leftJoin(playlistItems, eq(playlistItems.playlistId, playlists.id))
+      .where(eq(playlists.orgId, orgId))
+      .groupBy(playlists.id)
+      .orderBy(desc(playlists.createdAt))
+      .limit(MAX_LISTED);
+    const holding = videoId === undefined ? null : await playlistsHolding(videoId);
+    return rows.map((row) => ({
+      ...present(row.playlist, row.videoCount),
+      ...(holding === null ? {} : { containsVideo: holding.has(row.playlist.id) }),
+    }));
+  },
+
+  async inOrg(id: string, orgId: string): Promise<Playlist | undefined> {
+    return db.query.playlists.findFirst({ where: and(eq(playlists.id, id), eq(playlists.orgId, orgId)) });
+  },
+
+  /** The playlist with its videos in order (trashed ones flagged), for the dashboard. */
+  async detail(playlist: Playlist) {
+    const items = await db.query.playlistItems.findMany({
+      where: eq(playlistItems.playlistId, playlist.id),
+      orderBy: [asc(playlistItems.position)],
+      with: {
+        video: {
+          columns: {
+            id: true,
+            title: true,
+            status: true,
+            visibility: true,
+            duration: true,
+            playbackId: true,
+            playbackPolicy: true,
+            deletedAt: true,
+          },
+          with: { assets: { columns: { type: true, storageKey: true } } },
+        },
+      },
+    });
+    const presented = await Promise.all(
+      items.map(async ({ video }, position) => ({
+        id: video.id,
+        title: video.title,
+        status: video.status,
+        visibility: video.visibility,
+        duration: video.duration,
+        playbackId: video.playbackId,
+        position,
+        thumbnailUrl: await stillUrl(
+          video,
+          video.assets.find((asset) => asset.type === "thumbnail"),
+          "thumbnail",
+        ),
+        trashed: video.deletedAt !== null,
+      })),
+    );
+    return { ...present(playlist, presented.length), videos: presented };
+  },
+
+  async create(
+    orgId: string,
+    userId: string | null,
+    input: { title: string; description?: string | null; visibility?: Visibility; videoIds?: string[] },
+  ): Promise<PlaylistResult<Playlist>> {
+    const videoIds = input.videoIds ?? [];
+    const refusal = await checkVideoIds(orgId, videoIds);
+    if (refusal) return { ok: false, code: 400, error: refusal };
+    const playlist = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(playlists)
+        .values({
+          orgId,
+          title: input.title.trim(),
+          description: input.description ?? null,
+          visibility: input.visibility ?? "private",
+          createdBy: userId,
+        })
+        .returning();
+      if (!row) throw new Error("playlist insert returned no row");
+      if (videoIds.length > 0) {
+        await tx
+          .insert(playlistItems)
+          .values(videoIds.map((videoId, position) => ({ playlistId: row.id, videoId, position })));
+      }
+      return row;
+    });
+    return { ok: true, value: playlist };
+  },
+
+  async update(
+    playlist: Playlist,
+    patch: { title?: string; description?: string | null; visibility?: Visibility },
+  ): Promise<Playlist> {
+    const changes = { ...patch, ...(patch.title === undefined ? {} : { title: patch.title.trim() }) };
+    if (Object.keys(changes).length === 0) return playlist;
+    const [row] = await db.update(playlists).set(changes).where(eq(playlists.id, playlist.id)).returning();
+    return row ?? playlist;
+  },
+
+  async remove(playlist: Playlist): Promise<void> {
+    await db.delete(playlists).where(eq(playlists.id, playlist.id));
+  },
+
+  /** Replaces the playlist's videos with `videoIds`, in that order. */
+  async setVideos(playlist: Playlist, videoIds: string[]): Promise<PlaylistResult<null>> {
+    const refusal = await checkVideoIds(playlist.orgId, videoIds);
+    if (refusal) return { ok: false, code: 400, error: refusal };
+    await db.transaction(async (tx) => {
+      await tx.delete(playlistItems).where(eq(playlistItems.playlistId, playlist.id));
+      if (videoIds.length > 0) {
+        await tx
+          .insert(playlistItems)
+          .values(videoIds.map((videoId, position) => ({ playlistId: playlist.id, videoId, position })));
+      }
+      await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
+    });
+    return { ok: true, value: null };
+  },
+
+  /** Adds one video at `position` (the end by default); a video already in the playlist stays where it is. */
+  async addVideo(playlist: Playlist, videoId: string, position: number | undefined): Promise<PlaylistResult<null>> {
+    const [unknown] = await unknownVideos(playlist.orgId, [videoId]);
+    if (unknown) return { ok: false, code: 404, error: "Video not found" };
+    const size = await videoCount(playlist.id);
+    if (size >= MAX_PLAYLIST_VIDEOS) {
+      return { ok: false, code: 400, error: `A playlist holds at most ${String(MAX_PLAYLIST_VIDEOS)} videos` };
+    }
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ position: playlistItems.position })
+        .from(playlistItems)
+        .where(and(eq(playlistItems.playlistId, playlist.id), eq(playlistItems.videoId, videoId)));
+      if (existing) return;
+      const at = Math.min(position ?? size, size);
+      await tx
+        .update(playlistItems)
+        .set({ position: sql`${playlistItems.position} + 1` })
+        .where(and(eq(playlistItems.playlistId, playlist.id), gte(playlistItems.position, at)));
+      await tx.insert(playlistItems).values({ playlistId: playlist.id, videoId, position: at });
+      await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
+    });
+    return { ok: true, value: null };
+  },
+
+  async removeVideo(playlist: Playlist, videoId: string): Promise<boolean> {
+    return db.transaction(async (tx) => {
+      const [removed] = await tx
+        .delete(playlistItems)
+        .where(and(eq(playlistItems.playlistId, playlist.id), eq(playlistItems.videoId, videoId)))
+        .returning({ position: playlistItems.position });
+      if (!removed) return false;
+      await tx
+        .update(playlistItems)
+        .set({ position: sql`${playlistItems.position} - 1` })
+        .where(and(eq(playlistItems.playlistId, playlist.id), gt(playlistItems.position, removed.position)));
+      await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
+      return true;
+    });
+  },
+
+  /**
+   * A public playlist of a live organization, with only its public, ready videos that are neither
+   * trashed nor taken down: what its page and embed show. `null` for anything else.
+   */
+  async publicPlaylist(playbackId: string) {
+    const [playlist] = await db
+      .select({
+        id: playlists.id,
+        playbackId: playlists.playbackId,
+        title: playlists.title,
+        description: playlists.description,
+      })
+      .from(playlists)
+      .innerJoin(organization, eq(organization.id, playlists.orgId))
+      .where(
+        and(eq(playlists.playbackId, playbackId), eq(playlists.visibility, "public"), isNull(organization.deletedAt)),
+      );
+    if (!playlist) return null;
+    const rows = await db
+      .select({
+        playbackId: videos.playbackId,
+        title: videos.title,
+        description: videos.description,
+        duration: videos.duration,
+        aspectRatio: videos.aspectRatio,
+        thumbnail: assets.storageKey,
+      })
+      .from(playlistItems)
+      .innerJoin(videos, eq(videos.id, playlistItems.videoId))
+      .leftJoin(assets, and(eq(assets.videoId, videos.id), eq(assets.type, "thumbnail")))
+      .where(
+        and(
+          eq(playlistItems.playlistId, playlist.id),
+          eq(videos.status, "ready"),
+          eq(videos.visibility, "public"),
+          isNull(videos.deletedAt),
+          isNull(videos.takenDownAt),
+        ),
+      )
+      .orderBy(asc(playlistItems.position));
+    return {
+      playbackId: playlist.playbackId,
+      title: playlist.title,
+      description: playlist.description,
+      videos: rows.map((row) => ({
+        playbackId: row.playbackId,
+        title: row.title,
+        description: row.description,
+        duration: row.duration,
+        aspectRatio: row.aspectRatio,
+        posterUrl: row.thumbnail === null ? null : posterUrl(row.playbackId),
+      })),
+    };
+  },
+};
+
+/** IDs of the playlists that hold `videoId`. */
+async function playlistsHolding(videoId: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ playlistId: playlistItems.playlistId })
+    .from(playlistItems)
+    .where(eq(playlistItems.videoId, videoId));
+  return new Set(rows.map((row) => row.playlistId));
+}

@@ -1,7 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { z } from "zod";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
+import { env } from "#app/env";
 import { errorMessage, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { queryKeys } from "#app/lib/query-keys";
@@ -30,6 +33,27 @@ export function useUpdateProfile() {
       await router.invalidate();
     },
     onError: reportFailure("Could not save the profile"),
+  });
+}
+
+/**
+ * Asks to sign in with another address. A verified account gets a link at the new address and keeps the
+ * old one until it is opened; an unverified one (a server that does not verify) changes at once.
+ */
+export function useChangeEmail(verified: boolean) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (newEmail: string) =>
+      unwrapAuth(await auth.changeEmail({ newEmail, callbackURL: `${env.VITE_APP_URL}/settings/account` })),
+    onSuccess: async (_result, newEmail) => {
+      if (verified) {
+        toast.success(`Check ${newEmail} for a link. Your address changes once you open it.`);
+        return;
+      }
+      toast.success("Email changed");
+      await router.invalidate();
+    },
+    onError: reportFailure("Could not change the email address"),
   });
 }
 
@@ -73,7 +97,7 @@ export function useRevokeOtherSessions(userId: string) {
 /** Sends the browser to the provider; it comes back to `callbackURL` with the account linked. */
 export function useLinkSocial() {
   return useMutation({
-    mutationFn: async (provider: "github" | "discord") =>
+    mutationFn: async (provider: SocialProviderId) =>
       unwrapAuth(await auth.linkSocial({ provider, callbackURL: window.location.href })),
     onError: reportFailure("Could not connect the account"),
   });
@@ -103,5 +127,67 @@ export function useDeleteAccount() {
       window.location.assign("/sign-in");
     },
     onError: reportFailure("Could not delete the account"),
+  });
+}
+
+const TwoFactorSetupSchema = z.object({ totpURI: z.string(), backupCodes: z.array(z.string()) });
+const BackupCodesSchema = z.object({ backupCodes: z.array(z.string()) });
+
+/** An authenticator-app setup: the URI to add and the one-time backup codes. */
+export type TwoFactorSetup = z.infer<typeof TwoFactorSetupSchema>;
+
+/**
+ * Calls one of Better Auth's two-factor routes. The password goes only when the account has one: an
+ * account that signs in with a provider only is let through without (`allowPasswordless`).
+ */
+async function twoFactorCall(path: string, body: Record<string, string>): Promise<unknown> {
+  return unwrapAuth(await auth.$fetch<unknown>(path, { method: "POST", body }));
+}
+
+function passwordBody(password: string): Record<string, string> {
+  return password === "" ? {} : { password };
+}
+
+/** Starts two-factor setup (DATA-09): nothing changes at sign-in until a code from the app is verified. */
+export function useStartTwoFactor() {
+  return useMutation({
+    mutationFn: async (password: string): Promise<TwoFactorSetup> =>
+      TwoFactorSetupSchema.parse(await twoFactorCall("/two-factor/enable", passwordBody(password))),
+    onError: reportFailure("Could not start two-factor setup"),
+  });
+}
+
+/** Confirms setup with a code from the app; from then on, sign-in asks for one. */
+export function useConfirmTwoFactor() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (code: string) => twoFactorCall("/two-factor/verify-totp", { code }),
+    onSuccess: async () => {
+      toast.success("Two-factor authentication is on");
+      await router.invalidate();
+    },
+    onError: reportFailure("That code did not work"),
+  });
+}
+
+/** Replaces the backup codes; the old ones stop working. */
+export function useRegenerateBackupCodes() {
+  return useMutation({
+    mutationFn: async (password: string) =>
+      BackupCodesSchema.parse(await twoFactorCall("/two-factor/generate-backup-codes", passwordBody(password)))
+        .backupCodes,
+    onError: reportFailure("Could not create new backup codes"),
+  });
+}
+
+export function useDisableTwoFactor() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (password: string) => twoFactorCall("/two-factor/disable", passwordBody(password)),
+    onSuccess: async () => {
+      toast.success("Two-factor authentication is off");
+      await router.invalidate();
+    },
+    onError: reportFailure("Could not turn two-factor authentication off"),
   });
 }

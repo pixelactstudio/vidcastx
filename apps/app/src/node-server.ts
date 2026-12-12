@@ -6,15 +6,25 @@
  * `node:http` server and serves the client assets from `dist/client`. Node 22.18+ runs this file directly
  * (type stripping), so there is no extra build step and no server-framework dependency.
  *
+ * Static files get an ETag and Last-Modified (304 when unchanged) and text assets are sent with brotli or
+ * gzip, compressed once per file and kept in memory, so a proxy without compression still serves them small.
+ *
  * Env: `PORT` (default 4000), `HOST` (default 0.0.0.0). `GET /healthz` answers 200 without rendering.
+ * Every response gets the security headers of `security-headers.ts` (CSP, nosniff, HSTS over https).
  */
 import { once } from "node:events";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
+import { brotliCompress, constants as zlib, gzip } from "node:zlib";
+
+import type { ContentEncoding } from "./static-assets.ts";
+import { securityHeaders } from "./security-headers.ts";
+import { etagFor, isCompressible, isFresh, negotiateEncoding } from "./static-assets.ts";
 
 interface StartServerEntry {
   fetch: (request: Request) => Promise<Response>;
@@ -63,6 +73,29 @@ function resolveStaticPath(pathname: string): string | null {
   return file.startsWith(CLIENT_DIR + path.sep) ? file : null;
 }
 
+const brotli = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+/** Compressed bodies by file, modification time and encoding; the client build is small and fixed. */
+const compressed = new Map<string, Promise<Buffer>>();
+
+function compressFile(
+  file: string,
+  modifiedMs: number,
+  encoding: Exclude<ContentEncoding, "identity">,
+): Promise<Buffer> {
+  const key = `${file}:${String(modifiedMs)}:${encoding}`;
+  const cached = compressed.get(key);
+  if (cached) return cached;
+  const pending = readFile(file).then((body) =>
+    encoding === "br" ? brotli(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9 } }) : gzipAsync(body, { level: 9 }),
+  );
+  compressed.set(key, pending);
+  // A failed read must not stick: the next request tries again.
+  void pending.catch(() => compressed.delete(key));
+  return pending;
+}
+
 async function tryServeStatic(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<boolean> {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   const file = resolveStaticPath(pathname);
@@ -70,17 +103,35 @@ async function tryServeStatic(request: IncomingMessage, response: ServerResponse
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return false;
 
-  response.writeHead(200, {
-    "content-type": CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream",
-    "content-length": info.size,
+  const extension = path.extname(file);
+  const etag = etagFor(info.size, info.mtimeMs);
+  const compressible = isCompressible(extension, info.size);
+  const headers: Record<string, string | number> = {
+    ...securityHeaders(new Headers(), isHttps(request)),
+    "content-type": CONTENT_TYPES[extension] ?? "application/octet-stream",
     // Vite fingerprints everything under /assets, so it never changes under the same name.
     "cache-control": pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=3600",
-  });
-  if (request.method === "HEAD") {
-    response.end();
+    etag,
+    "last-modified": info.mtime.toUTCString(),
+  };
+  if (compressible) headers.vary = "Accept-Encoding";
+
+  if (isFresh(request.headers, etag, info.mtimeMs)) {
+    response.writeHead(304, headers).end();
     return true;
   }
-  await pipeline(createReadStream(file), response);
+
+  const encoding = compressible ? negotiateEncoding(request.headers["accept-encoding"]) : "identity";
+  if (encoding === "identity") {
+    response.writeHead(200, { ...headers, "content-length": info.size });
+    if (request.method === "HEAD") response.end();
+    else await pipeline(createReadStream(file), response);
+    return true;
+  }
+
+  const body = await compressFile(file, info.mtimeMs, encoding);
+  response.writeHead(200, { ...headers, "content-encoding": encoding, "content-length": body.length });
+  response.end(request.method === "HEAD" ? undefined : body);
   return true;
 }
 
@@ -99,10 +150,21 @@ function toWebStream(request: IncomingMessage): ReadableStream<Uint8Array> {
   });
 }
 
-function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
+/** The scheme the client used: the proxy's `X-Forwarded-Proto` (first hop), else plain http. */
+function requestProtocol(request: IncomingMessage): string {
   const forwardedProto = request.headers["x-forwarded-proto"];
-  const protocol = typeof forwardedProto === "string" ? forwardedProto.split(",")[0]?.trim() : "http";
-  const url = new URL(request.url ?? "/", `${protocol ?? "http"}://${request.headers.host ?? "localhost"}`);
+  const first = typeof forwardedProto === "string" ? forwardedProto.split(",")[0]?.trim() : undefined;
+  if (first) return first;
+  return "http";
+}
+
+function isHttps(request: IncomingMessage): boolean {
+  return requestProtocol(request) === "https";
+}
+
+function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
+  const protocol = requestProtocol(request);
+  const url = new URL(request.url ?? "/", `${protocol}://${request.headers.host ?? "localhost"}`);
 
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -122,11 +184,12 @@ function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
   });
 }
 
-async function sendWebResponse(response: ServerResponse, webResponse: Response): Promise<void> {
+async function sendWebResponse(response: ServerResponse, webResponse: Response, https: boolean): Promise<void> {
   const headers: Record<string, string | string[]> = {};
   for (const [name, value] of webResponse.headers) {
     if (name !== "set-cookie") headers[name] = value;
   }
+  Object.assign(headers, securityHeaders(webResponse.headers, https));
   const cookies = webResponse.headers.getSetCookie();
   if (cookies.length > 0) headers["set-cookie"] = cookies;
 
@@ -172,7 +235,7 @@ function createHandler(start: StartServerEntry) {
         return;
       }
       if (await tryServeStatic(request, response, pathname)) return;
-      await sendWebResponse(response, await start.fetch(toWebRequest(request, abort.signal)));
+      await sendWebResponse(response, await start.fetch(toWebRequest(request, abort.signal)), isHttps(request));
     } catch (error) {
       // A client that hung up mid-stream is not a server fault.
       if (abort.signal.aborted) return;

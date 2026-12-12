@@ -22,14 +22,14 @@ A multipart upload sends the file in numbered parts, each to its own presigned U
 
 ### Create the video
 
-`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
+`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `dv`, `f4v`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `mxf`, `ogv`, `ts`, `vob`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The dashboard checks the same list before it uploads. A `contentType`, when you send one, must be a `video/*` type, `application/mxf` or `application/octet-stream`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
 
 </Step>
 <Step>
 
 ### Start the upload
 
-`POST /api/v1/videos/{id}/multipart/init` with `{ "contentType": "video/mp4" }`. The content type must start with `video/`. The answer holds the `uploadId` you pass to every later step.
+`POST /api/v1/videos/{id}/multipart/init` with `{ "contentType": "video/mp4", "size": 734003200 }`. The content type must start with `video/`. `size`, the file's size in bytes, is optional: when you send it, a file over the server's upload limit is refused with `413` before any byte is sent. The answer holds the `uploadId` you pass to every later step.
 
 </Step>
 <Step>
@@ -197,11 +197,11 @@ curl -X POST https://videos.example.com/api/v1/uploads \
 }
 ```
 
-| Field            | Required | Meaning                                                                                                                                            |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path.                                            |
-| `timeoutSeconds` | no       | How long the `url` works: 60 seconds to 604,800 (one week). One hour by default.                                                                   |
-| `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`. Without a `title` it is called `Untitled video`. |
+| Field            | Required | Meaning                                                                                                                                                                                                                   |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path.                                                                                                                   |
+| `timeoutSeconds` | no       | How long the browser has to start the upload: 60 seconds to 604,800 (one week). One hour by default. Once it starts, `expiresAt` moves out by the transfer window (24 hours by default), so a slow upload is not cut off. |
+| `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`. Without a `title` it is called `Untitled video`.                                                                        |
 
 The draft video exists as soon as this call returns. The `url` appears only in this response: Vidcastx stores only a SHA-256 hash of its token, and `GET /api/v1/uploads/{id}` never returns it. Hand it to the one browser that uploads and keep it out of logs. Keep `videoId`, or set an `externalId`, to match the video to your record when its webhooks arrive.
 
@@ -264,13 +264,13 @@ Requests from a browser must carry `Origin: {corsOrigin}`. Any other origin gets
 
 ### Upload statuses
 
-| Status      | Meaning                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| `waiting`   | The `url` works. The draft video waits for its file.                                           |
-| `completed` | The browser completed the upload. The video is `queued`.                                       |
-| `cancelled` | Your server cancelled it. The `url` stopped working and the draft video was deleted.           |
-| `timed_out` | It was not completed before `expiresAt`. The parts were discarded and the draft video deleted. |
-| `errored`   | The browser aborted it. The video is `failed` with `Upload was cancelled`.                     |
+| Status      | Meaning                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `waiting`   | The `url` works. The draft video waits for its file.                                                            |
+| `completed` | The browser completed the upload. The video is `queued`.                                                        |
+| `cancelled` | Your server cancelled it. The `url` stopped working and the draft video was deleted.                            |
+| `timed_out` | It was not started, or not completed, before `expiresAt`. The parts were discarded and the draft video deleted. |
+| `errored`   | The browser aborted it. The video is `failed` with `Upload was cancelled`.                                      |
 
 Only `waiting` changes; every other status is final. A closed `url` answers `409` when the upload is `completed` or `errored`, and `410` when it is `cancelled` or `timed_out`. It answers `410` as soon as `expiresAt` passes, even before the job that times uploads out has run (every minute).
 
@@ -312,15 +312,16 @@ A failed fetch is not retried. The video becomes `failed` with `failureReason` `
 
 ## Limits
 
-| Limit                         | Value                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| File types                    | The 14 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content. |
-| File size (multipart, direct) | None set by Vidcastx. Storage allows 10,000 parts, so choose a part size to fit the file.       |
-| File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                          |
-| Part size                     | At least 5 MiB, except the last part.                                                           |
-| Part URL lifetime             | One hour.                                                                                       |
-| Direct upload lifetime        | 60 seconds to one week, one hour by default.                                                    |
-| Direct upload part signing    | 100 signatures per 5 seconds per upload.                                                        |
+| Limit                         | Value                                                                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File types                    | The 19 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content.                                                                                                         |
+| File size (multipart, direct) | `UPLOAD_MAX_BYTES`, 50 GiB by default. Checked at `init` against `size` when you send it, and at `complete` against the stored file, which is deleted when it is over (`413`, the video stays a draft). |
+| Parts                         | Part numbers 1 to 10,000, so choose a part size to fit the file.                                                                                                                                        |
+| File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                                                                                                                                  |
+| Part size                     | At least 5 MiB, except the last part.                                                                                                                                                                   |
+| Part URL lifetime             | One hour.                                                                                                                                                                                               |
+| Direct upload lifetime        | 60 seconds to one week, one hour by default.                                                                                                                                                            |
+| Direct upload part signing    | 100 signatures per 5 seconds per upload.                                                                                                                                                                |
 
 ## Bucket CORS
 
@@ -355,6 +356,7 @@ Errors come back as `{ "error": "…" }`.
 | 400    | `Unknown uploadId for this upload`                                           | A direct upload got an `uploadId` from another session.             |
 | 403    | `This origin may not use this upload`                                        | The browser's origin is not the upload's `corsOrigin`.              |
 | 404    | `Upload not found`                                                           | The direct upload `url` or ID does not exist.                       |
+| 413    | `The file is larger than this server accepts (50 GiB)`                       | The file, or the `size` sent to `init`, is over `UPLOAD_MAX_BYTES`. |
 | 409    | `Upload already completed or video not in draft`                             | The video is past `draft`.                                          |
 | 409    | `Start the upload before signing parts`                                      | `sign-part` was called before `init`.                               |
 | 409    | `This upload is already complete`, `This upload was aborted`                 | The direct upload is `completed` or `errored`.                      |

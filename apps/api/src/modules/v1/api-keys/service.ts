@@ -1,33 +1,99 @@
+import type { ApiKeyScope } from "@server/auth/scopes";
 import { generateApiKey } from "@server/auth/api-key";
+import { FULL_ACCESS, parseScopes } from "@server/auth/scopes";
 
 import { and, desc, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
+import { user } from "@vidcastx/database/schema/auth-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 const publicColumns = {
   id: apiKeys.id,
   name: apiKeys.name,
   prefix: apiKeys.prefix,
+  scopes: apiKeys.scopes,
+  expiresAt: apiKeys.expiresAt,
   lastUsedAt: apiKeys.lastUsedAt,
   revokedAt: apiKeys.revokedAt,
   createdAt: apiKeys.createdAt,
 };
 
+/** A key as the API shows it, with its creator's name and email in place of their user ID. */
+async function findKeys(orgId: string, id?: string) {
+  const rows = await db
+    .select({ ...publicColumns, creatorName: user.name, creatorEmail: user.email })
+    .from(apiKeys)
+    .leftJoin(user, eq(user.id, apiKeys.createdBy))
+    .where(id === undefined ? eq(apiKeys.orgId, orgId) : and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id)))
+    .orderBy(desc(apiKeys.createdAt));
+  return rows.map(({ creatorName, creatorEmail, scopes, ...key }) => ({
+    ...key,
+    scopes: parseScopes(scopes),
+    createdBy: creatorName !== null && creatorEmail !== null ? { name: creatorName, email: creatorEmail } : null,
+  }));
+}
+
+/** What a new key gets: a name, and optionally narrower scopes and an expiry. */
+export interface NewApiKey {
+  name: string;
+  scopes?: readonly ApiKeyScope[];
+  expiresAt?: Date;
+}
+
+/** What `PATCH /v1/api-keys/:id` may change. */
+export interface ApiKeyPatch {
+  name?: string;
+  scopes?: readonly ApiKeyScope[];
+}
+
+/** `admin` already covers every other scope: store it alone so the list reads plainly. */
+function normalizeScopes(scopes: readonly ApiKeyScope[]): ApiKeyScope[] {
+  return scopes.includes("admin") ? ["admin"] : [...new Set(scopes)];
+}
+
 export const ApiKeyService = {
   /** Create a key for the org. The plaintext secret is returned here and never again. */
-  async create(orgId: string, createdBy: string | null, name: string) {
+  async create(orgId: string, createdBy: string | null, input: NewApiKey) {
     const { secret, prefix, hash } = generateApiKey();
     const [key] = await db
       .insert(apiKeys)
-      .values({ id: generateId("key"), orgId, name, prefix, hash, createdBy })
-      .returning(publicColumns);
-    if (!key) throw new Error("Insert of API key returned no row");
-    return { ...key, secret };
+      .values({
+        id: generateId("key"),
+        orgId,
+        name: input.name,
+        prefix,
+        hash,
+        createdBy,
+        scopes: normalizeScopes(input.scopes ?? FULL_ACCESS),
+        expiresAt: input.expiresAt ?? null,
+      })
+      .returning({ id: apiKeys.id });
+    const [created] = key ? await findKeys(orgId, key.id) : [];
+    if (!created) throw new Error("Insert of API key returned no row");
+    return { ...created, secret };
   },
 
   async list(orgId: string) {
-    return db.select(publicColumns).from(apiKeys).where(eq(apiKeys.orgId, orgId)).orderBy(desc(apiKeys.createdAt));
+    return findKeys(orgId);
+  },
+
+  /**
+   * Rename a key of the org or change its scopes; null when the org has no such key. Revoked keys can
+   * be renamed too. A scope change applies to the key's next request.
+   */
+  async update(orgId: string, id: string, patch: ApiKeyPatch) {
+    const [renamed] = await db
+      .update(apiKeys)
+      .set({
+        ...(patch.name === undefined ? {} : { name: patch.name }),
+        ...(patch.scopes === undefined ? {} : { scopes: normalizeScopes(patch.scopes) }),
+      })
+      .where(and(eq(apiKeys.id, id), eq(apiKeys.orgId, orgId)))
+      .returning({ id: apiKeys.id });
+    if (!renamed) return null;
+    const [key] = await findKeys(orgId, renamed.id);
+    return key ?? null;
   },
 
   /** Revoke a key of the org. Idempotent; false when the org has no such key. */

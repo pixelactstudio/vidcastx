@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { CAPTION_KINDS } from "@vidcastx/database/schema/caption-schema";
 import { LIVE_STREAM_LATENCIES, LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
+import { AUDIO_TRACK_ROLES, AUDIO_TRACK_SOURCES, STATIC_RENDITION_NAMES } from "@vidcastx/database/schema/media-schema";
 import { assetTypeEnum, PLAYBACK_POLICIES } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
@@ -39,6 +41,19 @@ function generationKey(playbackId: string): string {
   return `playback:gen:${playbackId}`;
 }
 
+/** An extra playback ID's video and policy (MKT-30), or `NO_ALIAS`. */
+function aliasKey(playbackId: string): string {
+  return `playback:alias:${playbackId}`;
+}
+
+/** Cached for a playback ID that is no extra ID, so the common lookup asks the database once a minute at most. */
+const NO_ALIAS = "-";
+
+const CachedAlias = z.object({ videoPlaybackId: z.string(), policy: z.enum(PLAYBACK_POLICIES) });
+
+/** What an extra playback ID plays: its video (by the video's own playback ID) under its own policy. */
+export type PlaybackAlias = z.infer<typeof CachedAlias>;
+
 function playlistKey(storageKey: string, version: string): string {
   return `playback:playlist:${version}:${storageKey}`;
 }
@@ -46,6 +61,7 @@ function playlistKey(storageKey: string, version: string): string {
 const CachedPlayable = z.object({
   kind: z.literal("video"),
   playbackId: z.string(),
+  orgId: z.string(),
   policy: z.enum(PLAYBACK_POLICIES),
   storageKeys: z.array(z.tuple([z.enum(assetTypeEnum.enumValues), z.string()])),
   playlistVersion: z.string().nullable(),
@@ -56,13 +72,41 @@ const CachedPlayable = z.object({
   resolution: z.string().nullable(),
   aspectRatio: z.string().nullable(),
   createdAt: z.iso.datetime(),
-  captions: z.array(z.object({ language: z.string(), label: z.string(), storageKey: z.string() })),
+  captions: z.array(
+    z.object({
+      language: z.string(),
+      label: z.string(),
+      storageKey: z.string(),
+      // Cached before caption settings existed: read as plain subtitles until the minute-long entry expires.
+      kind: z.enum(CAPTION_KINDS).default("subtitles"),
+      isDefault: z.boolean().default(false),
+      forced: z.boolean().default(false),
+    }),
+  ),
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
+  videoId: z.string(),
+  hasVideo: z.boolean(),
+  encrypted: z.boolean(),
+  audioTracks: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      language: z.string().nullable(),
+      role: z.enum(AUDIO_TRACK_ROLES),
+      source: z.enum(AUDIO_TRACK_SOURCES),
+      playlistKey: z.string().nullable(),
+      isDefault: z.boolean(),
+    }),
+  ),
+  downloads: z.array(z.object({ name: z.enum(STATIC_RENDITION_NAMES), storageKey: z.string() })),
+  sourceKey: z.string().nullable(),
+  storageId: z.string(),
 });
 
 const CachedLivePlayable = z.object({
   kind: z.literal("live"),
   playbackId: z.string(),
+  orgId: z.string(),
   policy: z.enum(PLAYBACK_POLICIES),
   streamId: z.string(),
   title: z.string(),
@@ -72,6 +116,8 @@ const CachedLivePlayable = z.object({
   sessionId: z.string().nullable(),
   latency: z.enum(LIVE_STREAM_LATENCIES),
   lastSessionEndedAt: z.iso.datetime().nullable(),
+  // Cached before LIVE-14: read as none until the second-long entry expires.
+  lastSessionId: z.string().nullable().default(null),
   recordingPlaybackId: z.string().nullable(),
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
   // Cached before live captions existed: read as off until the second-long entry expires.
@@ -80,7 +126,8 @@ const CachedLivePlayable = z.object({
   ingestServerId: z.string().nullable(),
 });
 
-function serialize(playable: VideoPlayable): string {
+/** Only a video's own playback ID is cached as a lookup (extra IDs resolve to it), so `videoPlaybackId` is implied. */
+function serialize({ videoPlaybackId: _implied, ...playable }: VideoPlayable): string {
   const cached: z.input<typeof CachedPlayable> = {
     ...playable,
     storageKeys: [...playable.storageKeys],
@@ -97,7 +144,12 @@ function deserialize(raw: string): VideoPlayable | null {
     console.warn("[playback] Ignoring a cached lookup of an unexpected shape", parsed.error);
     return null;
   }
-  return { ...parsed.data, storageKeys: new Map(parsed.data.storageKeys), createdAt: new Date(parsed.data.createdAt) };
+  return {
+    ...parsed.data,
+    videoPlaybackId: parsed.data.playbackId,
+    storageKeys: new Map(parsed.data.storageKeys),
+    createdAt: new Date(parsed.data.createdAt),
+  };
 }
 
 function serializeLive(live: LivePlayable): string {
@@ -166,6 +218,36 @@ export async function cachedPlayable(
   return playable;
 }
 
+/**
+ * Whether `playbackId` is an extra playback ID of a video, and what it plays, from Redis when cached
+ * (either way), else from `load`. Revoking the ID invalidates it like any lookup (`invalidatePlayable`).
+ */
+export async function cachedPlaybackAlias(
+  playbackId: string,
+  load: (playbackId: string) => Promise<PlaybackAlias | null>,
+): Promise<PlaybackAlias | null> {
+  const [cached, generation] = await redis.mget(aliasKey(playbackId), generationKey(playbackId));
+  if (cached === NO_ALIAS) return null;
+  if (cached) {
+    const value: unknown = JSON.parse(cached);
+    const parsed = CachedAlias.safeParse(value);
+    if (parsed.success) return parsed.data;
+    console.warn("[playback] Ignoring a cached playback alias of an unexpected shape", parsed.error);
+  }
+
+  const alias = await load(playbackId);
+  await redis.eval(
+    SET_IF_GENERATION,
+    2,
+    aliasKey(playbackId),
+    generationKey(playbackId),
+    generation ?? "",
+    alias ? JSON.stringify(alias) : NO_ALIAS,
+    PLAYABLE_TTL_SECONDS * 1000,
+  );
+  return alias;
+}
+
 /** The cached live stream lookup of `playbackId`, if there is one; never reads the database. */
 export async function peekLivePlayable(playbackId: string): Promise<LivePlayable | null> {
   const cached = await redis.get(livePlayableKey(playbackId));
@@ -211,7 +293,7 @@ export async function invalidatePlayable(playbackId: string): Promise<void> {
     .multi()
     .incr(generationKey(playbackId))
     .expire(generationKey(playbackId), GENERATION_TTL_SECONDS)
-    .del(playableKey(playbackId), livePlayableKey(playbackId))
+    .del(playableKey(playbackId), livePlayableKey(playbackId), aliasKey(playbackId))
     .exec();
 }
 

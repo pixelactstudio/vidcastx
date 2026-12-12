@@ -11,6 +11,8 @@
 #   load      k6 against the running stack: playback and the upload API, with thresholds (apps/system/src/nightly-load.ts)
 #   semgrep   the full Semgrep scan; CI only fails on findings a change introduces (CodeQL stays weekly)
 #   images    builds the three images and writes the build cache the system, DAST and load jobs read
+#   arm64     builds every image natively on an arm64 runner and smoke-tests the stack from them, so an arm64 break
+#             shows up the night after it lands, not at release time
 #   nightly   the result: a table in the summary, and a red run when any job failed
 #
 # A failed job says why in its summary (scripts/ci-failure-summary.sh), and its logs, traces and reports are artifacts.
@@ -223,6 +225,44 @@ jobs:
         with:
           write-cache: "true"
 
+  # The images on arm64, built natively (no emulation, no cache: CI's cache is amd64), and the stack started from them
+  # on empty volumes, as on a Graviton, Ampere or Raspberry Pi host.
+  arm64:
+    name: Images (arm64)
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make room for the image builds
+        run: scripts/ci-free-disk.sh
+
+      # The compose file refuses to load without its required settings. They are not used in the build.
+      - name: Build the images
+        env:
+          S3_PUBLIC_ENDPOINT: http://localhost:19000
+          POSTGRES_PASSWORD: unused
+          REDIS_PASSWORD: unused
+          MINIO_ROOT_PASSWORD: unused
+          BETTER_AUTH_SECRET: unused
+          JWT_SECRET: unused
+          PLAYBACK_SIGNING_SECRET: unused
+          TRANSCODER_SECRET: unused
+        run: docker compose -f docker-compose.prod.yml --profile live build api app worker live-worker
+
+      - name: Smoke-test the stack on arm64, on empty volumes
+        run: scripts/ci-smoke-images.sh api app worker live-worker
+
   # Every system suite against the production images, as in CI, in the same two shards.
   system:
     name: System (${{ matrix.name }})
@@ -425,7 +465,7 @@ jobs:
   nightly:
     name: Nightly result
     if: ${{ always() && github.event_name == 'workflow_dispatch' }}
-    needs: [plan, tests, images, system, dast, load, semgrep]
+    needs: [plan, tests, images, arm64, system, dast, load, semgrep]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

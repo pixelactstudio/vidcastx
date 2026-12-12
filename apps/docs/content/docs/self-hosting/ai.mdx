@@ -7,7 +7,7 @@ AI is optional. Vidcastx ships no models: it calls hosted APIs such as OpenAI an
 
 ## What each provider enables
 
-When a video finishes transcoding, the API runs up to four stages, depending on what you configured:
+When a video finishes transcoding, the API runs up to six stages, depending on what you configured:
 
 | Stage                | Needs                          | Produces                                                                                    |
 | -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -15,6 +15,8 @@ When a video finishes transcoding, the API runs up to four stages, depending on 
 | Chapters and summary | An LLM, and the transcript     | A chapter list with start times, and a short summary                                        |
 | Embed                | Embeddings, and the transcript | Vectors for [semantic search](/docs/video/search)                                           |
 | Translate            | An LLM, and the transcript     | A `translated` caption track per language in `AI_CAPTION_LANGUAGES`                         |
+| Tags                 | An LLM, and the transcript     | Up to 10 keywords, when the organization turns tags on in Settings → AI                     |
+| Extraction           | An LLM, and the transcript     | JSON in the organization's own schema, when it sets an extraction prompt in Settings → AI   |
 
 Every stage starts from the transcript, so speech-to-text is what turns the pipeline on. A run only starts for a video with a speech track, which the transcoder extracts from any source that has audio.
 
@@ -27,7 +29,7 @@ Every stage starts from the transcript, so speech-to-text is what turns the pipe
 | Speech-to-text and embeddings  | Plus semantic search.                                                                                   |
 | All three                      | Everything.                                                                                             |
 
-Search works in every case. With embeddings it ranks transcript passages by meaning and returns the second to jump to; without them it matches titles and transcripts as text. The response's `mode` says which one ran.
+Search works in every case. It matches the words of titles, descriptions and transcripts; with embeddings it also ranks transcript passages by meaning and merges both. The response's `mode` (`hybrid` or `text`) says which ran.
 
 The `video.ai.ready` [webhook](/docs/integrations/webhook-events) fires when every stage of a run has finished, and `video.captions.ready` when a caption track is stored. A caption track you uploaded in the transcript's language is never replaced by a generated one.
 
@@ -35,22 +37,27 @@ The `video.ai.ready` [webhook](/docs/integrations/webhook-events) fires when eve
 
 All of these are API settings in `prod.env`. The live worker also reads the three speech-to-text settings for [live captions](/docs/live/live-captions), and the compose file passes them to it.
 
-| Variable                 | Default                     | Notes                                                                                                     |
-| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                    |
-| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                            |
-| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                           |
-| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                           |
-| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                         |
-| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                            |
-| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude. |
-| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                              |
-| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                           |
-| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                 |
-| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                |
-| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Must return 1536-dimension vectors, the size the search index stores.                                     |
-| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. |
-| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.           |
+| Variable                 | Default                     | Notes                                                                                                                                         |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                                                        |
+| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                                                                |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                                                               |
+| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                                                               |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                                                             |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                                                                |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude.                                     |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                                                                  |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                                                               |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                                                     |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                                                    |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Up to 1536 dimensions; shorter vectors are padded. After a model change, older videos are indexed again in the background.                    |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. An organization can choose its own. |
+| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.                                               |
+| `AI_WORKER_CONCURRENCY`  | `2`                         | AI runs one API process works on at once.                                                                                                     |
+| `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, `tags`, `extraction`, comma-separated.                            |
+| `AI_AUTO_RUN`            | `all`                       | `none` runs AI only on request: a re-run or `POST /api/v1/ai/backfill`.                                                                       |
+
+Provider limits, all optional: `AI_STT_TIMEOUT_SECONDS` and `AI_LLM_TIMEOUT_SECONDS` (600; raise them for a slow local model), `AI_STT_CHUNK_SECONDS` (600, the length of each piece of speech sent), `AI_LLM_MAX_TOKENS` (16000), `AI_LLM_CONTEXT_TOKENS` (150000 for Claude, 24000 for an OpenAI-compatible server; a longer transcript is summarised in parts), `AI_TRANSLATION_BATCH_SIZE` (50) and `AI_EMBEDDINGS_TIMEOUT_SECONDS` (60). See [Configuration](/docs/self-hosting/configuration).
 
 The smallest setup is an OpenAI key for speech-to-text and embeddings, and an Anthropic key for the LLM:
 
@@ -77,6 +84,45 @@ The API refuses to start, with a message naming the problem, when the chosen pro
 
 Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), with the schema in the prompt. Vidcastx validates every reply. An invalid one is sent back to the model with the error, once; a second invalid reply fails the stage with an error naming the model, and the job's retries apply. The AI job records which provider ran it.
 
+## Usage, cost and limits
+
+Every stage run records what it spent: seconds of audio sent to speech-to-text, and tokens the LLM and embeddings read and wrote. Set unit prices to turn that into an estimated cost in US dollars. An unset price counts as free.
+
+| Variable                                 | Notes                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `AI_PRICE_STT_PER_MINUTE`                | Dollars per minute of audio. OpenAI's `whisper-1` is `0.006`.             |
+| `AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS`  | Dollars per million tokens the LLM reads.                                 |
+| `AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS` | Dollars per million tokens the LLM writes.                                |
+| `AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS` | Dollars per million tokens sent to embeddings.                            |
+| `AI_MONTHLY_MINUTES_LIMIT`               | Most minutes of audio each organization may transcribe per month.         |
+| `AI_MONTHLY_COST_LIMIT_USD`              | Most estimated spend in dollars per organization per month. Needs prices. |
+
+A month is a calendar month in UTC. An organization can set lower limits of its own in Settings → AI; the lower one applies. Once a month reaches a limit, new runs are refused: automatic runs are skipped, and a re-run, a translation or a backfill answers `409`. A run that is already going finishes. Usage is a ledger of its own, so it survives re-runs and the clean-up of old AI jobs.
+
+Where to read it:
+
+| Where                                | What                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| Settings → AI in the web app         | The month's usage against the limits, by stage                        |
+| `GET /api/v1/ai/usage?month=2026-12` | Totals and stages for a month; `limitReached` says which limit is hit |
+| `GET /api/v1/videos/{id}/insights`   | `audioSeconds` and `estimatedCostUsd` for each stage of a video       |
+| MCP `get_ai_usage`                   | The same as the usage endpoint                                        |
+
+Costs are estimates. Providers round and bill in their own ways, so check their invoices for what you pay.
+
+## Tags, instructions and extraction
+
+These run per organization and are off until an owner or admin turns them on in Settings → AI (`PATCH /api/v1/ai/settings`):
+
+| Setting           | Effect                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags              | A `generate_tags` stage gives each video up to 10 keywords, in `aiTags`.                                                                                                                                              |
+| Instructions      | Extra text for the chapters, summary and tags prompts, such as a tone or terms to use. The built-in rules still apply.                                                                                                |
+| Extraction prompt | An `extract` stage answers the prompt for every video, as JSON in `extraction`.                                                                                                                                       |
+| Extraction schema | The shape of that JSON: a JSON Schema object of objects, arrays, strings (with an optional `enum`), numbers, integers and booleans. Every property is always present. Without one, the answer is `{ "answer": "…" }`. |
+
+Both stages read the title, the summary and as much of the transcript as `AI_LLM_CONTEXT_TOKENS` allows. A reply of the wrong shape is asked for once more; a second one fails the stage. `AI_FEATURES` can turn either off for the whole server.
+
 ## Caption translation
 
 The LLM translates a video's captions into other languages, in two ways:
@@ -92,9 +138,9 @@ Each finished language is saved as a `translated` track, replacing an earlier tr
 
 ## Failures and re-runs
 
-If a stage fails, the video still plays. A run gets up to three attempts, 30 seconds and then 60 seconds apart, and a retry repeats only the stages that did not finish. A failure shows on the video's AI status, and the API logs `[ai] Stage <stage> (<job id>) failed` with the cause.
+If a stage fails, the video still plays. A run gets up to three attempts, 30 seconds and then 60 seconds apart, and a retry repeats only the stages that did not finish. A rejected key, a refusal or another 4xx fails at once without retrying; a 429 with `Retry-After` waits as long as the provider asks. A failure shows on the video's AI status, and the API logs `[ai] Stage <stage> (<job id>) failed` with the cause.
 
-To run the whole pipeline again, for example after you add a provider to an instance that already has videos, call `POST /api/v1/videos/{id}/ai/rerun` (owner or admin, and API keys) or use the re-run action on the video page. It replaces the earlier outputs.
+To run the whole pipeline again on one video, call `POST /api/v1/videos/{id}/ai/rerun` (owner or admin, and API keys) or use the re-run action on the video page. It replaces the earlier outputs. After you add a provider to an instance that already has videos, `POST /api/v1/ai/backfill` queues every video without a transcript, 100 per call.
 
 ## Local and self-hosted models
 

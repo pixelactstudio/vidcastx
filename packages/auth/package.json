@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./env": "./src/env.ts",
-    "./email": "./src/email/index.ts"
+    "./email": "./src/email/index.ts",
+    "./audit": "./src/audit.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
@@ -29,6 +30,7 @@
     "@better-auth/drizzle-adapter": "~1.7.0",
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/database": "workspace:^",
+    "@vidcastx/env-files": "workspace:*",
     "@vidcastx/redis": "workspace:^",
     "better-auth": "~1.7.0",
     "nodemailer": "10.6.1",

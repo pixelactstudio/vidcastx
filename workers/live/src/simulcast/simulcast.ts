@@ -15,8 +15,9 @@ export interface SimulcastOptions extends Omit<ForwarderOptions, "api"> {
  * kept in line with the API. Every refresh starts forwarders for new
  * targets, restarts those whose server or key changed, and stops those
  * that were disabled or removed. A forwarder that gave up (`failed`) is
- * left alone until its target changes. When the API says the session has
- * ended, everything stops.
+ * left alone until its target changes or someone asks to reconnect it
+ * (`reconnects` changes). When the API says the session has ended,
+ * everything stops.
  */
 export class SessionSimulcast {
   private readonly options: SimulcastOptions;
@@ -77,9 +78,12 @@ export class SessionSimulcast {
       return;
     }
     const wanted = new Map(targets.map((target) => [target.id, target]));
-    const outdated = [...this.forwarders.values()].filter(
-      (forwarder) => wanted.get(forwarder.target.id)?.publishUrl !== forwarder.target.publishUrl,
-    );
+    const outdated = [...this.forwarders.values()].filter((forwarder) => {
+      const target = wanted.get(forwarder.target.id);
+      return (
+        target?.publishUrl !== forwarder.target.publishUrl || target.reconnects !== (forwarder.target.reconnects ?? 0)
+      );
+    });
     await Promise.all(
       outdated.map(async (forwarder) => {
         this.forwarders.delete(forwarder.target.id);

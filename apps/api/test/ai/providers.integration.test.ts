@@ -112,6 +112,42 @@ describe("OpenAI-compatible transcription", () => {
   });
 });
 
+describe("transcription quality (AI-30, AI-31)", () => {
+  it("drops segments Whisper marks as no speech", async () => {
+    fake.overrides.transcriptions = () =>
+      Response.json({
+        language: "english",
+        duration: 4,
+        text: "Hello. Thanks for watching!",
+        segments: [
+          { start: 0, end: 2, text: " Hello.", no_speech_prob: 0.01, avg_logprob: -0.2 },
+          { start: 2, end: 4, text: " Thanks for watching!", no_speech_prob: 0.9, avg_logprob: -1.6 },
+        ],
+      });
+
+    const result = await stt().transcribe(new Uint8Array([1]), "audio.mp3");
+
+    expect(result.segments).toEqual([{ start: 0, end: 2, text: "Hello." }]);
+    expect(result.text).toBe("Hello.");
+  });
+
+  it("asks gpt-4o-transcribe models for plain JSON and spreads the text over the duration", async () => {
+    const config = fake.config().stt;
+    if (!config) throw new Error("stt config missing");
+    fake.overrides.transcriptions = () => Response.json({ text: "First line. Second line." });
+    const provider = createOpenAiTranscription({ ...config, model: "gpt-4o-transcribe" });
+
+    const result = await provider.transcribe(new Uint8Array([1]), "audio.mp3", { durationSeconds: 10 });
+
+    const [request] = fake.requestsTo("/v1/audio/transcriptions");
+    expect(request?.body).toMatchObject({ model: "gpt-4o-transcribe", response_format: "json" });
+    expect(request?.body).not.toHaveProperty("timestamp_granularities[]");
+    expect(result.segments.length).toBeGreaterThan(0);
+    expect(result.segments[0]?.start).toBe(0);
+    expect(result.segments.at(-1)?.end).toBeCloseTo(10, 3);
+  });
+});
+
 describe("OpenAI-compatible embeddings", () => {
   it("embeds in batches and keeps input order", async () => {
     const inputs = Array.from({ length: 70 }, (_, i) => `text ${String(i)}`);
@@ -132,9 +168,22 @@ describe("OpenAI-compatible embeddings", () => {
     expect(fake.requestsTo("/v1/embeddings")[0]?.body).not.toHaveProperty("dimensions");
   });
 
-  it("rejects vectors that do not fit the 1536-dimension column", async () => {
+  // DATA-29: local models with fewer dimensions fit the column, zero-padded.
+  it("pads shorter vectors to the 1536-dimension column", async () => {
     fake.overrides.embeddings = () =>
-      Response.json({ data: [{ index: 0, embedding: [0.1, 0.2] }], usage: { total_tokens: 1 } });
+      Response.json({ data: [{ index: 0, embedding: [0.6, 0.8] }], usage: { total_tokens: 1 } });
+
+    const { vectors } = await embeddings("nomic-embed-text").embed(["hi"]);
+    expect(vectors[0]).toHaveLength(1536);
+    expect(vectors[0]?.slice(0, 3)).toEqual([0.6, 0.8, 0]);
+  });
+
+  it("rejects vectors wider than the column", async () => {
+    fake.overrides.embeddings = () =>
+      Response.json({
+        data: [{ index: 0, embedding: Array.from({ length: 3072 }, () => 0.1) }],
+        usage: { total_tokens: 1 },
+      });
 
     expect(await rejectionOf(embeddings().embed(["hi"]))).toBeInstanceOf(AiProviderError);
   });

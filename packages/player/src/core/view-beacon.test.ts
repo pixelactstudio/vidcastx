@@ -67,4 +67,18 @@ describe("createViewBeacon", () => {
     expect(fetch).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
   });
+
+  it("sends the host name of the page the viewer came from, and nothing else of it", async () => {
+    const fetch = fakeFetch(Response.json({ counted: true }));
+    const report = createViewBeacon({
+      url: VIEWS_URL,
+      viewerId: () => "viewer-123456",
+      referrer: "https://blog.example.com/post?id=7",
+      fetch,
+    });
+    await report();
+    expect(fetch.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ viewerId: "viewer-123456", referrer: "blog.example.com" }),
+    );
+  });
 });

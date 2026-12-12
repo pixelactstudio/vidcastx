@@ -26,11 +26,9 @@
     "bump-ui": "npx shadcn@canary add --all --overwrite -c packages/ui",
     "db:migrate": "turbo db:migrate",
     "db:generate": "turbo db:generate",
-    "db:push": "turbo db:push",
     "db:studio": "turbo db:studio",
     "worktree:new": "bash scripts/worktree.sh new",
     "worktree:setup": "bash scripts/worktree.sh setup",
-    "postinstall": "pnpm lint:ws",
     "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0; vp config --no-agent"
   },
   "devDependencies": {

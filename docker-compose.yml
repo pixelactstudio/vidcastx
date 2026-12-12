@@ -1,3 +1,5 @@
+# Development only. The data stores and Mailpit publish their ports on 127.0.0.1: Docker bypasses host
+# firewalls such as ufw, so a port on 0.0.0.0 would be open to the network on a VPS or a cloud dev box.
 services:
   # -----------------------------------------------------------------
   # 1. DATABASE (PostgreSQL)
@@ -10,7 +12,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
       POSTGRES_DB: ${DB_NAME:-vidcastx}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,13 +29,16 @@ services:
   redis:
     image: redis:7-alpine
     container_name: vidcastx_redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env, see .env.example}
     ports:
-      - "6380:6379"
-    command: redis-server --appendonly yes
+      - "127.0.0.1:6380:6379"
+    # The password comes from REDIS_PASSWORD in .env, which the API and the workers read too.
+    command: redis-server --appendonly yes --requirepass "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env, see .env.example}"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 5s
       timeout: 3s
       retries: 5
@@ -47,8 +52,8 @@ services:
     image: cgr.dev/chainguard/minio:latest
     container_name: vidcastx_minio
     ports:
-      - "9000:9000" # API
-      - "9001:9001" # Console
+      - "127.0.0.1:9000:9000" # API
+      - "127.0.0.1:9001:9001" # Console
     environment:
       MINIO_ROOT_USER: ${MINIO_USER:-admin}
       MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-password}
@@ -85,8 +90,8 @@ services:
     image: axllent/mailpit:latest
     container_name: vidcastx_mailpit
     ports:
-      - "1025:1025" # SMTP
-      - "8025:8025" # Web UI
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # Web UI
     networks:
       - vidcastx_net
 

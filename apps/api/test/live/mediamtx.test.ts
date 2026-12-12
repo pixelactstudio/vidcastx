@@ -7,6 +7,7 @@ interface Call {
   method: string;
   url: string;
   body: string | null;
+  authorization: string | null;
 }
 
 /** Answer each request from `routes` (by method and path), recording it. */
@@ -14,7 +15,8 @@ function stubFetch(routes: Record<string, () => Response>): Call[] {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    calls.push({ method, url: input, body: typeof init?.body === "string" ? init.body : null });
+    const authorization = new Headers(init?.headers).get("authorization");
+    calls.push({ method, url: input, body: typeof init?.body === "string" ? init.body : null, authorization });
     const route = routes[`${method} ${input.slice(BASE.length)}`];
     return Promise.resolve(route ? route() : new Response("not found", { status: 404 }));
   });
@@ -29,6 +31,19 @@ afterEach(() => {
 
 describe("MediaMTX control API client", () => {
   const client = createMediaMtxClient(BASE);
+
+  it("sends the API's credentials on every call when it has them (LIVE-05)", async () => {
+    const calls = stubFetch({ "GET /v3/paths/get/live/x": json({ name: "live/x", online: false, source: null }) });
+    const authed = createMediaMtxClient(BASE, { user: "vidcastx-api", password: "secret" });
+
+    await authed.getPath("live/x");
+    await client.getPath("live/x");
+
+    expect(calls.map((call) => call.authorization)).toEqual([
+      `Basic ${Buffer.from("vidcastx-api:secret").toString("base64")}`,
+      null,
+    ]);
+  });
 
   it("reads a path's online state, start time and publisher", async () => {
     stubFetch({
@@ -47,6 +62,7 @@ describe("MediaMTX control API client", () => {
       name: "live/ls_V1StGXR8Z5jdHi6BmyT2a",
       online: true,
       onlineSince: new Date("2026-12-09T10:00:00Z"),
+      readers: 0,
       source: { type: "rtmpConn", id: "a1b2" },
     });
   });
@@ -54,7 +70,13 @@ describe("MediaMTX control API client", () => {
   it("falls back to the older ready fields", async () => {
     stubFetch({ "GET /v3/paths/get/live/x": json({ name: "live/x", ready: false, readyTime: null, source: null }) });
 
-    expect(await client.getPath("live/x")).toEqual({ name: "live/x", online: false, onlineSince: null, source: null });
+    expect(await client.getPath("live/x")).toEqual({
+      name: "live/x",
+      online: false,
+      onlineSince: null,
+      source: null,
+      readers: 0,
+    });
   });
 
   it("answers null for a path MediaMTX does not have", async () => {

@@ -110,7 +110,7 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
       <ConfirmDialog
         {...dialogProps("delete")}
         title={`Delete "${folder.name}"?`}
-        description="Its subfolders are deleted too. Videos inside move back to the library root."
+        description={`Its folders and videos are kept and move to ${folder.parentId ? "the folder it is in" : "the top of the library"}. Videos are not deleted.`}
         confirmLabel="Delete folder"
         destructive
         pending={remove.isPending}

@@ -1,0 +1,66 @@
+---
+title: Data
+description: Export everything an organization holds, keep videos for a set time, put a legal hold on what must not be deleted, and find every video that mentions something.
+---
+
+**Data** (sidebar, **Settings**) is for owners and admins. Members see **Owners and admins only**.
+
+## Export the organization
+
+**Export everything** queues an export. It is usually ready within minutes, and the person who asked gets an email with a link back to this page. Only one export runs at a time: the button waits until the current one is done.
+
+The file is JSON and holds:
+
+| Section            | Contents                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `organization`     | Name, slug, creation date.                                                                        |
+| `members`          | Name, email address, role and join date of each member.                                           |
+| `invitations`      | Email address, role and status of each invitation.                                                |
+| `folders`          | Name, parent, description and visibility.                                                         |
+| `videos`           | Every video, trashed ones included, with its transcripts, captions, chapters and summaries.       |
+| `liveStreams`      | Name, mode, visibility and status. Stream keys are left out.                                      |
+| `webhookEndpoints` | URL, description, events and whether it is on. Signing secrets are left out.                      |
+| `apiKeys`          | Name, prefix, scopes and dates. The keys themselves are never stored, so they cannot be exported. |
+
+Each video's `original.downloadUrl`, and each caption's `downloadUrl`, is a link to the file. The links work for 7 days from the export.
+
+## Download and expiry
+
+A ready export shows its size, its number of videos and the date it is deleted, with **Download**. The file is deleted after `EXPORT_RETENTION_DAYS` (7 by default, at most 7). A failed export says why; start another.
+
+The same exports are available to API keys: `POST /v1/organization/exports`, then `GET /v1/organization/exports` until it is `ready`, and `GET /v1/organization/exports/{id}/download` for a link to the file.
+
+## Retention
+
+**Keep videos for (days)** moves every video older than that, counted from its upload, to the trash. The trash then deletes it after its own retention (**Keep trashed videos for**, under [Defaults](/docs/dashboard/defaults)). The check runs every hour. Leave the field empty to keep videos until someone deletes them, the default.
+
+Drafts, and videos under a legal hold, are never moved.
+
+## Legal hold
+
+**Hold everything in this organization** stops every permanent deletion while it is on:
+
+| Deletion                                         | Under a hold                                           |
+| ------------------------------------------------ | ------------------------------------------------------ |
+| The trash purge                                  | Skipped: trashed videos stay in the trash.             |
+| The retention above                              | Skipped.                                               |
+| **Delete permanently** in the trash              | Refused with "under a legal hold".                     |
+| Deleting the organization                        | It is kept after its 30 days until the hold is lifted. |
+| Removing old [audit log](/docs/audit-log) events | Skipped: the whole log is kept.                        |
+| Moving to the trash, and restoring               | Still allowed.                                         |
+
+Owners and admins can put a hold on; only an owner can lift it. The audit log records each change to the retention, each hold placed or lifted, and each export asked for. To hold single videos instead, use **Discovery** below: they show under **Videos on hold**, and each owner sees **Lift** next to them.
+
+Drafts are never held: they have nothing in them yet.
+
+## Discovery
+
+**Search for** finds every video whose title, description or transcript mentions the words, in the trash too. It takes words as a web search does: `"exact phrase"`, `-word` to leave one out, `or`. A part of a title (`kick` for "Kickoff") matches too.
+
+Each match says where it matched and whether it is in the trash or on hold. **Hold** holds one video, **Hold all** every match, and **Export all** writes the matches, with their transcripts, captions, chapters, summaries and links to the original files, to an export listed under **Export the organization**. A search shows up to 200 videos; **Hold all** and **Export all** cover up to 10,000.
+
+The same is available to API keys: `GET /v1/organization/discovery?q=`, `POST /v1/organization/discovery/holds` and `POST /v1/organization/discovery/exports`, with `GET` and `PATCH /v1/organization/retention` and `/v1/organization/legal-holds`.
+
+## Your own data
+
+Every person can export their own account, whatever their role: see [Account settings](/docs/dashboard/account#export-your-data).

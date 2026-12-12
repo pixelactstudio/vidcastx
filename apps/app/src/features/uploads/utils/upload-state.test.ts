@@ -22,6 +22,7 @@ describe("upload list helpers", () => {
   });
 
   it("knows which uploads are still running", () => {
+    expect(isActive(item("a", "queued"))).toBe(true);
     expect(isActive(item("a", "creating"))).toBe(true);
     expect(isActive(item("a", "uploading"))).toBe(true);
     expect(isActive(item("a", "complete"))).toBe(false);

@@ -1,10 +1,10 @@
-import { purgeExpiredTrash, trashCutoff } from "@server/modules/v1/videos/trash";
+import { purgeExpiredTrash } from "@server/modules/v1/videos/trash";
 import { describe, expect, it } from "vitest";
 
 import { daysAgo, insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
+import { createOrganization, createSession } from "./helpers/auth";
 
 const { storage } = useTestApp();
 
@@ -23,8 +23,13 @@ describe("trash", () => {
     expect(trash?.videos.map((v) => v.id)).toEqual([video.id]);
     expect(trash?.videos[0]?.deletedAt).not.toBeNull();
 
-    const { status: restored } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
+    // API-16: restoring undoes a manager's decision, so it needs a manager too.
+    const { status: refused } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
       headers: member.headers,
+    });
+    expect(refused).toBe(403);
+    const { status: restored } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
+      headers: admin.headers,
     });
     expect(restored).toBe(200);
     const { data: after } = await api.v1.videos.get({ query: {}, headers: admin.headers });
@@ -108,10 +113,6 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
 });
 
 describe("trash purge", () => {
-  it("computes the cutoff 30 days before now", () => {
-    expect(trashCutoff(new Date("2026-03-31T12:00:00Z"))).toEqual(new Date("2026-03-01T12:00:00Z"));
-  });
-
   it("permanently deletes only videos trashed longer than 30 days", async () => {
     const session = await createSession();
     const expired = await insertVideo(session.orgId, { deletedAt: daysAgo(31) });
@@ -129,5 +130,48 @@ describe("trash purge", () => {
       const { status } = await api.v1.videos({ id }).get({ headers: session.headers });
       expect(status).toBe(200);
     }
+  });
+
+  it("removes at most one batch per run, oldest first", async () => {
+    const session = await createSession();
+    const oldest = await insertVideo(session.orgId, { deletedAt: daysAgo(40) });
+    const older = await insertVideo(session.orgId, { deletedAt: daysAgo(35) });
+    const old = await insertVideo(session.orgId, { deletedAt: daysAgo(31) });
+
+    expect(await purgeExpiredTrash(new Date(), { limit: 2 })).toBe(2);
+
+    for (const id of [oldest.id, older.id]) {
+      const { status } = await api.v1.videos({ id }).get({ headers: session.headers });
+      expect(status).toBe(404);
+    }
+    const { status } = await api.v1.videos({ id: old.id }).get({ headers: session.headers });
+    expect(status).toBe(200);
+  });
+
+  it("keeps each organization's trash for its own retention period", async () => {
+    const short = await createSession();
+    const standard = await createSession();
+    const { status } = await api.v1.organization.settings.patch({ trashRetentionDays: 7 }, { headers: short.headers });
+    expect(status).toBe(200);
+    const shortExpired = await insertVideo(short.orgId, { deletedAt: daysAgo(8) });
+    const shortRecent = await insertVideo(short.orgId, { deletedAt: daysAgo(6) });
+    const standardKept = await insertVideo(standard.orgId, { deletedAt: daysAgo(8) });
+
+    expect(await purgeExpiredTrash(new Date())).toBe(1);
+
+    const { status: gone } = await api.v1.videos({ id: shortExpired.id }).get({ headers: short.headers });
+    expect(gone).toBe(404);
+    const { status: recent } = await api.v1.videos({ id: shortRecent.id }).get({ headers: short.headers });
+    expect(recent).toBe(200);
+    const { status: kept } = await api.v1.videos({ id: standardKept.id }).get({ headers: standard.headers });
+    expect(kept).toBe(200);
+  });
+});
+
+describe("trash retention setting (DATA-17)", () => {
+  it("keeps every trashed video with a retention of 0 days (legal hold)", async () => {
+    const orgId = await createOrganization();
+    await insertVideo(orgId, { deletedAt: daysAgo(400) });
+    expect(await purgeExpiredTrash(new Date(), { instanceDays: 0 })).toBe(0);
   });
 });

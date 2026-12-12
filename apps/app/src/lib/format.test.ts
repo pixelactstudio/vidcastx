@@ -43,6 +43,11 @@ describe("formatBytes", () => {
 });
 
 describe("formatDate", () => {
+  it("formats in the zone it is given (WEB-34)", () => {
+    expect(formatDate("2026-12-09T02:00:00.000Z", "America/New_York")).toBe("Dec 8, 2026");
+    expect(formatDate("2026-12-08T20:00:00.000Z", "Australia/Sydney")).toBe("Dec 9, 2026");
+  });
+
   it("formats ISO strings and dates in UTC", () => {
     expect(formatDate("2026-12-08T10:00:00.000Z")).toBe("Dec 8, 2026");
     expect(formatDate(new Date("2026-01-02T00:00:00Z"))).toBe("Jan 2, 2026");

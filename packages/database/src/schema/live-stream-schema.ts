@@ -84,6 +84,11 @@ export const liveStreams = pgTable(
       .notNull()
       .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     status: liveStreamStatusEnum("status").default("idle").notNull(),
+    /**
+     * When `status` last changed (set by the status move, not by other edits): the reconnect window
+     * and the live worker's start timeout count from it.
+     */
+    statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
     mode: liveStreamModeEnum("mode").default("standard").notNull(),
     /** Applies from the next session: a session keeps the latency it started with (`live_session.latency`). */
     latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
@@ -98,6 +103,8 @@ export const liveStreams = pgTable(
     dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /** The recordings' visibility; null: the stream's own (CFGO-03). */
+    recordingVisibility: visibilityEnum("recording_visibility"),
     /** Live captions: speech-to-text a few seconds behind live, as a subtitles track. Costs per minute, so off by default. */
     liveCaptions: boolean("live_captions").notNull().default(false),
     /** ISO 639-1 code of the spoken language live captions transcribe. */
@@ -128,6 +135,8 @@ export const liveStreams = pgTable(
     index("live_stream_status_idx").on(table.status),
     // Placement counts the streams of each ingest server.
     index("live_stream_ingestServerId_idx").on(table.ingestServerId),
+    index("live_stream_folderId_idx").on(table.folderId),
+    index("live_stream_createdBy_idx").on(table.createdBy),
     index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the list: newest first, id breaks ties.
     index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
@@ -150,6 +159,8 @@ export const liveSessions = pgTable(
     startedAt: timestamp("started_at").defaultNow().notNull(),
     endedAt: timestamp("ended_at"),
     endReason: liveSessionEndReasonEnum("end_reason"),
+    /** A short public explanation of an `error` end (no internal detail), null otherwise. */
+    endMessage: text("end_message"),
     /** The stream's latency when the session opened: what the live worker and playback use for it. */
     latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
     /**
@@ -175,6 +186,8 @@ export const liveSessions = pgTable(
   },
   (table) => [
     index("live_session_streamId_startedAt_id_idx").on(table.liveStreamId, table.startedAt.desc(), table.id.desc()),
+    // Deleting a video sets this to null: without an index every delete scans the table.
+    index("live_session_recordingVideoId_idx").on(table.recordingVideoId),
     // At most one open session per stream.
     uniqueIndex("live_session_open_uidx")
       .on(table.liveStreamId)
@@ -226,6 +239,11 @@ export const simulcastTargets = pgTable(
     status: simulcastTargetStatusEnum("status").default("idle").notNull(),
     /** Why the last attempt failed (secrets removed), while `retrying` or `failed`. */
     lastError: text("last_error"),
+    /**
+     * How many times someone asked to reconnect the target (the reconnect route, or saving a `failed`
+     * one). The live worker restarts its forwarder when the number changes, even with the same URL.
+     */
+    reconnects: integer("reconnects").notNull().default(0),
     statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")

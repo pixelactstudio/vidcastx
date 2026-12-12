@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -103,24 +102,6 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
           <Field>
             <FieldLabel>Color</FieldLabel>
             <ColorSwatches value={field.state.value} onChange={field.handleChange} />
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="visibility">
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor="folder-visibility">Folder visibility</FieldLabel>
-            <NativeSelect
-              id="folder-visibility"
-              className="w-full"
-              value={field.state.value}
-              onChange={(event) => {
-                field.handleChange(event.target.value === "public" ? "public" : "private");
-              }}
-            >
-              <NativeSelectOption value="private">Private</NativeSelectOption>
-              <NativeSelectOption value="public">Public</NativeSelectOption>
-            </NativeSelect>
           </Field>
         )}
       </form.Field>

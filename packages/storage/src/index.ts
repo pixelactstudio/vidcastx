@@ -10,6 +10,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   NoSuchKey,
@@ -22,6 +23,7 @@ import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { createS3Clients } from "./clients";
+import { encryptionParams } from "./encryption";
 import { env } from "./env";
 
 export const { s3Client, presignClient } = createS3Clients({
@@ -34,6 +36,9 @@ export const { s3Client, presignClient } = createS3Clients({
 });
 
 export const BUCKET_NAME = env.S3_BUCKET_NAME;
+
+/** The server-side encryption headers every write carries (S3_SSE, S3_SSE_KMS_KEY_ID). */
+const ENCRYPTION = encryptionParams(env.S3_SSE, env.S3_SSE_KMS_KEY_ID);
 
 /** Default lifetime of a presigned URL: 1 hour. */
 const DEFAULT_PRESIGN_SECONDS = 3600;
@@ -71,23 +76,33 @@ export async function getUploadUrl(key: string, contentType: string) {
       Bucket: BUCKET_NAME,
       Key: key,
       ContentType: contentType,
+      ...ENCRYPTION,
     }),
     DEFAULT_PRESIGN_SECONDS,
     UPLOAD_SIGNED_HEADERS,
   );
 }
 
+/** A `Content-Disposition` that saves the file as `name`; quotes and control characters are dropped. */
+function attachmentDisposition(name: string): string {
+  // oxlint-disable-next-line no-control-regex -- control characters are what this strips
+  const safe = name.replaceAll(/["\\\u0000-\u001F]/g, "");
+  return `attachment; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(safe)}`;
+}
+
 /**
  * Generates a presigned URL for downloading/viewing a file from S3.
  * @param key - The S3 key (file path).
  * @param expiresIn - URL lifetime in seconds (default 1 hour).
+ * @param downloadName - When set, browsers save the file under this name instead of showing it.
  * @returns A promise that resolves to the signed download URL.
  */
-export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS) {
+export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS, downloadName?: string) {
   return generatePresignedUrl(
     new GetObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
+      ...(downloadName === undefined ? {} : { ResponseContentDisposition: attachmentDisposition(downloadName) }),
     }),
     expiresIn,
   );
@@ -218,7 +233,9 @@ export async function getObjectStream(key: string, range?: string): Promise<Obje
  * @param contentType - MIME type served with the object.
  */
 export async function putObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {
-  await s3Client.send(new PutObjectCommand({ Bucket: BUCKET_NAME, Key: key, Body: body, ContentType: contentType }));
+  await s3Client.send(
+    new PutObjectCommand({ Bucket: BUCKET_NAME, Key: key, Body: body, ContentType: contentType, ...ENCRYPTION }),
+  );
 }
 
 /**
@@ -255,6 +272,7 @@ export async function uploadFile(key: string, fileStream: Readable, contentType?
       Key: key,
       Body: fileStream,
       ContentType: contentType,
+      ...ENCRYPTION,
     },
   });
 
@@ -307,6 +325,7 @@ export async function initMultipartUpload(key: string, contentType: string) {
       Bucket: BUCKET_NAME,
       Key: key,
       ContentType: contentType,
+      ...ENCRYPTION,
     }),
   );
 
@@ -381,6 +400,30 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
 }
 
 /**
+ * Aborts every multipart upload still open on `key` (their parts use storage
+ * until aborted), whoever started them. Returns how many were aborted.
+ * @param key - The S3 key.
+ * @param pageSize - Sessions listed per request (S3's maximum is 1000).
+ */
+export async function abortOpenMultipartUploads(key: string, pageSize = 1000): Promise<number> {
+  // Aborted sessions leave the listing, so each pass lists from the start again instead of paging with
+  // markers (which not every S3-compatible server pages the same way within one key). `key` sorts before
+  // every longer key it prefixes, so its sessions always come first.
+  let aborted = 0;
+  for (;;) {
+    const page = await s3Client.send(
+      new ListMultipartUploadsCommand({ Bucket: BUCKET_NAME, Prefix: key, MaxUploads: pageSize }),
+    );
+    const open = (page.Uploads ?? []).flatMap((upload) =>
+      upload.Key === key && upload.UploadId ? [upload.UploadId] : [],
+    );
+    if (open.length === 0) return aborted;
+    for (const uploadId of open) await abortMultipartUpload(key, uploadId);
+    aborted += open.length;
+  }
+}
+
+/**
  * Deletes a single file from S3.
  * @param key - The S3 key.
  */
@@ -393,31 +436,66 @@ export async function deleteFile(key: string) {
   );
 }
 
+/** S3 accepted a DeleteObjects call but refused some of its keys; they are still stored. */
+export class DeleteObjectsError extends Error {
+  readonly failedKeys: string[];
+
+  constructor(prefix: string, failures: { Key?: string; Code?: string; Message?: string }[]) {
+    const first = failures[0];
+    super(
+      `Could not delete ${String(failures.length)} object(s) under ${prefix}: ${first?.Key ?? "?"} (${first?.Code ?? "unknown"}: ${first?.Message ?? ""})`,
+    );
+    this.name = "DeleteObjectsError";
+    this.failedKeys = failures.flatMap((failure) => (failure.Key === undefined ? [] : [failure.Key]));
+  }
+}
+
 /**
- * Deletes a "folder" (all objects with a given prefix) from S3.
- * Handles pagination for folders with more than 1000 files.
+ * Deletes a "folder" (all objects with a given prefix) from S3, one listing
+ * page (up to 1000 objects) at a time. DeleteObjects answers 200 even when it
+ * refuses keys, so its per-key errors are checked: any refused key throws a
+ * `DeleteObjectsError`, and the caller keeps its record for a retry.
  * @param prefix - The folder prefix (e.g., "videos/123/").
  */
-export async function deleteFolder(prefix: string) {
-  const listCommand = new ListObjectsV2Command({
-    Bucket: BUCKET_NAME,
-    Prefix: prefix,
-  });
+export async function deleteFolder(prefix: string): Promise<void> {
+  let continuationToken: string | undefined;
+  do {
+    const listed = await s3Client.send(
+      new ListObjectsV2Command({ Bucket: BUCKET_NAME, Prefix: prefix, ContinuationToken: continuationToken }),
+    );
+    const objects = (listed.Contents ?? []).flatMap(({ Key }) => (Key === undefined ? [] : [{ Key }]));
+    if (objects.length > 0) {
+      const result = await s3Client.send(
+        new DeleteObjectsCommand({ Bucket: BUCKET_NAME, Delete: { Objects: objects, Quiet: true } }),
+      );
+      if (result.Errors && result.Errors.length > 0) throw new DeleteObjectsError(prefix, result.Errors);
+    }
+    continuationToken = listed.IsTruncated === true ? listed.NextContinuationToken : undefined;
+  } while (continuationToken !== undefined);
+}
 
-  const listedObjects = await s3Client.send(listCommand);
+/** One object a listing found. */
+export interface ListedObject {
+  key: string;
+  /** Size in bytes. */
+  size: number;
+}
 
-  if (!listedObjects.Contents || listedObjects.Contents.length === 0) return;
-
-  const deleteParams = {
-    Bucket: BUCKET_NAME,
-    Delete: { Objects: listedObjects.Contents.map(({ Key }) => ({ Key })) },
-  };
-
-  await s3Client.send(new DeleteObjectsCommand(deleteParams));
-
-  if (listedObjects.IsTruncated) {
-    await deleteFolder(prefix);
-  }
+/**
+ * Every object whose key starts with `prefix`, one listing page (up to 1000
+ * objects) at a time, so a large bucket is never held in memory.
+ */
+export async function* listObjects(prefix: string): AsyncGenerator<ListedObject> {
+  let continuationToken: string | undefined;
+  do {
+    const listed = await s3Client.send(
+      new ListObjectsV2Command({ Bucket: BUCKET_NAME, Prefix: prefix, ContinuationToken: continuationToken }),
+    );
+    for (const object of listed.Contents ?? []) {
+      if (object.Key !== undefined) yield { key: object.Key, size: object.Size ?? 0 };
+    }
+    continuationToken = listed.IsTruncated === true ? listed.NextContinuationToken : undefined;
+  } while (continuationToken !== undefined);
 }
 
 /**

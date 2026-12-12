@@ -15,7 +15,8 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./shutdown": "./src/shutdown.ts",
-    "./webhooks": "./src/webhooks.ts"
+    "./webhooks": "./src/webhooks.ts",
+    "./email": "./src/email.ts"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",

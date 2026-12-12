@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Radio, Trash2 } from "lucide-react";
+import { Pencil, Plus, Radio, RotateCw, Trash2 } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -14,6 +14,7 @@ import { ErrorState } from "#app/components/error-state";
 import {
   useCreateSimulcastTarget,
   useDeleteSimulcastTarget,
+  useReconnectSimulcastTarget,
   useUpdateSimulcastTarget,
 } from "#app/features/live-streams/api/simulcast-mutations";
 import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
@@ -27,11 +28,13 @@ function TargetRow({
   canManage,
   onEdit,
   onDelete,
+  onReconnect,
 }: {
   target: SimulcastTarget;
   canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  onReconnect: () => void;
 }) {
   return (
     <li className="flex items-start justify-between gap-3 border-b py-3 last:border-b-0" data-testid="simulcast-target">
@@ -50,6 +53,11 @@ function TargetRow({
       </div>
       {canManage ? (
         <div className="flex shrink-0 items-center gap-1">
+          {target.status === "failed" ? (
+            <Button variant="outline" size="icon-sm" aria-label={`Reconnect ${target.name}`} onClick={onReconnect}>
+              <RotateCw />
+            </Button>
+          ) : null}
           <Button variant="outline" size="icon-sm" aria-label={`Edit ${target.name}`} onClick={onEdit}>
             <Pencil />
           </Button>
@@ -74,6 +82,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
   const create = useCreateSimulcastTarget(liveStreamId);
   const update = useUpdateSimulcastTarget(liveStreamId);
   const remove = useDeleteSimulcastTarget(liveStreamId);
+  const reconnect = useReconnectSimulcastTarget(liveStreamId);
 
   const [form, setForm] = useState<{ target: SimulcastTarget | null } | null>(null);
   const [deleting, setDeleting] = useState<SimulcastTarget | null>(null);
@@ -130,6 +139,9 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
                 }}
                 onDelete={() => {
                   setDeleting(target);
+                }}
+                onReconnect={() => {
+                  reconnect.mutate(target.id);
                 }}
               />
             ))}

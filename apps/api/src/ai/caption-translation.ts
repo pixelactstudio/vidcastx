@@ -3,6 +3,7 @@ import { listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { buildWebVttFromCues, parseWebVttCues } from "@server/captions/webvtt";
 import { objectStorage } from "@server/lib/object-storage";
 
+import type { TranslationCheckpoint } from "./translation";
 import type { TranslationProvider } from "./types";
 import { findTranscript } from "./transcript-store";
 import { translateCues } from "./translation";
@@ -45,6 +46,7 @@ export async function translateCaptionTrack(
   video: { id: string; orgId: string },
   targetLanguage: string,
   provider: TranslationProvider,
+  { batchSize, checkpoint }: { batchSize?: number; checkpoint?: TranslationCheckpoint } = {},
 ): Promise<{ tokensUsed: number | null }> {
   const [tracks, transcript] = await Promise.all([listCaptionTracks(video.id), findTranscript(video.id)]);
   const transcriptLanguage = transcript?.language ?? null;
@@ -60,11 +62,12 @@ export async function translateCaptionTrack(
   const cues = parseWebVttCues(vtt);
   if (cues.length === 0) throw new Error("The source captions have no cues");
 
-  const { texts, tokensUsed } = await translateCues(provider, {
-    sourceLanguage: source.language,
-    targetLanguage,
-    texts: cues.map((cue) => cue.text),
-  });
+  const { texts, tokensUsed } = await translateCues(
+    provider,
+    { sourceLanguage: source.language, targetLanguage, texts: cues.map((cue) => cue.text) },
+    batchSize,
+    checkpoint,
+  );
   await saveCaptionTrack({
     orgId: video.orgId,
     videoId: video.id,

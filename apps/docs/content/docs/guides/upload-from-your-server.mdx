@@ -48,7 +48,7 @@ sequenceDiagram
 
 ### Create the draft video
 
-`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container Vidcastx accepts: `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`.
+`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container Vidcastx accepts: `3gp`, `avi`, `dv`, `f4v`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `mxf`, `ogv`, `ts`, `vob`, `webm` or `wmv`.
 
 ```bash
 curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \
@@ -93,7 +93,7 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/multipar
 ```
 
 ```json
-{ "uploadId": "ZTFiNmNmMzMtYjM0Ny00...", "key": "raw/org_8f3KdLq2VnX7pRtY1zWcA/vid_V1StGXR8Z5jdHi6BmyT2a.mp4" }
+{ "uploadId": "ZTFiNmNmMzMtYjM0Ny00..." }
 ```
 
 `contentType` must start with `video/`. Every part is signed for this content type, and storage refuses a part sent with another one. Keep `uploadId`: every later step names it.

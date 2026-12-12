@@ -11,18 +11,32 @@ import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
-import { useCreateApiKey, useRevokeApiKey } from "#app/features/developers/api/api-key-mutations";
+import { useCreateApiKey, useRevokeApiKey, useUpdateApiKey } from "#app/features/developers/api/api-key-mutations";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
 import { CreateApiKeyDialog } from "#app/features/developers/components/create-api-key-dialog";
 import { DocsNote } from "#app/features/developers/components/docs-note";
 import { SecretDialog } from "#app/features/developers/components/secret-dialog";
+import { describeScopes } from "#app/features/developers/utils/api-key-access";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate } from "#app/lib/format";
 import { canManageDeveloperTools } from "#app/lib/permissions";
 
-function KeysTable({ keys, onRevoke }: { keys: ApiKeyItem[]; onRevoke: (key: ApiKeyItem) => void }) {
+/** When a key expires; a past date reads as expired. */
+function KeyExpiry({ expiresAt }: { expiresAt: ApiKeyItem["expiresAt"] }) {
+  if (expiresAt === null) return "Never";
+  if (new Date(expiresAt).getTime() <= Date.now()) return <Badge variant="outline">Expired</Badge>;
+  return <LocalDate value={expiresAt} />;
+}
+
+interface KeysTableProps {
+  keys: ApiKeyItem[];
+  onEdit: (key: ApiKeyItem) => void;
+  onRevoke: (key: ApiKeyItem) => void;
+}
+
+function KeysTable({ keys, onEdit, onRevoke }: KeysTableProps) {
   return (
     <div className="border">
       <Table>
@@ -30,8 +44,11 @@ function KeysTable({ keys, onRevoke }: { keys: ApiKeyItem[]; onRevoke: (key: Api
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Key</TableHead>
+            <TableHead className="hidden lg:table-cell">Access</TableHead>
+            <TableHead className="hidden md:table-cell">Created by</TableHead>
             <TableHead className="hidden sm:table-cell">Created</TableHead>
             <TableHead className="hidden sm:table-cell">Last used</TableHead>
+            <TableHead className="hidden md:table-cell">Expires</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -51,24 +68,49 @@ function KeysTable({ keys, onRevoke }: { keys: ApiKeyItem[]; onRevoke: (key: Api
               <TableCell>
                 <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(key.createdAt)}</TableCell>
+              <TableCell className="text-muted-foreground hidden max-w-64 truncate lg:table-cell">
+                <span title={describeScopes(key.scopes)}>{describeScopes(key.scopes)}</span>
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden md:table-cell">
+                {key.createdBy ? <span title={key.createdBy.email}>{key.createdBy.name}</span> : "A former member"}
+              </TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {key.lastUsedAt ? formatDate(key.lastUsedAt) : "Never"}
+                <LocalDate value={key.createdAt} />
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                {key.lastUsedAt ? <LocalDate value={key.lastUsedAt} /> : "Never"}
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden md:table-cell">
+                <KeyExpiry expiresAt={key.expiresAt} />
               </TableCell>
               <TableCell className="text-right">
-                {key.revokedAt ? (
-                  <Badge variant="outline">Revoked</Badge>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      onRevoke(key);
-                    }}
-                  >
-                    Revoke
-                  </Button>
-                )}
+                <div className="flex items-center justify-end gap-1">
+                  {key.revokedAt ? null : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit ${key.name}`}
+                      onClick={() => {
+                        onEdit(key);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {key.revokedAt ? (
+                    <Badge variant="outline">Revoked</Badge>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        onRevoke(key);
+                      }}
+                    >
+                      Revoke
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ))}
@@ -83,7 +125,9 @@ function ApiKeysContent() {
   const keys = useQuery(apiKeysQueryOptions(orgId));
   const create = useCreateApiKey();
   const revoke = useRevokeApiKey();
+  const update = useUpdateApiKey();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<ApiKeyItem | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<ApiKeyItem | null>(null);
 
@@ -122,20 +166,32 @@ function ApiKeysContent() {
           description="Create a key to call the API from your own code."
         />
       ) : null}
-      {keys.data && keys.data.length > 0 ? <KeysTable keys={keys.data} onRevoke={setRevoking} /> : null}
+      {keys.data && keys.data.length > 0 ? (
+        <KeysTable keys={keys.data} onEdit={setEditing} onRevoke={setRevoking} />
+      ) : null}
 
       <CreateApiKeyDialog
         open={creating}
         onOpenChange={setCreating}
-        onCreate={async (name) => {
-          const created = await create.mutateAsync(name);
+        onSubmit={async (input) => {
+          const created = await create.mutateAsync(input);
           setSecret(created.secret);
+        }}
+      />
+      <CreateApiKeyDialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        editing={editing}
+        onSubmit={async ({ name, scopes }) => {
+          if (editing) await update.mutateAsync({ keyId: editing.id, name, scopes });
         }}
       />
       <SecretDialog
         secret={secret}
         title="Your new API key"
-        description="Use it as a Bearer token. Anyone with the key can act as an admin of this organization."
+        description="Use it as a Bearer token. Anyone with the key can do what its access allows."
         onClose={() => {
           setSecret(null);
         }}

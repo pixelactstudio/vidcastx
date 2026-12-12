@@ -91,4 +91,18 @@ describe("startHeartbeat", () => {
     await stopping;
     expect(stopped).toBe(true);
   });
+
+  it("skips a beat while the job is not moving, and beats again once it is", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const beat = vi.fn<() => Promise<void>>().mockResolvedValue();
+    const alive = [true, false, false, true];
+    const isAlive = vi.fn(() => Promise.resolve(alive.shift() ?? true));
+    const stop = startHeartbeat(beat, INTERVAL, isAlive);
+
+    await vi.advanceTimersByTimeAsync(INTERVAL * 4);
+
+    expect(isAlive).toHaveBeenCalledTimes(4);
+    expect(beat).toHaveBeenCalledTimes(2);
+    await stop();
+  });
 });

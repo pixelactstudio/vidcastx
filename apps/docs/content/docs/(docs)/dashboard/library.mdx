@@ -23,6 +23,8 @@ The toolbar also has:
 
 Pinned folders and videos always come first, whatever the sort. The view and the sort are part of the page address, so they stay as you open other folders and survive a reload.
 
+A folder shows its first 50 videos; **Load more videos** at the bottom, under the count of how many are shown, fetches the next 50. The filter, the status and the sort run on the server, so they cover every video in the folder, not only the loaded ones. While a video on the page is still processing, the page refreshes the loaded videos every few seconds until it is done.
+
 ## Folders
 
 ![The Courses folder with a description, a Data literacy subfolder and two videos](/images/dashboard/folder.webp)
@@ -33,30 +35,29 @@ To create a folder, choose **New folder** in the library header (or **New**, **N
 
 Each folder card shows its color, its name, a pin when pinned, and how many videos and folders it holds. Its **…** menu has:
 
-| Item                           | What it does                                                                                                |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| **Pin to the top** / **Unpin** | Pinned folders come first in their parent folder.                                                           |
-| **Settings**                   | Opens the folder settings below.                                                                            |
-| **Rename**                     | Changes the name.                                                                                           |
-| **Move to folder**             | Moves the folder, with everything in it, into another folder or back to the library root.                   |
-| **Delete folder**              | Owners and admins only. Deletes the folder and its subfolders. Videos inside move back to the library root. |
+| Item                           | What it does                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| **Pin to the top** / **Unpin** | Pinned folders come first in their parent folder.                                                                         |
+| **Settings**                   | Opens the folder settings below.                                                                                          |
+| **Rename**                     | Changes the name.                                                                                                         |
+| **Move to folder**             | Moves the folder, with everything in it, into another folder or back to the library root.                                 |
+| **Delete folder**              | Owners and admins only. Deletes the folder; its folders and videos move up to the folder it was in (or the library root). |
 
 To pick a destination when moving, open folders in the dialog (the home button goes back to the root) until you are in the right one, then choose **Move here**.
 
 ### Folder settings
 
-![The folder settings dialog with name, description, color, visibility, new-videos-private and pin options](/images/dashboard/folder-settings.webp)
+![The folder settings dialog with name, description, color, new-videos-private and pin options](/images/dashboard/folder-settings.webp)
 
 Inside a folder, **Folder settings** in the header opens the same dialog as **Settings** in the folder's menu:
 
-| Field                        | Meaning                                                                                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name**                     | The folder's name.                                                                                                                                                                       |
-| **Description**              | Up to 280 characters, shown under the folder's title.                                                                                                                                    |
-| **Color**                    | Slate, Red, Orange, Yellow, Green, Blue, Indigo or Pink. Colors the folder's icon.                                                                                                       |
-| **Folder visibility**        | **Private** or **Public**. It is stored with the folder; it does not change who can play the videos in it.                                                                               |
-| **New videos start private** | On by default. When you upload into this folder from the dashboard, **Visibility** starts at **Private (signed playback)**; with it off, it starts at **Public (anyone with the link)**. |
-| **Pin to the top**           | Same as **Pin to the top** in the menu.                                                                                                                                                  |
+| Field                        | Meaning                                                                                                                                                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                     | The folder's name.                                                                                                                                                                                                                      |
+| **Description**              | Up to 280 characters, shown under the folder's title.                                                                                                                                                                                   |
+| **Color**                    | Slate, Red, Orange, Yellow, Green, Blue, Indigo or Pink. Colors the folder's icon.                                                                                                                                                      |
+| **New videos start private** | On by default. Videos created in this folder start private; with it off, they start public. In the dashboard, **Visibility** in the upload dialog starts there; through the API and MCP, a video without its own `visibility` takes it. |
+| **Pin to the top**           | Same as **Pin to the top** in the menu.                                                                                                                                                                                                 |
 
 A video's own visibility decides who can play it. See [The video page](/docs/dashboard/video-page#details) and [Signed playback](/docs/video/signed-playback).
 
@@ -86,7 +87,7 @@ Tick the checkbox on a video card or row to select it, or tick the box next to *
 | **Trash**          | Owners and admins only. Moves them all to the trash after you confirm.               |
 | **×**              | Clears the selection.                                                                |
 
-The same bar works on **All videos**.
+The same bar works on **All videos**. The dashboard sends one request per video, six at a time, and a message says how many worked and how many did not. **Empty trash** works the same way.
 
 ## Dropping files on the library
 
@@ -98,11 +99,13 @@ Drag video files from your computer anywhere onto the library page. The page sho
 
 **All videos** lists every video in the organization, across folders, newest first. It opens as a table; the toggle at the right switches to a grid. The filters run on the server, so they cover the whole organization:
 
-| Filter      | Options                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Status      | **Any status**, or one of Draft, Uploaded, Queued, Starting, Processing, Ready and Failed.                                     |
-| Created     | **Any time**, **Last 24 hours**, **Last 7 days** or **Last 30 days**.                                                          |
-| External ID | Type the ID you gave a video (see [Developer fields](/docs/dashboard/video-page#developer-fields)) and press <kbd>Enter</kbd>. |
+| Filter        | Options                                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | **Any status**, or one of Draft, Uploaded, Queued, Starting, Processing, Ready and Failed.                                                                 |
+| Created       | **Any time**, **Last 24 hours**, **Last 7 days** or **Last 30 days**.                                                                                      |
+| Tag           | **Any tag**, or one of the organization's tags.                                                                                                            |
+| Accessibility | **Any accessibility**, **Accessible**, **Not yet accessible**, **No captions** or **Unreviewed captions**. See [Accessibility](/docs/video/accessibility). |
+| External ID   | Type the ID you gave a video (see [Developer fields](/docs/dashboard/video-page#developer-fields)) and press <kbd>Enter</kbd>.                             |
 
 **Clear filters** resets them. Next to the filters you see how many videos match. At the bottom, **Rows per page** shows 20, 50 or 100 videos, with buttons for the previous and next page. The filters and the page are part of the address, so you can bookmark a filtered list or send it to a teammate.
 

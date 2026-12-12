@@ -30,6 +30,7 @@
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
     "@vidcastx/auth": "workspace:^",
+    "@vidcastx/media-formats": "workspace:*",
     "@vidcastx/player": "workspace:*",
     "@vidcastx/ui": "workspace:*",
     "better-auth": "~1.7.0",

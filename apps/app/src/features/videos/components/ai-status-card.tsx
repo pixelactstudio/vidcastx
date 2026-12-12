@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidc
 import type { VideoInsights } from "#app/features/videos/types";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { useRerunAi } from "#app/features/videos/api/video-mutations";
-import { aiStageLabel, aiStatusLabel, canRerunAi } from "#app/features/videos/utils/ai-status";
+import { aiRunCostLabel, aiStageLabel, aiStatusLabel, canRerunAi } from "#app/features/videos/utils/ai-status";
 
 interface AiStatusCardProps {
   videoId: string;
@@ -20,6 +20,7 @@ interface AiStatusCardProps {
 export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiStatusCardProps) {
   const rerun = useRerunAi(videoId);
   const allowed = canRerunAi({ videoStatus, aiStatus: insights.status, canManage });
+  const cost = aiRunCostLabel(insights.stages);
 
   return (
     <Card>
@@ -41,6 +42,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
             ))}
           </ul>
         ) : null}
+        {cost ? <p className="text-muted-foreground text-[11px]">{cost}</p> : null}
         {insights.status === "disabled" ? null : (
           <Button
             variant="outline"

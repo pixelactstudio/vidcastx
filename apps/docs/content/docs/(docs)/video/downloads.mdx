@@ -1,0 +1,38 @@
+---
+title: Downloads
+description: Opt-in MP4 and M4A files of a video, made by the transcoder and served through signed playback URLs.
+---
+
+A video can have files viewers download, next to its HLS stream. They are off by default: they cost transcoding time and storage.
+
+| `mp4Support`   | Files                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `none`         | None (default).                                                                                      |
+| `capped-1080p` | `highest.mp4`: H.264 and AAC stereo, the source's size up to 1080p, never upscaled. And `audio.m4a`. |
+| `audio-only`   | `audio.m4a`: the audio as AAC, for podcasts and the like.                                            |
+
+The MP4 has its index at the front, so it plays while it downloads. A source without sound gets no M4A, and an audio-only video no MP4: those show as `skipped`.
+
+## Turn them on
+
+Set `mp4Support` on a video with `PATCH /api/v1/videos/{id}`, or for every new video of the organization with `defaultMp4Support` in the [organization settings](/docs/organizations#settings-and-defaults). A video's own value wins; `null` follows the organization.
+
+- On a video that is not ready yet, the transcode makes the files.
+- On a ready video, the missing files are made from its kept source file, and the video keeps playing meanwhile. When the source was deleted ([source retention](/docs/self-hosting/configuration#source-retention)), nothing can be made: upload the file again with [replace](/docs/video/clips-and-replacing#replace-a-videos-file).
+- A value that asks for fewer files deletes the others at once.
+
+When at least one file is ready, Vidcastx sends `video.static_renditions.ready`.
+
+## Download a file
+
+`GET /api/v1/videos/{id}` lists the files in `staticRenditions`:
+
+```json
+"staticRenditions": [
+  { "name": "audio.m4a", "status": "ready", "byteSize": 1843200, "width": null, "height": null,
+    "url": "https://videos.example.com/api/v1/playback/pb_Xc3…/download/audio.m4a" },
+  { "name": "highest.mp4", "status": "preparing", "byteSize": null, "width": null, "height": null, "url": null }
+]
+```
+
+`url` redirects to the file in the bucket, saved under the video's title. It follows the video's playback rules: a `signed` video's download needs `?token=` with a [playback token](/docs/video/signed-playback). The playback metadata lists the ready downloads too, so a watch page can show a download button.

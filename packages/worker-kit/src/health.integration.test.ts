@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ExtraRoutes } from "./health";
+import type { ExtraRoutes, ReadinessChecks } from "./health";
 import { startHealthServer } from "./health";
 
 const servers: Server[] = [];
@@ -11,8 +11,12 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
 });
 
-async function listen(worker: { isRunning: () => boolean }, extraRoutes?: ExtraRoutes): Promise<string> {
-  const server = await startHealthServer(worker, 0, extraRoutes);
+async function listen(
+  worker: { isRunning: () => boolean },
+  extraRoutes?: ExtraRoutes,
+  checks?: ReadinessChecks,
+): Promise<string> {
+  const server = await startHealthServer(worker, 0, extraRoutes, checks);
   servers.push(server);
   const { port } = server.address() as AddressInfo;
   return `http://127.0.0.1:${String(port)}`;
@@ -71,6 +75,49 @@ describe("health endpoint", () => {
         throw new Error("boom");
       },
     });
+
+    expect((await fetch(`${base}/health`)).status).toBe(503);
+  });
+});
+
+describe("health endpoint with readiness checks (TX-33)", () => {
+  it("answers 200 with every check when they all pass", async () => {
+    const base = await listen({ isRunning: () => true }, undefined, () =>
+      Promise.resolve({ redis: true, ffmpeg: true, scratch: true }),
+    );
+
+    const res = await fetch(`${base}/health`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      status: "ok",
+      worker: "running",
+      checks: { redis: true, ffmpeg: true, scratch: true },
+    });
+  });
+
+  it("answers 503 and names the failing check when Redis is gone or the disk is full", async () => {
+    const base = await listen({ isRunning: () => true }, undefined, () =>
+      Promise.resolve({ redis: false, ffmpeg: true, scratch: true }),
+    );
+
+    const res = await fetch(`${base}/health`);
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ status: "unavailable", checks: { redis: false } });
+  });
+
+  it("answers 503 when the checks take too long", async () => {
+    const base = await listen({ isRunning: () => true }, undefined, () => new Promise(() => undefined));
+
+    const res = await fetch(`${base}/health`);
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ checks: { checks: false } });
+  }, 10_000);
+
+  it("answers 503 when the checks throw", async () => {
+    const base = await listen({ isRunning: () => true }, undefined, () => Promise.reject(new Error("boom")));
 
     expect((await fetch(`${base}/health`)).status).toBe(503);
   });

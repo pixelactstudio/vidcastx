@@ -6,7 +6,6 @@ const folder = {
   name: "Marketing",
   description: null,
   color: "#64748B",
-  visibility: "private" as const,
   defaultVideoPrivate: true,
   pinned: false,
 };
@@ -17,7 +16,6 @@ describe("settingsFromFolder", () => {
       name: "Marketing",
       description: "",
       color: "#64748B",
-      visibility: "private",
       defaultVideoPrivate: true,
       pinned: false,
     });

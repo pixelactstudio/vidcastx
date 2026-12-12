@@ -49,7 +49,11 @@ export function InsightsTabs({ videoId, ready, insights, currentTime, onSeek }: 
         <ChaptersList chapters={insights.data.chapters} currentTime={currentTime} onSeek={onSeek} />
       </TabsContent>
       <TabsContent value="summary">
-        <SummaryPanel summary={insights.data.summary} />
+        <SummaryPanel
+          summary={insights.data.summary}
+          aiTags={insights.data.aiTags}
+          extraction={insights.data.extraction}
+        />
       </TabsContent>
       <TabsContent value="transcript">
         <TranscriptPanel

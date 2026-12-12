@@ -42,12 +42,12 @@ cd vidcastx
 
 ### Configure the secrets
 
-Copy the template and fill in its seven secrets with random values:
+Copy the template and fill in its nine secrets with random values:
 
 ```bash
 cp prod.env.example prod.env
 
-for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
+for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD MINIO_APP_PASSWORD; do
   sed -i.bak "s/^$name=$/$name=$(openssl rand -hex 24)/" prod.env
 done
 for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do
@@ -99,7 +99,7 @@ curl http://localhost:4001/ready
 
 ### Create your account and organization
 
-Open [http://localhost:4000](http://localhost:4000). It shows the sign-in page: follow **Sign up**, enter a name, an email address and a password of 8 to 32 characters, and choose **Create account**. The web app then asks for an organization: give it a name and choose **Create organization**. You are its owner.
+Open [http://localhost:4000](http://localhost:4000). It shows the sign-in page: follow **Sign up**, enter a name, an email address and a password of 8 to 128 characters, and choose **Create account**. The web app then asks for an organization: give it a name and choose **Create organization**. You are its owner.
 
 Everything you upload belongs to that organization. [Organizations and members](/docs/organizations) explains how to invite other people.
 
@@ -119,7 +119,7 @@ export VIDCASTX_URL="http://localhost:4001"
 export VIDCASTX_API_KEY="vcx_live_…"
 ```
 
-The key acts as an admin of your organization. Keep it on servers and in scripts, never in a web page. [Authentication](/docs/authentication) covers what a key may do.
+The key acts as an admin of your organization unless you narrow its access when you create it. Keep it on servers and in scripts, never in a web page. [Authentication](/docs/authentication#scopes) covers what a key may do.
 
 From here on, each call comes in cURL, Node.js and Python. Pick a language once and the page shows it everywhere. The snippets run in order and share their variables: paste the cURL ones into the same terminal, or put the others in one file, `quickstart.mjs` for Node.js 20 or later, or `quickstart.py` for Python 3 with [`requests`](https://pypi.org/project/requests/). The file starts with a small helper that sends the key and stops on an error, and the first call lists your videos to check the key:
 

@@ -19,7 +19,7 @@ A single machine runs every Vidcastx service. When transcodes wait too long, add
 
 The dispatcher moves queued videos to the transcode queue every 5 seconds. Each organization may have `MAX_TRANSCODES_PER_ORG` transcodes (default `2`) dispatched or processing at once. Organizations take turns: every organization's oldest waiting video goes first, then each one's second oldest, so one organization with a long line cannot hold up the others.
 
-That limit applies however many workers you run. When one organization uploads most of the video, raise `MAX_TRANSCODES_PER_ORG` along with the worker count, or the extra workers sit idle.
+That limit applies however many workers you run. When one organization uploads most of the video, raise `MAX_TRANSCODES_PER_ORG` along with the worker count, or the extra workers sit idle. To raise it for that one organization only, see [Per-organization limits](/docs/self-hosting/configuration#per-organization-limits).
 
 ## More transcoders on one machine
 
@@ -87,7 +87,7 @@ volumes:
 docker compose -f docker-compose.transcoder.yml --env-file transcoder.env up -d
 ```
 
-`transcoder.env` holds `VIDCASTX_TAG`, the main machine's `TRANSCODER_SECRET` and `REDIS_PASSWORD`, and the bucket's keys: with the bundled MinIO, its `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. `10.0.0.10` stands for the main machine's private address. With another S3 provider, use its endpoint, region and keys as in [Storage](/docs/self-hosting/storage). `TRANSCODER_ID` must be `worker-transcoder`: it is the only transcoder client ID the API accepts.
+`transcoder.env` holds `VIDCASTX_TAG`, the main machine's `TRANSCODER_SECRET` and `REDIS_PASSWORD`, and the bucket's keys: with the bundled MinIO, `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, never the root keys. For a key per machine that you can revoke alone, create one more user with the same `vidcastx-app` policy in the MinIO console (`127.0.0.1:9001`), or with `mc admin user add` and `mc admin policy attach <alias> vidcastx-app --user <name>` and the root keys. `10.0.0.10` stands for the main machine's private address. With another S3 provider, use its endpoint, region and keys as in [Storage](/docs/self-hosting/storage). `TRANSCODER_ID` must be `worker-transcoder`: it is the only transcoder client ID the API accepts.
 
 </Step>
 </Steps>
@@ -100,15 +100,19 @@ Each worker asks the API for a token and reuses it for an hour. The token endpoi
 
 API processes are stateless: sessions, queues and locks live in Postgres and Redis. Run more of them, with the same settings, behind a load balancer:
 
-| Concern            | What to know                                                                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scheduled jobs     | The dispatcher, the stale-job reaper, the trash purge, the upload timeout and the live jobs each take a Redis lock first, so only one process runs each at a time.                              |
-| Background workers | Every API process also runs the webhook and upload-from-URL workers, and the AI worker unless `AI_WORKER_ENABLED=false`. Set it on processes that should only serve HTTP.                       |
-| Rate limits        | The limits on view counting, MCP, refused stream keys, worker tokens and upload part signing are counted in each process. Behind a load balancer the effective limit is that many times higher. |
-| Client addresses   | Set `TRUST_PROXY=true` on each process, and have the load balancer replace `X-Forwarded-For` with the client address, as in [Domains and TLS](/docs/self-hosting/domains-and-tls).              |
-| Migrations         | Run the migrate job once per upgrade, from the main machine, before you start the new API image anywhere else.                                                                                  |
+| Concern            | What to know                                                                                                                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scheduled jobs     | The dispatcher, the stale-job reaper, the trash purge, the upload timeout and the live jobs each take a Redis lock first, so only one process runs each at a time. The lock holds a token per run and is renewed while the job runs, so a slow pass never lets a second process in. |
+| Background workers | Every API process runs the webhook, upload-from-URL and AI workers and the scheduled jobs unless `API_ROLES` says otherwise. See [Split HTTP from the workers](#split-http-from-the-workers).                                                                                       |
+| Rate limits        | The limits on view counting, MCP, refused stream keys, worker tokens and upload part signing are counted in Redis, so every process shares them.                                                                                                                                    |
+| Client addresses   | Set `TRUSTED_PROXIES` (or `TRUST_PROXY=true`) on each process, and have the load balancer replace `X-Forwarded-For` with the client address, as in [Domains and TLS](/docs/self-hosting/domains-and-tls).                                                                           |
+| Migrations         | Run the migrate job once per upgrade, from the main machine, before you start the new API image anywhere else.                                                                                                                                                                      |
 
 The Compose file publishes one API on port `4001`, so `--scale api=N` on the same machine conflicts on the port. Run extra API processes on other machines, or put them behind a proxy on the Compose network without published ports.
+
+## Split HTTP from the workers
+
+`API_ROLES` chooses what one API process runs: `all` (the default), or a comma-separated subset of `http` (the API routes), `webhooks`, `ingest` (upload from a URL), `email`, `ai` and `cron` (the scheduled jobs). Run the HTTP replicas behind the load balancer with `API_ROLES=http`, and one more process with `API_ROLES=webhooks,ingest,email,ai,cron`, so a large fetch or a webhook backlog never competes with requests. A process without `http` still answers `/health` and `/ready`. The scheduled jobs take a lock, so running `cron` in several processes is safe but not needed.
 
 ## Live streams
 
@@ -116,12 +120,12 @@ Live workers and ingest servers scale on their own. [Live on several servers](/d
 
 ## The shared services
 
-Postgres, Redis and the bucket are single instances in the Compose file. To move one off the machine, point the settings at a managed service:
+Postgres, Redis and the bucket are single instances in the Compose file. To move one off the machine, point the settings in `prod.env` at a managed service:
 
-| Service  | Settings                                                                                             |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| Postgres | `DATABASE_URL` on the API and the migrate job. The database needs the `vector` extension (pgvector). |
-| Redis    | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` and `REDIS_DB` on the API and every worker.             |
-| Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage).          |
+| Service  | Settings                                                                                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres | `MIGRATION_DATABASE_URL` and `DATABASE_URL`, with `docker-compose.external-data.yml`. See [External data stores](/docs/self-hosting/external-data-stores).                                   |
+| Redis    | `REDIS_URL` (`rediss://` for TLS) or `REDIS_HOST` and `REDIS_PORT`, plus `REDIS_USERNAME`, `REDIS_PASSWORD` and `REDIS_TLS`, with the same override file. Set `maxmemory-policy noeviction`. |
+| Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage).                                                                                                  |
 
 [Configuration](/docs/self-hosting/configuration) lists where each setting goes.

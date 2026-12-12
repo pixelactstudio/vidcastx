@@ -1,0 +1,74 @@
+---
+title: Viewer access
+description: Protect a private video with a password or keep it for your members, lock where it can be embedded and from which networks it plays, and turn its watch page or embed off.
+---
+
+Each video has viewer settings on top of its visibility. Most fall back to the organization's when a video does not set them: the organization's are on the **Defaults** page ([Defaults](/docs/dashboard/defaults)) and in `PATCH /api/v1/organization/settings`; a video's are on its page in the dashboard ([Video page](/docs/dashboard/video-page)) and in `PATCH /api/v1/videos/{id}/viewer-settings`. Changes reach viewers within a minute.
+
+| Setting               | Video field        | Organization field | Applies to                                                |
+| --------------------- | ------------------ | ------------------ | --------------------------------------------------------- |
+| Who can watch         | `access`           | none               | Private videos                                            |
+| Viewing password      | `password`         | none               | Private videos with `password` access                     |
+| Watch page and oEmbed | `watchPageEnabled` | `watchPageEnabled` | `/v/{playbackId}` and `/oembed`                           |
+| Embed                 | `embedEnabled`     | `embedEnabled`     | `/embed/{playbackId}`                                     |
+| Allowed embed domains | `embedDomains`     | `embedDomains`     | The embed and every media request                         |
+| Allowed addresses     | `ipAllowList`      | `ipAllowList`      | Every media request                                       |
+| Blocked addresses     | `ipDenyList`       | `ipDenyList`       | Every media request                                       |
+| Calls to action       | `callsToAction`    | none               | The player ([Player](/docs/video/player#calls-to-action)) |
+
+A video field set to `null` takes the organization's value. `GET /api/v1/videos/{id}/viewer-settings` returns the video's own values and, under `effective`, what applies now.
+
+## Password-protected and members-only videos
+
+A private video always plays with a playback token your server mints ([Signed playback](/docs/video/signed-playback)). `access` adds a second way in for people without one:
+
+| `access`   | Who else can watch                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `token`    | Nobody. The default.                                                                     |
+| `password` | Anyone who types the video's password on its watch page or embed.                        |
+| `members`  | Anyone signed in to Vidcastx as a member of the video's organization, on its watch page. |
+
+```bash
+curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/viewer-settings \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"access":"password","password":"spring-launch"}'
+```
+
+The password is stored hashed (scrypt) and never returned: the settings only say `hasPassword`. Send `password: null` to remove it. Password access needs a password.
+
+Both ways in end in an ordinary playback token, for the organization's playback token lifetime:
+
+- `POST /api/v1/playback/{playbackId}/unlock` with `{ "password": "…" }` answers `{ token, expiresAt }`, or `403` for a wrong password. It allows 10 tries a minute from one address.
+- `POST /api/v1/playback/{playbackId}/member-token` reads the session cookie and answers a token for a member of the organization, `401` without a session and `403` for anyone else. The watch page asks for it on the viewer's behalf.
+
+The watch page and the embed show a password form, or a **Sign in** button that returns to the video. A members-only embed on another site cannot see the viewer's session (browsers do not send it to a framed page), so it sends them to sign in on the watch page instead.
+
+A public video plays for anyone with its playback ID, whatever `access` says. `GET /api/v1/playback/{playbackId}/page` tells a page which case it has.
+
+An [extra playback ID](/docs/video/signed-playback#several-playback-ids) has its video's settings. A signed one asks for the password or the sign-in even when the video itself is public, and its token plays only that ID. A public one plays for anyone. Domain and address restrictions apply to every ID of the video.
+
+## Allowed embed domains
+
+`embedDomains` lists the sites that may embed and play the video: host names such as `course.example.com`, or `*.example.com` for every subdomain (not `example.com` itself). Empty: any site. Up to 50.
+
+- The embed sends `Content-Security-Policy: frame-ancestors` with the list, so browsers refuse to frame it anywhere else.
+- Playlists, captions, transcripts, storyboards, the poster and the hover preview answer `403` ("Playback is not allowed on this website") when the browser says the request comes from another site (`Origin`, else `Referer`).
+
+Requests that name no site pass: native apps, servers and pages with `Referrer-Policy: no-referrer` send neither header. So do this install's own pages (the web app, the API and the CDN). Treat the list as a guard against other sites hot-linking your player, not as access control; use signed playback for that.
+
+## Allowed and blocked addresses
+
+`ipAllowList` and `ipDenyList` take IPv4 and IPv6 addresses and CIDR ranges (`203.0.113.7`, `10.0.0.0/8`, `2001:db8::/32`), up to 100 each. When the allow list is not empty, only addresses in it can play. The block list wins over the allow list. A refused request answers `403` ("Playback is not allowed from this network").
+
+The address is the viewer's as the API sees it. Behind a reverse proxy or a CDN, set `TRUST_PROXY` or `TRUSTED_PROXIES` ([Configuration](/docs/self-hosting/configuration)), or every viewer has the proxy's address.
+
+Restriction by country needs a GeoIP database, which Vidcastx does not ship.
+
+## What the checks cover
+
+The domain and address checks run on every media request the API answers: playlists, captions, transcripts, storyboards, the poster, the hover preview, WebRTC sessions and view counts. Video segments are presigned storage or CDN URLs, valid for a short time, and are not checked again. The playback metadata (`GET /api/v1/playback/{playbackId}`) is not checked either: the watch page loads it from the app's server.
+
+## Turn pages off
+
+`watchPageEnabled: false` makes `/v/{playbackId}` answer "not found", and `/oembed` with it. `embedEnabled: false` does the same for `/embed/{playbackId}`. oEmbed answers only when both are on, since its card frames the embed. Playback through the API and your own player keeps working.

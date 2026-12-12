@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
-import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+import type { ListedObject, ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
 const FAKE_ETAG = '"fake-etag"';
 const FAKE_LAST_MODIFIED = new Date("2026-01-01T00:00:00Z");
@@ -33,12 +33,25 @@ export class FakeObjectStorage implements ObjectStorage {
   readonly completedUploads: string[] = [];
   readonly abortedUploads: string[] = [];
   readonly initiatedUploads: string[] = [];
+  /** Keys with a multipart session started and neither completed nor aborted. */
+  readonly openUploads = new Set<string>();
+  /** Keys whose open sessions `abortOpenMultipartUploads` aborted. */
+  readonly sweptUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
+  /** Size `stat` reports for an object a multipart upload completed (no body is kept). */
+  completedObjectSize = 1024;
+  /** Objects a multipart upload completed, with the size `stat` reports for them. */
+  private readonly completedSizes = new Map<string, number>();
 
-  signedGetUrl(key: string, expiresInSeconds?: number): Promise<string> {
+  signedGetUrl(key: string, expiresInSeconds?: number, downloadName?: string): Promise<string> {
     const expires = expiresInSeconds === undefined ? "" : `&expires=${String(expiresInSeconds)}`;
-    return Promise.resolve(`https://storage.test/${key}?signed=1${expires}`);
+    const attachment = downloadName === undefined ? "" : `&download=${encodeURIComponent(downloadName)}`;
+    return Promise.resolve(`https://storage.test/${key}?signed=1${expires}${attachment}`);
+  }
+
+  signedPutUrl(key: string, contentType: string): Promise<string> {
+    return Promise.resolve(`https://storage.test/${key}?put=1&type=${encodeURIComponent(contentType)}`);
   }
 
   /** Store a text object (e.g. a playlist) that `readText` will return. */
@@ -92,6 +105,15 @@ export class FakeObjectStorage implements ObjectStorage {
 
   stat(key: string): Promise<ObjectInfo | null> {
     const body = this.body(key);
+    const completedSize = this.completedSizes.get(key);
+    if (body === undefined && completedSize !== undefined && this.objects.has(key)) {
+      return Promise.resolve({
+        size: completedSize,
+        contentType: undefined,
+        etag: FAKE_ETAG,
+        lastModified: FAKE_LAST_MODIFIED,
+      });
+    }
     if (body === undefined) return Promise.resolve(null);
     return Promise.resolve(this.info(key, body));
   }
@@ -118,6 +140,7 @@ export class FakeObjectStorage implements ObjectStorage {
 
   initMultipartUpload(key: string): Promise<string> {
     this.initiatedUploads.push(key);
+    this.openUploads.add(key);
     return Promise.resolve(`upload-${key}`);
   }
 
@@ -128,7 +151,11 @@ export class FakeObjectStorage implements ObjectStorage {
 
   completeMultipartUpload(key: string): Promise<void> {
     this.completedUploads.push(key);
-    if (!this.loseCompletedObjects) this.objects.add(key);
+    this.openUploads.delete(key);
+    if (!this.loseCompletedObjects) {
+      this.objects.add(key);
+      this.completedSizes.set(key, this.completedObjectSize);
+    }
     return Promise.resolve();
   }
 
@@ -138,7 +165,14 @@ export class FakeObjectStorage implements ObjectStorage {
 
   abortMultipartUpload(key: string): Promise<void> {
     this.abortedUploads.push(key);
+    this.openUploads.delete(key);
     return Promise.resolve();
+  }
+
+  abortOpenMultipartUploads(key: string): Promise<number> {
+    if (!this.openUploads.delete(key)) return Promise.resolve(0);
+    this.sweptUploads.push(key);
+    return Promise.resolve(1);
   }
 
   objectExists(key: string): Promise<boolean> {
@@ -157,5 +191,15 @@ export class FakeObjectStorage implements ObjectStorage {
       if (key.startsWith(prefix)) this.objects.delete(key);
     }
     return Promise.resolve();
+  }
+
+  /** The objects under `prefix`, sized by their body, or as a completed upload. */
+  async *listObjects(prefix: string): AsyncGenerator<ListedObject> {
+    for (const key of [...this.objects].toSorted()) {
+      if (!key.startsWith(prefix)) continue;
+      // An await per object, as S3 pages would; the generator must await to be async.
+      await Promise.resolve();
+      yield { key, size: this.body(key)?.length ?? this.completedSizes.get(key) ?? 0 };
+    }
   }
 }

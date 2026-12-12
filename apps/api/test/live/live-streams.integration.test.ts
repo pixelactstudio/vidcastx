@@ -196,10 +196,10 @@ describe("LIVE_DVR_MAX_SECONDS", () => {
     const session = await createSession();
     const defaults = await liveApi.limits.get({ headers: session.headers });
     expect(defaults.status).toBe(200);
-    expect(defaults.data).toEqual({ dvrMaxSeconds: 14_400 });
+    expect(defaults.data).toMatchObject({ dvrMaxSeconds: 14_400 });
 
     liveSettings.dvrMaxSeconds = 0;
-    expect((await liveApi.limits.get({ headers: session.headers })).data).toEqual({ dvrMaxSeconds: 0 });
+    expect((await liveApi.limits.get({ headers: session.headers })).data).toMatchObject({ dvrMaxSeconds: 0 });
     // Like every live route: signed in, and only while live is on.
     expect((await liveApi.limits.get()).status).toBe(401);
     liveSettings.enabled = false;
@@ -605,6 +605,23 @@ describe("disable, enable and complete", () => {
     const [ended] = await db.select().from(liveSessions).where(eq(liveSessions.liveStreamId, stream.id));
     expect(ended?.endReason).toBe("disabled");
     expect(ended?.endedAt).toBeInstanceOf(Date);
+  });
+
+  it("sets and clears recordingVisibility (CFGO-03)", async () => {
+    const session = await createSession();
+    const created = await create(session.headers, {
+      name: "Town hall",
+      visibility: "public",
+      recordingVisibility: "private",
+    });
+    expect(created.recordingVisibility).toBe("private");
+
+    const { data } = await liveApi({ id: created.id }).patch(
+      { recordingVisibility: null },
+      { headers: session.headers },
+    );
+
+    expect(data?.recordingVisibility).toBeNull();
   });
 
   it("complete ends the session now and returns the stream to idle", async () => {

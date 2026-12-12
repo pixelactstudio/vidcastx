@@ -149,4 +149,26 @@ describe("Video details form", () => {
     await user.click(screen.getByRole("button", { name: "Developer fields" }));
     expect(screen.getByLabelText("External ID")).toHaveValue("");
   });
+
+  test("saves tags and the audio description", async () => {
+    const video = videoDetail({ tags: ["weekly"] });
+    const api = fakeVideoServer(video);
+    const { user } = await renderInApp(<VideoDetailsForm video={video} />);
+
+    expect(screen.getByLabelText("Tags")).toHaveValue("weekly");
+    await user.type(screen.getByLabelText("Tags"), ", Team Sync");
+    await user.selectOptions(screen.getByLabelText("Audio description"), "Not needed (nothing visual to describe)");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
+        { tags: ["weekly", "team sync"], audioDescription: "not_needed" },
+      ]);
+    });
+  });
+
+  test("offers a publishing time only for private videos", async () => {
+    await renderInApp(<VideoDetailsForm video={videoDetail({ visibility: "public" })} />);
+    expect(screen.queryByLabelText("Publish on")).not.toBeInTheDocument();
+  });
 });

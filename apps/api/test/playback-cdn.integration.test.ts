@@ -2,6 +2,8 @@ import type { DeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { app } from "@server/app";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { VideoService } from "@server/modules/v1/videos/service";
+import { jwtVerify, SignJWT } from "jose";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
@@ -114,7 +116,7 @@ function atOrigin(cdnUrl: string): string {
 
 /** The playlist version every segment URL of a video shares. */
 function versionOf(url: string): string {
-  const match = /\/segments\/(?:public|signed)\/(\d+)\//.exec(url);
+  const match = /\/segments\/(?:public|signed)\/(\d+(?:p\d+)?)\//.exec(url);
   if (!match?.[1]) throw new Error(`no version in ${url}`);
   return match[1];
 }
@@ -153,6 +155,25 @@ describe("CDN delivery of a public video", () => {
     ]);
     // Stable: the next viewer gets the very same URLs.
     expect(await segmentUrls(playbackId)).toEqual(urls);
+  });
+
+  it("gives a video made public again new segment URLs, so a CDN never serves what it cached before", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { video, playbackId } = await seedVideo(storage());
+    const [before = ""] = await segmentUrls(playbackId);
+
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "private" });
+    expect((await get(atOrigin(before))).status).toBe(404);
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "public" });
+    const [after = ""] = await segmentUrls(playbackId);
+
+    expect(versionOf(after)).not.toBe(versionOf(before));
+    expect((await get(atOrigin(after))).status).toBe(200);
+    // The old URL stays refused at the origin: only a CDN copy cached earlier could still answer it.
+    expect((await get(atOrigin(before))).status).toBe(404);
+    // Republishing an already public video keeps its URLs (and the CDN's cache).
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "public" });
+    expect(await segmentUrls(playbackId)).toEqual([after, expect.any(String)]);
   });
 
   it("serves a segment as the CDN's origin, cacheable for a year", async () => {
@@ -258,9 +279,11 @@ describe("CDN delivery of a signed video", () => {
     const { dir, playbackId } = await seedVideo(storage(), "private");
     const { token } = await signPlaybackToken(playbackId, 600);
 
-    expect(await segmentUrls(playbackId, token)).toEqual([
-      `https://storage.test/${dir}/0_segment000.ts?signed=1&expires=7200`,
-      `https://storage.test/${dir}/0_segment001.ts?signed=1&expires=7200`,
+    // API-08: the presigned segments never outlive the token (600 s, a second or so already spent).
+    const urls = await segmentUrls(playbackId, token);
+    expect(urls.map((url) => url.replace(/expires=(59\d|600)$/, "expires=token"))).toEqual([
+      `https://storage.test/${dir}/0_segment000.ts?signed=1&expires=token`,
+      `https://storage.test/${dir}/0_segment001.ts?signed=1&expires=token`,
     ]);
     const res = await get(`${API}/${playbackId}/segments/signed/1/0_segment000.ts?token=${token}`);
     expect(res.status).toBe(404);
@@ -298,6 +321,30 @@ describe("CDN delivery of a signed video", () => {
       expect(maxAge).toBeLessThanOrEqual(600);
       // The CDN may keep it, because its edge checks the token on every request.
       expect(res.headers.get("cdn-cache-control")).toBe("public, max-age=31536000, immutable");
+    });
+
+    it("swaps a token the edge cannot check for a server token that expires with it", async () => {
+      setDeliveryConfig(CDN_TOKEN);
+      const { playbackId } = await seedVideo(storage(), "private");
+      // Signed with PLAYBACK_SIGNING_SECRET_PREVIOUS (test/setup/env.ts): the API accepts it, the edge would not.
+      const exp = Math.floor(Date.now() / 1000) + 600;
+      const previous = await new SignJWT({})
+        .setProtectedHeader({ alg: "HS256" })
+        .setSubject(playbackId)
+        .setAudience("playback")
+        .setExpirationTime(exp)
+        .sign(new TextEncoder().encode("test-previous-playback-secret-at-least-32-chars"));
+
+      const [first = ""] = await segmentUrls(playbackId, previous);
+      const edgeToken = new URL(first).searchParams.get("token") ?? "";
+      expect(edgeToken).not.toBe(previous);
+      const { payload } = await jwtVerify(
+        edgeToken,
+        new TextEncoder().encode("test-playback-signing-secret-at-least-32-chars"),
+        { audience: "playback", subject: playbackId },
+      );
+      expect(payload.exp).toBe(exp);
+      expect((await get(atOrigin(first))).status).toBe(200);
     });
 
     it("refuses the segment without a token and with a bad, expired or foreign one", async () => {

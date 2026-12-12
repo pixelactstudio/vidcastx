@@ -64,6 +64,28 @@ export function decryptStreamKey(stored: string, key: Buffer, targetId: string):
 }
 
 /**
+ * Decrypt with the first of `keys` that opens the value: the current key first, then earlier ones
+ * (LIVE-28). `keyIndex` says which; anything but 0 means the value should be encrypted again with
+ * the current key. Throws `StreamKeyDecryptionError` when none does.
+ */
+export function decryptStreamKeyWithAny(
+  stored: string,
+  keys: readonly Buffer[],
+  targetId: string,
+): { streamKey: string; keyIndex: number } {
+  let lastError = new StreamKeyDecryptionError("No encryption key to decrypt with");
+  for (const [keyIndex, key] of keys.entries()) {
+    try {
+      return { streamKey: decryptStreamKey(stored, key, targetId), keyIndex };
+    } catch (error) {
+      if (!(error instanceof StreamKeyDecryptionError)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+/**
  * The few characters of a stream key that may be shown: the last 4 of a key
  * of 16 characters or more, the last 2 of one of 8 or more, nothing of a
  * shorter one. Enough to tell keys apart, never enough to use one.

@@ -85,6 +85,23 @@ describe("translateCues", () => {
     });
   });
 
+  it("resumes after the batches an earlier attempt saved, and saves after each batch (AI-29)", async () => {
+    const { provider, batches } = scriptedProvider();
+    const saved: string[][] = [];
+
+    const result = await translateCues(provider, { sourceLanguage: "en", targetLanguage: "es", texts: TEXTS }, 2, {
+      done: ["uno", "dos"],
+      save: (texts) => {
+        saved.push([...texts]);
+        return Promise.resolve();
+      },
+    });
+
+    expect(result.texts).toEqual(["uno", "dos", "THREE", "FOUR", "FIVE"]);
+    expect(batches.map((batch) => batch.cues[0]?.id)).toEqual([3, 5]);
+    expect(saved).toEqual([["uno", "dos", "THREE", "FOUR"]]);
+  });
+
   it("asks once more for a batch that came back with a cue missing", async () => {
     const { provider, batches } = scriptedProvider([shout, dropOne]);
 

@@ -24,7 +24,7 @@ function SignedPreview({ stream }: { stream: LiveStream }) {
       />
     );
   }
-  return <AppPlayer playbackId={stream.playbackId} token={token.data.token} />;
+  return <AppPlayer playbackId={stream.playbackId} token={token.data.token} countViews={false} />;
 }
 
 /**
@@ -34,5 +34,5 @@ function SignedPreview({ stream }: { stream: LiveStream }) {
  */
 export function LivePreview({ stream }: { stream: LiveStream }) {
   if (stream.playbackPolicy === "signed") return <SignedPreview stream={stream} />;
-  return <AppPlayer playbackId={stream.playbackId} />;
+  return <AppPlayer playbackId={stream.playbackId} countViews={false} />;
 }

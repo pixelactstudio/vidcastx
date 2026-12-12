@@ -4,6 +4,8 @@ import type { LiveJobData, LiveJobIngest } from "@vidcastx/queue/types";
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { liveQueue } from "@vidcastx/queue";
+import { liveJobId } from "@vidcastx/queue/types";
 
 import type { IngestServer } from "./ingest-servers";
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
@@ -12,7 +14,13 @@ import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
 import { ingestProtocol, MediaMtxError, mediaMtxFor } from "./mediamtx";
-import { findIngestServer, ingestServerOf, markIngestServerDown, markIngestServerUp } from "./placement";
+import {
+  findIngestServer,
+  ingestServerDownSince,
+  ingestServerOf,
+  markIngestServerDown,
+  markIngestServerUp,
+} from "./placement";
 import { liveSettings } from "./settings";
 import { clearLiveEnded, ensureLiveJob, signalLiveEndedBestEffort } from "./signals";
 import { LIVE_STATUSES } from "./transitions";
@@ -48,7 +56,7 @@ const STREAM_COLUMNS = {
   liveCaptions: liveStreams.liveCaptions,
   liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   dvrWindowSeconds: liveStreams.dvrWindowSeconds,
-  updatedAt: liveStreams.updatedAt,
+  statusChangedAt: liveStreams.statusChangedAt,
   ingestServerId: liveStreams.ingestServerId,
 };
 
@@ -61,7 +69,7 @@ interface SyncedStream {
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
   dvrWindowSeconds: number;
-  updatedAt: Date;
+  statusChangedAt: Date;
   ingestServerId: string | null;
 }
 
@@ -74,6 +82,7 @@ interface OpenSession {
   recordingEnabled: boolean;
   /** The latency the session opened with: its jobs run at it. */
   latency: LiveStreamLatency;
+  startedAt: Date;
 }
 
 async function openSession(liveStreamId: string): Promise<OpenSession | null> {
@@ -83,6 +92,7 @@ async function openSession(liveStreamId: string): Promise<OpenSession | null> {
       connections: liveSessions.connections,
       recordingEnabled: liveSessions.recordingEnabled,
       latency: liveSessions.latency,
+      startedAt: liveSessions.startedAt,
     })
     .from(liveSessions)
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
@@ -156,17 +166,19 @@ async function applyRecording(server: IngestServer, liveStreamId: string, sessio
  * session), the session's connection is queued, and MediaMTX records the path
  * when the session records.
  */
-async function goOnline(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+async function goOnline(stream: SyncedStream, server: IngestServer, path: IngestPath, now: Date): Promise<SyncOutcome> {
+  if (stream.status === "connected" && startTimedOut(stream, now)) return giveUpStart(stream, server, path);
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
     const session = await openSession(stream.id);
+    if (session !== null && sessionTooLong(session, now)) return rollOver(stream, server, path);
     if (session !== null) {
       await queueSession(stream, server, session, path);
       await applyRecording(server, stream.id, session);
     }
     return "unchanged";
   }
-  const result = await moveLiveStream(stream.id, "connected");
+  const result = await moveLiveStream(stream.id, "connected", { expected: seen(stream) });
   if (!result.ok) return "unchanged";
   const session = result.openedSession ?? result.resumedSession ?? (await openSession(stream.id));
   if (session === null) return "connected";
@@ -177,8 +189,83 @@ async function goOnline(stream: SyncedStream, server: IngestServer, path: Ingest
   return "connected";
 }
 
+/** The message a session ended by the start timeout carries (`endMessage`). */
+export const START_TIMEOUT_MESSAGE = "No live worker started the stream in time";
+
+/** Whether the stream has been `connected` (published, but no worker output) longer than the start timeout. */
+function startTimedOut(stream: SyncedStream, now: Date): boolean {
+  return now.getTime() - stream.statusChangedAt.getTime() >= liveSettings.startTimeoutSeconds * 1000;
+}
+
+/** Remove the connection's job if it is still waiting for a worker: no worker should pick it up now. */
+async function dropWaitingJob(session: OpenSession): Promise<void> {
+  const job = await liveQueue.getJob(liveJobId(session.id, session.connections));
+  if (!job) return;
+  const state = await job.getState();
+  if (state === "waiting" || state === "delayed" || state === "prioritized") await job.remove();
+}
+
+/**
+ * No live worker took the session within `LIVE_START_TIMEOUT_SECONDS` (all
+ * busy, or none running): end it with the reason `error` and a message that
+ * says why, so the webhooks and the API tell the customer, and disconnect the
+ * encoder instead of leaving it publishing to a stream nobody can watch (LIVE-02).
+ */
+async function giveUpStart(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+  const session = await openSession(stream.id);
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "error",
+    endMessage: START_TIMEOUT_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.error(
+    "[live] No live worker started %s within %ss: the session ended",
+    stream.id,
+    String(liveSettings.startTimeoutSeconds),
+  );
+  if (session !== null) {
+    const [, error] = await tryCatch(dropWaitingJob(session));
+    if (error) console.error("[live] Could not remove the waiting job of session %s", session.id, error);
+  }
+  await kick(mediaMtxFor(server), path);
+  return "idle";
+}
+
+/** The message a session ended by `LIVE_MAX_SESSION_SECONDS` carries (`endMessage`). */
+export const MAX_SESSION_MESSAGE =
+  "The session reached its maximum length; the next one starts when the encoder reconnects";
+
+function sessionTooLong(session: OpenSession, now: Date): boolean {
+  const max = liveSettings.maxSessionSeconds;
+  return max > 0 && now.getTime() - session.startedAt.getTime() >= max * 1000;
+}
+
+/**
+ * The session reached `LIVE_MAX_SESSION_SECONDS` (LIVE-08): end it (reason `completed`), so its
+ * recording becomes a video, and disconnect the encoder, whose reconnect opens the next session. A
+ * 24/7 stream thus gets a recording every 12 hours by default, before MediaMTX deletes week-old files.
+ */
+async function rollOver(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "completed",
+    endMessage: MAX_SESSION_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.warn("[live] The session of %s reached LIVE_MAX_SESSION_SECONDS: ended it", stream.id);
+  await kick(mediaMtxFor(server), path);
+  return "idle";
+}
+
+/** What a move expects of the stream: exactly the row the caller read (LIVE-01). */
+function seen(stream: SyncedStream) {
+  return { status: stream.status, statusChangedAt: stream.statusChangedAt };
+}
+
+/** The reconnect window counts from the move to `disconnected`, not from the row's last edit (LIVE-21). */
 function windowIsOver(stream: SyncedStream, now: Date): boolean {
-  return now.getTime() - stream.updatedAt.getTime() >= stream.reconnectWindowSeconds * 1000;
+  return now.getTime() - stream.statusChangedAt.getTime() >= stream.reconnectWindowSeconds * 1000;
 }
 
 /**
@@ -189,14 +276,14 @@ function windowIsOver(stream: SyncedStream, now: Date): boolean {
 async function goOffline(stream: SyncedStream, now: Date): Promise<SyncOutcome> {
   if (stream.status === "disconnected") {
     if (!windowIsOver(stream, now)) return "unchanged";
-    const result = await moveLiveStream(stream.id, "idle", { endReason: "disconnected" });
+    const result = await moveLiveStream(stream.id, "idle", { endReason: "disconnected", expected: seen(stream) });
     return result.ok ? "idle" : "unchanged";
   }
   if (stream.status !== "connected" && stream.status !== "active") return "unchanged";
 
   const to = stream.reconnectWindowSeconds > 0 ? "disconnected" : "idle";
   const sessionId = (await openSession(stream.id))?.id ?? null;
-  const result = await moveLiveStream(stream.id, to, { endReason: "disconnected" });
+  const result = await moveLiveStream(stream.id, to, { endReason: "disconnected", expected: seen(stream) });
   if (!result.ok) return "unchanged";
   // Going idle closes the session, and `moveLiveStream` signals it; the window keeps it open, so signal here.
   if (to === "disconnected" && sessionId !== null) await signalLiveEndedBestEffort(sessionId);
@@ -228,6 +315,18 @@ async function kickFrom(server: IngestServer, liveStreamId: string): Promise<Syn
 }
 
 /**
+ * Disconnect the stream's encoder from its ingest server now, when its session was ended through
+ * the API (`complete`, `disable`), instead of waiting for the next reconciliation pass (LIVE-25).
+ * A failure is logged: that pass still disconnects it.
+ */
+export async function disconnectPublisherBestEffort(liveStreamId: string): Promise<void> {
+  const stream = await loadStream(liveStreamId);
+  const server = ingestServerOf(stream ?? { ingestServerId: null });
+  const [, error] = await tryCatch(kickFrom(server, liveStreamId));
+  if (error) console.error("[live] Could not disconnect the encoder of %s", liveStreamId, error);
+}
+
+/**
  * Bring one stream in line with its MediaMTX path (a hook call). The stream's
  * own ingest server is the one asked; `reportingServerId` is the server whose
  * hook called, when it says. A hook from another server can only get a
@@ -250,7 +349,7 @@ export async function syncLiveStream(
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return path && online ? goOnline(stream, server, path) : goOffline(stream, now);
+  return path && online ? goOnline(stream, server, path, now) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
@@ -274,13 +373,99 @@ async function reconcileOnlinePath(
   if (!stream || stream.status === "disabled") return kick(client, path);
   // Published on a server that is not the stream's: ingest refused it, or the stream moved.
   if (ingestServerOf(stream).id !== server.id) return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path, now);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
-  return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
+  if (!onlineLongEnough(path, now)) return "unchanged";
+  // The pass's reading may be old: a hook may have brought the stream online since. Read it again.
+  const fresh = await loadStream(stream.id);
+  if (fresh && (fresh.status === "connected" || fresh.status === "active")) return "unchanged";
+  return kick(client, path);
+}
+
+/**
+ * The pass found no publisher for a live stream on its server: read the
+ * stream and its path again before moving it offline. The pass's readings may
+ * be seconds old (an encoder may have reconnected, and its hook run, since),
+ * and the move itself is compare-and-set against the fresh row (LIVE-01).
+ */
+async function confirmOffline(liveStreamId: string, server: IngestServer, now: Date): Promise<SyncOutcome> {
+  const stream = await loadStream(liveStreamId);
+  if (!stream) return "unchanged";
+  const [path, error] = await tryCatch(mediaMtxFor(server).getPath(livePath(liveStreamId)));
+  if (error) {
+    if (!(error instanceof MediaMtxError)) throw error;
+    console.error("[live] Could not read %s from MediaMTX %s", livePath(liveStreamId), server.id, error);
+    return "unchanged";
+  }
+  // Online now: the hook (or the next pass) takes it from here.
+  if (path?.online === true) return "unchanged";
+  return goOffline(stream, now);
+}
+
+/** The message a session ended because its ingest server stayed unreachable carries (`endMessage`). */
+export const SERVER_LOST_MESSAGE = "The ingest server could not be reached";
+
+/** A stream whose server is unreachable keeps its session for twice its reconnect window, at least this. */
+const MIN_OUTAGE_MS = 120_000;
+
+/** How long `stream` may wait for its unreachable server before its session ends. */
+function outageLimitMs(stream: SyncedStream): number {
+  return Math.max(MIN_OUTAGE_MS, 2 * stream.reconnectWindowSeconds * 1000);
+}
+
+/**
+ * The stream's server has not answered for longer than the outage limit (LIVE-09): its encoder cannot
+ * be seen, nobody can watch, and the session would otherwise stay open for ever. End it with the
+ * reason `error`, so webhooks fire and the recording is queued; the stream may go live elsewhere.
+ */
+async function giveUpOnServer(stream: SyncedStream, downSince: Date, now: Date): Promise<SyncOutcome> {
+  if (now.getTime() - downSince.getTime() < outageLimitMs(stream)) return "unchanged";
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "error",
+    endMessage: SERVER_LOST_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.error(
+    "[live] Ingest server %s unreachable since %s: ended the session of %s",
+    ingestServerOf(stream).id,
+    downSince.toISOString(),
+    stream.id,
+  );
+  return "idle";
+}
+
+/** End the sessions of streams whose server stayed unreachable too long (LIVE-09). */
+async function endStrandedSessions(
+  streams: readonly SyncedStream[],
+  unreachable: ReadonlySet<string>,
+  now: Date,
+  count: (outcome: SyncOutcome) => void,
+): Promise<void> {
+  for (const stream of streams) {
+    const server = ingestServerOf(stream);
+    if (!unreachable.has(server.id)) continue;
+    const downSince = await ingestServerDownSince(server.id);
+    if (downSince === null) continue;
+    // Only an ended session counts: the others are left alone, as before.
+    if ((await giveUpOnServer(stream, downSince, now)) === "idle") count("idle");
+  }
+}
+
+/** The live streams the database thinks are live, and those online on a server. */
+async function loadSyncedStreams(onlineIds: string[]): Promise<SyncedStream[]> {
+  return db
+    .select(STREAM_COLUMNS)
+    .from(liveStreams)
+    .where(
+      onlineIds.length > 0
+        ? or(inArray(liveStreams.id, onlineIds), inArray(liveStreams.status, [...LIVE_STATUSES]))
+        : inArray(liveStreams.status, [...LIVE_STATUSES]),
+    );
 }
 
 /** The online live paths of every reachable server, and the servers that could not be read. */
-async function readAllServers(servers: readonly IngestServer[]) {
+async function readAllServers(servers: readonly IngestServer[], now: Date) {
   const online: OnlinePath[] = [];
   const unreachable = new Set<string>();
   const listings = await Promise.all(
@@ -291,7 +476,7 @@ async function readAllServers(servers: readonly IngestServer[]) {
     if (error) {
       if (!(error instanceof MediaMtxError)) throw error;
       unreachable.add(server.id);
-      await markIngestServerDown(server.id);
+      await markIngestServerDown(server.id, now);
       continue;
     }
     await markIngestServerUp(server.id);
@@ -311,34 +496,29 @@ export interface ReconcileReport {
 /**
  * One reconciliation pass over every ingest server and every live stream
  * MediaMTX or the database thinks is live. A server that cannot be read is
- * marked down for placement, and its streams are left as they are, so an
- * unreachable MediaMTX never ends sessions. Throws a `MediaMtxError` (and
- * changes nothing) when no server can be read.
+ * marked down for placement, and its streams are left as they are, so a short
+ * MediaMTX outage never ends sessions; one that lasts longer than twice a
+ * stream's reconnect window (at least 2 minutes) ends that stream's session
+ * with the reason `error` (LIVE-09). Throws a `MediaMtxError` when no server
+ * can be read, after ending those sessions.
  */
 export async function reconcileLiveStreams(
   servers: readonly IngestServer[] = liveSettings.ingestServers,
   now: Date = new Date(),
 ): Promise<ReconcileReport> {
-  const { online, unreachable } = await readAllServers(servers);
-  if (servers.length > 0 && unreachable.size === servers.length) {
-    throw new MediaMtxError(`No ingest server could be reached (${[...unreachable].join(", ")})`);
-  }
-
-  const onlineIds = [...new Set(online.map(({ path }) => liveStreamIdFromPath(path.name) ?? ""))];
-  const streams = await db
-    .select(STREAM_COLUMNS)
-    .from(liveStreams)
-    .where(
-      onlineIds.length > 0
-        ? or(inArray(liveStreams.id, onlineIds), inArray(liveStreams.status, [...LIVE_STATUSES]))
-        : inArray(liveStreams.status, [...LIVE_STATUSES]),
-    );
-  const byId = new Map(streams.map((stream) => [stream.id, stream]));
-
+  const { online, unreachable } = await readAllServers(servers, now);
   const counts: Partial<Record<SyncOutcome, number>> = {};
   const count = (outcome: SyncOutcome) => {
     counts[outcome] = (counts[outcome] ?? 0) + 1;
   };
+
+  const onlineIds = [...new Set(online.map(({ path }) => liveStreamIdFromPath(path.name) ?? ""))];
+  const streams = await loadSyncedStreams(onlineIds);
+  await endStrandedSessions(streams, unreachable, now, count);
+  if (servers.length > 0 && unreachable.size === servers.length) {
+    throw new MediaMtxError(`No ingest server could be reached (${[...unreachable].join(", ")})`);
+  }
+  const byId = new Map(streams.map((stream) => [stream.id, stream]));
   /** Streams online on their own server. */
   const onlineHome = new Set<string>();
   for (const entry of online) {
@@ -350,8 +530,9 @@ export async function reconcileLiveStreams(
   for (const stream of streams) {
     if (onlineHome.has(stream.id)) continue;
     // Its server could not be read: nothing is known about the encoder, so nothing changes.
-    if (unreachable.has(ingestServerOf(stream).id)) continue;
-    count(await goOffline(stream, now));
+    const server = ingestServerOf(stream);
+    if (unreachable.has(server.id)) continue;
+    count(await confirmOffline(stream.id, server, now));
   }
 
   // Recording configurations, on every server that answered.

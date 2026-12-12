@@ -1,7 +1,8 @@
-import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
+import type { CaptionKind, CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
-import { emitCaptionsReady } from "@server/modules/v1/videos/events";
+import { trackAccessibility } from "@server/modules/v1/videos/accessibility-events";
+import { emitCaptionsDeleted, emitCaptionsReady } from "@server/modules/v1/videos/events";
 
 import { and, asc, eq, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -24,8 +25,14 @@ export interface CaptionTrack {
   language: string;
   label: string;
   source: CaptionSource;
+  kind: CaptionKind;
+  isDefault: boolean;
+  forced: boolean;
   /** Internal only: never put it in a response. */
   storageKey: string;
+  /** When a person checked the track; null for a machine-made one nobody checked. */
+  reviewedAt: Date | null;
+  reviewedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,7 +41,12 @@ const TRACK_COLUMNS = {
   language: captionTracks.language,
   label: captionTracks.label,
   source: captionTracks.source,
+  kind: captionTracks.kind,
+  isDefault: captionTracks.isDefault,
+  forced: captionTracks.forced,
   storageKey: captionTracks.storageKey,
+  reviewedAt: captionTracks.reviewedAt,
+  reviewedBy: captionTracks.reviewedBy,
   createdAt: captionTracks.createdAt,
   updatedAt: captionTracks.updatedAt,
 };
@@ -48,7 +60,14 @@ export interface SaveCaptionTrack {
   /** A checked WebVTT file (see `checkWebVtt`). */
   vtt: string;
   /** Defaults to the language's English name ("English"). */
-  label?: string;
+  label?: string | undefined;
+  /**
+   * Whether a person checked the track. An upload or an edit is reviewed unless the caller says
+   * otherwise; a machine-made track never is.
+   */
+  reviewed?: boolean | undefined;
+  /** The person who uploaded or edited it; null for an API key. */
+  reviewedBy?: string | null | undefined;
 }
 
 /** A video's caption tracks, oldest first. */
@@ -86,7 +105,12 @@ async function forgetPlayback(videoId: string): Promise<void> {
  * nothing changes and the result is null.
  */
 export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<CaptionTrack | null> {
+  return trackAccessibility(input.videoId, async () => storeCaptionTrack(input));
+}
+
+async function storeCaptionTrack(input: SaveCaptionTrack): Promise<CaptionTrack | null> {
   const machineMade = input.source !== "uploaded";
+  const reviewed = !machineMade && input.reviewed !== false;
   const previous = await findTrack(input.videoId, input.language);
   if (machineMade && previous?.source === "uploaded") return null;
 
@@ -100,6 +124,8 @@ export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<Caption
     source: input.source,
     storageKey,
     byteSize: byteLength(input.vtt),
+    reviewedAt: reviewed ? new Date() : null,
+    reviewedBy: reviewed ? (input.reviewedBy ?? null) : null,
   };
   const [track] = await db
     .insert(captionTracks)
@@ -124,13 +150,74 @@ export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<Caption
   return track;
 }
 
-/** Remove a video's track in `language`, its file first. Returns whether there was one. */
+export interface CaptionTrackSettings {
+  label?: string;
+  kind?: CaptionKind;
+  isDefault?: boolean;
+  forced?: boolean;
+  /** Mark the track reviewed (by `reviewer`) or not (MKT-10). */
+  reviewed?: boolean;
+}
+
+/** The columns a settings change writes: `reviewed` becomes the review stamp. */
+function settingsColumns(settings: CaptionTrackSettings, reviewer: string | null) {
+  const { reviewed, ...rest } = settings;
+  if (reviewed === undefined) return rest;
+  return reviewed
+    ? { ...rest, reviewedAt: new Date(), reviewedBy: reviewer }
+    : { ...rest, reviewedAt: null, reviewedBy: null };
+}
+
+/**
+ * Change how players treat a track (CFGO-05): its label, kind, and whether it is the default or forced.
+ * A video has at most one default track, so making one the default clears the flag on the others.
+ * Null when the video has no track in that language.
+ */
+export async function updateCaptionTrack(
+  videoId: string,
+  language: string,
+  settings: CaptionTrackSettings,
+  reviewer: string | null = null,
+): Promise<CaptionTrack | null> {
+  return trackAccessibility(videoId, async () => changeCaptionTrack(videoId, language, settings, reviewer));
+}
+
+async function changeCaptionTrack(
+  videoId: string,
+  language: string,
+  settings: CaptionTrackSettings,
+  reviewer: string | null,
+): Promise<CaptionTrack | null> {
+  const track = await db.transaction(async (tx) => {
+    if (settings.isDefault === true) {
+      await tx
+        .update(captionTracks)
+        .set({ isDefault: false })
+        .where(and(eq(captionTracks.videoId, videoId), ne(captionTracks.language, language)));
+    }
+    const [updated] = await tx
+      .update(captionTracks)
+      .set({ ...settingsColumns(settings, reviewer), updatedAt: new Date() })
+      .where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)))
+      .returning(TRACK_COLUMNS);
+    return updated ?? null;
+  });
+  if (track) await forgetPlayback(videoId);
+  return track;
+}
+
+/** Remove a video's track in `language`, its file first, and send `video.captions.deleted`. Returns whether there was one. */
 export async function deleteCaptionTrack(videoId: string, language: string): Promise<boolean> {
+  return trackAccessibility(videoId, async () => removeCaptionTrack(videoId, language));
+}
+
+async function removeCaptionTrack(videoId: string, language: string): Promise<boolean> {
   const track = await findTrack(videoId, language);
   if (!track) return false;
   await objectStorage().deleteObject(track.storageKey);
   await db.delete(captionTracks).where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)));
   await forgetPlayback(videoId);
+  await emitCaptionsDeleted(videoId, { language, label: languageLabel(language), source: track.source });
   return true;
 }
 
@@ -139,6 +226,10 @@ export async function deleteCaptionTrack(videoId: string, language: string): Pro
  * a new transcript replaces the captions built from the previous one.
  */
 export async function removeGeneratedTracksExcept(videoId: string, language: string): Promise<void> {
+  await trackAccessibility(videoId, async () => removeStaleGeneratedTracks(videoId, language));
+}
+
+async function removeStaleGeneratedTracks(videoId: string, language: string): Promise<void> {
   const stale = await db
     .select({ storageKey: captionTracks.storageKey })
     .from(captionTracks)
@@ -161,4 +252,19 @@ export async function removeGeneratedTracksExcept(videoId: string, language: str
       ),
     );
   await forgetPlayback(videoId);
+}
+
+/** The WebVTT text of a video's track in `language`, or null when it has none (or its file is gone). */
+export async function readCaptionTrack(
+  videoId: string,
+  language: string,
+): Promise<{ track: CaptionTrack; vtt: string } | null> {
+  const [track] = await db
+    .select(TRACK_COLUMNS)
+    .from(captionTracks)
+    .where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)))
+    .limit(1);
+  if (!track) return null;
+  const vtt = await objectStorage().readText(track.storageKey);
+  return vtt === null ? null : { track, vtt };
 }

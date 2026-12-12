@@ -1,13 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { cn } from "@vidcastx/ui/lib/utils";
 
 import { ErrorState } from "#app/components/error-state";
+import { TranscriptList } from "#app/components/transcript-list";
 import { useActiveOrg } from "#app/features/organizations";
 import { transcriptQueryOptions } from "#app/features/videos/api/video-queries";
-import { formatDuration } from "#app/lib/format";
-import { activeIndexAt } from "#app/lib/timeline";
 
 interface TranscriptPanelProps {
   videoId: string;
@@ -35,28 +33,5 @@ export function TranscriptPanel({ videoId, available, currentTime, onSeek }: Tra
     );
   }
 
-  const { segments } = transcript.data;
-  const active = activeIndexAt(segments, currentTime);
-
-  return (
-    <ol className="flex max-h-96 flex-col overflow-y-auto">
-      {segments.map((segment, index) => (
-        <li key={`${String(segment.start)}-${String(index)}`}>
-          <button
-            type="button"
-            className={cn(
-              "hover:bg-muted flex w-full items-baseline gap-3 px-2 py-1.5 text-left text-xs",
-              index === active && "bg-muted",
-            )}
-            onClick={() => {
-              onSeek(segment.start);
-            }}
-          >
-            <span className="text-muted-foreground w-12 shrink-0 tabular-nums">{formatDuration(segment.start)}</span>
-            <span>{segment.text}</span>
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
+  return <TranscriptList segments={transcript.data.segments} currentTime={currentTime} onSeek={onSeek} />;
 }

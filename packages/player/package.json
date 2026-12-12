@@ -30,7 +30,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./embed": "./src/embed.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -42,6 +43,10 @@
       "./react": {
         "types": "./dist/types/react.d.ts",
         "default": "./dist/react.js"
+      },
+      "./embed": {
+        "types": "./dist/types/embed.d.ts",
+        "default": "./dist/embed.js"
       },
       "./cdn": "./dist/cdn/vidcastx-player.js"
     }

@@ -1,0 +1,55 @@
+---
+title: Clips and replacing
+description: Cut a new video from part of another one on the server, and replace a video's file while it keeps its ID and links.
+---
+
+## Make a clip
+
+A clip is a new video cut from a range of a ready video of the same organization. Create it with `POST /api/v1/videos` and `input` instead of `filename`:
+
+```bash
+curl -X POST "https://videos.example.com/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Best moment","input":{"videoId":"vid_…","start":95.5,"end":130}}'
+```
+
+The clip is `queued` at once. The transcoder cuts the range from the parent's kept source file, frame-accurate, stores it as the clip's own source and transcodes it like an upload. From then on the clip does not depend on its parent: deleting the parent leaves it as it is.
+
+| Rule   | Details                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Range  | At least 1 second. An `end` past the parent's end stops at the end.                                                                 |
+| Title  | `<parent title> (clip)` unless you send `title`. Every other field of a new video works.                                            |
+| Fields | The clip's `clipOf`, `clipStart` and `clipEnd` say where it comes from.                                                             |
+| Errors | `404` the parent is not found; `409` it is not ready, or its source was deleted; `400` a bad range, or both `filename` and `input`. |
+
+The MCP server's `create_clip` tool does the same. Clips count against the organization's transcode slots like uploads.
+
+## Replace a video's file
+
+Replacing gives a video a new file while it keeps its ID, playback ID, title, links, embeds, views, uploaded audio tracks and captions. Use it to fix a mistake in a published video.
+
+```bash
+# 1. Start the replacement: you get the ID to upload the new file to.
+curl -X POST "https://videos.example.com/api/v1/videos/$VIDEO_ID/replace" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"keynote-v2.mp4"}'
+# → { "replacementId": "vid_…", "status": "draft" }
+```
+
+2. Upload the file with the usual [multipart routes](/docs/video/uploads#multipart-upload) on `replacementId`. It is transcoded like any upload, with the video's media settings.
+
+While it is pending, the video keeps playing its current file, and `replacement` in `GET /api/v1/videos/{id}` shows how it is going (`{ id, status, failureReason }`). The replacement is never listed on its own and sends no webhooks.
+
+When the new file is ready, the video switches to it in one step: the new renditions, poster, downloads and source tracks become the video's, the old ones and the old source are deleted, and `video.ready` is sent again. Players that already loaded the old playlist play on until they reload.
+
+| Case                                     | What happens                                                                |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| You replace again before it is processed | The pending replacement is discarded for the new one.                       |
+| A replacement is being transcoded        | `409`: wait for it to finish.                                               |
+| The video is not `ready` or `failed`     | `409`.                                                                      |
+| The new file fails                       | The video keeps its file; `replacement.status` is `failed` with the reason. |
+| `DELETE /api/v1/videos/{id}/replacement` | Cancels a pending replacement no worker has started.                        |
+
+Owners, admins and API keys can replace any video; a member only the videos they uploaded. AI does not run again on its own: use **Re-run AI** when the new file says something else.

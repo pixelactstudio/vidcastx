@@ -24,9 +24,11 @@ describe("ResetPasswordSchema", () => {
     ).toBe(true);
   });
 
-  it("applies the same length limits as sign-up (8 to 32)", () => {
+  it("applies the same length limits as sign-up (8 to 128)", () => {
     expect(ResetPasswordSchema.safeParse({ password: "short", confirmPassword: "short" }).success).toBe(false);
-    const long = "x".repeat(33);
+    const passphrase = "x".repeat(128);
+    expect(ResetPasswordSchema.safeParse({ password: passphrase, confirmPassword: passphrase }).success).toBe(true);
+    const long = "x".repeat(129);
     expect(ResetPasswordSchema.safeParse({ password: long, confirmPassword: long }).success).toBe(false);
   });
 

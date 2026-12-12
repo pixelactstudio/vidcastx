@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildStreamVariants } from "./variants";
+import { buildStreamVariants, divideFrameRate, parseLadder, STANDARD_RUNGS } from "./variants";
 
 const heights = (sourceHeight: number, fps = 30) => buildStreamVariants(sourceHeight, fps).map((v) => v.height);
 
@@ -49,7 +49,89 @@ describe("buildStreamVariants", () => {
     expect(variants.find((v) => v.name === "480p")?.fps).toBe(30);
   });
 
+  it("halves a 50 fps source to 25 and adds a 50 fps rung, instead of resampling it to 30", () => {
+    const variants = buildStreamVariants(1080, 50);
+    expect(variants.map((v) => [v.name, v.fps])).toEqual([
+      ["1080p", 25],
+      ["1080p50", 50],
+      ["720p", 25],
+      ["720p50", 50],
+      ["480p", 25],
+    ]);
+  });
+
+  it("halves a 48 fps source to 24", () => {
+    expect(buildStreamVariants(720, 48).map((v) => [v.name, v.fps])).toEqual([
+      ["720p", 24],
+      ["720p48", 48],
+      ["480p", 24],
+    ]);
+  });
+
   it("does not interpolate frame rate above the source", () => {
     expect(buildStreamVariants(1080, 24).every((v) => v.fps === 24)).toBe(true);
+  });
+});
+
+describe("buildStreamVariants with options", () => {
+  const fullLadder = { ladder: STANDARD_RUNGS };
+
+  it("sizes a portrait source by its short side, so a phone clip gets a 1080p rendition (TX-03)", () => {
+    const variants = buildStreamVariants(1920, 30, { sourceWidth: 1080 });
+    expect(variants.map((v) => [v.name, v.portrait])).toEqual([
+      ["1080p", true],
+      ["720p", true],
+      ["480p", true],
+    ]);
+  });
+
+  it("uses an operator ladder and stops at maxHeight (CFGM-01)", () => {
+    expect(buildStreamVariants(2160, 30, fullLadder).map((v) => v.height)).toEqual([
+      2160, 1440, 1080, 720, 480, 360, 240,
+    ]);
+    expect(buildStreamVariants(2160, 30, { ...fullLadder, maxHeight: 1440 }).map((v) => v.height)).toEqual([
+      1440, 1080, 720, 480, 360, 240,
+    ]);
+  });
+
+  it("keeps an NTSC rate exact in the frame rate FFmpeg receives (TX-09)", () => {
+    const [top] = buildStreamVariants(720, { num: 30_000, den: 1001 });
+    expect(top?.frameRate).toBe("30000/1001");
+    const highRates = buildStreamVariants(720, { num: 60_000, den: 1001 }).map((v) => v.frameRate);
+    expect(highRates).toEqual(["30000/1001", "60000/1001", "30000/1001"]);
+  });
+
+  it("raises the bitrate of a high frame rate rung", () => {
+    const [base, high] = buildStreamVariants(1080, 60);
+    expect(high?.bitrate).toBeGreaterThan(base?.bitrate ?? 0);
+  });
+});
+
+describe("divideFrameRate", () => {
+  it("divides by the smallest whole number that reaches the cap", () => {
+    expect(divideFrameRate({ num: 50, den: 1 }, 30)).toEqual({ num: 25, den: 1 });
+    expect(divideFrameRate({ num: 60, den: 1 }, 30)).toEqual({ num: 30, den: 1 });
+    expect(divideFrameRate({ num: 120, den: 1 }, 30)).toEqual({ num: 30, den: 1 });
+    expect(divideFrameRate({ num: 60_000, den: 1001 }, 30)).toEqual({ num: 30_000, den: 1001 });
+    expect(divideFrameRate({ num: 25, den: 1 }, 30)).toEqual({ num: 25, den: 1 });
+  });
+});
+
+describe("parseLadder", () => {
+  it("reads height:kbps pairs and sorts them top down", () => {
+    expect(parseLadder("360:800, 1080:5000,720:2800")).toEqual([
+      { height: 1080, bitrate: 5000 },
+      { height: 720, bitrate: 2800 },
+      { height: 360, bitrate: 800 },
+    ]);
+  });
+
+  it("rejects malformed, odd, out-of-range and duplicate rungs", () => {
+    expect(() => parseLadder("1080")).toThrow("not a ladder rung");
+    expect(() => parseLadder("721:2800")).toThrow("not a ladder rung");
+    expect(() => parseLadder("8640:5000")).toThrow("not a ladder rung");
+    expect(() => parseLadder("720:50")).toThrow("not a ladder rung");
+    expect(() => parseLadder("720:2800,720:3000")).toThrow("each height once");
+    expect(() => parseLadder(" , ")).toThrow("at least one rung");
   });
 });

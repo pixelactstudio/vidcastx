@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "invitation_pending_organizationId_email_uidx" ON "invitation" USING btree ("organization_id","email") WHERE "invitation"."status" = 'pending';--> statement-breakpoint
+CREATE UNIQUE INDEX "member_organizationId_userId_uidx" ON "member" USING btree ("organization_id","user_id");--> statement-breakpoint
+CREATE INDEX "video_deletedAt_idx" ON "video" USING btree ("deleted_at") WHERE "video"."deleted_at" IS NOT NULL;

@@ -36,7 +36,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await liveRecordingQueue.obliterate({ force: true });
   await redis.del(LIVE_RECORDING_DISK_KEY);
-  liveAuthRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
 });
 
 afterAll(async () => {
@@ -103,6 +103,39 @@ describe("a session that ends", () => {
     ]);
     expect(events[1]?.payload).toMatchObject({ data: { id: videoId, status: "draft", visibility: "public" } });
     expect(events[2]?.payload).toMatchObject({ data: { id: session.id, recordingVideoId: videoId } });
+  });
+
+  it("takes the stream's recordingVisibility when set, so a public stream's replay can stay private (CFGO-03)", async () => {
+    const orgId = await createOrganization();
+    const stream = await insertLiveStream(orgId, { visibility: "public", recordingVisibility: "private" });
+
+    const session = await runSession(stream.id);
+
+    expect(await videoRow(session.recordingVideoId ?? "")).toMatchObject({ visibility: "private" });
+  });
+
+  it("takes the organization's recording visibility when it sets one", async () => {
+    const owner = await createSession();
+    const { status } = await api.v1.organization.settings.patch(
+      { liveRecordingVisibility: "private" },
+      { headers: owner.headers },
+    );
+    expect(status).toBe(200);
+    const stream = await insertLiveStream(owner.orgId, { name: "Webinar", visibility: "public" });
+
+    const session = await runSession(stream.id);
+
+    expect((await videoRow(session.recordingVideoId ?? ""))?.visibility).toBe("private");
+  });
+
+  it("prefers the stream's recordingVisibility over the organization's", async () => {
+    const owner = await createSession();
+    await api.v1.organization.settings.patch({ liveRecordingVisibility: "private" }, { headers: owner.headers });
+    const stream = await insertLiveStream(owner.orgId, { visibility: "private", recordingVisibility: "public" });
+
+    const session = await runSession(stream.id);
+
+    expect((await videoRow(session.recordingVideoId ?? ""))?.visibility).toBe("public");
   });
 
   it("queues its recording for the live worker, keyed by the session", async () => {

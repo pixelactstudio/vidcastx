@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 import type { BrowseResult } from "#app/features/library/types";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
@@ -14,7 +14,16 @@ const ROUTES = ["/videos/$videoId", "/library"];
 const VIDEO = "/api/v1/videos/vid_new";
 
 function emptyFolder(ancestors: BrowseResult["ancestors"] = []): BrowseResult {
-  return { folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors };
+  return {
+    folder: null,
+    folders: [],
+    pinnedFolders: [],
+    videos: [],
+    pinnedVideos: [],
+    ancestors,
+    nextCursor: null,
+    videoCount: 0,
+  };
 }
 
 function clip(name = "Team sync.final.mp4") {
@@ -61,6 +70,13 @@ async function choose(...files: File[]) {
   await userEvent.setup({ pointerEventsCheck: 0, applyAccept: false }).upload(input, files);
 }
 
+// Uppy checks the online status 3 s after it starts and `destroy()` does not cancel that timer: wait it out, or it
+// fires after this file's jsdom window is gone and fails the run with "window is not defined".
+const UPPY_ONLINE_CHECK_MS = 3000;
+afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, UPPY_ONLINE_CHECK_MS + 100));
+}, UPPY_ONLINE_CHECK_MS + 5000);
+
 describe("Upload dialog", () => {
   test("names the video after the chosen file until the user types a title", async () => {
     fakeUploadServer();
@@ -93,7 +109,7 @@ describe("Upload dialog", () => {
     await choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByText(/notes\.txt: Choose a video file \(MP4, MOV, WebM/)).toBeVisible();
+    expect(await screen.findByText(/notes\.txt: Choose a video or audio file \(MP4, MOV, WebM/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
@@ -117,7 +133,7 @@ describe("Upload dialog", () => {
       },
     ]);
     expect(api.requestsTo("POST", `${VIDEO}/multipart/init`).map((request) => request.body)).toEqual([
-      { contentType: "video/mp4" },
+      { contentType: "video/mp4", size: 10 },
     ]);
     expect(s3.parts).toEqual([
       {
@@ -180,6 +196,12 @@ describe("Upload dialog", () => {
       title: "Team sync.final",
       description: "Quarterly numbers",
       externalId: "rec_4821",
+    });
+
+    // Uploads run two at a time across the page: stop this one so it does not hold a slot.
+    await user.click(await screen.findByRole("button", { name: "Cancel upload" }));
+    await waitFor(() => {
+      expect(api.requestsTo("DELETE", `${VIDEO}/permanent`)).toHaveLength(1);
     });
   });
 
