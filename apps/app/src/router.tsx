@@ -1,17 +1,22 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
-import { getContext } from "./integrations/tanstack-query/root-provider";
-import { routeTree } from "./routeTree.gen";
+import { PagePending } from "#app/components/page-pending";
+import { RouteError } from "#app/components/route-error";
+import { RouteNotFound } from "#app/components/route-not-found";
+import { createQueryClient } from "#app/integrations/tanstack-query/query-client";
+import { routeTree } from "#app/routeTree.gen";
 
+/** One router per request on the server, with its own QueryClient; one for the session in the browser. */
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
-
-    context: getContext(),
-
+    context: { queryClient: createQueryClient() },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadDelay: 50,
+    defaultPendingComponent: PagePending,
+    defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: RouteNotFound,
   });
 
   return router;

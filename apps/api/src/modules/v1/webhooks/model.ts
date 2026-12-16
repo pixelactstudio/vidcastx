@@ -1,0 +1,123 @@
+import { SUBSCRIBABLE_EVENT_TYPES } from "@server/webhooks/events";
+import { createSelectSchema } from "drizzle-typebox";
+import { t } from "elysia";
+
+import { WEBHOOK_DELIVERY_STATUSES, webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
+
+const _webhookSelect = createSelectSchema(webhooks);
+const _deliverySelect = createSelectSchema(webhookDeliveries);
+
+/** An event type, or every event under a prefix (`video.*`, `video.ai.*`). */
+const EventType = t.Union([
+  t.UnionEnum(SUBSCRIBABLE_EVENT_TYPES),
+  t.String({
+    pattern: String.raw`^[a-z_]+(\.[a-z_]+)*\.\*$`,
+    description: "Every event under a prefix, e.g. `video.*`",
+  }),
+]);
+
+/** Public endpoint shape: allowlist. The secret is only in the create/rotate responses. */
+export const WebhookResponse = t.Composite([
+  t.Pick(_webhookSelect, [
+    "id",
+    "url",
+    "description",
+    "enabled",
+    "consecutiveFailures",
+    "failingSince",
+    "disabledReason",
+    "createdAt",
+    "updatedAt",
+  ]),
+  t.Object({ events: t.Array(t.String()) }),
+]);
+
+export const CreatedWebhookResponse = t.Composite([WebhookResponse, t.Object({ secret: t.String() })]);
+
+export const WebhookListResponse = t.Object({ webhooks: t.Array(WebhookResponse) });
+
+export const CreateWebhookBody = t.Object({
+  url: t.String({ minLength: 1, maxLength: 2048 }),
+  description: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
+  enabled: t.Optional(t.Boolean()),
+  /** Omit or leave empty to receive every event. */
+  events: t.Optional(
+    t.Array(EventType, {
+      uniqueItems: true,
+      description:
+        "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+    }),
+  ),
+});
+
+export const UpdateWebhookBody = t.Partial(CreateWebhookBody);
+
+// Open to more keys: the guard also sees the `:deliveryId` of the delivery routes.
+export const WebhookIdParam = t.Object({ id: t.String({ pattern: "^wh_" }) }, { additionalProperties: true });
+
+export const SecretResponse = t.Object({ secret: t.String() });
+
+/** How long the replaced secret keeps signing deliveries, next to the new one. */
+export const RotateSecretBody = t.Optional(
+  t.Object({
+    expiresInSeconds: t.Optional(
+      t.Integer({
+        minimum: 0,
+        maximum: 7 * 24 * 60 * 60,
+        description:
+          "Seconds the old secret keeps signing deliveries alongside the new one (two `v1=` signatures), so receivers can switch without dropping events. 0, the default, retires it at once.",
+      }),
+    ),
+  }),
+);
+
+export const DeleteWebhookResponse = t.Object({ status: t.Literal("deleted"), id: t.String() });
+
+export const TestEventResponse = t.Object({ deliveryId: t.String() });
+
+export const DeliveryListQuery = t.Object({
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 50 })),
+  // Literals, not t.UnionEnum: in a query Elysia fills an enum's first value in as a default (`pending`).
+  status: t.Optional(t.Union(WEBHOOK_DELIVERY_STATUSES.map((value) => t.Literal(value)))),
+  eventType: t.Optional(t.String({ maxLength: 100 })),
+  // A string, not t.Date(): Elysia's date type fills in a default, which would filter every request.
+  since: t.Optional(t.String({ format: "date-time", description: "Only deliveries created at or after this time" })),
+  cursor: t.Optional(t.String({ maxLength: 200, description: "`nextCursor` of the previous page" })),
+});
+
+export const DeliveryIdParam = t.Object({
+  id: t.String({ pattern: "^wh_" }),
+  deliveryId: t.String({ pattern: "^whd_" }),
+});
+
+export const RetryFailedBody = t.Object({
+  since: t.String({ format: "date-time", description: "Resend failed deliveries created at or after this time" }),
+});
+
+export const RetryFailedResponse = t.Object({ queued: t.Integer() });
+
+export const DeliveryResponse = t.Composite([
+  t.Pick(_deliverySelect, [
+    "id",
+    "eventId",
+    "eventType",
+    "status",
+    "attemptCount",
+    "lastResponseCode",
+    "lastResponseBody",
+    "lastError",
+    "nextAttemptAt",
+    "deliveredAt",
+    "createdAt",
+  ]),
+  // The envelope that was (or will be) POSTed; already the public shape.
+  t.Object({ payload: t.Unknown() }),
+]);
+
+export const DeliveryListResponse = t.Object({
+  deliveries: t.Array(DeliveryResponse),
+  /** Pass as `cursor` for the next page; null on the last one. */
+  nextCursor: t.Nullable(t.String()),
+});
+
+export const ErrorResponse = t.Object({ error: t.String() });

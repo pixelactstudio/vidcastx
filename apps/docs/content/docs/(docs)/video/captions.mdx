@@ -1,0 +1,166 @@
+---
+title: Caption tracks
+description: Upload WebVTT or SRT captions, edit and review them, let AI generate and translate them, and see how players pick up every caption track.
+---
+
+A video holds at most one caption track per language. Each track is a WebVTT file with a language, a label (the name players show in their captions menu) and a source:
+
+| Source       | Comes from                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `generated`  | The [AI](/docs/video/ai) run, built from the transcript in the language that was spoken. |
+| `translated` | An AI translation of another track.                                                      |
+| `uploaded`   | You, with the API or the captions card on the video's page in the dashboard.             |
+
+Languages are lowercase codes of two or three letters, optionally followed by subtags: `en`, `es`, `pt-BR`, `zh-Hant`. Without a `label`, a track is named after the language in English (`Spanish`, `Brazilian Portuguese`), and the code `und` (undetermined) becomes `Captions`. A label is 1 to 100 characters.
+
+Live streams get captions while they broadcast; see [Live captions](/docs/live/live-captions).
+
+## Upload captions
+
+`POST /api/v1/videos/{id}/captions` takes the file's text as JSON: WebVTT as `vtt`, or SubRip as `srt` (stored as WebVTT). Send one of the two.
+
+```bash
+jq -n --rawfile vtt captions.es.vtt '{language: "es", label: "Español", vtt: $vtt}' |
+  curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/captions \
+    -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+    -H "Content-Type: application/json" \
+    --data-binary @-
+```
+
+```json
+{
+  "language": "es",
+  "label": "Español",
+  "source": "uploaded",
+  "kind": "subtitles",
+  "default": false,
+  "forced": false,
+  "reviewed": true,
+  "reviewedAt": "2026-12-10T10:02:11.540Z",
+  "reviewedBy": null,
+  "url": "https://storage.example.com/vidcastx/captions/…/es.vtt?X-Amz-Signature=…",
+  "createdAt": "2026-12-10T10:02:11.540Z",
+  "updatedAt": "2026-12-10T10:02:11.540Z"
+}
+```
+
+The API checks the file before it stores it. A byte order mark is removed and line endings become `\n`.
+
+| Rule                                                          | Error when broken (`400`)                             |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| `vtt` is at most 1,000,000 characters (about 1 MB)            | A validation error                                    |
+| Starts with `WEBVTT`                                          | `Captions must be a WebVTT file starting with WEBVTT` |
+| Every cue timing is valid and its end is not before its start | `Invalid cue timing on line N`                        |
+| At least one cue                                              | `Captions must contain at least one cue`              |
+
+An upload counts as reviewed unless you send `"reviewed": false`. A video in the trash answers `409`. The upload sends `video.captions.ready`. Uploading needs an owner or admin role (API keys have it). Request details: [Upload a caption track](/docs/api-reference/videos/upload-a-caption-track).
+
+## Review and edit captions
+
+Machine-made tracks start unreviewed. A person reviews a track in one of three ways:
+
+| Request                                            | Does                                                                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `PATCH /api/v1/videos/{id}/captions/{language}`    | With `{"reviewed": true}` marks the track reviewed; `false` clears it.                                      |
+| `PUT /api/v1/videos/{id}/captions/{language}/cues` | Saves edited cues. The track becomes `uploaded` and counts as reviewed unless you send `"reviewed": false`. |
+| `POST /api/v1/videos/{id}/captions`                | Uploads a file, reviewed by default.                                                                        |
+
+`reviewedAt` and `reviewedBy` say when and who; `reviewedBy` is null for an API key. A machine-made replacement clears them. Reviewed captions count toward [accessibility](/docs/video/accessibility).
+
+`GET /api/v1/videos/{id}/captions/{language}/cues` returns the cues for an editor:
+
+```json
+{
+  "language": "en",
+  "label": "English",
+  "cues": [{ "start": 1.2, "end": 3.8, "text": "Welcome back.", "settings": "line:90%" }]
+}
+```
+
+`PUT` takes the same `cues` (1 to 10,000, each text up to 1,000 characters, `end` after `start`) and an optional `label`. It replaces every cue, sorts them by start time, and creates the track when the language has none. It keeps the track's label, kind, default and forced settings, and sends `video.captions.ready`. Any member can read cues; saving needs an owner or admin role.
+
+## Download a track
+
+`GET /api/v1/videos/{id}/captions/{language}/file` downloads the track as WebVTT, or as SubRip with `?format=srt`. Cue settings have no SRT form and are left out. Any member can download.
+
+## Generated captions
+
+When AI is set up on the server, every video with an audio track is transcribed after it becomes `ready`, and the transcript turns into a `generated` caption track in the spoken language. Nothing needs to be requested. [AI](/docs/video/ai) explains when it runs and how to run it again.
+
+## Translate captions
+
+With a language model configured, Vidcastx translates a video's captions into other languages and keeps every cue's timing:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/captions/translate \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"languages":["es","fr"]}'
+```
+
+```json
+{ "status": "queued", "languages": ["es", "fr"] }
+```
+
+It answers at once and works in the background, 50 cues per request to the model. Each finished language becomes a `translated` track and sends `video.captions.ready`. Progress shows as `translate` stages in `GET /api/v1/videos/{id}/insights`.
+
+The source is the track in the transcript's language, or else the oldest track that is not a translation, so captions you uploaded can be translated too. `languages` takes 1 to 20 codes. Languages that need no work (the source's own, and any with uploaded captions) are left out of the answer.
+
+| Status | Error                                                                   |
+| ------ | ----------------------------------------------------------------------- |
+| 400    | `Every language asked for is the source's own or has uploaded captions` |
+| 409    | `AI translation is not configured on this server`                       |
+| 409    | `The video is not ready`                                                |
+| 409    | `The video has no captions to translate`                                |
+| 409    | `An AI run is already in progress`                                      |
+
+To translate every video automatically, set `AI_CAPTION_LANGUAGES` on the server; each AI run then translates the new transcript into those languages. See [AI providers](/docs/self-hosting/ai). Translating needs an owner or admin role.
+
+## List and delete tracks
+
+`GET /api/v1/videos/{id}/captions` returns `{ "captions": [...] }`, every track oldest first, each with a presigned `url` valid for one hour. Any member can list tracks.
+
+`DELETE /api/v1/videos/{id}/captions/{language}` removes the track and its file, and answers `{ "status": "deleted", "language": "es" }`. It needs an owner or admin role, answers `404 Caption track not found` when there is no such track, and sends no webhook. A deleted `generated` track comes back the next time AI runs on the video.
+
+## Default, forced and SDH tracks
+
+Each track carries three settings players read:
+
+| Field     | Values                            | What it does                                                                                                                                                       |
+| --------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `default` | `true` or `false` (default)       | Players show the track without the viewer turning captions on. A video has at most one default track.                                                              |
+| `kind`    | `subtitles` (default), `captions` | `captions` are closed captions for deaf and hard-of-hearing viewers (SDH): the dialogue plus sounds and music. Players that sort tracks by need list them as such. |
+| `forced`  | `true` or `false` (default)       | Forced narrative: only the lines in another language than the audio, shown whatever the viewer picked.                                                             |
+
+`PATCH /api/v1/videos/{id}/captions/{language}` changes them, and the `label`, with any of `{ "default": true, "kind": "captions", "forced": false, "label": "English (SDH)" }`. Fields left out keep their value. Making a track the default clears it on the others. It answers the track, needs an owner or admin role, and answers `404 Caption track not found` for a language without a track. Uploading a new file in the language keeps the track's settings.
+
+## Which track wins
+
+| Event                                          | Result                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| You upload or edit a language the video has    | Your file or edit replaces the track, whatever its source.                      |
+| AI makes a track in a language you uploaded    | Your track stays. Machine-made tracks never replace an uploaded one.            |
+| A new transcript comes out in another language | The previous `generated` track is removed. Uploaded and translated tracks stay. |
+| You translate into a language again            | The new translation replaces the `translated` track.                            |
+
+## How players get captions
+
+Every track reaches players two ways:
+
+- The HLS master playlist lists one `SUBTITLES` rendition per track (`GROUP-ID="subs"`, `AUTOSELECT=YES`), each with its own subtitle playlist at `/subtitles/{language}.m3u8`. Any HLS player offers them in its captions menu. The default track has `DEFAULT=YES` and starts on; the others have `DEFAULT=NO` and stay off until the viewer picks one. A forced track adds `FORCED=YES`, and closed captions add `CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound"`.
+- The playback metadata lists every track as `{ language, label, url, default, forced, kind }`, where `url` is `/api/v1/playback/{playbackId}/captions/{language}.vtt`, a redirect to the WebVTT file. Use it for a `<track>` element or a transcript view.
+
+For a `signed` video, every caption and subtitle URL carries the playback token. A new or replaced track is in the playlist and metadata of the next page load; a page already open keeps the tracks it loaded. See [Playback](/docs/video/playback).
+
+## Webhook
+
+`video.captions.ready` is sent each time a track is added or replaced, by an upload, an AI run or a translation. Its `data` holds the video and the track:
+
+```json
+{
+  "video": { "id": "vid_4f9KqZ2xLm7Rt0WbN8cYe", "…": "…" },
+  "track": { "language": "es", "label": "Spanish", "source": "translated" }
+}
+```
+
+The full envelope is in the [webhook event reference](/docs/integrations/webhook-events).

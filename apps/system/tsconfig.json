@@ -1,0 +1,11 @@
+{
+  "extends": "@vidcastx/typescript-config/library.json",
+  "compilerOptions": {
+    // The runner and the fakes run on Node's own TypeScript support, which needs the extension.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "artifacts"]
+}

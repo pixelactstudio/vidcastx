@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash.
 # Blocks `git rebase` onto or of a shared branch (main, dev, master, develop).
-# Mirrors .husky/pre-rebase — but Claude may invoke git directly, bypassing
+# Mirrors .vite-hooks/pre-rebase — but Claude may invoke git directly, bypassing
 # the git-hook layer, so this gives Claude-level defense-in-depth.
 #
 # Rule reference: .claude/rules/git-workflow.md

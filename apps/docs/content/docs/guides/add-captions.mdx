@@ -1,0 +1,186 @@
+---
+title: Add captions
+description: Give a video captions by uploading your own WebVTT files, letting AI transcribe it, or translating its captions into more languages.
+---
+
+A video can have one caption track per language. Tracks come from three places, shown in each track's `source`: `uploaded` (your WebVTT file), `generated` (made from the AI transcript) and `translated` (an AI translation of another track). Players see every track: the playback metadata lists them, and the HLS master playlist offers them as subtitles.
+
+## Before you start
+
+You need a Vidcastx install and an organization API key (`vcx_live_…`). Uploading, translating and deleting tracks need an owner or admin role; API keys have it.
+
+For generated and translated captions, the install also needs AI providers. Generated captions need speech-to-text (`AI_STT_*`); translations also need a language model (`ANTHROPIC_API_KEY` or `AI_LLM_*`). See [AI providers](/docs/self-hosting/ai).
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+## Upload your own captions
+
+<Steps>
+<Step>
+
+### Prepare a WebVTT file
+
+The API accepts WebVTT only, at most 1 MB. The file must start with `WEBVTT`, have at least one cue, and every timing line must be well formed with its end not before its start:
+
+```text title="captions.en.vtt"
+WEBVTT
+
+00:00:00.000 --> 00:00:04.200
+Welcome to the keynote.
+
+00:00:04.200 --> 00:00:09.000
+Today we look at what shipped this year.
+```
+
+For an SRT file, convert it first, for example with FFmpeg: `ffmpeg -i captions.en.srt captions.en.vtt`.
+
+</Step>
+<Step>
+
+### Send it
+
+`POST /api/v1/videos/{id}/captions` takes the file's text in `vtt`, with its language:
+
+```ts title="upload-captions.ts"
+import { readFile } from "node:fs/promises";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+
+const [videoId, language, path] = process.argv.slice(2);
+if (!videoId || !language || !path) {
+  console.error("usage: node upload-captions.ts <video ID> <language> <file.vtt>");
+  process.exit(1);
+}
+
+const response = await fetch(`${API_URL}/api/v1/videos/${videoId}/captions`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ language, vtt: await readFile(path, "utf8") }),
+});
+const body = await response.json();
+if (!response.ok) {
+  console.error(`refused: ${response.status} ${body.error}`);
+  process.exit(1);
+}
+console.log(`stored ${body.label} (${body.language}), source ${body.source}`);
+```
+
+```bash
+node upload-captions.ts vid_V1StGXR8Z5jdHi6BmyT2a en ./captions.en.vtt
+```
+
+```json
+{
+  "language": "en",
+  "label": "English",
+  "source": "uploaded",
+  "url": "https://media.example.com/vidcastx/captions/...&X-Amz-Signature=...",
+  "createdAt": "2026-12-10T10:12:00.000Z",
+  "updatedAt": "2026-12-10T10:12:00.000Z"
+}
+```
+
+| Field      | Required | Description                                                                                               |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `language` | Yes      | A language tag such as `en`, `pt-BR` or `zh-Hant`: two or three lowercase letters, then optional subtags. |
+| `label`    | No       | What players show in their captions menu, 1 to 100 characters. Defaults to the language's English name.   |
+| `vtt`      | Yes      | The WebVTT file's contents, at most 1 MB.                                                                 |
+
+An uploaded track replaces whatever track the video has in that language, and the API sends the `video.captions.ready` webhook. You can upload at any time, also while the video is still processing; only a video in the trash refuses (`409`). Generated and translated tracks never replace an uploaded one, so your file stays even when AI runs again later.
+
+</Step>
+</Steps>
+
+## Generate captions with AI
+
+When speech-to-text is configured, every video that becomes `ready` with an audio track is transcribed automatically, and the transcript becomes a `generated` caption track in the language it detected. Nothing to call. Follow the run with `GET /api/v1/videos/{id}/insights`: its `stages` list shows `transcribe` going from `pending` to `completed`, and its `captions` list the tracks. The `video.captions.ready` webhook fires for each new track, and `video.ai.ready` when the whole run is done.
+
+To run AI again on a video (after changing providers, for example), call `POST /api/v1/videos/{id}/ai/rerun`. It answers `409` when AI is not configured, the video is not ready, it has no audio track, or a run is already in progress.
+
+## Translate captions
+
+`POST /api/v1/videos/{id}/captions/translate` queues AI translations into up to 20 languages:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/captions/translate" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "languages": ["es", "fr", "de"] }'
+```
+
+```json
+{ "status": "queued", "languages": ["es", "fr", "de"] }
+```
+
+The source is the track in the transcript's language, or else the oldest track that is not itself a translation, so you can translate your own uploaded captions too. Every cue keeps its timing. Each finished language becomes a `translated` track (replacing an earlier translation) and sends `video.captions.ready`. Languages left out of `languages` in the answer need no work: they are the source's own language or already have uploaded captions.
+
+To translate every video automatically, the operator lists the languages in `AI_CAPTION_LANGUAGES` (for example `es,fr,de`); each AI run then ends with those translations.
+
+| Status | Error                                                                   | Meaning                                           |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| `409`  | `AI translation is not configured on this server`                       | No language model is set up.                      |
+| `409`  | `The video is not ready`                                                | Wait for `video.ready`.                           |
+| `409`  | `The video has no captions to translate`                                | Upload captions, or wait for the generated track. |
+| `409`  | `An AI run is already in progress`                                      | Try again when the current run ends.              |
+| `400`  | `Every language asked for is the source's own or has uploaded captions` | Nothing to do.                                    |
+
+## Check that it worked
+
+List the tracks:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/captions" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "captions": [
+    {
+      "language": "en",
+      "label": "English",
+      "source": "uploaded",
+      "url": "https://media.example.com/...",
+      "createdAt": "2026-12-10T10:12:00.000Z",
+      "updatedAt": "2026-12-10T10:12:00.000Z"
+    },
+    {
+      "language": "es",
+      "label": "Spanish",
+      "source": "translated",
+      "url": "https://media.example.com/...",
+      "createdAt": "2026-12-10T10:20:41.000Z",
+      "updatedAt": "2026-12-10T10:20:41.000Z"
+    }
+  ]
+}
+```
+
+Then open the video in the web app's player, or any player from [Play with hls.js](/docs/guides/play-with-hls-js), and pick a language in the captions menu.
+
+## Delete a track
+
+```bash
+curl -X DELETE "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/captions/es" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "status": "deleted", "language": "es" }
+```
+
+## Common problems
+
+| Error                                                     | Fix                                                                                                                           |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `400 Captions must be a WebVTT file starting with WEBVTT` | The file is SRT or another format, or has text before `WEBVTT`. Convert it.                                                   |
+| `400 Invalid cue timing on line 12`                       | That line has a malformed timing, or its end is before its start. SRT-style commas (`00:00:01,000`) are one cause.            |
+| `400 Captions must contain at least one cue`              | The file has a header but no cues.                                                                                            |
+| `403` on upload, translate or delete                      | The caller is a member without the owner or admin role. Use an API key or an admin account.                                   |
+| No generated track after the video is ready               | Speech-to-text is not configured, or the video has no audio track. `insights` shows `"status": "disabled"` in the first case. |
+
+For how captions work end to end, see [Captions](/docs/video/captions) and [AI](/docs/video/ai).

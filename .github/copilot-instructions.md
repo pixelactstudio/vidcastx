@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions
 
-VidcastX is a B2B enterprise video hosting, streaming, and AI-processing platform — a Turbo monorepo using pnpm workspaces.
+Vidcastx is a B2B enterprise video hosting, streaming, and AI-processing platform — a Turbo monorepo using pnpm workspaces.
 
 ## Where to look first
 
@@ -22,12 +22,12 @@ Copilot Chat and PR review comments should treat those files as source of truth 
 - **packages/storage** — S3 abstraction (AWS SDK).
 - **packages/redis** — Shared ioredis.
 - **packages/ui** — shadcn/Radix components. **Never edit `src/components/**`\*\* — vendored upstream.
-- **tooling/** — Shared ESLint 9 flat, Prettier 3, TypeScript configs.
+- **tooling/** — Shared TypeScript configs. Lint (`vp lint`, Oxlint) and format (`vp fmt`, Oxfmt) are configured in the root `vite.config.ts`.
 
-## Tight rules (enforced by ESLint / TS / hooks)
+## Tight rules (enforced by Oxlint / TS / hooks)
 
 - TypeScript: `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `erasableSyntaxOnly`. No `any`, no `enum`, no `namespace`, no non-null assertions, no unchecked casts.
-- ESLint: `strictTypeChecked` + `stylisticTypeChecked`. No `process.env.*` outside `env.ts`. No backend packages imported from `apps/app`. Zero-warning policy.
+- Lint (`vp lint`): the typescript-eslint `strictTypeChecked` + `stylisticTypeChecked` rules, type-aware. No `process.env.*` outside `env.ts`. No backend packages imported from `apps/app`. Zero-warning policy.
 - Errors: catch specific types, log message + stack, never swallow.
 - Env: always go through the workspace `env.ts` (Zod-validated via `@t3-oss/env-core`); never read `process.env.*` directly.
 - Commits: Conventional Commits, one logical change per commit. No `Co-Authored-By: Copilot/Claude` trailer, no automated footers.
@@ -37,7 +37,7 @@ Copilot Chat and PR review comments should treat those files as source of truth 
 
 - `packages/ui/src/components/**` — vendored shadcn. Fix at the call site.
 - `.env*` (except `.env.example`) — never read or write.
-- `.husky/` and `.claude/hooks/` — gates, not feature code.
+- `.vite-hooks/` and `.claude/hooks/` — gates, not feature code.
 - `apps/app/src/routeTree.gen.ts` — generated.
 
 ## Before suggesting a change

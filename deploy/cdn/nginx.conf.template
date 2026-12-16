@@ -1,0 +1,80 @@
+# Vidcastx: nginx as a caching CDN in front of the API.
+#
+# API settings:   PLAYBACK_DELIVERY=cdn   PLAYBACK_CDN_URL=<this server's address>   PLAYBACK_CDN_EDGE_AUTH=token
+#
+# With the official nginx image, mount this file as /etc/nginx/templates/default.conf.template and
+# set VIDCASTX_API_UPSTREAM to the API's host:port as nginx reaches it (e.g. api:4001). The image
+# fills it in at start. Without the image, replace ${VIDCASTX_API_UPSTREAM} by hand and include the
+# file inside `http { }`. Terminate TLS here or in front of it.
+#
+# What is cached:
+# - public segments (/segments/public/...): a year, the origin says immutable. One copy per URL.
+# - signed segments (/segments/signed/...): a year, one copy for all viewers, but every request
+#   is checked first: auth_request asks the API whether the request's token is valid for the
+#   video (`GET /api/v1/playback/<id>?token=...`). No token or a bad one: 401/403, nothing served.
+# - everything else (playlists, metadata, poster redirects): as the API's Cache-Control says,
+#   which is at most 60 seconds and never for anything carrying a token.
+
+upstream vidcastx_api {
+    server ${VIDCASTX_API_UPSTREAM};
+    keepalive 32;
+}
+
+proxy_cache_path /var/cache/nginx/vidcastx levels=1:2 keys_zone=vidcastx:50m max_size=10g inactive=30d use_temp_path=off;
+
+# The token check of a signed segment: the playback metadata of the same video, with the same token.
+map $request_uri $vidcastx_auth_uri {
+    "~^/api/v1/playback/(?<vcx_id>pb_[A-Za-z0-9]+)/segments/signed/[^?]*\?(?:.*&)?token=(?<vcx_token>[^&]+)" /api/v1/playback/$vcx_id?token=$vcx_token;
+    default "";
+}
+
+server {
+    listen 80;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_cache_lock on;
+    add_header X-Cache-Status $upstream_cache_status always;
+
+    location ~ ^/api/v1/playback/pb_[A-Za-z0-9]+/segments/public/ {
+        proxy_pass http://vidcastx_api;
+        proxy_cache vidcastx;
+        # The path names the file and its version; there is no query to vary on.
+        proxy_cache_key $uri;
+    }
+
+    location ~ ^/api/v1/playback/pb_[A-Za-z0-9]+/segments/signed/ {
+        auth_request /_vidcastx_auth;
+        proxy_pass http://vidcastx_api;
+        proxy_cache vidcastx;
+        # One copy for every viewer (the token is left out of the key): the check above runs first.
+        proxy_cache_key $uri;
+        # The origin marks signed segments private for browsers and lets CDNs keep them
+        # (CDN-Cache-Control); nginx reads only Cache-Control, so cache by the rule here.
+        proxy_ignore_headers Cache-Control Expires;
+        proxy_cache_valid 200 206 365d;
+        # A cached copy carries the first viewer's browser lifetime; never hand it to another.
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, no-store" always;
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    location = /_vidcastx_auth {
+        internal;
+        if ($vidcastx_auth_uri = "") {
+            return 401;
+        }
+        proxy_pass http://vidcastx_api$vidcastx_auth_uri;
+        proxy_pass_request_body off;
+        # Setting a header here drops the server-level ones: keep the upstream keepalive.
+        proxy_set_header Connection "";
+        proxy_set_header Content-Length "";
+        # Never cached: a token is checked again on every request, so it cannot outlive its expiry.
+        proxy_cache off;
+    }
+
+    location / {
+        proxy_pass http://vidcastx_api;
+        proxy_cache vidcastx;
+    }
+}

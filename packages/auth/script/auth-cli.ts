@@ -18,4 +18,10 @@ export const auth = initAuth({
   githubClientSecret: "dummy",
   discordClientId: "dummy",
   discordClientSecret: "dummy",
+  email: {
+    // Schema generation sends nothing.
+    mailer: { send: () => Promise.resolve() },
+    appUrl: "http://localhost:4000",
+    verificationRequired: false,
+  },
 });

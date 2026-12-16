@@ -1,0 +1,48 @@
+# ─── Pre-push: push-safety guard only ──
+# Blocks force-push and direct push to main/dev. Type check, lint and tests run in
+# CI on the pull request, not here, to keep the local machine light.
+# Runs under `sh -e` through the Vite+ hook dispatcher (.vite-hooks/_), so POSIX sh only.
+
+# Args: <remote_name> <remote_url>
+# Stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>  (one line per ref)
+remote_name="${1:-origin}"
+push_lines="$(cat)"
+zero="0000000000000000000000000000000000000000"
+
+echo ""
+echo "→ Push-safety checks"
+echo ""
+
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_ref" ] && continue
+
+  branch="${remote_ref#refs/heads/}"
+
+  # Block push to main / dev / master / develop.
+  case "$branch" in
+    main|master|dev|develop)
+      echo "✖ Refusing to push directly to '$branch' on '$remote_name'."
+      echo "  Open a PR from a feature branch instead."
+      echo "  Bypass (not recommended): git push --no-verify"
+      echo ""
+      exit 1
+      ;;
+  esac
+
+  # Detect force-push: remote non-zero AND remote_sha is not an ancestor of local_sha.
+  # zero sha = new branch / delete; skip.
+  if [ "$remote_sha" != "$zero" ] && [ "$local_sha" != "$zero" ]; then
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+      echo "✖ Force-push detected on '$branch'."
+      echo "  Rewriting pushed history breaks collaborators."
+      echo "  If you truly need this, confirm with the team and use --force-with-lease."
+      echo ""
+      exit 1
+    fi
+  fi
+done <<PUSH_LINES
+$push_lines
+PUSH_LINES
+
+echo "✓ Push-safety checks passed (type check, lint and tests run in CI)"
+echo ""

@@ -1,120 +1,118 @@
 ---
 title: Video pipeline
-description: One upload traced from the browser to a ready HLS stream, with the status machine behind it.
+description: One upload traced from the browser through the dispatcher and the transcoder to a playable stream, with every status change.
 ---
 
-This page follows a single video through the system. All paths are relative to the repository root. All HTTP routes are prefixed with `/api/v1/videos` unless the step says otherwise.
+This page follows one video through the system, from the first API call to playback. Paths are relative to the repository root. For what each status means to API users, see [Videos and statuses](/docs/video/videos), and for the upload options from the caller's side, [Uploads](/docs/video/uploads).
 
-## The status machine
+<Mermaid
+  chart={`
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant S as Bucket
+  participant R as Redis
+  participant W as Transcoder
+  B->>A: POST /api/v1/videos
+  A-->>B: draft video
+  B->>A: POST multipart/init
+  loop every part
+    B->>A: GET multipart/sign-part
+    B->>S: PUT part to the presigned URL
+  end
+  B->>A: POST multipart/complete
+  Note over A: draft, uploaded, queued
+  A->>R: dispatcher adds process-video
+  R->>W: job
+  W->>A: PATCH status processing
+  W->>S: download source, upload HLS and assets
+  W->>A: PATCH status ready
+  A->>R: webhook deliveries and the AI run
+`}
+/>
 
-`video.status` is a Postgres enum, `video_status` in `packages/database/src/schema/video-schema.ts`. Its values, in declaration order, are `draft`, `uploaded`, `queued`, `dispatched`, `processing`, `ready` and `failed`.
-
-This is how the code moves a video between them today:
-
-```text
- draft ──complete──► queued ──dispatcher──► dispatched ──worker starts──► processing ──success──► ready
-   │                                                                          │  ▲
-   │ abort                                                              error │  │ BullMQ retry
-   ▼                                                                          ▼  │ (3 attempts in total)
- failed                                                                      failed
-```
-
-| Status       | Set by                                                           | Meaning                                                               |
-| ------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `draft`      | `VideoService.createDraft` (API)                                 | Row exists and the raw storage key is reserved. No bytes yet.         |
-| `uploaded`   | Nothing, currently                                               | Reserved in the enum. Completing an upload goes straight to `queued`. |
-| `queued`     | `VideoService.completeMultipart` (API)                           | Raw file is in storage and waiting for the dispatcher.                |
-| `dispatched` | `dispatchFairly` (API cron)                                      | A BullMQ job has been enqueued.                                       |
-| `processing` | Worker, through `PATCH /api/internal/videos/:id/status`          | The worker picked the job up.                                         |
-| `ready`      | Worker, through the same route                                   | HLS, poster and preview are in storage and their asset rows exist.    |
-| `failed`     | Worker (FFmpeg or upload error), or the API on `multipart/abort` | `error_reason` says why.                                              |
-
-## Step by step
+## Upload
 
 <Steps>
 <Step>
 
-### 1. Create a draft
+### Create a draft
 
-`POST /api/v1/videos` with `{ filename, title?, folderId? }`.
+`POST /api/v1/videos` with a `filename` and a `contentType` that starts with `video/`, plus optional settings such as `title`, `folderId` and `visibility`.
 
-The API generates a video ID and inserts a `draft` row. It also reserves the raw storage key `raw/{orgId}/{videoId}.{ext}`, taking the extension from the filename, and stores that key in `master_access_url`. The browser now has a video ID to attach the upload to.
-
-</Step>
-<Step>
-
-### 2. Start a multipart upload
-
-`POST /api/v1/videos/:id/multipart/init` with `{ contentType }`.
-
-The API calls S3 `CreateMultipartUpload` for the reserved key and returns `{ uploadId, key }`.
+The API inserts a `draft` row and reserves the storage key of the original, `raw/{orgId}/{videoId}.{ext}`, taking the extension from the filename. The row also gets its playback ID (`pb_...`), which never changes.
 
 </Step>
 <Step>
 
-### 3. Upload parts directly to storage
+### Upload the parts to storage
 
-For each part, the browser calls `GET /api/v1/videos/:id/multipart/sign-part?uploadId=…&partNumber=…` and gets a presigned `UploadPart` URL, valid for 1 hour. It then `PUT`s the bytes to S3 or MinIO directly.
+`POST /api/v1/videos/{id}/multipart/init` starts an S3 multipart upload for the reserved key. For each part the browser calls `GET .../multipart/sign-part`, receives a presigned `UploadPart` URL and `PUT`s the bytes straight to the bucket. The web app uses Uppy with 4 parts in flight.
 
-The dashboard uses Uppy's `@uppy/aws-s3` plugin with `shouldUseMultipart: true` and up to 4 concurrent requests (`apps/app/src/lib/uppy-client.ts`). It accepts `video/*` files up to 50 GB.
-
-- **Resume**: `GET …/multipart/list-parts?uploadId=…` returns the parts S3 already has, so Uppy can skip them.
-- **Cancel**: `DELETE …/multipart/abort` aborts the S3 upload and marks the video `failed` with `error_reason = "Upload aborted"`.
+`GET .../multipart/list-parts` lets an interrupted upload resume. `DELETE .../multipart/abort` cancels it: the API aborts the multipart upload and marks the draft `failed`, which the API shows as `Upload was cancelled`.
 
 </Step>
 <Step>
 
-### 4. Complete the upload
+### Complete the upload
 
-`POST /api/v1/videos/:id/multipart/complete` with `{ uploadId, parts: [{ PartNumber, ETag }] }`.
+`POST .../multipart/complete` with the `PartNumber` and `ETag` of every part. The API asks S3 to join the parts, checks that the object exists (`400 Uploaded file not found in storage` otherwise) and moves the video `draft`, then `uploaded`, then `queued`. Each move is a conditional update on the current status, so a second `complete` cannot queue the video twice.
 
-The API calls `CompleteMultipartUpload`, and S3 stitches the parts into one object. The API sets the video to **`queued`**. Nothing is enqueued yet.
+Nothing is on a job queue yet. The video waits in PostgreSQL for the dispatcher.
 
 </Step>
-<Step>
+</Steps>
 
-### 5. Dispatch fairly
+### Other ways in
 
-`apps/api/src/modules/internal/cron.ts` registers a cron (`*/5 * * * * *`, so every 5 seconds) inside the API process. Each tick calls `dispatchFairly()` from `dispatcher.ts`, which does the following:
+Three other paths end at the same `queued` status, with the original at a `raw/` key:
 
-1. Takes a Redis lock: `SET dispatcher:lock locked EX 10 NX`. If the key already exists, another API instance is dispatching and this tick returns.
-2. Loads every organization that has a video in `dispatched` or `processing`. Those organizations are busy.
-3. Loads every `queued` video, oldest first.
-4. Picks at most **one** video per organization that is not busy.
-5. For each pick, sets the status to `dispatched` and adds a `process-video` job to the `video-transcode` BullMQ queue with `{ videoId, orgId, userId, s3InputKey }`.
-6. Deletes the lock.
+| Path                                                                | What happens                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [From a URL](/docs/api-reference/videos/create-a-video)             | `POST /api/v1/videos` with `input.url` creates the draft and adds a job to `video-ingest`. The API's ingest worker streams the file into the bucket (SSRF guard, `INGEST_MAX_BYTES`, `INGEST_*_TIMEOUT_SECONDS`), then queues the video. On failure the video is `failed` with `Could not fetch the source URL`. |
+| [Direct upload](/docs/api-reference/uploads/create-a-direct-upload) | `POST /api/v1/uploads` creates the draft and an `upload` row (`upl_...`), and returns a URL with a secret token. A browser uploads with the same multipart calls under `/api/v1/direct-uploads/{token}`. A cancelled or timed-out upload aborts the multipart upload and deletes the draft.                      |
+| A live recording                                                    | When a recorded live session ends, the live worker joins the recording and uploads it to `raw/{orgId}/{videoId}.mp4`. The API then queues the video. See [Live worker](/docs/architecture/live-worker#recordings).                                                                                               |
 
-Videos missing an uploader or a raw storage key are skipped and logged.
+## Dispatch
 
-<Callout title="Why a dispatcher instead of enqueueing on upload?">
-  If uploads went straight into BullMQ, one organization that uploads 500 videos would fill the queue, and everyone else
-  would wait behind it. Keeping the backlog in Postgres and admitting one active transcode per organization gives
-  round-robin fairness across tenants. BullMQ only ever holds work that should run now.
+`apps/api/src/modules/internal/cron.ts` runs the dispatcher inside the API every 5 seconds. Each tick:
+
+1. Takes the Redis lock `dispatcher:lock` (`SET NX EX 10`). If another API instance holds it, the tick ends.
+2. Counts, per organization, the videos that are `dispatched` or `processing`.
+3. Loads every `queued` video that is not in the trash and plans the picks: each organization may have `MAX_TRANSCODES_PER_ORG` (default 2) active at once, and organizations fill their free slots in turns. Every organization's oldest queued video goes first, then every organization's second oldest, and so on.
+4. For each pick, moves the video from `queued` to `dispatched` with a conditional update, then adds a `process-video` job to `video-transcode` with `{ videoId, orgId, userId, s3InputKey }`. If adding the job fails, the video goes back to `queued` and the next tick tries again.
+
+A queued video with no source key fails with `Source file is missing`, so it cannot sit at the head of its organization's line.
+
+<Callout title="Why the backlog lives in PostgreSQL">
+  If uploads went straight onto the queue, one organization that uploads 500 videos would fill it, and every other
+  organization would wait behind them. Keeping the backlog in PostgreSQL and admitting a few videos per organization at
+  a time gives each organization its turn. The queue only holds work that should start now.
 </Callout>
 
-</Step>
-<Step>
+[Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once) explains how `MAX_TRANSCODES_PER_ORG` and the worker's `CONCURRENT_JOBS` together decide how many videos transcode at once.
 
-### 6. Transcode
+## Transcode
 
-The worker (`workers/transcoder/src/index.ts`) takes one job at a time (`concurrency: 1`). For each job it:
+The transcoder (`workers/transcoder/src/process-job.ts`) runs up to `CONCURRENT_JOBS` jobs at once. For each one it:
 
-1. Reports **`processing`** to the API.
-2. Downloads `s3InputKey` into a temporary directory, `$TMPDIR/vidcastx-transcode-{videoId}`.
-3. Probes the file and runs a single FFmpeg process that writes the whole HLS ladder.
-4. Uploads every file in the output directory to `processed/{orgId}/{videoId}/`. Playlists get the content type `application/vnd.apple.mpegurl` and segments get `video/MP2T`.
-5. Generates the poster and hover preview in parallel and uploads them to `thumbnails/` and `previews/`. If this step fails, the error is logged and the job continues.
-6. Reports **`ready`** with the storage keys, the duration in whole seconds, and the source height (for example `1080p`).
-7. Deletes the temporary directory, whatever the outcome.
+1. Reports `processing` to the API, then again every 60 seconds as a heartbeat.
+2. Downloads the original into a temporary folder, `vidcastx-transcode-<job id>` under the system temp directory.
+3. Probes the file and runs one FFmpeg process that writes the whole HLS ladder.
+4. Uploads every playlist and segment to `processed/{orgId}/{videoId}/`.
+5. Makes the poster and the hover preview in parallel and uploads them to `thumbnails/` and `previews/`.
+6. If the source has audio, extracts a small speech track to `audio/`.
+7. Makes the storyboard (sprite sheets and a WebVTT file) and uploads it to `storyboards/{orgId}/{videoId}/`.
+8. Stops the heartbeat and reports `ready` with the storage keys, the duration in seconds and the source height (for example `1080p`).
+9. Deletes the temporary folder, whatever happened.
 
-[Transcoding](/docs/architecture/transcoding) covers steps 3 and 5 in detail.
+Steps 5 to 7 are best effort: a failure is logged and the video becomes `ready` without that asset. [Transcoding](/docs/architecture/transcoding) covers each FFmpeg command.
 
-</Step>
-<Step>
+A storyboard-only job (`kind: "storyboard"`, queued by [`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard) for a video that has none) runs only step 7 from the kept original and reports through `PUT /api/internal/videos/{id}/storyboard`, which records the asset and leaves the status alone.
 
-### 7. Report status back
+## Report back
 
-The worker calls `PATCH /api/internal/videos/:id/status` with a machine-to-machine bearer token (see [Authentication](/docs/architecture/overview#authentication)). The body looks like this:
+The transcoder calls `PATCH /api/internal/videos/{id}/status` with its machine-to-machine token. A `ready` report looks like this:
 
 ```json
 {
@@ -122,29 +120,51 @@ The worker calls `PATCH /api/internal/videos/:id/status` with a machine-to-machi
   "playbackKey": "processed/<orgId>/<videoId>/master.m3u8",
   "thumbnailKey": "thumbnails/<orgId>/<videoId>.jpg",
   "previewKey": "previews/<orgId>/<videoId>.webm",
+  "audioKey": "audio/<orgId>/<videoId>.mp3",
+  "storyboardKey": "storyboards/<orgId>/<videoId>/storyboard.vtt",
   "duration": 94,
   "resolution": "1080p"
 }
 ```
 
-`status` must be `processing`, `ready` or `failed`. Any keys present are stored as `asset` rows of type `hls_playlist`, `thumbnail` and `preview_gif`. The video row then gets the new status, `duration`, `resolution` and `error_reason`.
+`status` is `processing`, `ready` or `failed`. The API locks the video row and accepts the report only while the video is `dispatched` or `processing`. Any other status answers `409`, and an unknown video `404`. The status change and its assets are one transaction: each key becomes an `asset` row, one per type per video, so a retried job replaces the earlier rows.
 
-</Step>
-</Steps>
+After the change the API:
+
+- sends `video.processing` on the first `processing` report only (the heartbeats send nothing), or `video.ready` or `video.failed` (see [Webhook events](/docs/integrations/webhook-events));
+- on `ready`, plans the [AI run](/docs/video/ai) when a provider is configured and the video has a speech track. A failure here is logged and never changes the status report's answer.
 
 ## Failures and retries
 
-If anything in step 6 throws, the worker reports `failed` with the error message as `errorReason` and rethrows. BullMQ then retries the job according to the queue defaults in `packages/queue`: **3 attempts** in total, exponential backoff starting at 1 second. A retry reports `processing` again. Failed jobs stay in Redis after the last attempt (`removeOnFail: false`), and successful jobs are removed.
+A transcode job has 3 attempts, with exponential backoff from one second. The transcoder reports `failed` only on the last attempt (or on an error it marks as unrecoverable), so the video stays `processing` between attempts. Failed jobs stay in Redis.
 
-If the worker can't reach the API at all, `notifyApiStatus` throws. The job fails and BullMQ retries it the same way.
+A worker that dies mid-job stops sending heartbeats. The stale-job reaper runs every minute and looks for videos that have been `dispatched` or `processing` without an update for `STALE_JOB_TIMEOUT_MINUTES` (default 180). It puts each one back to `queued` and counts it in `requeueCount`, up to `STALE_JOB_MAX_REQUEUES` times (default 2), and after that fails it with `Processing timed out`. The update repeats the staleness check in SQL, so a heartbeat that lands at the same moment wins. Freeing the video also frees its organization's slot for the next one.
 
-## Playback (in progress)
+If a worker that was presumed dead reports after all, its video is no longer `dispatched` or `processing`, or a new job owns it. The API answers `409`, and the transcoder treats `409` and `404` as superseded: it stops the job quietly without reporting a failure.
 
-`GET /api/v1/videos` returns each video with three presigned GET URLs, each valid for 1 hour: `thumbnailUrl`, `previewUrl` and `playbackUrl`. `playbackUrl` points at `master.m3u8`. The dashboard already uses the poster and the hover preview. A player for the HLS stream is part of the V1 work.
+<Mermaid
+  chart={`
+stateDiagram-v2
+  [*] --> draft
+  draft --> uploaded: upload complete
+  draft --> failed: upload cancelled or URL fetch failed
+  uploaded --> queued
+  queued --> dispatched: dispatcher
+  queued --> failed: source missing
+  dispatched --> processing: first report
+  processing --> ready: ready report
+  processing --> failed: last attempt failed
+  dispatched --> queued: reaper, requeues left
+  processing --> queued: reaper, requeues left
+  dispatched --> failed: reaper, no requeues left
+  processing --> failed: reaper, no requeues left
+`}
+/>
 
-<Callout type="warn" title="Signed playlists and relative segment URLs">
-  A presigned URL authorizes exactly one object. `master.m3u8` refers to its rendition playlists and segments by
-  relative path, and the player requests those without a signature. That works locally only because the Compose sidecar
-  makes `vidcastx-bucket` publicly readable. A private bucket needs a different delivery scheme, such as signed cookies,
-  a signing proxy, or rewriting playlists with per-object signatures.
-</Callout>
+## After ready
+
+When AI is configured, the `video-ai` queue runs the stages in order: `transcribe`, `generate_metadata`, `embed`, then `translate` for each language in `AI_CAPTION_LANGUAGES`. They write the transcript, a `generated` caption track at `captions/{orgId}/{videoId}/{language}.generated.vtt`, chapters, a summary and the search embeddings. Each stage is an `ai_job` row. A retry skips the stages that already completed, and the API sends `video.ai.ready` once every stage has. See [AI](/docs/video/ai) for the result and [AI providers](/docs/self-hosting/ai) for the setup.
+
+Playback never exposes the bucket. The player asks the API for `master.m3u8`. The API reads the playlist from storage, rewrites its links to point back at the API, and in each rendition playlist replaces every segment with a presigned URL valid for two hours (or a CDN URL with `PLAYBACK_DELIVERY=cdn`). The master playlist gets one WebVTT subtitles rendition per [caption track](/docs/video/captions). See [Playback](/docs/video/playback) and [Signed playback](/docs/video/signed-playback).
+
+Moving a video to the trash sets `deletedAt` and keeps every file. The hourly purge deletes it for good after 30 days; [Storage layout](/docs/architecture/storage-layout#deletion) lists what goes.

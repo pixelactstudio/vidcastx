@@ -1,0 +1,145 @@
+---
+title: Storage layout
+description: Every key prefix Vidcastx writes in the bucket, per organization, who writes it, how long it lives and what deleting a video removes.
+---
+
+Vidcastx keeps every file in one private S3-compatible bucket, named by `S3_BUCKET_NAME`. Keys start with a prefix for the kind of file, then the organization ID, then the video ID. This page lists each prefix, the files the live services keep on local volumes instead, and what each kind of deletion removes. To configure the bucket, see [S3-compatible storage](/docs/self-hosting/storage).
+
+## Prefixes
+
+| Key                                                  | Written by                                      | Contents                                                                                                                                                      | Asset type                           |
+| ---------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `raw/{orgId}/{videoId}.{ext}`                        | The browser, the ingest worker, the live worker | The original: a multipart upload, a file fetched from a URL, or a joined live recording (`.mp4`). A direct upload whose filename is unknown has no extension. | none (the video's `masterAccessUrl`) |
+| `processed/{orgId}/{videoId}/`                       | The transcoder                                  | `master.m3u8`, one `<variant>_playlist.m3u8` per rendition and the `<variant>_segmentNNN.ts` segments.                                                        | `hls_playlist` (the master playlist) |
+| `thumbnails/{orgId}/{videoId}.jpg`                   | The transcoder                                  | The poster, 1280 pixels wide.                                                                                                                                 | `thumbnail`                          |
+| `previews/{orgId}/{videoId}.webm`                    | The transcoder                                  | The 6 second muted hover preview.                                                                                                                             | `preview_gif`                        |
+| `audio/{orgId}/{videoId}.mp3`                        | The transcoder                                  | The 16 kHz mono speech track, the input to transcription. Only for sources with audio.                                                                        | `audio`                              |
+| `storyboards/{orgId}/{videoId}/`                     | The transcoder                                  | `storyboard.vtt` and the `sheet-N.jpg` sprite sheets it points at.                                                                                            | `storyboard` (the VTT)               |
+| `captions/{orgId}/{videoId}/{language}.{source}.vtt` | The API                                         | One WebVTT file per caption track. `source` is `generated`, `translated` or `uploaded`.                                                                       | none (a `caption_track` row)         |
+| `downloads/{orgId}/{videoId}/{name}`                 | The transcoder                                  | The [downloads](/docs/video/downloads): `highest.mp4` and `audio.m4a`.                                                                                        | none (a `static_rendition` row)      |
+| `audio-tracks/{orgId}/{videoId}/{trackId}/`          | The browser, the transcoder                     | An [uploaded audio track](/docs/video/audio#add-an-audio-track): `source.{ext}`, then `playlist.m3u8` and its segments.                                       | none (an `audio_track` row)          |
+| `images/{orgId}/{storageId}/{hash}.{ext}`            | The transcoder                                  | [Images](/docs/video/images) rendered on request: stills and animated GIF/WebP.                                                                               | none                                 |
+
+`{storageId}` is the video's ID, until its file is [replaced](/docs/video/clips-and-replacing#replace-a-videos-file): the transcoder writes a replacement's files under the replacement's ID, and the video keeps that ID as its `storageId` after the swap, so its `processed/`, `storyboards/`, `downloads/` and `images/` folders can be under either ID. A source with several audio tracks adds `audio<N>_playlist.m3u8` and its segments to `processed/`; an encrypted video's segments are AES-128 encrypted there, and its key is only in the database (`video_hls_key`, sealed with `DATA_ENCRYPTION_KEY` when it is set).
+
+The `asset` table holds one row per type per video with the storage key, so a retried transcode replaces its rows. [Transcoding](/docs/architecture/transcoding) explains how each file is made, and [Data model](/docs/architecture/data-model) describes the tables.
+
+One ready video with captions in two languages looks like this:
+
+<Files>
+  <Folder name="raw" defaultOpen>
+    <Folder name="<orgId>" defaultOpen>
+      <File name="vid_V1StGXR8Z5jdHi6B4fNe2.mp4" />
+    </Folder>
+  </Folder>
+  <Folder name="processed" defaultOpen>
+    <Folder name="<orgId>" defaultOpen>
+      <Folder name="vid_V1StGXR8Z5jdHi6B4fNe2" defaultOpen>
+        <File name="master.m3u8" />
+        <File name="1080p_playlist.m3u8" />
+        <File name="1080p_segment000.ts" />
+        <File name="720p_playlist.m3u8" />
+        <File name="720p_segment000.ts" />
+        <File name="480p_playlist.m3u8" />
+        <File name="480p_segment000.ts" />
+      </Folder>
+    </Folder>
+  </Folder>
+  <Folder name="thumbnails">
+    <Folder name="<orgId>">
+      <File name="vid_V1StGXR8Z5jdHi6B4fNe2.jpg" />
+    </Folder>
+  </Folder>
+  <Folder name="previews">
+    <Folder name="<orgId>">
+      <File name="vid_V1StGXR8Z5jdHi6B4fNe2.webm" />
+    </Folder>
+  </Folder>
+  <Folder name="audio">
+    <Folder name="<orgId>">
+      <File name="vid_V1StGXR8Z5jdHi6B4fNe2.mp3" />
+    </Folder>
+  </Folder>
+  <Folder name="storyboards">
+    <Folder name="<orgId>">
+      <Folder name="vid_V1StGXR8Z5jdHi6B4fNe2">
+        <File name="storyboard.vtt" />
+        <File name="sheet-0.jpg" />
+      </Folder>
+    </Folder>
+  </Folder>
+  <Folder name="captions">
+    <Folder name="<orgId>">
+      <Folder name="vid_V1StGXR8Z5jdHi6B4fNe2">
+        <File name="en.generated.vtt" />
+        <File name="fr.translated.vtt" />
+      </Folder>
+    </Folder>
+  </Folder>
+</Files>
+
+## Access
+
+The bucket has no public access. `minio-init` creates it private, and nothing outside the API and the workers holds its credentials. Every read by a browser or a player goes through a presigned URL:
+
+| URL                           | Signed by                                                                                        | Lifetime                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Upload part                   | `GET .../multipart/sign-part`                                                                    | One hour by default. The URL also signs the part's `content-type`. |
+| HLS segment                   | The playback API, in each rendition playlist it serves                                           | Two hours.                                                         |
+| Storyboard sheet              | The playback API, in `storyboard.vtt`                                                            | Signed each time the file is served.                               |
+| Poster, preview, caption file | The playback API, as a `302` redirect from `thumbnail.jpg`, `preview.webm` and `captions/{file}` | Signed on each request.                                            |
+
+The API signs these URLs for `S3_PUBLIC_ENDPOINT` when it is set, and for `S3_ENDPOINT` otherwise, so that the host in the URL is one the browser can reach. The API and the workers always talk to the bucket at `S3_ENDPOINT`.
+
+With `PLAYBACK_DELIVERY=cdn`, rendition playlists and storyboards point at the API on the CDN's host instead (`/api/v1/playback/{playbackId}/segments/...`), and the CDN fetches each file from the API once. See [CDN](/docs/self-hosting/cdn).
+
+No route presigns a `raw/` key for reading, and the video's `masterAccessUrl` column never appears in a response. Only the transcoder downloads the original.
+
+## Lifecycle
+
+The original stays in `raw/` after the transcode. A storyboard made later for an older video ([`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard)) reads it from there, as do a retry, MP4 downloads added later and clips.
+
+With a source retention set (`SOURCE_RETENTION_DAYS`, or an organization's `sourceRetentionDays`), the hourly `source-retention` job deletes the original that many days after the video became ready, unless the video is marked `keepSource`. The video's `sourceDeletedAt` then holds the time; the renditions and every other file stay. See [Source retention](/docs/self-hosting/configuration#source-retention).
+
+Caption files change with their tracks. A video has one track per language: saving a track replaces that language's track and deletes the previous file when its key differs, except that a `generated` or `translated` track never replaces an `uploaded` one. Deleting a track deletes its file. When transcription writes a `generated` track, it deletes the `generated` tracks of other languages.
+
+The transcoder works in a temporary folder on its own disk (`vidcastx-transcode-<job id>` under the system temp directory, the `transcoder_tmp` volume in compose) and deletes it when the job ends, whatever the outcome.
+
+## Live files on local volumes
+
+Live output does not go to the bucket until a recording is saved.
+
+| Location                                                   | Owner           | Contents                                                                                    | Lifetime                                                                                   |
+| ---------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/` | The live worker | The session's HLS window: playlists, segments, live captions, and the low-latency DVR copy. | Deleted 30 seconds after the session ends. Segments leave as the window moves.             |
+| `<LIVE_RECORDINGS_DIR>/live/<stream id>/`                  | MediaMTX        | The recording, as fragmented MP4 segments.                                                  | Deleted once the recording is uploaded, or by MediaMTX after 7 days (`recordDeleteAfter`). |
+| `<LIVE_RECORDINGS_DIR>/joined/<session id>.mp4`            | The live worker | The joined recording, waiting for its upload to `raw/{orgId}/{videoId}.mp4`.                | Until the upload.                                                                          |
+
+In compose, `LIVE_OUTPUT_DIR` is the `live_hls` volume and `LIVE_RECORDINGS_DIR` the `live_recordings` volume, shared with MediaMTX. Size `live_recordings` for your longest streams: it holds a whole session until it is uploaded. [Live worker](/docs/architecture/live-worker#recordings) describes how a recording is saved.
+
+## Deletion
+
+Moving a video to the trash ([`DELETE /api/v1/videos/{id}`](/docs/api-reference/videos/move-a-video-to-the-trash)) sets `deletedAt` and removes nothing from the bucket. Restoring it brings it back as it was.
+
+A permanent delete removes the files first, then the row, so a storage failure leaves the row for a retry. It deletes:
+
+- everything under `processed/`, `storyboards/`, `downloads/` and `images/` for the video's ID and its `storageId`, and under `captions/{orgId}/{videoId}/` and `audio-tracks/{orgId}/{videoId}/`, including files from earlier runs that no row points at;
+- the files of a pending [replacement](/docs/video/clips-and-replacing#replace-a-videos-file);
+- every other key an `asset` row of the video names (the poster, the preview and the speech track);
+- the original in `raw/`;
+- the `video` row, which cascades to its assets, caption tracks, transcript, chapters, summary and embeddings.
+
+Then the API clears the cached playback state of the video's playback ID and sends `video.deleted`.
+
+These paths lead to a permanent delete:
+
+| Trigger                                                                                         | Notes                                                                                |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The `trash-purge` job, hourly                                                                   | Videos in the trash for more than 30 days. A video that fails is logged and skipped. |
+| [`DELETE /api/v1/videos/{id}/permanent`](/docs/api-reference/videos/permanently-delete-a-video) | An owner or admin, or the uploader of their own draft.                               |
+| A direct upload that is cancelled or times out                                                  | The API aborts the multipart upload and deletes the draft.                           |
+| The `account-purge` job, hourly                                                                 | Organizations deleted more than 30 days ago: see below.                              |
+
+The `account-purge` job erases an organization 30 days after it was deleted: everything under `raw/`, `processed/`, `thumbnails/`, `previews/`, `audio/`, `storyboards/` and `captions/` for its ID, then the `organization` row, which cascades to its videos, folders, live streams, API keys, webhooks, members and invitations. It sends no webhooks. The same job erases accounts 30 days after their deletion: the `user` row, which cascades to its sessions, sign-in methods and memberships; videos and keys the person made stay, without the reference. Each erasure is logged with its ID. A failure is logged and retried on the next run.
+
+Two narrower cleanups delete only the original. When a video is deleted while its source is still being fetched from a URL, the ingest worker deletes the file it fetched. When a live stream is deleted before its recording is saved, the API deletes the draft video and any recording file already uploaded.

@@ -1,0 +1,1 @@
+ALTER TABLE "video" ADD COLUMN "source_content_type" text;

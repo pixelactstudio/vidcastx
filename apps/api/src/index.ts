@@ -1,60 +1,96 @@
-import { logger } from "@bogeychan/elysia-logger";
-import { cors } from "@elysiajs/cors";
+import type { Worker } from "@vidcastx/queue";
 import { fromTypes, openapi } from "@elysiajs/openapi";
 import { opentelemetry } from "@elysiajs/opentelemetry";
 import { serverTiming } from "@elysiajs/server-timing";
 import { Elysia } from "elysia";
 
-import { auth } from "./auth/server";
+import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
+
+import { aiCapabilities, aiConfig } from "./ai/config";
+import { createAiWorker } from "./ai/worker";
+import { app } from "./app";
+import { mailer } from "./email/mailer";
+import { verifyEmailTransport } from "./email/verify";
+import { createEmailWorker } from "./email/worker";
 import { env } from "./env";
-import { dispatcherCronPlugin } from "./modules/internal/cron";
-import { apiRouter } from "./router";
+import { createIngestWorker } from "./ingest/worker";
+import { checkConfig, reportConfigCheck } from "./lib/config-check";
+import { createErrorReporter } from "./lib/error-reporting";
+import { requestLogger, routeConsoleToLogger } from "./lib/request-logger";
+import { API_ROLES, parseApiRoles } from "./lib/roles";
+import { runningVersion } from "./lib/version";
+import { healthController } from "./modules/health";
+import { openApiOptions } from "./openapi/document";
+import { createWebhookWorker } from "./webhooks/worker";
 
-const server = new Elysia({ name: "api-server" })
-  .use(opentelemetry())
-  .use(openapi({ references: fromTypes() }))
-  .use(logger())
-  .use(serverTiming()) // Auto-disabled in production
-  .use(
-    cors({
-      origin: ({ headers }) => {
-        const origin = headers.get("origin");
-        if (!origin) return true;
-        if (env.NODE_ENV !== "production") return true;
-        return ["https://vidcastx.daymlabs.com"].includes(origin);
-      },
-      methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-      credentials: true,
-      maxAge: 300,
-    }),
-  )
-  // Centralized error handling — registered before routes so it catches all of them
-  .onError(({ code, error, status }) => {
-    // Schema validation failed (body, query, params, headers)
-    if (code === "VALIDATION") {
-      const first =
-        "all" in error && Array.isArray(error.all) ? (error.all[0] as { message?: string } | undefined) : undefined;
-      return status(400, { error: first?.message ?? "Validatiion failed" });
-    }
+const roles = parseApiRoles(env.API_ROLES) ?? new Set(API_ROLES);
+const logSettings = { level: env.LOG_LEVEL, format: env.LOG_FORMAT };
 
-    // Body could not be parsed (malformed JSON, wrong content-type, etc.)
-    if (code === "PARSE") {
-      return status(400, { error: "Could not parse request body" });
-    }
+// Every console line (workers, crons, Better Auth) goes through the same logger as the request log, and
+// errors with a stack reach ERROR_REPORTING_DSN when it is set.
+routeConsoleToLogger({
+  settings: logSettings,
+  onError: createErrorReporter({
+    dsn: env.ERROR_REPORTING_DSN,
+    environment: env.NODE_ENV,
+    release: runningVersion.version,
+  }),
+});
 
-    // No route matched
-    if (code === "NOT_FOUND") {
-      return status(404, { error: "Endpoint not found" });
-    }
+// Settings that contradict each other stop the API here, with one clear line each, instead of
+// surfacing later as a sign-in loop or users who can never verify their address.
+if (!reportConfigCheck(checkConfig(env))) {
+  throw new Error("Invalid configuration: see the [config] lines above");
+}
 
-    // Anything else is unexpected — log it and return a generic 500
-    console.error("[API Error]", code, error);
-    return status(500, { error: "Internal server error" });
-  })
-  .use(apiRouter)
-  .use(dispatcherCronPlugin)
-  .mount(auth.handler)
-  .listen(env.PORT);
+const server = new Elysia({ name: "api-server" });
+// Traces only when a collector is set: without one the SDK would batch every span to localhost:4318, which
+// inside the container goes nowhere.
+if (env.OTEL_EXPORTER_OTLP_ENDPOINT ?? env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) {
+  server.use(opentelemetry({ serviceName: env.OTEL_SERVICE_NAME }));
+}
+server
+  .use(openapi({ ...openApiOptions(), references: fromTypes() }))
+  .use(requestLogger({ settings: logSettings }))
+  .use(serverTiming()); // Auto-disabled in production
 
-console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.server?.port}`);
+// Without the http role only the probes answer, so an orchestrator can still check a worker process.
+if (roles.has("http")) server.use(app);
+else server.use(healthController);
+
+// Importing the cron module starts its schedules, so it is loaded only by processes with the cron role.
+if (roles.has("cron")) {
+  const { dispatcherCronPlugin } = await import("./modules/internal/cron");
+  server.use(dispatcherCronPlugin);
+}
+
+server.listen(env.PORT);
+
+console.warn(
+  `🦊 Vidcastx API ${runningVersion.version}${runningVersion.revision ? ` (${runningVersion.revision})` : ""} is running at ${server.server?.hostname}:${server.server?.port} (roles: ${[...roles].join(", ")})`,
+);
+
+// Webhook deliveries, uploads from a URL, emails (and AI runs, when configured) are processed in-process.
+const workers: Pick<Worker, "close">[] = [];
+if (roles.has("webhooks")) workers.push(createWebhookWorker());
+if (roles.has("ingest")) workers.push(createIngestWorker());
+if (roles.has("email")) workers.push(createEmailWorker());
+void verifyEmailTransport(mailer());
+const ai = aiCapabilities(aiConfig());
+// An LLM alone can still translate uploaded caption tracks.
+if (roles.has("ai") && env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
+  workers.push(createAiWorker());
+  console.warn("[ai] AI worker started");
+}
+
+// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), emails, source fetches and AI stages
+// finish first; a fetch still running after the grace period is abandoned and its video stays a draft.
+registerWorkerShutdown(
+  {
+    name: "api-workers",
+    async close(force) {
+      await Promise.all(workers.map(async (worker) => worker.close(force)));
+    },
+  },
+  { label: "workers", graceMs: 60_000 },
+);

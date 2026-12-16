@@ -4,21 +4,28 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 4002",
-    "build": "vite build",
+    "build": "vite build && node scripts/og-images.ts",
     "start": "vite preview --port 4002",
-    "lint": "eslint --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",
     "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"
   },
   "dependencies": {
-    "@tanstack/react-router": "^1.170.38",
-    "@tanstack/react-start": "^1.168.57",
-    "fumadocs-core": "16.15.12",
-    "fumadocs-mdx": "15.4.3",
-    "fumadocs-ui": "npm:@fumadocs/base-ui@16.15.12",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@tanstack/react-router": "~1.170.42",
+    "@tanstack/react-start": "~1.168.60",
+    "@tanstack/start-static-server-functions": "1.167.40",
+    "fumadocs-core": "16.20.3",
+    "fumadocs-mdx": "15.6.6",
+    "fumadocs-openapi": "12.6.13",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
+    "mermaid": "12.4.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "takumi-js": "2.22.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.2",
@@ -26,15 +33,14 @@
     "@types/node": "^25.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitejs/plugin-react": "^5.2.0",
-    "eslint": "^9.39.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.2",
     "vite": "^7.3.6",
-    "vite-tsconfig-paths": "^5.1.4"
-  },
-  "prettier": "@vidcastx/prettier"
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^5.1.2"
+  }
 }

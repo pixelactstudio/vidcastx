@@ -1,0 +1,204 @@
+---
+title: Organize with folders
+description: Create folders through the API, move videos between them, browse the tree, and map videos to your own records with externalId.
+---
+
+Folders group an organization's videos into a tree, the same tree the web app's library shows. This guide mirrors a structure from your own app (courses and their modules, for example) into folders, files videos into them, and keeps the link between each video and your own record with `externalId`.
+
+## Before you start
+
+You need a Vidcastx install and an organization API key (`vcx_live_…`). Any member can create, rename and move folders, and move the videos they uploaded; deleting a folder needs an owner or admin role, which API keys have.
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+<Steps>
+<Step>
+
+### Create a folder
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Support 101",
+    "description": "Onboarding course for the support team",
+    "color": "#2563eb",
+    "defaultVideoPrivate": true
+  }'
+```
+
+```json
+{
+  "id": "fld_7QxR2mLp9KdV4nTz8WcYb",
+  "name": "Support 101",
+  "parentId": null,
+  "visibility": "private",
+  "color": "#2563eb",
+  "coverImageUrl": null,
+  "description": "Onboarding course for the support team",
+  "pinned": false,
+  "defaultVideoPrivate": true,
+  "createdAt": "2026-12-10T09:30:00.000Z",
+  "updatedAt": "2026-12-10T09:30:00.000Z"
+}
+```
+
+| Field                 | Required | Description                                                                     |
+| --------------------- | -------- | ------------------------------------------------------------------------------- |
+| `name`                | Yes      | 1 to 60 characters.                                                             |
+| `color`               | No       | A hex color such as `#2563eb`, shown in the web app. `#64748b` by default.      |
+| `pinned`              | No       | Pinned folders are listed apart, at the top of the library. `false` by default. |
+| `defaultVideoPrivate` | No       | Whether new videos in the folder start private (`true`, the default) or public. |
+| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level.     |
+| `description`         | No       | Up to 280 characters.                                                           |
+| `coverImageUrl`       | No       | An image URL for the folder.                                                    |
+
+A video created in a folder without a `visibility` of its own takes the folder's default: private when `defaultVideoPrivate` is `true`, public when it is `false`. This holds for uploads, direct uploads, uploads from a URL and the MCP server; live recordings take their stream's visibility. After that, each video has its own `visibility`, and changing the folder's default does not change the videos already in it. The folder's own `visibility` field is deprecated and does nothing.
+
+</Step>
+<Step>
+
+### Nest folders
+
+Pass `parentId` to create a folder inside another:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Module 2: Refunds",
+    "parentId": "fld_7QxR2mLp9KdV4nTz8WcYb",
+    "color": "#2563eb",
+    "defaultVideoPrivate": true
+  }'
+```
+
+To move a folder, update its `parentId` with `PATCH /api/v1/folders/{id}`; `null` moves it to the top level. A folder cannot become its own parent or move into one of its own subfolders.
+
+</Step>
+<Step>
+
+### Put videos in folders
+
+Set `folderId` when you create the video, together with your own ID in `externalId`:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "filename": "refunds-walkthrough.mp4",
+    "title": "Refunds walkthrough",
+    "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+    "externalId": "lesson_2_1"
+  }'
+```
+
+`folderId` works the same on `POST /api/v1/uploads` (inside `video`) and on URL imports. To move a video later, update it:
+
+```bash
+curl -X PATCH "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "folderId": "fld_7QxR2mLp9KdV4nTz8WcYb" }'
+```
+
+`"folderId": null` moves it to the top level. A folder from another organization answers `400 Folder not found`.
+
+</Step>
+<Step>
+
+### Browse the tree
+
+`GET /api/v1/folders/browse` returns what sits directly inside a folder, or at the top level without `parentId`:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/folders/browse?parentId=fld_7QxR2mLp9KdV4nTz8WcYb" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "folder": { "id": "fld_7QxR2mLp9KdV4nTz8WcYb", "name": "Support 101", "parentId": null },
+  "ancestors": [{ "id": "fld_7QxR2mLp9KdV4nTz8WcYb", "name": "Support 101", "parentId": null }],
+  "folders": [
+    {
+      "id": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+      "name": "Module 2: Refunds",
+      "parentId": "fld_7QxR2mLp9KdV4nTz8WcYb",
+      "videoCount": 1,
+      "subfolderCount": 0
+    }
+  ],
+  "videos": [
+    {
+      "id": "vid_V1StGXR8Z5jdHi6BmyT2a",
+      "title": "Welcome",
+      "folderId": "fld_7QxR2mLp9KdV4nTz8WcYb",
+      "status": "ready",
+      "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR"
+    }
+  ],
+  "pinnedFolders": [],
+  "pinnedVideos": []
+}
+```
+
+The objects are shortened here. `ancestors` is the path from the top level, for breadcrumbs. Pinned folders and videos come in their own lists. Videos in the trash are left out. Browse returns everything in the folder at once; for long folders, page through `GET /api/v1/videos?folderId=fld_…` instead (newest first, `limit` up to 100, with `nextCursor`).
+
+</Step>
+</Steps>
+
+## Find a video by your own ID
+
+`externalId` is up to 128 characters of your own, such as a record ID. It is stored as given, returned on the video and in its webhooks, and filterable:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/videos?externalId=lesson_2_1" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+It is not unique: two videos can carry the same value (a re-upload, for example), so the list can hold more than one. Newest comes first. For data that is not an ID, such as a small JSON object your webhook handler needs, use `passthrough`: up to 1,000 characters, stored and returned untouched.
+
+## Check that it worked
+
+Open the web app's library: the folders show with their colors, and the videos sit inside them. `GET /api/v1/folders/{id}` returns one folder, and browsing its parent shows its `videoCount` and `subfolderCount`.
+
+## Delete a folder
+
+An empty folder is deleted as is. A folder with folders or videos inside answers `409 The folder is not empty`, unless you ask for its contents to move up to its parent:
+
+```bash
+curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa?moveContents=true" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "status": "deleted",
+  "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+  "movedTo": null,
+  "movedFolders": 2,
+  "movedVideos": 14
+}
+```
+
+`movedTo` is the parent the contents went to, null for the top level of the library. Nothing is deleted but the folder itself: its subfolders keep their own contents. To remove videos, move them to the trash with `DELETE /api/v1/videos/{id}`. The web app's **Delete folder** moves the contents up the same way.
+
+## Common problems
+
+| Error                                            | Cause                                                                       |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.         |
+| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                       |
+| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                            |
+| `400` on create, about a missing property        | `name` is required.                                                         |
+| `403` on delete                                  | The caller is a member without the owner or admin role.                     |
+| `409 The folder is not empty` on delete          | The folder holds folders or videos. Move them, or pass `moveContents=true`. |
+
+For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

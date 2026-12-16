@@ -4,11 +4,11 @@ description: Strict TypeScript — no any, no unknown, no type escape hatches
 
 # Type Safety
 
-VidcastX aims for **100% type safety**. We chose TanStack Start specifically to get end-to-end typed routing, loaders, and server functions — don't undermine that with escape hatches.
+Vidcastx aims for **100% type safety**. We chose TanStack Start specifically to get end-to-end typed routing, loaders, and server functions — don't undermine that with escape hatches.
 
 ## The rules
 
-- **NEVER** use `any`. ESLint will fail the build via `@typescript-eslint/no-explicit-any`.
+- **NEVER** use `any`. `vp lint` fails via `typescript/no-explicit-any`.
 - **NEVER** use `unknown` as a lazy fallback. `unknown` is only acceptable at true boundaries (e.g. `JSON.parse`, `catch (err: unknown)`) and must be narrowed immediately with a type guard or schema parse.
 - **NEVER** use non-null assertions (`value!`) to silence the compiler. If a value can be nullish, narrow it.
 - **NEVER** use `as SomeType` to force a cast. The only acceptable casts are:
