@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Building2, ChevronsUpDown, LogOut, Monitor, Moon, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,7 @@ import { useTheme } from "#app/lib/use-theme";
 interface UserMenuProps {
   name: string;
   email: string;
+  image: string | null;
 }
 
 const THEMES: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -38,7 +39,7 @@ function isThemeMode(value: string): value is ThemeMode {
   return THEMES.some((theme) => theme.value === value);
 }
 
-export function UserMenu({ name, email }: UserMenuProps) {
+export function UserMenu({ name, email, image }: UserMenuProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { mode, setTheme } = useTheme();
@@ -60,14 +61,16 @@ export function UserMenu({ name, email }: UserMenuProps) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-            <Avatar className="size-7">
+            <Avatar className="size-8">
+              {image ? <AvatarImage src={image} alt="" /> : null}
               <AvatarFallback>{initialsOf(name || email)}</AvatarFallback>
+              <AvatarBadge className="bg-status-ready size-2.5" />
             </Avatar>
-            <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate font-medium">{name}</span>
-              <span className="text-muted-foreground truncate text-[11px]">{email}</span>
+            <span className="grid flex-1 text-left">
+              <span className="text-foreground truncate text-sm font-semibold">{name}</span>
+              <span className="text-muted-foreground truncate text-xs font-normal">{email}</span>
             </span>
-            <ChevronsUpDown className="ml-auto" />
+            <ChevronsUpDown className="ml-auto size-4!" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="min-w-56">
             <DropdownMenuGroup>

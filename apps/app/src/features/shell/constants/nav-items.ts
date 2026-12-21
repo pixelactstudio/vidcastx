@@ -26,6 +26,7 @@ import {
   Webhook,
   Flag,
   ListVideo,
+  Settings,
 } from "lucide-react";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
@@ -81,28 +82,65 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Direct uploads", icon: CloudUpload, to: "/developers/uploads" },
     ],
   },
+];
+
+/** Settings has one sidebar entry and its own grouped navigation: organization, data and AI, security, personal, server. */
+export const SETTINGS_GROUPS: NavGroup[] = [
   {
-    label: "Settings",
+    label: "Organization",
     items: [
-      { label: "Organization", icon: Building2, to: "/settings/organization" },
+      { label: "General", icon: Building2, to: "/settings/organization" },
       { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
+      { label: "Members", icon: Users, to: "/members" },
+      { label: "Child organizations", icon: Network, to: "/settings/sub-organizations", managersOnly: true },
+      { label: "Learning platforms", icon: GraduationCap, to: "/settings/lms", managersOnly: true },
+    ],
+  },
+  {
+    label: "Data & AI",
+    items: [
       { label: "Data", icon: Database, to: "/settings/data" },
       { label: "Usage", icon: Gauge, to: "/settings/usage", managersOnly: true },
       { label: "AI", icon: Sparkles, to: "/settings/ai" },
-      { label: "Members", icon: Users, to: "/members" },
-      { label: "Child organizations", icon: Network, to: "/settings/sub-organizations", managersOnly: true },
-      { label: "Audit log", icon: ScrollText, to: "/settings/audit-log", managersOnly: true },
-      { label: "Learning platforms", icon: GraduationCap, to: "/settings/lms", managersOnly: true },
-      { label: "Account", icon: UserRound, to: "/settings/account" },
-      { label: "System", icon: Activity, to: "/settings/system" },
     ],
+  },
+  {
+    label: "Security",
+    items: [{ label: "Audit log", icon: ScrollText, to: "/settings/audit-log", managersOnly: true }],
+  },
+  {
+    label: "Personal",
+    items: [{ label: "Account", icon: UserRound, to: "/settings/account" }],
+  },
+  {
+    label: "Server",
+    items: [{ label: "System", icon: Activity, to: "/settings/system" }],
   },
 ];
 
-/** The navigation for a role: entries for owners and admins left out for everyone else. */
+/** The one sidebar entry that opens the settings area. */
+export const SETTINGS_ENTRY: NavItem = { label: "Settings", icon: Settings, to: "/settings/organization", matches: ["/settings"] };
+
+function forRole(groups: NavGroup[], canManage: boolean): NavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => canManage || item.managersOnly !== true) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** The sidebar's navigation for a role: entries for owners and admins left out for everyone else. */
+export function sidebarGroupsFor(canManage: boolean): NavGroup[] {
+  return forRole(NAV_GROUPS, canManage);
+}
+
+/** The settings navigation for a role. */
+export function settingsGroupsFor(canManage: boolean): NavGroup[] {
+  return forRole(SETTINGS_GROUPS, canManage);
+}
+
+/** Every destination for a role, settings included under one "Settings" heading: what the command palette lists. */
 export function navGroupsFor(canManage: boolean): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => canManage || item.managersOnly !== true),
-  }));
+  return [
+    ...sidebarGroupsFor(canManage),
+    { label: "Settings", items: settingsGroupsFor(canManage).flatMap((group) => group.items) },
+  ];
 }
