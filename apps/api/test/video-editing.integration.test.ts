@@ -82,7 +82,7 @@ describe("a running transcode's details", () => {
       { name: "480p", progress: 20 },
     ]);
     const log = await api.v1.videos({ id: video.id })["transcode-log"].get({ headers: owner.headers });
-    expect(log.data?.lines).toEqual([{ at: "2026-12-21T10:00:00.000Z", message: "Encoding 720p" }]);
+    expect(log.data?.lines).toEqual([{ at: new Date("2026-12-21T10:00:00.000Z"), message: "Encoding 720p" }]);
   });
 });
 

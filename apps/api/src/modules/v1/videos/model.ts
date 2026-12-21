@@ -947,7 +947,7 @@ export const MAX_POSTER_MB = 5;
 
 export const PosterBody = t.Object({
   image: t.File({
-    maxSize: `${String(MAX_POSTER_MB)}m`,
+    maxSize: MAX_POSTER_MB * 1024 * 1024,
     description: `A JPEG, PNG or WebP image of at most ${String(MAX_POSTER_MB)} MB, sent as \`multipart/form-data\``,
   }),
 });

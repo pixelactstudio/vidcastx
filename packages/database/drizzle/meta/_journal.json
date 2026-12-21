@@ -271,15 +271,8 @@
     {
       "idx": 38,
       "version": "7",
-      "when": 1797887941849,
+      "when": 1797889380599,
       "tag": "0038_redesign_video",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1797888243142,
-      "tag": "0039_redesign_emails",
       "breakpoints": true
     }
   ]

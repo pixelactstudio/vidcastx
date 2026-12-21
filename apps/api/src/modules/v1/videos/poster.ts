@@ -51,8 +51,9 @@ export async function removePoster(video: PosterVideo): Promise<boolean> {
   const frame = transcodedPosterKey(video);
   const hasFrame = await objectStorage().objectExists(frame);
   await db.transaction(async (tx) => {
-    if (hasFrame) await setPosterKey(tx, video.id, frame);
-    else await tx.delete(assets).where(and(eq(assets.videoId, video.id), eq(assets.type, "thumbnail")));
+    await (hasFrame
+      ? setPosterKey(tx, video.id, frame)
+      : tx.delete(assets).where(and(eq(assets.videoId, video.id), eq(assets.type, "thumbnail"))));
     await tx.update(videos).set({ customPoster: false }).where(eq(videos.id, video.id));
   });
   await invalidatePlayable(video.playbackId);

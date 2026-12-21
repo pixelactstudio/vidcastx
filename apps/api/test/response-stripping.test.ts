@@ -30,7 +30,7 @@ const LEAKY_SUMMARY = {
 const LEAKY_INSIGHTS = {
   status: "completed" as const,
   stages: [LEAKY_STAGE],
-  transcript: { language: "en", storageKey: "captions/org_1/secret.json" },
+  transcript: { language: "en", confidence: 98, storageKey: "captions/org_1/secret.json" },
   summary: LEAKY_SUMMARY,
   chapters: [{ start: 0, end: null, title: "Intro", embedding: [0.1] }],
   aiTags: ["cameras"],
@@ -90,7 +90,7 @@ describe("response schemas strip undeclared fields", () => {
           language: null,
         },
       ],
-      transcript: { language: "en" },
+      transcript: { language: "en", confidence: 98 },
       summary: { short: "s", text: "t", keyPoints: ["k"], topics: ["p"] },
       chapters: [{ start: 0, end: null, title: "Intro" }],
       aiTags: ["cameras"],
