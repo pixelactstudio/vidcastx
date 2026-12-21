@@ -234,6 +234,8 @@ export function AuditLogPage() {
     placeholderData: keepPreviousData,
   });
   const exportCsv = useExportAuditEvents();
+  // Clearing the filters also resets the bar's own period choice: a new key mounts it afresh.
+  const [cleared, setCleared] = useState(0);
   const memberList = useQuery({ ...membersQueryOptions(orgId), enabled: canManage });
   const members = (memberList.data ?? []).map((member) => ({
     userId: member.userId,
@@ -270,7 +272,7 @@ export function AuditLogPage() {
           </Button>
         }
       />
-      <FilterBar filters={filters} members={members} onChange={setFilters} />
+      <FilterBar key={cleared} filters={filters} members={members} onChange={setFilters} />
       {events.isPending ? <Skeleton className="h-40 w-full" /> : null}
       {events.isError ? (
         <ErrorState
@@ -282,7 +284,19 @@ export function AuditLogPage() {
         />
       ) : null}
       {events.data && rows.length === 0 ? (
-        <EmptyState icon={ListFilter} title="No events" description="Nothing matches these filters yet." />
+        <EmptyState icon={ListFilter} title="No events" description="Nothing matches these filters yet.">
+          {filters === NO_FILTERS ? null : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFilters(NO_FILTERS);
+                setCleared(cleared + 1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+        </EmptyState>
       ) : null}
       {rows.length > 0 ? <EventsTable events={rows} /> : null}
       {events.hasNextPage ? (
