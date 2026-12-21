@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Languages, Mic, Search, Sparkles } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
+import { Badge } from "@vidcastx/ui/components/badge";
+import { Button } from "@vidcastx/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Progress } from "@vidcastx/ui/components/progress";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -10,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@vidcastx/ui/components/textarea";
 
 import type { AiSettings, AiSettingsPatch, AiUsage } from "#app/features/settings/utils/ai-settings";
+import { ChipsInput } from "#app/components/chips-input";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
@@ -19,7 +22,9 @@ import {
   aiUsageQueryOptions,
   useUpdateAiSettings,
 } from "#app/features/settings/api/ai-settings";
-import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import { SaveRegistration } from "#app/features/settings/components/save-registration";
+import { SettingsSection } from "#app/features/settings/components/settings-section";
+import { SaveAllContext, useSaveAll } from "#app/features/settings/hooks/use-save-all";
 import {
   extractionPatch,
   extractionValues,
@@ -56,16 +61,6 @@ function useSave() {
       console.error("AI settings save failed", error);
     }
   };
-}
-
-/** The footer of an editable section: a hint and the save button, or why it is read-only. */
-function Footer({ canEdit, hint, children }: { canEdit: boolean; hint: string; children: ReactNode }) {
-  return (
-    <>
-      <SectionHint>{canEdit ? hint : "Only owners and admins can change these."}</SectionHint>
-      {canEdit ? children : null}
-    </>
-  );
 }
 
 function LimitMeter({
@@ -131,41 +126,41 @@ function monthLabel(month: string): string {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
-function UsageSection() {
+function resetLabel(periodEnd: string): string {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
+    new Date(periodEnd),
+  );
+}
+
+function MonthUsage() {
   const { id: orgId } = useActiveOrg();
   const usage = useQuery(aiUsageQueryOptions(orgId));
 
-  return (
-    <SettingsSection
-      title={usage.data ? `Usage in ${monthLabel(usage.data.month)}` : "Usage this month"}
-      description="What AI processing spent this calendar month (UTC). Costs are estimates from the unit prices set on this server."
-    >
-      {usage.isPending ? <Skeleton className="h-24 w-full" /> : null}
-      {usage.isError ? (
-        <ErrorState
-          title="Could not load the AI usage"
-          error={usage.error}
-          onRetry={() => {
-            void usage.refetch();
-          }}
-        />
-      ) : null}
-      {usage.data ? <UsageBody usage={usage.data} /> : null}
-    </SettingsSection>
-  );
+  if (usage.isPending) return <Skeleton className="h-24 w-full" />;
+  if (usage.isError) {
+    return (
+      <ErrorState
+        title="Could not load the AI usage"
+        error={usage.error}
+        onRetry={() => {
+          void usage.refetch();
+        }}
+      />
+    );
+  }
+  return <UsageBody usage={usage.data} />;
 }
 
 function UsageBody({ usage }: { usage: AiUsage }) {
   const { limits } = usage;
   const unpriced = !usage.priced.stt && !usage.priced.llm && !usage.priced.embeddings;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 border-t pt-4">
       {usage.limitReached ? (
         <Alert variant="destructive">
           <AlertTitle>Monthly AI limit reached</AlertTitle>
           <AlertDescription>
-            New AI runs are refused until {new Date(usage.periodEnd).toLocaleDateString("en-US", { timeZone: "UTC" })}.
-            Raise the limit below to resume sooner.
+            New AI runs are refused until {resetLabel(usage.periodEnd)}. Raise the limit above to resume sooner.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -181,13 +176,53 @@ function UsageBody({ usage }: { usage: AiUsage }) {
         limit={limits.monthlyCostUsd === null ? null : formatUsd(limits.monthlyCostUsd)}
         value={percentOf(usage.estimatedCostUsd, limits.monthlyCostUsd)}
       />
-      <p className="text-muted-foreground text-sm">
-        {formatCount(usage.runs)} stage runs, {formatCount(usage.inputTokens)} tokens read and{" "}
-        {formatCount(usage.outputTokens)} written.
-        {unpriced ? " No unit prices are set on this server, so every cost shows as $0." : null}
+      <p className="text-muted-foreground text-xs">
+        {monthLabel(usage.month)} · resets {resetLabel(usage.periodEnd)} · {formatCount(usage.runs)} stage runs ·{" "}
+        {formatCount(usage.inputTokens + usage.outputTokens)} tokens
+        {unpriced ? " · no unit prices are set on this server, so every cost shows as $0" : null}
       </p>
       <UsageTable usage={usage} />
     </div>
+  );
+}
+
+const SERVER_JOBS = [
+  { key: "transcription", label: "Transcription", icon: Mic },
+  { key: "insights", label: "Chapters, summary and tags", icon: Sparkles },
+  { key: "translation", label: "Caption translation", icon: Languages },
+  { key: "embeddings", label: "Semantic search", icon: Search },
+] as const;
+
+const API_NAMES = { anthropic: "Anthropic API", "openai-compatible": "OpenAI-compatible endpoint" } as const;
+
+function ServerSection({ settings }: { settings: AiSettings }) {
+  return (
+    <SettingsSection
+      title="On this server"
+      description="Set by your server admin. Shown so you know where your data goes."
+    >
+      <ul className="divide-y">
+        {SERVER_JOBS.map(({ key, label, icon: Icon }) => {
+          const model = settings.models[key];
+          return (
+            <li key={key} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <span className="text-secondary-foreground flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{label}</p>
+                {model ? (
+                  <p className="text-muted-foreground truncate font-mono text-xs">
+                    {model.model} · {API_NAMES[model.provider]}
+                  </p>
+                ) : null}
+              </div>
+              <Badge variant={model ? "success" : "secondary"}>{model ? "Configured" : "Not configured"}</Badge>
+            </li>
+          );
+        })}
+      </ul>
+    </SettingsSection>
   );
 }
 
@@ -211,21 +246,8 @@ function LimitsSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Leave a field empty for no limit of your own.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
-      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+      <fieldset disabled={!canEdit} className="grid gap-4 sm:grid-cols-2">
         <form.AppField name="monthlyMinutesLimit">
           {(field) => (
             <field.TextField
@@ -253,6 +275,17 @@ function LimitsSection({ settings, canEdit }: SectionProps) {
           )}
         </form.AppField>
       </fieldset>
+      <MonthUsage />
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -276,19 +309,6 @@ function OutputsSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to the next AI run of each video.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.Field name="tagsEnabled">
@@ -317,11 +337,43 @@ function OutputsSection({ settings, canEdit }: SectionProps) {
               label="Instructions"
               multiline
               placeholder="Write for engineers. Call the product Acme Cloud."
-              description="Added to the prompts for chapters, summaries and tags. The video's own content can never override the built-in rules."
+              description="Added to every chapters, summary and tags request. The video's own content can never override the built-in rules."
             />
           )}
         </form.AppField>
+        <form.Field name="keywords">
+          {(field) => {
+            const invalid = !field.state.meta.isValid;
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor="ai-keywords">Keywords</FieldLabel>
+                <ChipsInput
+                  id="ai-keywords"
+                  value={field.state.value}
+                  disabled={!canEdit}
+                  aria-invalid={invalid}
+                  onChange={field.handleChange}
+                />
+                <FieldDescription>
+                  Names and terms to spell right, such as products and people: used for transcripts, chapters,
+                  summaries, tags and translations.
+                </FieldDescription>
+                {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+              </Field>
+            );
+          }}
+        </form.Field>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -353,28 +405,30 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer
-          canEdit={canEdit}
-          hint={
-            settings.available.extraction
-              ? "Leave the prompt empty to turn extraction off."
-              : "Needs an LLM configured on this server."
-          }
-        >
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="extract">
+          {(field) => (
+            <Field orientation="horizontal">
+              <Switch
+                id="ai-extract"
+                checked={field.state.value}
+                disabled={!canEdit || !settings.available.extraction}
+                onCheckedChange={field.handleChange}
+              />
+              <FieldContent>
+                <FieldLabel htmlFor="ai-extract">Extract fields from every video</FieldLabel>
+                {settings.available.extraction ? null : (
+                  <FieldDescription>Needs an LLM configured on this server.</FieldDescription>
+                )}
+              </FieldContent>
+            </Field>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.extract}>
+          {(extract) =>
+            extract ? (
+              <>
         <form.AppField name="extractionPrompt">
           {(field) => (
             <field.TextField
@@ -392,7 +446,7 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
                 <FieldLabel htmlFor="extraction-schema">Result schema (JSON Schema)</FieldLabel>
                 <Textarea
                   id="extraction-schema"
-                  className="min-h-40 font-mono text-sm"
+                  className="bg-code text-code-foreground min-h-40 font-mono text-sm"
                   placeholder={SCHEMA_EXAMPLE}
                   value={field.state.value}
                   aria-invalid={invalid}
@@ -410,40 +464,64 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
             );
           }}
         </form.Field>
+              </>
+            ) : null
+          }
+        </form.Subscribe>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
 
-/** The organization's AI: what it spent this month, its limits, tags, instructions and extraction. */
+/** The organization's AI: what runs it, what it spent this month, its limits, tags, keywords and extraction. */
 export function AiSettingsPage() {
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanManage();
   const settings = useQuery(aiSettingsQueryOptions(orgId));
+  const { register, saveAll, dirty } = useSaveAll();
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader
-        title="AI"
-        description="Usage, monthly limits and what the AI pipeline makes for this organization's videos. Turn stages on or off under Defaults."
-      />
-      <UsageSection />
-      {settings.isPending ? <Skeleton className="h-48 w-full" /> : null}
-      {settings.isError ? (
-        <ErrorState
-          title="Could not load the AI settings"
-          error={settings.error}
-          onRetry={() => {
-            void settings.refetch();
-          }}
+    <SaveAllContext value={register}>
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+        <PageHeader
+          title="AI"
+          description="Transcripts, captions, chapters, summaries, tags and semantic search, run by the models this server is configured with. Turn stages on or off under Defaults."
         />
-      ) : null}
-      {settings.data ? (
-        <div className="flex flex-col gap-6">
-          <LimitsSection settings={settings.data} canEdit={canEdit} />
-          <OutputsSection settings={settings.data} canEdit={canEdit} />
-          <ExtractionSection settings={settings.data} canEdit={canEdit} />
-        </div>
-      ) : null}
-    </div>
+        {canEdit ? null : <p className="text-muted-foreground text-sm">Only owners and admins can change these.</p>}
+        {settings.isPending ? <Skeleton className="h-48 w-full" /> : null}
+        {settings.isError ? (
+          <ErrorState
+            title="Could not load the AI settings"
+            error={settings.error}
+            onRetry={() => {
+              void settings.refetch();
+            }}
+          />
+        ) : null}
+        {settings.data ? (
+          <div className="flex flex-col gap-8">
+            <ServerSection settings={settings.data} />
+            <LimitsSection settings={settings.data} canEdit={canEdit} />
+            <OutputsSection settings={settings.data} canEdit={canEdit} />
+            <ExtractionSection settings={settings.data} canEdit={canEdit} />
+            {canEdit ? (
+              <Button className="self-end" disabled={!dirty} onClick={saveAll}>
+                Save changes
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </SaveAllContext>
   );
 }
