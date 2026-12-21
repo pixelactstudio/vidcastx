@@ -32,9 +32,9 @@ export function PosterCard({ video }: { video: VideoDetail }) {
       try {
         await update.mutateAsync({ posterTime: value.posterTime.trim() === "" ? null : parseClock(value.posterTime) });
         formApi.reset(value);
-      } catch (failure) {
+      } catch (error_) {
         // The mutation already logged it and showed a toast.
-        console.error("poster time save failed", failure);
+        console.error("poster time save failed", error_);
       }
     },
   });

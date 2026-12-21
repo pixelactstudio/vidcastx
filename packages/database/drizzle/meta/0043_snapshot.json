@@ -1,6 +1,6 @@
 {
-  "id": "57fb89f6-7ec6-41ab-a747-6d8f7388202f",
-  "prevId": "41ba94ea-26ab-421f-a76b-f074bb61cec2",
+  "id": "c7bc5011-5920-4700-93fb-a5b1388db513",
+  "prevId": "aa1987aa-b5cb-442d-83f1-2fbc5dccd37f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7055,6 +7055,12 @@
       "name": "weekly_summary_run",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
         "org_id": {
           "name": "org_id",
           "type": "text",
@@ -7075,7 +7081,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "weekly_summary_run_orgId_weekStart_uidx": {
+          "name": "weekly_summary_run_orgId_weekStart_uidx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "weekly_summary_run_org_id_organization_id_fk": {
           "name": "weekly_summary_run_org_id_organization_id_fk",
@@ -7087,12 +7115,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "weekly_summary_run_org_id_week_start_pk": {
-          "name": "weekly_summary_run_org_id_week_start_pk",
-          "columns": ["org_id", "week_start"]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -7572,6 +7595,12 @@
       "name": "video_country_daily",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
         "video_id": {
           "name": "video_id",
           "type": "text",
@@ -7605,6 +7634,33 @@
         }
       },
       "indexes": {
+        "video_country_daily_video_day_country_uidx": {
+          "name": "video_country_daily_video_day_country_uidx",
+          "columns": [
+            {
+              "expression": "video_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "country",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "video_country_daily_orgId_day_idx": {
           "name": "video_country_daily_orgId_day_idx",
           "columns": [
@@ -7647,12 +7703,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "video_country_daily_video_id_day_country_pk": {
-          "name": "video_country_daily_video_id_day_country_pk",
-          "columns": ["video_id", "day", "country"]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -7662,6 +7713,12 @@
       "name": "video_retention_daily",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
         "video_id": {
           "name": "video_id",
           "type": "text",
@@ -7695,7 +7752,35 @@
           "default": 0
         }
       },
-      "indexes": {},
+      "indexes": {
+        "video_retention_daily_video_day_bucket_uidx": {
+          "name": "video_retention_daily_video_day_bucket_uidx",
+          "columns": [
+            {
+              "expression": "video_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bucket",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "video_retention_daily_video_id_video_id_fk": {
           "name": "video_retention_daily_video_id_video_id_fk",
@@ -7707,12 +7792,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "video_retention_daily_video_id_day_bucket_pk": {
-          "name": "video_retention_daily_video_id_day_bucket_pk",
-          "columns": ["video_id", "day", "bucket"]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

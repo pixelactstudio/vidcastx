@@ -69,10 +69,8 @@ export const videoEditingController = new Elysia({ prefix: "/:id", name: "video-
     },
   )
 
-  .guard({
-    beforeHandle: function requireEditor({ video, principal, status }) {
-      return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
-    },
+  .onBeforeHandle(function requireEditor({ video, principal, status }) {
+    return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
   })
 
   .post(

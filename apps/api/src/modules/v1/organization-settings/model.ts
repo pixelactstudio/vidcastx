@@ -214,7 +214,9 @@ export const OrganizationSettingsResponse = t.Composite([
   t.Object({
     captionLanguages: t.Nullable(t.Array(t.String())),
     maxResolution: t.Nullable(t.Integer({ description: "720, 1080, 1440 or 2160; `null`: the transcoder's own." })),
-    encodingPreset: t.Nullable(t.String({ description: "`economy`, `standard` or `high`; `null`: `standard`." })),
+    encodingPreset: t.Nullable(
+      t.Union([t.Literal("economy"), t.Literal("standard"), t.Literal("high")], { description: "`null`: `standard`." }),
+    ),
     embedDomains: t.Nullable(t.Array(t.String())),
     ipAllowList: t.Nullable(t.Array(t.String())),
     ipDenyList: t.Nullable(t.Array(t.String())),

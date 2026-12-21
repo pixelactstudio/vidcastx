@@ -41,7 +41,7 @@ ${String(index)}_segment002.ts
 
 interface SeedOptions {
   visibility?: "public" | "private";
-  status?: "ready" | "processing";
+  status?: "ready" | "queued";
   deletedAt?: Date | null;
 }
 
@@ -125,9 +125,9 @@ describe("public playback", () => {
 
   it("404s for unknown, trashed and not-ready videos", async () => {
     const trashed = await seedVideo(storage(), { deletedAt: new Date() });
-    const processing = await seedVideo(storage(), { status: "processing" });
+    const queued = await seedVideo(storage(), { status: "queued" });
 
-    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, processing.playbackId]) {
+    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, queued.playbackId]) {
       expect((await get(`${API}/${playbackId}/master.m3u8`)).status).toBe(404);
       expect((await get(`${API}/${playbackId}/0_playlist.m3u8`)).status).toBe(404);
       expect((await get(`${API}/${playbackId}/thumbnail.jpg`)).status).toBe(404);

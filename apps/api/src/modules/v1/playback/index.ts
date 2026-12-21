@@ -993,7 +993,6 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           return status(503, { error: live.error });
         }
         if (!live.ok) return status(404, { error: live.error });
-        await recordLiveViewer(access.playable.sessionId, playbackClient({ request, server }));
         set.headers["content-type"] = HLS_CONTENT_TYPE;
         set.headers["cache-control"] = liveCacheControl(access.playable);
         return live.value;
@@ -1396,6 +1395,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           return status(503, { error: live.error });
         }
         if (!live.ok) return status(404, { error: live.error });
+        await recordLiveViewer(access.playable.sessionId, playbackClient({ request, server }));
         set.headers["content-type"] = HLS_CONTENT_TYPE;
         set.headers["cache-control"] = liveCacheControl(access.playable);
         return live.value;

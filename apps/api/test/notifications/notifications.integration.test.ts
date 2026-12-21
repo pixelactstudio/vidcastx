@@ -165,13 +165,13 @@ describe("review requests (MKT-19)", () => {
   });
 });
 
+async function watched(orgId: string, videoId: string, day: string, views: number): Promise<void> {
+  await db.insert(videoAnalyticsDaily).values({ orgId, videoId, day, device: "desktop", views });
+}
+
 describe("the weekly summary", () => {
   // Wednesday: the week summarized is December 7 to 13.
   const NOW = new Date("2026-12-16T09:00:00Z");
-
-  async function watched(orgId: string, videoId: string, day: string, views: number): Promise<void> {
-    await db.insert(videoAnalyticsDaily).values({ orgId, videoId, day, device: "desktop", views });
-  }
 
   it("emails subscribers the week's figures, once", async () => {
     const owner = await createSession({ role: "owner" });

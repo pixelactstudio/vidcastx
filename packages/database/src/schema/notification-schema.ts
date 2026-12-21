@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { boolean, date, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
@@ -46,6 +46,9 @@ export const notificationPreferences = pgTable(
 export const weeklySummaryRuns = pgTable(
   "weekly_summary_run",
   {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("wsr")),
     orgId: text("org_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
@@ -53,7 +56,7 @@ export const weeklySummaryRuns = pgTable(
     weekStart: date("week_start", { mode: "string" }).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.orgId, table.weekStart] })],
+  (table) => [uniqueIndex("weekly_summary_run_orgId_weekStart_uidx").on(table.orgId, table.weekStart)],
 );
 
 export const notificationPreferencesRelations = relations(notificationPreferences, ({ one }) => ({
