@@ -205,7 +205,12 @@ describe("video section", () => {
 describe("watch page and embeds section", () => {
   it("shows the domains one per line and stores an empty list as null", () => {
     const values = viewerPagesValues(settings);
-    expect(values).toEqual({ watchPageEnabled: true, showViewCount: true, embedEnabled: true, embedDomains: "example.com\n*.acme.io" });
+    expect(values).toEqual({
+      watchPageEnabled: true,
+      showViewCount: true,
+      embedEnabled: true,
+      embedDomains: "example.com\n*.acme.io",
+    });
     expect(viewerPagesPatch({ ...values, embedEnabled: false })).toEqual({
       watchPageEnabled: true,
       showViewCount: true,

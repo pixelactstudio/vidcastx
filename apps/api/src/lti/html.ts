@@ -64,7 +64,9 @@ export function pickerPage(options: { session: string; query: string; videos: Pi
   const session = escapeHtml(options.session);
   const items = options.videos
     .map(
-      (video) => `<li><span class="title">${escapeHtml(video.title)}</span><span class="time">${duration(video.duration)}</span>
+      (
+        video,
+      ) => `<li><span class="title">${escapeHtml(video.title)}</span><span class="time">${duration(video.duration)}</span>
 <form method="post" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="hidden" name="videoId" value="${escapeHtml(video.id)}"><button type="submit">+ Add</button></form></li>`,
     )
     .join("\n");
