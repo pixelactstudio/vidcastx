@@ -11,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { OrganizationUsage, UsagePeriod } from "#app/features/analytics/api/usage";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
-import { UsageChart } from "#app/features/analytics/components/usage-chart";
 import { organizationUsageQueryOptions, USAGE_PERIOD_LABELS, USAGE_PERIODS } from "#app/features/analytics/api/usage";
+import { UsageChart } from "#app/features/analytics/components/usage-chart";
 import {
   formatCount,
   formatDay,
