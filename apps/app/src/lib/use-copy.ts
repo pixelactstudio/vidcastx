@@ -9,16 +9,19 @@ const COPIED_FLASH_MS = 1500;
 export function useCopy() {
   const [copied, setCopied] = useState(false);
 
-  async function copy(value: string) {
+  /** False when the clipboard refused; the viewer has been told. */
+  async function copy(value: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setTimeout(() => {
         setCopied(false);
       }, COPIED_FLASH_MS);
+      return true;
     } catch (error) {
       console.error("could not copy to the clipboard", error);
       toast.error(errorMessage(error, "Could not copy"));
+      return false;
     }
   }
 

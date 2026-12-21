@@ -1,15 +1,22 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Flag } from "lucide-react";
+import { CircleCheck, Flag } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 
 import type { ReportValues } from "#app/features/watch/validator/report-schema";
 import type { AbuseReason } from "#app/lib/abuse-reasons";
-import { DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { reportBody, ReportSchema } from "#app/features/watch/validator/report-schema";
@@ -98,11 +105,12 @@ function ReportForm({
         )}
       </form.AppField>
       <FormError message={submitError} />
-      <form.AppForm>
-        <form.SubmitButton className="self-start" pendingLabel="Sending...">
-          Send report
-        </form.SubmitButton>
-      </form.AppForm>
+      <div className="flex justify-end gap-3">
+        <DialogCancel />
+        <form.AppForm>
+          <form.SubmitButton pendingLabel="Sending...">{submitError ? "Try again" : "Send report"}</form.SubmitButton>
+        </form.AppForm>
+      </div>
     </form>
   );
 }
@@ -132,15 +140,19 @@ export function ReportVideoDialog({
         Report
       </DialogTrigger>
       <DialogContent>
-        <DialogIconHeader icon={Flag}>
-          <DialogTitle>Report this video</DialogTitle>
+        <DialogIconHeader icon={sent ? CircleCheck : Flag}>
+          <DialogTitle>{sent ? "Report sent" : "Report this video"}</DialogTitle>
           <DialogDescription>
             {sent
               ? "Thank you. The video's owners will look at your report."
               : "Tell the video's owners what is wrong. Reports are private."}
           </DialogDescription>
         </DialogIconHeader>
-        {sent ? null : (
+        {sent ? (
+          <div className="flex justify-end">
+            <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+          </div>
+        ) : (
           <ReportForm
             playbackId={playbackId}
             token={token}

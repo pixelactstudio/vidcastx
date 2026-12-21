@@ -1,14 +1,23 @@
 import { useState } from "react";
-import { ListVideo } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ListVideo, Rows3 } from "lucide-react";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { PublicPlaylist, PublicPlaylistLoad } from "#app/features/playlists/api/public-playlist.functions";
-import { AppPlayer } from "#app/components/app-player";
+import { CopyButton } from "#app/components/copy-button";
+import { PublicShell } from "#app/components/public-shell";
+import { env } from "#app/env";
+import { EmbedPlaylistDialog } from "#app/features/playlists/components/embed-playlist-dialog";
+import { PublicPlaylistPlayer } from "#app/features/playlists/components/public-playlist-player";
+import { PublicPlaylistRail } from "#app/features/playlists/components/public-playlist-rail";
+import { useAutoplay } from "#app/features/playlists/hooks/use-autoplay";
+import { useWatchedVideos } from "#app/features/playlists/hooks/use-watched-videos";
+import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { clampIndex, nextIndex } from "#app/features/playlists/utils/playlist-order";
-import { formatDuration } from "#app/lib/format";
-
-type PublicVideo = PublicPlaylist["videos"][number];
+import { PublicVideoDetails } from "#app/features/watch";
+import { unwrap } from "#app/lib/api-error";
+import { publicApi } from "#app/lib/public-api";
 
 interface PublicPlaylistPageProps {
   load: PublicPlaylistLoad;
@@ -21,9 +30,10 @@ interface PublicPlaylistPageProps {
 function Unavailable({ embed, text }: { embed: boolean; text: string }) {
   return (
     <main
+      data-public-page
       className={cn(
-        "flex flex-col items-center justify-center gap-2 p-4 text-center",
-        embed ? "fixed inset-0 bg-black text-white" : "bg-background min-h-svh",
+        "bg-background text-foreground flex flex-col items-center justify-center gap-2 p-4 text-center",
+        embed ? "fixed inset-0" : "min-h-svh",
       )}
     >
       <ListVideo className="size-5 opacity-70" />
@@ -32,131 +42,117 @@ function Unavailable({ embed, text }: { embed: boolean; text: string }) {
   );
 }
 
-function RailItem({
-  video,
-  index,
-  current,
-  embed,
-  onSelect,
-}: {
-  video: PublicVideo;
-  index: number;
-  current: number;
-  embed: boolean;
-  onSelect: () => void;
-}) {
-  const playing = index === current;
-  return (
-    <li className={embed ? "w-40 shrink-0" : undefined}>
-      <button
-        type="button"
-        aria-current={playing ? "true" : undefined}
-        onClick={onSelect}
-        className={cn(
-          "flex w-full gap-2 p-2 text-left transition-colors",
-          embed ? "flex-col hover:bg-white/10" : "hover:bg-secondary items-center",
-          playing && (embed ? "bg-white/15" : "bg-muted"),
-        )}
-      >
-        <span
-          className={cn(
-            "relative aspect-video shrink-0 overflow-hidden rounded-md bg-black",
-            embed ? "w-full" : "w-28",
-          )}
-        >
-          {video.posterUrl ? (
-            <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
-          ) : null}
-          {video.duration === null ? null : (
-            <span className="absolute right-1 bottom-1 bg-black/80 px-1 text-xs text-white tabular-nums">
-              {formatDuration(video.duration)}
-            </span>
-          )}
-        </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-sm font-medium">{video.title}</span>
-          <span className={cn("text-xs", embed ? "text-white/60" : "text-muted-foreground")}>
-            {playing ? "Now playing" : index === current + 1 ? "Up next" : String(index + 1)}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
+/** What the watch page says about a video (views, date, tags), for the one playing. */
+async function fetchVideo(playbackId: string) {
+  return unwrap(await publicApi.api.v1.playback({ playbackId }).get({ query: {} }));
 }
 
-function PlaylistPlayer({ playlist, start, embed }: { playlist: PublicPlaylist; start?: number; embed: boolean }) {
+function PlaylistPlayback({ playlist, start, embed }: { playlist: PublicPlaylist; start?: number; embed: boolean }) {
   const [current, setCurrent] = useState(() => clampIndex(start, playlist.videos.length));
-  // The first video waits for the viewer; the ones after it start on their own.
-  const [autoplay, setAutoplay] = useState(false);
+  // The first video waits for the viewer; one picked or moved on to starts on its own.
+  const [started, setStarted] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [autoplay, setAutoplay] = useAutoplay();
+  const { share, watched, finish } = useWatchedVideos(playlist.videos, current);
   const video = playlist.videos[current];
+  const details = useQuery({
+    queryKey: ["playback", video?.playbackId ?? "", "details"],
+    queryFn: () => fetchVideo(video?.playbackId ?? ""),
+    enabled: !embed && video !== undefined,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  if (details.isError) console.error("could not load the video's details", details.error);
   if (!video) return null;
 
   const select = (index: number) => {
     setCurrent(index);
-    setAutoplay(true);
+    setCurrentTime(0);
+    setStarted(true);
   };
-  const rail = (
-    <ol
-      aria-label="Videos in this playlist"
-      className={cn(
-        embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[70svh] flex-col overflow-y-auto rounded-lg border",
-      )}
-    >
-      {playlist.videos.map((item, index) => (
-        <RailItem
-          key={item.playbackId}
-          video={item}
-          index={index}
-          current={current}
-          embed={embed}
-          onSelect={() => {
-            select(index);
-          }}
-        />
-      ))}
-    </ol>
-  );
   const player = (
-    <AppPlayer
+    <PublicPlaylistPlayer
       key={video.playbackId}
       playbackId={video.playbackId}
+      duration={video.duration}
+      autoplay={started}
       fill={embed}
-      options={{ autoplay }}
+      onTimeUpdate={setCurrentTime}
       onEnded={() => {
+        finish(video.playbackId);
         const next = nextIndex(current, playlist.videos.length);
-        if (next !== null) select(next);
+        if (next !== null && autoplay) select(next);
       }}
+    />
+  );
+  const rail = (
+    <PublicPlaylistRail
+      playlist={playlist}
+      current={current}
+      embed={embed}
+      onSelect={select}
+      autoplay={autoplay}
+      onAutoplayChange={setAutoplay}
+      share={share}
+      watched={watched}
     />
   );
 
   if (embed) {
     return (
-      <main className="fixed inset-0 flex flex-col bg-black text-white">
+      <main data-public-page className="bg-background text-foreground fixed inset-0 flex flex-col">
         <div className="min-h-0 flex-1">{player}</div>
         {rail}
       </main>
     );
   }
+  const position = (
+    <p className="text-muted-foreground flex items-center gap-2 text-sm">
+      <span className="text-brand-secondary flex min-w-0 items-center gap-1.5 font-semibold">
+        <Rows3 className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{playlist.title}</span>
+      </span>
+      <span aria-hidden>·</span>
+      <span className="shrink-0">
+        Video {current + 1} of {playlist.videos.length}
+      </span>
+    </p>
+  );
+  const { pageUrl } = playlistLinks(env.VITE_APP_URL, playlist.playbackId, playlist.title);
   return (
-    <main className="bg-background mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
-      <header className="flex flex-col gap-1">
-        <p className="text-muted-foreground text-sm">
-          Playlist · {playlist.videos.length} {playlist.videos.length === 1 ? "video" : "videos"}
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight">{playlist.title}</h1>
-        {playlist.description ? <p className="text-muted-foreground text-sm">{playlist.description}</p> : null}
-      </header>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-2">
-          {player}
-          <h2 className="text-base font-medium">{video.title}</h2>
-          {video.description ? (
-            <p className="text-muted-foreground text-sm whitespace-pre-line">{video.description}</p>
-          ) : null}
-        </div>
+    <PublicShell
+      brandName={playlist.branding.name}
+      logoUrl={playlist.branding.logoUrl}
+      actions={
+        <>
+          <CopyButton value={pageUrl} label="Copy link" size="default" />
+          <div className="max-sm:hidden">
+            <EmbedPlaylistDialog playbackId={playlist.playbackId} title={playlist.title} />
+          </div>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+        <article className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-4">
+          <div className="overflow-hidden rounded-xl">{player}</div>
+          {details.data ? (
+            <PublicVideoDetails
+              playback={details.data}
+              token={undefined}
+              currentTime={currentTime}
+              eyebrow={position}
+            />
+          ) : (
+            <header className="flex flex-col gap-2">
+              {position}
+              <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">{video.title}</h1>
+              {video.description ? <p className="text-sm whitespace-pre-wrap">{video.description}</p> : null}
+            </header>
+          )}
+        </article>
         {rail}
       </div>
-    </main>
+    </PublicShell>
   );
 }
 
@@ -166,5 +162,5 @@ export function PublicPlaylistPage({ load, start, embed = false }: PublicPlaylis
   if (load.playlist.videos.length === 0) {
     return <Unavailable embed={embed} text="This playlist has no videos to play yet." />;
   }
-  return <PlaylistPlayer playlist={load.playlist} start={start} embed={embed} />;
+  return <PlaylistPlayback playlist={load.playlist} start={start} embed={embed} />;
 }

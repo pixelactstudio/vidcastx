@@ -66,7 +66,7 @@ describe("watchHead", () => {
 
   it("keeps unavailable videos out of search engines", () => {
     const { meta } = watchHead({ ok: false, failure: "not-found" });
-    expect(meta[0]).toEqual({ title: "Video not found · Vidcastx" });
+    expect(meta[0]).toEqual({ title: "This video isn’t available · Vidcastx" });
     expect(find(meta, "name", "robots")).toBe("noindex");
   });
 
@@ -75,7 +75,7 @@ describe("watchHead", () => {
     expect(meta[0]).toEqual({ title: "Launch keynote · Acme" });
     expect(find(meta, "property", "og:description")).toContain("on Acme");
     expect(watchHead({ ok: false, failure: "password" }, undefined, "Acme").meta[0]).toEqual({
-      title: "This video is protected · Acme",
+      title: "This video is password protected · Acme",
     });
   });
 

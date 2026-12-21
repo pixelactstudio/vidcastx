@@ -8,7 +8,7 @@ import { publicApi } from "#app/lib/public-api";
 /** How often the player reports progress while it plays. */
 const REPORT_INTERVAL_MS = 10_000;
 
-function browserStorage(): Storage | null {
+export function browserStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
   } catch (error) {
@@ -82,7 +82,8 @@ export function useViewerProgress(
 
   const flush = useCallback(() => {
     const position = played.current.position;
-    savePosition(browserStorage(), playbackId, position);
+    // A video opened and left unplayed keeps the place it had.
+    if (position > 0) savePosition(browserStorage(), playbackId, position);
     const ranges = played.current.take();
     if (!tracked.current || !token || ranges.length === 0) return;
     void report(playbackId, token, position, ranges).then((ok) => {

@@ -17,12 +17,12 @@ describe("Viewer gate", () => {
     );
     const onUnlock = vi.fn();
     const { user } = await renderInApp(
-      <ViewerGate failure="password" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
+      <ViewerGate failure="password" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
     );
 
-    expect(screen.getByRole("heading", { name: "This video is protected" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "This video is password protected" })).toBeVisible();
     await user.type(screen.getByLabelText("Password"), "open sesame");
-    await user.click(screen.getByRole("button", { name: "Watch" }));
+    await user.click(screen.getByRole("button", { name: "Watch video" }));
 
     await waitFor(() => {
       expect(onUnlock).toHaveBeenCalledWith("eyJ.minted");
@@ -34,23 +34,23 @@ describe("Viewer gate", () => {
     installFakeApi().on("POST", UNLOCK, failure(403, "Wrong password"));
     const onUnlock = vi.fn();
     const { user } = await renderInApp(
-      <ViewerGate failure="password" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
+      <ViewerGate failure="password" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
     );
 
     await user.type(screen.getByLabelText("Password"), "guess");
-    await user.click(screen.getByRole("button", { name: "Watch" }));
+    await user.click(screen.getByRole("button", { name: "Watch video" }));
 
-    expect(await screen.findByText("Wrong password")).toBeVisible();
+    expect(await screen.findByText("That password isn’t right. Try again.")).toBeVisible();
     expect(onUnlock).not.toHaveBeenCalled();
   });
 
   test("asks for a password before sending anything", async () => {
     const api = installFakeApi();
     const { user } = await renderInApp(
-      <ViewerGate failure="password" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={vi.fn()} />,
+      <ViewerGate failure="password" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Watch" }));
+    await user.click(screen.getByRole("button", { name: "Watch video" }));
 
     expect(await screen.findByText("Enter the password")).toBeVisible();
     expect(api.requests).toHaveLength(0);
@@ -58,7 +58,7 @@ describe("Viewer gate", () => {
 
   test("sends a viewer of a members-only video to sign in and back", async () => {
     installFakeApi();
-    await renderInApp(<ViewerGate failure="sign-in" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={vi.fn()} />, {
+    await renderInApp(<ViewerGate failure="sign-in" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} />, {
       paths: ["/sign-in"],
     });
 
@@ -70,7 +70,7 @@ describe("Viewer gate", () => {
   test("opens sign-in in a new tab from an embed", async () => {
     installFakeApi();
     await renderInApp(
-      <ViewerGate failure="sign-in" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={vi.fn()} framed />,
+      <ViewerGate failure="sign-in" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} framed />,
       { paths: ["/sign-in"] },
     );
 
