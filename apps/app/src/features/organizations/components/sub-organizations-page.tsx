@@ -191,19 +191,18 @@ export function SubOrganizationsPage() {
           icon={Building2}
           title="This is already a child organization"
           description="Child organizations go one level deep. Create new ones from the parent organization."
-          action={
-            parent ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void open(parent);
-                }}
-              >
-                Open {parent.name}
-              </Button>
-            ) : undefined
-          }
-        />
+        >
+          {parent ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                void open(parent);
+              }}
+            >
+              Open {parent.name}
+            </Button>
+          ) : null}
+        </EmptyState>
       </div>
     );
   }
@@ -239,17 +238,16 @@ export function SubOrganizationsPage() {
           icon={Building2}
           title="No child organizations yet"
           description="Create one for each client or team that needs its own library. An API key of this organization reaches them with the Vidcastx-Organization header."
-          action={
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              <Plus />
-              Create a child organization
-            </Button>
-          }
-        />
+        >
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            <Plus />
+            Create a child organization
+          </Button>
+        </EmptyState>
       ) : null}
       {children.data && children.data.length > 0 ? (
         <ChildrenTable
