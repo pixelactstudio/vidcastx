@@ -5,13 +5,20 @@ import { queuedMailSender } from "@server/email/sender";
 import { env } from "@server/env";
 import { tryCatch } from "@server/utils/try-catch";
 
-import { memberJoinedEmail, recordingEmail, videoFailedEmail, videoReadyEmail } from "@vidcastx/auth/email";
+import {
+  memberJoinedEmail,
+  recordingEmail,
+  reviewRequestedEmail,
+  videoFailedEmail,
+  videoReadyEmail,
+} from "@vidcastx/auth/email";
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import type { NotificationKind } from "./preferences";
 import { wantingNotification } from "./preferences";
 
 /** Where notifications go: the email queue, which retries delivery. Tests swap it. */
@@ -22,11 +29,17 @@ export function setNotificationSender(next: MailSender): void {
   sender = next;
 }
 
-function appUrl(path: string): string {
+/** A page of the web app, for a link in an email. */
+export function appUrl(path: string): string {
   return `${webAppOrigin(env)}${path}`;
 }
 
-const PREFERENCES_PATH = "/settings/account#notifications";
+export const PREFERENCES_PATH = "/settings/account#notifications";
+
+/** Queue one notification. */
+export async function sendNotification(message: Parameters<MailSender["send"]>[0]): Promise<void> {
+  await sender.send(message);
+}
 
 interface Recipient {
   id: string;
@@ -141,8 +154,8 @@ function roleLabel(raw: string): string {
   return ["owner", "admin", "member"].find((role) => held.includes(role)) ?? raw;
 }
 
-/** The owners and admins of an organization who want to hear that someone joined, except the newcomer. */
-async function managersToTell(orgId: string, except: string): Promise<Recipient[]> {
+/** The owners and admins of an organization who have `kind` on, except whoever caused the email. */
+async function managersToTell(orgId: string, except: string | null, kind: NotificationKind): Promise<Recipient[]> {
   const rows = await db
     .select({ id: user.id, name: user.name, email: user.email, role: member.role })
     .from(member)
@@ -154,9 +167,45 @@ async function managersToTell(orgId: string, except: string): Promise<Recipient[
   });
   const wanting = await wantingNotification(
     managers.map((row) => row.id),
-    "memberJoined",
+    kind,
   );
   return managers.filter((row) => wanting.has(row.id));
+}
+
+/** Email an organization's owners and admins that a video waits for their review (MKT-19). */
+export async function notifyReviewRequested(
+  videoId: string,
+  requesterId: string | null,
+  comment: string | undefined,
+): Promise<void> {
+  await bestEffort(`the review request of ${videoId}`, async () => {
+    const [video] = await db
+      .select({ orgId: videos.orgId, title: videos.title, organizationName: organization.name })
+      .from(videos)
+      .innerJoin(organization, eq(organization.id, videos.orgId))
+      .where(eq(videos.id, videoId))
+      .limit(1);
+    if (!video) return;
+    const requester = await activeUser(requesterId);
+    const recipients = await managersToTell(video.orgId, requesterId, "reviewRequests");
+    await Promise.all(
+      recipients.map(async (recipient) =>
+        sender.send({
+          to: recipient.email,
+          ...reviewRequestedEmail({
+            brand: emailSettings.branding,
+            userName: recipient.name,
+            videoTitle: video.title,
+            organizationName: video.organizationName,
+            requesterName: requester?.name ?? null,
+            comment: comment?.trim() ?? null,
+            videoUrl: appUrl(`/videos/${encodeURIComponent(videoId)}`),
+            preferencesUrl: appUrl(PREFERENCES_PATH),
+          }),
+        }),
+      ),
+    );
+  });
 }
 
 /** Email an organization's owners and admins that someone joined it (CFGO-11). */
@@ -170,7 +219,7 @@ export async function notifyMemberJoined(orgId: string, newUserId: string): Prom
       .where(and(eq(member.organizationId, orgId), eq(member.userId, newUserId)))
       .limit(1);
     if (!joined) return;
-    const recipients = await managersToTell(orgId, newUserId);
+    const recipients = await managersToTell(orgId, newUserId, "memberJoined");
     await Promise.all(
       recipients.map(async (recipient) =>
         sender.send({
