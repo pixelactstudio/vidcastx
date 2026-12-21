@@ -464,12 +464,18 @@
                           "hasVideo",
                           "mp4Support",
                           "maxResolution",
+                          "encodingPreset",
+                          "source",
+                          "renditions",
                           "codecs",
                           "encrypted",
                           "posterTime",
+                          "customPoster",
                           "clipOf",
                           "clipStart",
-                          "clipEnd"
+                          "clipEnd",
+                          "progress",
+                          "transcode"
                         ],
                         "properties": {
                           "id": {
@@ -789,6 +795,86 @@
                               }
                             ]
                           },
+                          "encodingPreset": {
+                            "nullable": true,
+                            "default": "economy",
+                            "description": "Quality tier (`economy`, `standard`, `high`); null follows the organization's default",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "economy",
+                              "standard",
+                              "high"
+                            ]
+                          },
+                          "source": {
+                            "nullable": true,
+                            "description": "The uploaded file, once a transcoder read it",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "codec",
+                              "width",
+                              "height",
+                              "fps",
+                              "bytes"
+                            ],
+                            "properties": {
+                              "codec": {
+                                "nullable": true,
+                                "description": "As FFmpeg names it, e.g. `h264`, `hevc`, `prores`",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "width": {
+                                "description": "0 for an audio-only file",
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "description": "0 for an audio-only file",
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              "height": {
+                                "description": "0 for an audio-only file",
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "description": "0 for an audio-only file",
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              "fps": {
+                                "type": "number"
+                              },
+                              "bytes": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "renditions": {
+                            "description": "The H.264 renditions of the last transcode, tallest first, e.g. `1080p`, `720p60`",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "codecs": {
                             "description": "Codec ladders the master playlist carries beside H.264 (`hevc`, `av1`)",
                             "type": "array",
@@ -813,6 +899,10 @@
                               "null"
                             ]
                           },
+                          "customPoster": {
+                            "description": "The poster is an uploaded image, which transcodes keep",
+                            "type": "boolean"
+                          },
                           "clipOf": {
                             "nullable": true,
                             "description": "The video this one is a clip of; null when it is not a clip",
@@ -834,6 +924,124 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "progress": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "minimum": 0,
+                                "maximum": 100,
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "transcode": {
+                            "nullable": true,
+                            "description": "The running transcode while `processing`; null otherwise",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "renditions",
+                              "etaSeconds",
+                              "worker",
+                              "ffmpegVersion",
+                              "startedAt"
+                            ],
+                            "properties": {
+                              "renditions": {
+                                "description": "The H.264 renditions being made, each with its own percentage",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "name",
+                                    "progress"
+                                  ],
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "progress": {
+                                      "minimum": 0,
+                                      "maximum": 100,
+                                      "anyOf": [
+                                        {
+                                          "format": "integer",
+                                          "default": 0,
+                                          "type": "string"
+                                        },
+                                        {
+                                          "minimum": 0,
+                                          "maximum": 100,
+                                          "type": "integer"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              },
+                              "etaSeconds": {
+                                "nullable": true,
+                                "anyOf": [
+                                  {
+                                    "description": "Seconds left at the pace so far; null while unknown",
+                                    "anyOf": [
+                                      {
+                                        "format": "integer",
+                                        "default": 0,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "description": "Seconds left at the pace so far; null while unknown",
+                                        "type": "integer"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "worker": {
+                                "nullable": true,
+                                "description": "The transcoder's host name",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ffmpegVersion": {
+                                "nullable": true,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "startedAt": {
+                                "nullable": true,
+                                "format": "date-time",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
                           }
                         }
                       }
@@ -1444,9 +1652,13 @@
                         "hasVideo",
                         "mp4Support",
                         "maxResolution",
+                        "encodingPreset",
+                        "source",
+                        "renditions",
                         "codecs",
                         "encrypted",
                         "posterTime",
+                        "customPoster",
                         "clipOf",
                         "clipStart",
                         "clipEnd"
@@ -1769,6 +1981,86 @@
                             }
                           ]
                         },
+                        "encodingPreset": {
+                          "nullable": true,
+                          "default": "economy",
+                          "description": "Quality tier (`economy`, `standard`, `high`); null follows the organization's default",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "economy",
+                            "standard",
+                            "high"
+                          ]
+                        },
+                        "source": {
+                          "nullable": true,
+                          "description": "The uploaded file, once a transcoder read it",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "required": [
+                            "codec",
+                            "width",
+                            "height",
+                            "fps",
+                            "bytes"
+                          ],
+                          "properties": {
+                            "codec": {
+                              "nullable": true,
+                              "description": "As FFmpeg names it, e.g. `h264`, `hevc`, `prores`",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "width": {
+                              "description": "0 for an audio-only file",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "0 for an audio-only file",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "height": {
+                              "description": "0 for an audio-only file",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "0 for an audio-only file",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "fps": {
+                              "type": "number"
+                            },
+                            "bytes": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "renditions": {
+                          "description": "The H.264 renditions of the last transcode, tallest first, e.g. `1080p`, `720p60`",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "codecs": {
                           "description": "Codec ladders the master playlist carries beside H.264 (`hevc`, `av1`)",
                           "type": "array",
@@ -1792,6 +2084,10 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "customPoster": {
+                          "description": "The poster is an uploaded image, which transcodes keep",
+                          "type": "boolean"
                         },
                         "clipOf": {
                           "nullable": true,
@@ -2130,7 +2426,7 @@
           "Videos"
         ],
         "summary": "Get a video",
-        "description": "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
+        "description": "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100, and `transcode` has each rendition's progress and the time left; both are null otherwise. A long video plays as soon as its first rendition is uploaded: `playbackUrl` is then set while it is still `processing`. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
         "security": [
           {
             "apiKey": []
@@ -2196,13 +2492,21 @@
                     "hasVideo",
                     "mp4Support",
                     "maxResolution",
+                    "encodingPreset",
+                    "source",
+                    "renditions",
                     "codecs",
                     "encrypted",
                     "posterTime",
+                    "customPoster",
                     "clipOf",
                     "clipStart",
                     "clipEnd",
                     "progress",
+                    "transcode",
+                    "uploadedBy",
+                    "takenDownBy",
+                    "notifyWhenReady",
                     "staticRenditions",
                     "replacement"
                   ],
@@ -2524,6 +2828,86 @@
                         }
                       ]
                     },
+                    "encodingPreset": {
+                      "nullable": true,
+                      "default": "economy",
+                      "description": "Quality tier (`economy`, `standard`, `high`); null follows the organization's default",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "economy",
+                        "standard",
+                        "high"
+                      ]
+                    },
+                    "source": {
+                      "nullable": true,
+                      "description": "The uploaded file, once a transcoder read it",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "codec",
+                        "width",
+                        "height",
+                        "fps",
+                        "bytes"
+                      ],
+                      "properties": {
+                        "codec": {
+                          "nullable": true,
+                          "description": "As FFmpeg names it, e.g. `h264`, `hevc`, `prores`",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "width": {
+                          "description": "0 for an audio-only file",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "0 for an audio-only file",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "height": {
+                          "description": "0 for an audio-only file",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "0 for an audio-only file",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "fps": {
+                          "type": "number"
+                        },
+                        "bytes": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "renditions": {
+                      "description": "The H.264 renditions of the last transcode, tallest first, e.g. `1080p`, `720p60`",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "codecs": {
                       "description": "Codec ladders the master playlist carries beside H.264 (`hevc`, `av1`)",
                       "type": "array",
@@ -2547,6 +2931,10 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "customPoster": {
+                      "description": "The poster is an uploaded image, which transcodes keep",
+                      "type": "boolean"
                     },
                     "clipOf": {
                       "nullable": true,
@@ -2593,6 +2981,120 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "transcode": {
+                      "nullable": true,
+                      "description": "The running transcode while `processing`; null otherwise",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "renditions",
+                        "etaSeconds",
+                        "worker",
+                        "ffmpegVersion",
+                        "startedAt"
+                      ],
+                      "properties": {
+                        "renditions": {
+                          "description": "The H.264 renditions being made, each with its own percentage",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "progress"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "progress": {
+                                "minimum": 0,
+                                "maximum": 100,
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "integer"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "etaSeconds": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Seconds left at the pace so far; null while unknown",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Seconds left at the pace so far; null while unknown",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "worker": {
+                          "nullable": true,
+                          "description": "The transcoder's host name",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ffmpegVersion": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startedAt": {
+                          "nullable": true,
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "uploadedBy": {
+                      "nullable": true,
+                      "description": "Name of the person who uploaded it; null for an API key or a deleted account",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "takenDownBy": {
+                      "nullable": true,
+                      "description": "Name of the person who took it down",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notifyWhenReady": {
+                      "description": "You asked for an email once this video is ready",
+                      "type": "boolean"
                     },
                     "staticRenditions": {
                       "type": "array",
@@ -2818,7 +3320,7 @@
           "Videos"
         ],
         "summary": "Update a video",
-        "description": "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+        "description": "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `encodingPreset`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution`, `encodingPreset` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
         "security": [
           {
             "apiKey": []
@@ -2964,6 +3466,18 @@
                       1080,
                       1440,
                       2160
+                    ]
+                  },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
                     ]
                   },
                   "posterTime": {
@@ -3134,6 +3648,18 @@
                       2160
                     ]
                   },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
+                    ]
+                  },
                   "posterTime": {
                     "nullable": true,
                     "minimum": 0,
@@ -3300,6 +3826,18 @@
                       1080,
                       1440,
                       2160
+                    ]
+                  },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
                     ]
                   },
                   "posterTime": {
@@ -3770,11 +4308,34 @@
                         "null"
                       ],
                       "required": [
-                        "language"
+                        "language",
+                        "confidence"
                       ],
                       "properties": {
                         "language": {
                           "type": "string"
+                        },
+                        "confidence": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "0 to 100: how sure speech-to-text was; null when the model does not say",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "0 to 100: how sure speech-to-text was; null when the model does not say",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     },
@@ -8961,6 +9522,1308 @@
         "operationId": "getApiV1VideosByIdCaptionsByLanguageFile"
       }
     },
+    "/api/v1/videos/{id}/transcode-log": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Get a video's transcode log",
+        "description": "What the transcoder noted while working on the video, oldest first: attempts, renditions, uploads. A finished transcode's log is dropped; a failed one's is kept for a week.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "at",
+                          "message"
+                        ],
+                        "properties": {
+                          "at": {
+                            "description": "ISO 8601",
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdTranscode-log"
+      }
+    },
+    "/api/v1/videos/{id}/ready-notification": {
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Ask for an email when a video is ready",
+        "description": "Emails you once this video finishes processing, whatever your account's notification settings. Any member can ask; API keys cannot.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "description": "Email you once this video is ready",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "description": "Email you once this video is ready",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "description": "Email you once this video is ready",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putApiV1VideosByIdReady-notification"
+      }
+    },
+    "/api/v1/videos/{id}/poster": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Upload a poster",
+        "description": "Uses your own image as the poster, at once. It stays through re-transcodes and file replacements until `DELETE` goes back to a frame of the video. Sends `video.updated`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "default": "File",
+                    "maxSize": "5m",
+                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "default": "File",
+                    "maxSize": "5m",
+                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "default": "File",
+                    "maxSize": "5m",
+                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdPoster"
+      },
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Remove an uploaded poster",
+        "description": "Goes back to the frame the transcoder took. Sends `video.updated`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdPoster"
+      }
+    },
+    "/api/v1/videos/{id}/chapters": {
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Save a video's chapters",
+        "description": "Replaces every chapter with the ones sent, whether the AI or a person wrote them. Players show them at once. Running the AI's metadata stage again replaces them.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chapters"
+                ],
+                "properties": {
+                  "chapters": {
+                    "maxItems": 100,
+                    "description": "Every chapter, in any order; an empty list removes them",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "start",
+                        "title"
+                      ],
+                      "properties": {
+                        "start": {
+                          "minimum": 0,
+                          "description": "Seconds from the start",
+                          "type": "number"
+                        },
+                        "title": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chapters"
+                ],
+                "properties": {
+                  "chapters": {
+                    "maxItems": 100,
+                    "description": "Every chapter, in any order; an empty list removes them",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "start",
+                        "title"
+                      ],
+                      "properties": {
+                        "start": {
+                          "minimum": 0,
+                          "description": "Seconds from the start",
+                          "type": "number"
+                        },
+                        "title": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chapters"
+                ],
+                "properties": {
+                  "chapters": {
+                    "maxItems": 100,
+                    "description": "Every chapter, in any order; an empty list removes them",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "start",
+                        "title"
+                      ],
+                      "properties": {
+                        "start": {
+                          "minimum": 0,
+                          "description": "Seconds from the start",
+                          "type": "number"
+                        },
+                        "title": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putApiV1VideosByIdChapters"
+      }
+    },
+    "/api/v1/videos/{id}/summary": {
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Save a video's summary",
+        "description": "Replaces the summary's text and key points; its topics stay. Running the AI's metadata stage again replaces it.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "short",
+                  "text",
+                  "keyPoints"
+                ],
+                "properties": {
+                  "short": {
+                    "maxLength": 500,
+                    "description": "One or two sentences",
+                    "type": "string"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "keyPoints": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "short",
+                  "text",
+                  "keyPoints"
+                ],
+                "properties": {
+                  "short": {
+                    "maxLength": 500,
+                    "description": "One or two sentences",
+                    "type": "string"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "keyPoints": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "short",
+                  "text",
+                  "keyPoints"
+                ],
+                "properties": {
+                  "short": {
+                    "maxLength": 500,
+                    "description": "One or two sentences",
+                    "type": "string"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "keyPoints": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putApiV1VideosByIdSummary"
+      }
+    },
     "/api/v1/videos/{id}/audio-tracks": {
       "get": {
         "tags": [
@@ -12329,6 +14192,7 @@
                         "required": [
                           "id",
                           "policy",
+                          "label",
                           "createdAt",
                           "default"
                         ],
@@ -12341,6 +14205,12 @@
                             "enum": [
                               "public",
                               "signed"
+                            ]
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "createdAt": {
@@ -12512,6 +14382,11 @@
                       "public",
                       "signed"
                     ]
+                  },
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Where the ID is used, to tell IDs apart",
+                    "type": "string"
                   }
                 }
               }
@@ -12531,6 +14406,11 @@
                       "public",
                       "signed"
                     ]
+                  },
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Where the ID is used, to tell IDs apart",
+                    "type": "string"
                   }
                 }
               }
@@ -12550,6 +14430,11 @@
                       "public",
                       "signed"
                     ]
+                  },
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Where the ID is used, to tell IDs apart",
+                    "type": "string"
                   }
                 }
               }
@@ -12566,6 +14451,7 @@
                   "required": [
                     "id",
                     "policy",
+                    "label",
                     "createdAt",
                     "default"
                   ],
@@ -12578,6 +14464,12 @@
                       "enum": [
                         "public",
                         "signed"
+                      ]
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "createdAt": {
@@ -14311,7 +16203,7 @@
           "Videos"
         ],
         "summary": "Get a video's viewer analytics",
-        "description": "Views, unique viewers, watch time and completions over the last `days` days (UTC): totals, one entry per day (zeros included), by device and by referring site (top 10). Players report them; numbers trail by up to 10 seconds. No address, viewer ID or country is kept.",
+        "description": "Views, unique viewers, watch time and completions over the last `days` days (UTC): totals, one entry per day (zeros included), by device and by referring site (top 10), by country when the server's proxy names it, and the audience retention over the video. Pass `range=all` for everything since the first view. Players report them; numbers trail by up to 10 seconds. No address or viewer ID is kept.",
         "security": [
           {
             "apiKey": []
@@ -14354,6 +16246,16 @@
                 }
               ]
             }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Everything since the first counted view, instead of `days`.",
+              "const": "all",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -14368,9 +16270,12 @@
                     "from",
                     "totals",
                     "previousTotals",
+                    "countries",
+                    "annotations",
                     "daily",
                     "devices",
-                    "referrers"
+                    "referrers",
+                    "retention"
                   ],
                   "properties": {
                     "days": {
@@ -14460,8 +16365,12 @@
                       }
                     },
                     "previousTotals": {
-                      "description": "The same over the `days` days before, to compare with.",
-                      "type": "object",
+                      "nullable": true,
+                      "description": "The same over the `days` days before, to compare with; null for `range=all`.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
                       "required": [
                         "views",
                         "uniqueViewers",
@@ -14527,6 +16436,68 @@
                         "completionRate": {
                           "description": "Completions per view, 0 to 1.",
                           "type": "number"
+                        }
+                      }
+                    },
+                    "countries": {
+                      "description": "The 10 countries with the most views. Empty unless the server's proxy names the viewer's country (`CLIENT_COUNTRY_HEADER`).",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "country",
+                          "views"
+                        ],
+                        "properties": {
+                          "country": {
+                            "description": "ISO 3166-1 alpha-2, e.g. `PT`",
+                            "type": "string"
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "annotations": {
+                      "description": "Notes on days of the chart, oldest first",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "day",
+                          "label",
+                          "videoId"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "description": "`YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "videoId": {
+                            "nullable": true,
+                            "description": "Null: a note of the whole organization",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
                         }
                       }
                     },
@@ -14691,6 +16662,27 @@
                                 "type": "integer"
                               }
                             ]
+                          }
+                        }
+                      }
+                    },
+                    "retention": {
+                      "description": "The video in 100 equal parts, in order; empty before any playing was measured",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "watching",
+                          "rewatched"
+                        ],
+                        "properties": {
+                          "watching": {
+                            "description": "Share of the audience playing this part, 0 to 1",
+                            "type": "number"
+                          },
+                          "rewatched": {
+                            "description": "Share of the audience that played it more than once, 0 to 1",
+                            "type": "number"
                           }
                         }
                       }
@@ -41133,6 +43125,18 @@
                       2160
                     ]
                   },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
+                    ]
+                  },
                   "hevcEnabled": {
                     "description": "Add HEVC renditions (fMP4) next to H.264 in new transcodes. HDR sources keep HDR in them. Skipped for encrypted videos, and when the transcoder's FFmpeg has no HEVC encoder.",
                     "type": "boolean"
@@ -41461,6 +43465,18 @@
                       2160
                     ]
                   },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
+                    ]
+                  },
                   "hevcEnabled": {
                     "description": "Add HEVC renditions (fMP4) next to H.264 in new transcodes. HDR sources keep HDR in them. Skipped for encrypted videos, and when the transcoder's FFmpeg has no HEVC encoder.",
                     "type": "boolean"
@@ -41787,6 +43803,18 @@
                       1080,
                       1440,
                       2160
+                    ]
+                  },
+                  "encodingPreset": {
+                    "nullable": true,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "economy",
+                      "standard",
+                      "high"
                     ]
                   },
                   "hevcEnabled": {
@@ -55521,7 +57549,7 @@
           "Organization"
         ],
         "summary": "Get the organization's viewer analytics",
-        "description": "Totals, one entry per day (zeros included), devices, the top 10 referring sites and the 10 most viewed videos over the last `days` days (UTC). Numbers trail the players by up to 10 seconds. No address, viewer ID or country is kept.",
+        "description": "Totals, one entry per day (zeros included), devices, the top 10 referring sites and the 10 most viewed videos over the last `days` days (UTC), and the top countries when the server's proxy names them. Pass `range=all` for everything since the first view. Numbers trail the players by up to 10 seconds. No address or viewer ID is kept.",
         "security": [
           {
             "apiKey": []
@@ -55555,6 +57583,16 @@
                 }
               ]
             }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Everything since the first counted view, instead of `days`.",
+              "const": "all",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -55569,6 +57607,8 @@
                     "from",
                     "totals",
                     "previousTotals",
+                    "countries",
+                    "annotations",
                     "daily",
                     "devices",
                     "referrers",
@@ -55662,8 +57702,12 @@
                       }
                     },
                     "previousTotals": {
-                      "description": "The same over the `days` days before, to compare with.",
-                      "type": "object",
+                      "nullable": true,
+                      "description": "The same over the `days` days before, to compare with; null for `range=all`.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
                       "required": [
                         "views",
                         "uniqueViewers",
@@ -55729,6 +57773,68 @@
                         "completionRate": {
                           "description": "Completions per view, 0 to 1.",
                           "type": "number"
+                        }
+                      }
+                    },
+                    "countries": {
+                      "description": "The 10 countries with the most views. Empty unless the server's proxy names the viewer's country (`CLIENT_COUNTRY_HEADER`).",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "country",
+                          "views"
+                        ],
+                        "properties": {
+                          "country": {
+                            "description": "ISO 3166-1 alpha-2, e.g. `PT`",
+                            "type": "string"
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "annotations": {
+                      "description": "Notes on days of the chart, oldest first",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "day",
+                          "label",
+                          "videoId"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "description": "`YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "videoId": {
+                            "nullable": true,
+                            "description": "Null: a note of the whole organization",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
                         }
                       }
                     },
@@ -55904,6 +58010,8 @@
                         "required": [
                           "videoId",
                           "title",
+                          "duration",
+                          "thumbnailUrl",
                           "views",
                           "uniqueViewers",
                           "watchSeconds",
@@ -55916,6 +58024,22 @@
                           },
                           "title": {
                             "type": "string"
+                          },
+                          "duration": {
+                            "nullable": true,
+                            "description": "Seconds",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "description": "The poster; a signed video's address expires after an hour",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "views": {
                             "anyOf": [
@@ -56075,6 +58199,414 @@
           }
         },
         "operationId": "getApiV1OrganizationAnalytics"
+      }
+    },
+    "/api/v1/organization/analytics/annotations": {
+      "post": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Annotate the analytics charts",
+        "description": "Notes what happened on a day, such as a newsletter: on one video's charts with `videoId` (whoever may edit the video), else on every chart of the organization (owners, admins and API keys). Reports list them as `annotations`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "label"
+                ],
+                "properties": {
+                  "day": {
+                    "format": "date",
+                    "description": "The day it is about, `YYYY-MM-DD` (UTC).",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What happened, e.g. `Newsletter send`",
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "pattern": "^vid_",
+                    "description": "Only on this video's charts; leave out for every chart",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "label"
+                ],
+                "properties": {
+                  "day": {
+                    "format": "date",
+                    "description": "The day it is about, `YYYY-MM-DD` (UTC).",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What happened, e.g. `Newsletter send`",
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "pattern": "^vid_",
+                    "description": "Only on this video's charts; leave out for every chart",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "label"
+                ],
+                "properties": {
+                  "day": {
+                    "format": "date",
+                    "description": "The day it is about, `YYYY-MM-DD` (UTC).",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What happened, e.g. `Newsletter send`",
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "pattern": "^vid_",
+                    "description": "Only on this video's charts; leave out for every chart",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "day",
+                    "label",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "day": {
+                      "description": "`YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "nullable": true,
+                      "description": "Null: a note of the whole organization",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1OrganizationAnalyticsAnnotations"
+      }
+    },
+    "/api/v1/organization/analytics/annotations/{annotationId}": {
+      "delete": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Delete a chart annotation",
+        "description": "Whoever may create it may delete it.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ann_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1OrganizationAnalyticsAnnotationsByAnnotationId"
       }
     },
     "/api/v1/organization/usage": {
