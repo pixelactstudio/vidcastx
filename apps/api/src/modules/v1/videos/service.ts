@@ -18,7 +18,6 @@ import {
   arrayContains,
   desc,
   eq,
-  exists,
   gt,
   ilike,
   inArray,
@@ -155,12 +154,14 @@ function textFilter(query: string): SQL | undefined {
   );
 }
 
+/** `videos` stays out of the subquery: the relational list query renames the table, and only outside of subqueries. */
 function isLiveRecording(): SQL {
-  return exists(
+  return inArray(
+    videos.id,
     db
-      .select({ one: sql`1` })
+      .select({ id: liveSessions.recordingVideoId })
       .from(liveSessions)
-      .where(eq(liveSessions.recordingVideoId, videos.id)),
+      .where(isNotNull(liveSessions.recordingVideoId)),
   );
 }
 
