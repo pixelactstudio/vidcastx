@@ -32,7 +32,7 @@ export function SelectionBar({ count, pending, onClear, children }: SelectionBar
     <div
       role="toolbar"
       aria-label="Selected videos"
-      className="bg-foreground text-background fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto px-2 py-1.5 shadow-lg"
+      className="bg-foreground text-background fixed bottom-6 left-1/2 z-30 md:left-[calc(50%+var(--sidebar-width,0px)/2)] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-lg px-2 py-1.5 shadow-xl"
     >
       <span className="px-2 text-sm font-medium whitespace-nowrap tabular-nums">{count} selected</span>
       <SelectionBarDivider />

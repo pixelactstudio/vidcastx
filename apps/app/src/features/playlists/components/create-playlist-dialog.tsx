@@ -13,7 +13,7 @@ import {
 import type { PlaylistBody, PlaylistValues } from "#app/features/playlists/validator/playlist-schema";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { VisibilitySelect } from "#app/features/playlists/components/playlist-form-fields";
+import { VisibilityField } from "#app/features/playlists/components/playlist-form-fields";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
 
 const EMPTY: PlaylistValues = { title: "", description: "", visibility: "private" };
@@ -61,11 +61,11 @@ export function CreatePlaylistDialog({ open, onOpenChange, onCreate }: CreatePla
         >
           <form.AppField name="title">{(field) => <field.TextField label="Title" autoFocus />}</form.AppField>
           <form.AppField name="description">
-            {(field) => <field.TextField label="Description (optional)" multiline />}
+            {(field) => <field.TextField label="Description (optional)" multiline placeholder="What is this playlist about?" />}
           </form.AppField>
           <form.Field name="visibility">
             {(field) => (
-              <VisibilitySelect
+              <VisibilityField
                 id="playlist-create-visibility"
                 value={field.state.value}
                 onChange={field.handleChange}

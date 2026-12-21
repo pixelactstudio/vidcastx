@@ -17,10 +17,19 @@ export function daysUntilPurge(deletedAt: Date | string, now: number, retentionD
   return Math.max(0, Math.ceil((purgeAt - now) / DAY_MS));
 }
 
-/** `Deleted in 12 days`, `Deleted tomorrow`, or `Deleted today` once the purge is due. */
+/** `in 12 days`, `Tomorrow`, or `Today` once the purge is due: the "Deleted for good" column. */
 export function purgeLabel(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): string {
   const days = daysUntilPurge(deletedAt, now, retentionDays);
-  if (days <= 0) return "Deleted today";
-  if (days === 1) return "Deleted tomorrow";
-  return `Deleted in ${String(days)} days`;
+  if (days <= 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `in ${String(days)} days`;
+}
+
+export type PurgeUrgency = "none" | "soon" | "last-day";
+
+/** How close a trashed video is to its end: within a week is soon. */
+export function purgeUrgency(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): PurgeUrgency {
+  const days = daysUntilPurge(deletedAt, now, retentionDays);
+  if (days <= 1) return "last-day";
+  return days <= 7 ? "soon" : "none";
 }

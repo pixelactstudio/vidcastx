@@ -14,6 +14,13 @@ export function formatRate(rate: number): string {
   return `${String(Math.round(Math.min(1, Math.max(0, rate)) * 100))}%`;
 }
 
+/** `+8.1%` against the period before; null when there was nothing to compare with. */
+export function formatChange(current: number, previous: number): string | null {
+  if (previous <= 0) return null;
+  const change = Math.round(((current - previous) / previous) * 1000) / 10;
+  return `${change > 0 ? "+" : ""}${change.toLocaleString("en-US")}%`;
+}
+
 /** `1,234`. */
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");

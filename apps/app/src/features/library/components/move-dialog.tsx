@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-
-import { FolderInput } from "lucide-react";
+import { FolderInput, FolderPlus } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -11,9 +10,10 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
-import { DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { Spinner } from "#app/components/spinner";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
+import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
 
 interface MoveDialogProps {
   open: boolean;
@@ -39,6 +39,7 @@ export function MoveDialog({
   pending,
   onMove,
 }: MoveDialogProps) {
+  const [creating, setCreating] = useState(false);
   const [target, setTarget] = useState<string | null>(currentFolderId);
 
   useEffect(() => {
@@ -55,13 +56,16 @@ export function MoveDialog({
         <FolderPicker value={target} onChange={setTarget} disabledId={disabledId} />
         <DialogFooter>
           <Button
-            variant="outline"
+            variant="ghost"
+            className="sm:mr-auto"
             onClick={() => {
-              onOpenChange(false);
+              setCreating(true);
             }}
           >
-            Cancel
+            <FolderPlus />
+            New folder
           </Button>
+          <DialogCancel />
           <Button
             disabled={pending || target === currentFolderId}
             onClick={() => {
@@ -72,6 +76,7 @@ export function MoveDialog({
             Move here
           </Button>
         </DialogFooter>
+        <NewFolderDialog open={creating} onOpenChange={setCreating} parentId={target} />
       </DialogContent>
     </Dialog>
   );

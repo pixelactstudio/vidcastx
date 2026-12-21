@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysUntilPurge, purgeLabel, TRASH_RETENTION_DAYS, trashRetentionDays } from "./trash";
+import { daysUntilPurge, purgeLabel, purgeUrgency, TRASH_RETENTION_DAYS, trashRetentionDays } from "./trash";
 
 const NOW = Date.parse("2026-12-10T12:00:00.000Z");
 const DAY = 86_400_000;
@@ -21,15 +21,23 @@ describe("daysUntilPurge", () => {
 
 describe("purgeLabel", () => {
   it("counts the days left", () => {
-    expect(purgeLabel(new Date(NOW - 7 * DAY), NOW)).toBe("Deleted in 23 days");
+    expect(purgeLabel(new Date(NOW - 7 * DAY), NOW)).toBe("in 23 days");
   });
 
   it("says tomorrow for the last day", () => {
-    expect(purgeLabel(new Date(NOW - 29.5 * DAY), NOW)).toBe("Deleted tomorrow");
+    expect(purgeLabel(new Date(NOW - 29.5 * DAY), NOW)).toBe("Tomorrow");
   });
 
   it("says today once the purge is due", () => {
-    expect(purgeLabel(new Date(NOW - 31 * DAY), NOW)).toBe("Deleted today");
+    expect(purgeLabel(new Date(NOW - 31 * DAY), NOW)).toBe("Today");
+  });
+});
+
+describe("purgeUrgency", () => {
+  it("warns in the last week and again on the last day", () => {
+    expect(purgeUrgency(new Date(NOW - 10 * DAY), NOW)).toBe("none");
+    expect(purgeUrgency(new Date(NOW - 24 * DAY), NOW)).toBe("soon");
+    expect(purgeUrgency(new Date(NOW - 29.5 * DAY), NOW)).toBe("last-day");
   });
 });
 
@@ -42,6 +50,6 @@ describe("the organization's retention", () => {
   });
 
   it("shortens the countdown", () => {
-    expect(purgeLabel(new Date(NOW - 5 * DAY), NOW, 7)).toBe("Deleted in 2 days");
+    expect(purgeLabel(new Date(NOW - 5 * DAY), NOW, 7)).toBe("in 2 days");
   });
 });

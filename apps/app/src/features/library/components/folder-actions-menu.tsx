@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderInput, MoreHorizontal, Pencil, Pin, PinOff, Settings2, Trash2 } from "lucide-react";
+import { FolderInput, MoreVertical, Pencil, Pin, PinOff, Settings2, Trash2 } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -46,7 +46,7 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
             <Button variant="ghost" size="icon-sm" className={className} aria-label={`Actions for ${folder.name}`} />
           }
         >
-          <MoreHorizontal />
+          <MoreVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem

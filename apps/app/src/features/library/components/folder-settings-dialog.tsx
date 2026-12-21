@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-
 import { Folder } from "lucide-react";
 
 import {
@@ -32,7 +31,7 @@ interface FolderSettingsDialogProps {
 
 function ColorSwatches({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   return (
-    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-3 p-1">
       {FOLDER_COLORS.map((color) => {
         const checked = color.value.toLowerCase() === value.toLowerCase();
         return (
@@ -47,8 +46,8 @@ function ColorSwatches({ value, onChange }: { value: string; onChange: (color: s
               onChange(color.value);
             }}
             className={cn(
-              "focus-visible:ring-ring size-7 border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              checked && "ring-foreground ring-offset-background ring-2 ring-offset-2",
+              "focus-visible:ring-ring size-5 rounded-full outline-none focus-visible:ring-4",
+              checked && "ring-primary ring-offset-background ring-2 ring-offset-2",
             )}
             style={{ backgroundColor: color.value }}
           />
@@ -110,10 +109,6 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
       <form.Field name="defaultVideoPrivate">
         {(field) => (
           <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
-              <FieldDescription>Videos uploaded here need a signed playback token until made public.</FieldDescription>
-            </FieldContent>
             <Switch
               id="folder-default-private"
               checked={field.state.value}
@@ -121,16 +116,16 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
+            <FieldContent>
+              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
+              <FieldDescription>Videos uploaded here need a signed playback token until made public.</FieldDescription>
+            </FieldContent>
           </Field>
         )}
       </form.Field>
       <form.Field name="pinned">
         {(field) => (
           <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
-              <FieldDescription>Pinned folders come first in their parent folder.</FieldDescription>
-            </FieldContent>
             <Switch
               id="folder-pinned"
               checked={field.state.value}
@@ -138,6 +133,10 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
+            <FieldContent>
+              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
+              <FieldDescription>Pinned folders come first in their parent folder.</FieldDescription>
+            </FieldContent>
           </Field>
         )}
       </form.Field>

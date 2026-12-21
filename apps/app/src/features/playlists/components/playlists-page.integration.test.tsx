@@ -19,6 +19,8 @@ function summary(overrides: Record<string, unknown> = {}) {
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-02T00:00:00.000Z",
     videoCount: 3,
+    duration: 2760,
+    thumbnailUrl: null,
     ...overrides,
   };
 }
@@ -28,10 +30,11 @@ describe("Playlists page", () => {
     installFakeApi().on("GET", PLAYLISTS, reply({ playlists: [summary()] }));
     await renderInApp(<PlaylistsPage />, { paths: ["/playlists/$playlistId"] });
 
-    const row = within(await screen.findByRole("row", { name: /Onboarding course/ }));
-    expect(row.getByText("3")).toBeInTheDocument();
-    expect(row.getByText("Public")).toBeInTheDocument();
-    expect(row.getByRole("link", { name: "Onboarding course" })).toHaveAttribute("href", "/playlists/pls_course");
+    const list = within(await screen.findByRole("list", { name: "Playlists" }));
+    expect(list.getByText("3 videos")).toBeInTheDocument();
+    expect(list.getByText(/46 min/)).toBeInTheDocument();
+    expect(list.getByText("Public")).toBeInTheDocument();
+    expect(list.getByRole("link", { name: "Onboarding course" })).toHaveAttribute("href", "/playlists/pls_course");
   });
 
   test("creates a playlist and opens it", async () => {

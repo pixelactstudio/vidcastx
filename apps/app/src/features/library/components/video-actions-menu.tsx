@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Copy, FolderInput, MoreHorizontal, Pin, PinOff, Play, Trash2 } from "lucide-react";
+import { Copy, FolderInput, MoreVertical, Pin, PinOff, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -20,8 +20,6 @@ import { usePinVideo, useTrashVideo } from "#app/features/videos";
 
 interface VideoActionsMenuProps {
   video: Pick<LibraryVideo, "id" | "title" | "folderId" | "pinned">;
-  /** On cards the button shows on hover; in table rows it is always there. */
-  alwaysVisible?: boolean;
 }
 
 async function copyVideoId(videoId: string) {
@@ -34,7 +32,7 @@ async function copyVideoId(videoId: string) {
   }
 }
 
-export function VideoActionsMenu({ video, alwaysVisible = false }: VideoActionsMenuProps) {
+export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
   const canManage = useCanManage();
   const [moving, setMoving] = useState(false);
   const [trashing, setTrashing] = useState(false);
@@ -47,18 +45,14 @@ export function VideoActionsMenu({ video, alwaysVisible = false }: VideoActionsM
         <DropdownMenuTrigger
           render={
             <Button
-              variant={alwaysVisible ? "ghost" : "secondary"}
+              variant="ghost"
               size="icon-sm"
-              className={
-                alwaysVisible
-                  ? undefined
-                  : "opacity-0 group-hover/video:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
-              }
+              className="text-quaternary"
               aria-label={`Actions for ${video.title}`}
             />
           }
         >
-          <MoreHorizontal />
+          <MoreVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem render={<Link to="/videos/$videoId" params={{ videoId: video.id }} />}>

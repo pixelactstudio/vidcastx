@@ -8,6 +8,7 @@ export {
   useRestoreVideo,
   useTrashVideo,
 } from "./api/video-mutations";
+export { useDownloadVideos } from "./api/download-videos";
 export {
   trashQueryOptions,
   videoCountQueryOptions,
@@ -15,6 +16,7 @@ export {
   videoQueryOptions,
   videoTagsQueryOptions,
 } from "./api/video-queries";
+export type { VideoCardData } from "./components/video-card";
 export { VideoStatusBadge } from "./components/video-status-badge";
 export { VideoThumbnail } from "./components/video-thumbnail";
 export { VIDEO_STATUSES, STATUS_LABELS } from "./utils/video-status";

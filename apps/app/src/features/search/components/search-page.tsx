@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Search as SearchIcon, SearchX } from "lucide-react";
+import { Info, Search as SearchIcon, SearchX, Sparkles, Type } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
+import { FieldError } from "@vidcastx/ui/components/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
+import type { SearchChoices } from "#app/features/search/api/search-queries";
+import type { SearchScope } from "#app/features/search/validator/search-schema";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -14,54 +19,135 @@ import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/search/api/search-queries";
 import { SearchResultCard } from "#app/features/search/components/search-result-card";
+import { groupByVideo } from "#app/features/search/utils/search-results";
 import { SearchFormSchema } from "#app/features/search/validator/search-schema";
 
-function SearchBox({ initialQuery }: { initialQuery: string }) {
+const MATCH_OPTIONS = [
+  {
+    value: "hybrid",
+    label: (
+      <>
+        <Sparkles />
+        Semantic
+      </>
+    ),
+  },
+  {
+    value: "text",
+    label: (
+      <>
+        <Type />
+        Exact text
+      </>
+    ),
+  },
+] as const;
+
+const SCOPE_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "titles", label: "Titles & tags" },
+  { value: "transcripts", label: "Transcripts" },
+  { value: "chapters", label: "Chapters" },
+] as const satisfies { value: SearchScope | "all"; label: string }[];
+
+interface SearchPageProps extends SearchChoices {
+  q: string | undefined;
+}
+
+function SearchBox({ q, scope, match }: SearchPageProps) {
   const navigate = useNavigate();
+  const go = async (next: SearchPageProps) => {
+    await navigate({
+      to: "/search",
+      search: {
+        ...(next.q ? { q: next.q } : {}),
+        ...(next.scope ? { in: next.scope } : {}),
+        ...(next.match ? { match: next.match } : {}),
+      },
+    });
+  };
   const form = useAppForm({
-    defaultValues: { q: initialQuery },
+    defaultValues: { q: q ?? "" },
     validators: { onSubmit: SearchFormSchema },
     onSubmit: async ({ value }) => {
-      await navigate({ to: "/search", search: { q: value.q.trim() } });
+      await go({ q: value.q.trim(), scope, match });
     },
   });
 
   return (
-    <form
-      role="search"
-      className="flex max-w-2xl items-start gap-2"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
-      <div className="flex-1">
-        <form.AppField name="q">
-          {(field) => (
-            <field.TextField label="Search your videos" placeholder="What was said, or what it is called" autoFocus />
-          )}
-        </form.AppField>
-      </div>
-      <form.AppForm>
-        <form.SubmitButton className="mt-6.5">
-          <SearchIcon />
+    <div className="flex flex-col gap-3">
+      <form
+        role="search"
+        className="flex flex-wrap items-start gap-2"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="q">
+          {(field) => {
+            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <div className="flex min-w-60 flex-1 flex-col gap-1.5">
+                <InputGroup className="h-10">
+                  <InputGroupAddon>
+                    <SearchIcon />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    autoFocus
+                    type="text"
+                    aria-label="Search your videos"
+                    aria-invalid={invalid}
+                    placeholder="What was said, or what it is called"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => {
+                      field.handleChange(event.target.value);
+                    }}
+                  />
+                </InputGroup>
+                {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+              </div>
+            );
+          }}
+        </form.Field>
+        <SegmentedControl
+          aria-label="How to match"
+          className="h-10 [&_[role=radio]]:h-8.5"
+          value={match ?? "hybrid"}
+          options={MATCH_OPTIONS}
+          onValueChange={(next) => {
+            void go({ q, scope, match: next === "text" ? "text" : undefined });
+          }}
+        />
+        <Button type="submit" size="lg">
           Search
-        </form.SubmitButton>
-      </form.AppForm>
-    </form>
+        </Button>
+      </form>
+      <SegmentedControl
+        aria-label="Where to look"
+        size="sm"
+        className="self-start"
+        value={scope ?? "all"}
+        options={SCOPE_OPTIONS}
+        onValueChange={(next) => {
+          void go({ q, match, scope: next === "all" ? undefined : next });
+        }}
+      />
+    </div>
   );
 }
 
 function ResultsSkeleton() {
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="flex gap-3 p-2">
-          <Skeleton className="aspect-video w-40 shrink-0" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-3 w-full" />
+        <div key={index} className="flex gap-4 rounded-xl border p-4">
+          <Skeleton className="aspect-video w-56 shrink-0 rounded-md" />
+          <div className="flex flex-1 flex-col gap-3">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-10 w-full rounded-md" />
           </div>
         </div>
       ))}
@@ -69,10 +155,14 @@ function ResultsSkeleton() {
   );
 }
 
-function Results({ q }: { q: string }) {
+function countOf(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function Results({ q, scope, match }: SearchChoices & { q: string }) {
   const { id: orgId } = useActiveOrg();
   const [limit, setLimit] = useState(RESULT_PAGE);
-  const search = useQuery(searchQueryOptions(orgId, q, limit));
+  const search = useQuery(searchQueryOptions(orgId, q, limit, { scope, match }));
 
   if (search.isPending) return <ResultsSkeleton />;
   if (search.isError) {
@@ -95,22 +185,22 @@ function Results({ q }: { q: string }) {
       />
     );
   }
+  const videos = groupByVideo(search.data.results);
+  const moments = videos.reduce((sum, video) => sum + video.moments.length, 0);
   return (
-    <section className="flex max-w-3xl flex-col gap-1" aria-label="Results">
-      <p className="text-muted-foreground mb-1 text-sm">
-        {search.data.mode === "hybrid"
-          ? "Matched by words and meaning"
-          : "Matching titles, descriptions and transcripts"}
+    <section className="flex flex-col gap-4" aria-label="Results">
+      <p className="text-muted-foreground text-sm tabular-nums">
+        {countOf(videos.length, "video")}
+        {moments > 0 ? ` · ${countOf(moments, "moment")}` : null}
       </p>
-      {search.data.results.map((hit, index) => (
-        <SearchResultCard key={`${hit.videoId}-${String(hit.startSeconds)}-${String(index)}`} hit={hit} />
+      {videos.map((video) => (
+        <SearchResultCard key={video.videoId} result={video} query={q} />
       ))}
       {/* A full page may not be every match; the API returns at most RESULT_MAX. */}
       {search.data.results.length === limit && limit < RESULT_MAX ? (
         <Button
           variant="outline"
-          size="sm"
-          className="mt-3 self-center"
+          className="self-center"
           disabled={search.isFetching}
           onClick={() => {
             setLimit(RESULT_MAX);
@@ -120,18 +210,26 @@ function Results({ q }: { q: string }) {
           Show more results
         </Button>
       ) : null}
+      <p className="text-muted-foreground flex items-start gap-2 text-sm">
+        <Info aria-hidden className="text-quaternary mt-0.5 size-4 shrink-0" />
+        {search.data.mode === "hybrid"
+          ? "Semantic search uses transcript embeddings from your configured provider."
+          : match === "text"
+            ? "Only passages containing these words are shown."
+            : "Matched as exact text: semantic search needs an embeddings provider and a transcript."}
+      </p>
     </section>
   );
 }
 
-export function SearchPage({ q }: { q: string | undefined }) {
+export function SearchPage({ q, scope, match }: SearchPageProps) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Search" description="Find the moment in a video where something was said." />
-      <SearchBox key={q ?? ""} initialQuery={q ?? ""} />
+      <PageHeader title="Search" />
+      <SearchBox key={q ?? ""} q={q} scope={scope} match={match} />
       {q ? (
         // A new query starts again from the first page, and from a skeleton rather than the last results.
-        <Results key={q} q={q} />
+        <Results key={q} q={q} scope={scope} match={match} />
       ) : (
         <EmptyState
           icon={SearchIcon}

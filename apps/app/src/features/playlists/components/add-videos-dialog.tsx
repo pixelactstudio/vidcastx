@@ -13,8 +13,9 @@ import {
 } from "@vidcastx/ui/components/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
 
-import { DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
 import { pickableVideosQueryOptions } from "#app/features/playlists/api/playlist-queries";
@@ -79,7 +80,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             const inPlaylist = held.has(video.id);
             const checked = inPlaylist || picked.includes(video.id);
             return (
-              <div key={video.id} className="hover:bg-secondary flex items-center gap-3 border-b p-2 last:border-b-0 rounded-md">
+              <div key={video.id} className="hover:bg-secondary has-data-checked:not-has-disabled:bg-brand-subtle flex items-center gap-3 border-b px-3 py-2 last:border-b-0">
                 <Checkbox
                   aria-label={`Add ${video.title}`}
                   checked={checked}
@@ -90,16 +91,18 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                     );
                   }}
                 />
-                <VideoThumbnail url={video.thumbnailUrl} className="w-20" />
-                <span className="min-w-0 flex-1 truncate text-sm">{video.title}</span>
-                <span className="text-muted-foreground text-sm tabular-nums">
+                <VideoThumbnail url={video.thumbnailUrl} className={cn("w-16", inPlaylist && "opacity-50")} />
+                <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", inPlaylist && "text-muted-foreground")}>{video.title}</span>
+                <span className={cn("text-muted-foreground text-xs tabular-nums", !inPlaylist && "font-mono")}>
                   {inPlaylist ? "In playlist" : formatDuration(video.duration)}
                 </span>
               </div>
             );
           })}
         </div>
-        <DialogFooter>
+        <DialogFooter className="items-center">
+          <span className="text-muted-foreground mr-auto text-sm tabular-nums">{picked.length} selected</span>
+          <DialogCancel />
           <Button
             disabled={picked.length === 0 || pending}
             onClick={() => {

@@ -85,6 +85,15 @@ export function pageRangeLabel(page: number, limit: number, total: number): stri
 export const PAGE_SIZES = [20, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 
+/** Uploads, imports and clips, or recordings of live streams. */
+export const VIDEO_TYPES = ["on-demand", "live"] as const;
+export type VideoType = (typeof VIDEO_TYPES)[number];
+
+export const VIDEO_TYPE_LABELS = {
+  "on-demand": "On-demand",
+  live: "Live recording",
+} as const satisfies Record<VideoType, string>;
+
 /** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
 /** The accessibility filter of the All videos page (MKT-11). */
 export const ACCESS_FILTERS = ["complete", "incomplete", "no-captions", "unreviewed-captions"] as const;
@@ -124,8 +133,10 @@ export interface AllVideosFilters {
   limit: PageSize;
   status: VideoStatus | undefined;
   created: CreatedRange;
-  externalId: string | undefined;
+  /** Text in the title, external ID or a tag, or a video ID. */
+  q: string | undefined;
   tag: string | undefined;
   access: AccessFilter | undefined;
+  type: VideoType | undefined;
   view: LibraryView;
 }

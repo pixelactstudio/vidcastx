@@ -1,4 +1,5 @@
 export { loadPublicPlaylistPage } from "./api/public-playlist-page";
+export { AddVideosToPlaylistMenu } from "./components/add-videos-to-playlist-menu";
 export { AddToPlaylistMenu } from "./components/add-to-playlist-menu";
 export { PlaylistPage } from "./components/playlist-page";
 export { PlaylistsPage } from "./components/playlists-page";

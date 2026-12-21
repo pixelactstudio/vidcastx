@@ -5,6 +5,7 @@ import type { PlaylistDetail } from "#app/features/playlists/api/playlist-querie
 import type { PlaylistBody } from "#app/features/playlists/validator/playlist-schema";
 import { useActiveOrg } from "#app/features/organizations";
 import { playlistQueryOptions } from "#app/features/playlists/api/playlist-queries";
+import { appendNew } from "#app/features/playlists/utils/playlist-order";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
@@ -74,6 +75,23 @@ export function useSetPlaylistVideos(playlistId: string) {
       await store(playlist);
     },
     onError: reportFailure("Could not change the playlist's videos"),
+  });
+}
+
+/** Adds several videos to the end of a playlist, in order; the ones it holds already stay where they are. */
+export function useAddToPlaylist() {
+  const store = useStorePlaylist();
+  return useMutation({
+    mutationFn: async ({ playlistId, videoIds }: { playlistId: string; videoIds: readonly string[] }) => {
+      const playlist = playlists({ id: playlistId });
+      const held = unwrap(await playlist.get()).videos.map((video) => video.id);
+      return unwrap(await playlist.videos.put({ videoIds: appendNew(held, videoIds) }));
+    },
+    onSuccess: async (playlist, { videoIds }) => {
+      toast.success(`Added ${videoIds.length === 1 ? "1 video" : `${String(videoIds.length)} videos`} to ${playlist.title}`);
+      await store(playlist);
+    },
+    onError: reportFailure("Could not add the videos to the playlist"),
   });
 }
 

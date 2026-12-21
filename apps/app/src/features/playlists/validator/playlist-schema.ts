@@ -31,7 +31,3 @@ export function playlistBody(values: PlaylistValues): PlaylistBody {
     visibility: values.visibility,
   };
 }
-
-export function isPlaylistVisibility(value: string): value is PlaylistVisibility {
-  return (PLAYLIST_VISIBILITIES as readonly string[]).includes(value);
-}
