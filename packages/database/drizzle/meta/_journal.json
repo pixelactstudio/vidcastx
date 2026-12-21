@@ -299,15 +299,8 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1797891447566,
+      "when": 1797893069710,
       "tag": "0042_redesign_settings_account",
-      "breakpoints": true
-    },
-    {
-      "idx": 43,
-      "version": "7",
-      "when": 1797891630662,
-      "tag": "0043_redesign_settings_org",
       "breakpoints": true
     }
   ]

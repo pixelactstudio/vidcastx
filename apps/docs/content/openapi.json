@@ -29898,7 +29898,6 @@
                   "required": [
                     "tagsEnabled",
                     "instructions",
-                    "keywords",
                     "extractionPrompt",
                     "extractionSchema",
                     "monthlyMinutesLimit",
@@ -29906,7 +29905,6 @@
                     "serverLimits",
                     "effectiveLimits",
                     "available",
-                    "models",
                     "updatedAt"
                   ],
                   "properties": {
@@ -29922,16 +29920,6 @@
                         "string",
                         "null"
                       ]
-                    },
-                    "keywords": {
-                      "maxItems": 100,
-                      "description": "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
-                      "type": "array",
-                      "items": {
-                        "minLength": 1,
-                        "maxLength": 60,
-                        "type": "string"
-                      }
                     },
                     "extractionPrompt": {
                       "nullable": true,
@@ -30084,110 +30072,6 @@
                         "extraction": {
                           "description": "The server can run an extraction (an LLM is configured)",
                           "type": "boolean"
-                        }
-                      }
-                    },
-                    "models": {
-                      "description": "The model behind each job on this server; `null` when that job is not configured",
-                      "type": "object",
-                      "required": [
-                        "transcription",
-                        "insights",
-                        "translation",
-                        "embeddings"
-                      ],
-                      "properties": {
-                        "transcription": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "insights": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "translation": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "embeddings": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
                         }
                       }
                     },
@@ -30338,16 +30222,6 @@
                       "null"
                     ]
                   },
-                  "keywords": {
-                    "maxItems": 100,
-                    "description": "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
-                    "type": "array",
-                    "items": {
-                      "minLength": 1,
-                      "maxLength": 60,
-                      "type": "string"
-                    }
-                  },
                   "extractionPrompt": {
                     "nullable": true,
                     "maxLength": 4000,
@@ -30423,16 +30297,6 @@
                       "string",
                       "null"
                     ]
-                  },
-                  "keywords": {
-                    "maxItems": 100,
-                    "description": "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
-                    "type": "array",
-                    "items": {
-                      "minLength": 1,
-                      "maxLength": 60,
-                      "type": "string"
-                    }
                   },
                   "extractionPrompt": {
                     "nullable": true,
@@ -30510,16 +30374,6 @@
                       "null"
                     ]
                   },
-                  "keywords": {
-                    "maxItems": 100,
-                    "description": "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
-                    "type": "array",
-                    "items": {
-                      "minLength": 1,
-                      "maxLength": 60,
-                      "type": "string"
-                    }
-                  },
                   "extractionPrompt": {
                     "nullable": true,
                     "maxLength": 4000,
@@ -30591,7 +30445,6 @@
                   "required": [
                     "tagsEnabled",
                     "instructions",
-                    "keywords",
                     "extractionPrompt",
                     "extractionSchema",
                     "monthlyMinutesLimit",
@@ -30599,7 +30452,6 @@
                     "serverLimits",
                     "effectiveLimits",
                     "available",
-                    "models",
                     "updatedAt"
                   ],
                   "properties": {
@@ -30615,16 +30467,6 @@
                         "string",
                         "null"
                       ]
-                    },
-                    "keywords": {
-                      "maxItems": 100,
-                      "description": "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
-                      "type": "array",
-                      "items": {
-                        "minLength": 1,
-                        "maxLength": 60,
-                        "type": "string"
-                      }
                     },
                     "extractionPrompt": {
                       "nullable": true,
@@ -30777,110 +30619,6 @@
                         "extraction": {
                           "description": "The server can run an extraction (an LLM is configured)",
                           "type": "boolean"
-                        }
-                      }
-                    },
-                    "models": {
-                      "description": "The model behind each job on this server; `null` when that job is not configured",
-                      "type": "object",
-                      "required": [
-                        "transcription",
-                        "insights",
-                        "translation",
-                        "embeddings"
-                      ],
-                      "properties": {
-                        "transcription": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "insights": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "translation": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "embeddings": {
-                          "nullable": true,
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "required": [
-                            "provider",
-                            "model"
-                          ],
-                          "properties": {
-                            "provider": {
-                              "type": "string",
-                              "enum": [
-                                "anthropic",
-                                "openai-compatible"
-                              ]
-                            },
-                            "model": {
-                              "type": "string"
-                            }
-                          }
                         }
                       }
                     },
@@ -43481,7 +43219,6 @@
                     "liveRecordingEnabled",
                     "liveReconnectWindowSeconds",
                     "liveRecordingVisibility",
-                    "liveCaptionsEnabled",
                     "requireReview",
                     "requireTwoFactor",
                     "watchPageEnabled",
@@ -43493,7 +43230,6 @@
                     "updatedAt",
                     "captionLanguages",
                     "maxResolution",
-                    "encodingPreset",
                     "embedDomains",
                     "ipAllowList",
                     "ipDenyList",
@@ -43592,9 +43328,6 @@
                         "private"
                       ]
                     },
-                    "liveCaptionsEnabled": {
-                      "type": "boolean"
-                    },
                     "requireReview": {
                       "type": "boolean"
                     },
@@ -43664,18 +43397,6 @@
                         {
                           "type": "null"
                         }
-                      ]
-                    },
-                    "encodingPreset": {
-                      "nullable": true,
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "economy",
-                        "standard",
-                        "high"
                       ]
                     },
                     "embedDomains": {
@@ -44133,10 +43854,6 @@
                       }
                     ]
                   },
-                  "liveCaptionsEnabled": {
-                    "description": "Whether new live streams created without `liveCaptions` get them. Refused (400) without a speech-to-text provider; a stream created with `latency: low` gets none. Default off.",
-                    "type": "boolean"
-                  },
                   "requireReview": {
                     "description": "On: a member's video becomes public (directly or by schedule) only after an owner or admin approved it. Owners, admins and API keys publish without review. Default off.",
                     "type": "boolean"
@@ -44476,10 +44193,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "liveCaptionsEnabled": {
-                    "description": "Whether new live streams created without `liveCaptions` get them. Refused (400) without a speech-to-text provider; a stream created with `latency: low` gets none. Default off.",
-                    "type": "boolean"
                   },
                   "requireReview": {
                     "description": "On: a member's video becomes public (directly or by schedule) only after an owner or admin approved it. Owners, admins and API keys publish without review. Default off.",
@@ -44821,10 +44534,6 @@
                       }
                     ]
                   },
-                  "liveCaptionsEnabled": {
-                    "description": "Whether new live streams created without `liveCaptions` get them. Refused (400) without a speech-to-text provider; a stream created with `latency: low` gets none. Default off.",
-                    "type": "boolean"
-                  },
                   "requireReview": {
                     "description": "On: a member's video becomes public (directly or by schedule) only after an owner or admin approved it. Owners, admins and API keys publish without review. Default off.",
                     "type": "boolean"
@@ -44953,7 +44662,6 @@
                     "liveRecordingEnabled",
                     "liveReconnectWindowSeconds",
                     "liveRecordingVisibility",
-                    "liveCaptionsEnabled",
                     "requireReview",
                     "requireTwoFactor",
                     "watchPageEnabled",
@@ -44965,7 +44673,6 @@
                     "updatedAt",
                     "captionLanguages",
                     "maxResolution",
-                    "encodingPreset",
                     "embedDomains",
                     "ipAllowList",
                     "ipDenyList",
@@ -45064,9 +44771,6 @@
                         "private"
                       ]
                     },
-                    "liveCaptionsEnabled": {
-                      "type": "boolean"
-                    },
                     "requireReview": {
                       "type": "boolean"
                     },
@@ -45136,18 +44840,6 @@
                         {
                           "type": "null"
                         }
-                      ]
-                    },
-                    "encodingPreset": {
-                      "nullable": true,
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "economy",
-                        "standard",
-                        "high"
                       ]
                     },
                     "embedDomains": {
@@ -50232,7 +49924,6 @@
                           "suspended",
                           "memberCount",
                           "videoCount",
-                          "storageBytes",
                           "createdAt"
                         ],
                         "properties": {
@@ -50261,14 +49952,6 @@
                           },
                           "videoCount": {
                             "type": "number"
-                          },
-                          "storageBytes": {
-                            "nullable": true,
-                            "description": "The latest hourly storage measurement; null before the first",
-                            "type": [
-                              "number",
-                              "null"
-                            ]
                           },
                           "createdAt": {
                             "anyOf": [
@@ -50486,7 +50169,6 @@
                     "suspended",
                     "memberCount",
                     "videoCount",
-                    "storageBytes",
                     "createdAt"
                   ],
                   "properties": {
@@ -50515,14 +50197,6 @@
                     },
                     "videoCount": {
                       "type": "number"
-                    },
-                    "storageBytes": {
-                      "nullable": true,
-                      "description": "The latest hourly storage measurement; null before the first",
-                      "type": [
-                        "number",
-                        "null"
-                      ]
                     },
                     "createdAt": {
                       "anyOf": [
@@ -50774,7 +50448,6 @@
                     "suspended",
                     "memberCount",
                     "videoCount",
-                    "storageBytes",
                     "createdAt"
                   ],
                   "properties": {
@@ -50803,14 +50476,6 @@
                     },
                     "videoCount": {
                       "type": "number"
-                    },
-                    "storageBytes": {
-                      "nullable": true,
-                      "description": "The latest hourly storage measurement; null before the first",
-                      "type": [
-                        "number",
-                        "null"
-                      ]
                     },
                     "createdAt": {
                       "anyOf": [
@@ -51597,150 +51262,6 @@
           }
         },
         "operationId": "putApiV1Folder-accessByUserId"
-      }
-    },
-    "/api/v1/organization/two-factor": {
-      "get": {
-        "tags": [
-          "Organization"
-        ],
-        "summary": "List who uses two-factor sign-in",
-        "description": "Every member of the organization and whether two-factor sign-in is on. Owners and admins only.",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "members"
-                  ],
-                  "properties": {
-                    "members": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "userId",
-                          "twoFactorEnabled"
-                        ],
-                        "properties": {
-                          "userId": {
-                            "type": "string"
-                          },
-                          "twoFactorEnabled": {
-                            "description": "Two-factor sign-in is on for this person's account",
-                            "type": "boolean"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A signed-in session with no active organization, or a request that fails validation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1OrganizationTwo-factor"
       }
     },
     "/api/v1/me": {
@@ -58440,10 +57961,7 @@
                           "title",
                           "status",
                           "deletedAt",
-                          "legalHoldSince",
-                          "heldBy",
-                          "reason",
-                          "thumbnailUrl"
+                          "legalHoldSince"
                         ],
                         "properties": {
                           "id": {
@@ -58499,29 +58017,6 @@
                               {
                                 "type": "null"
                               }
-                            ]
-                          },
-                          "heldBy": {
-                            "nullable": true,
-                            "description": "Name of the person who placed the hold; null for an API key.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "reason": {
-                            "nullable": true,
-                            "description": "Why the hold was placed, as typed then.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "thumbnailUrl": {
-                            "nullable": true,
-                            "type": [
-                              "string",
-                              "null"
                             ]
                           }
                         }
@@ -58656,12 +58151,6 @@
                     "items": {
                       "type": "string"
                     }
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
-                    "type": "string"
                   }
                 }
               }
@@ -58680,12 +58169,6 @@
                     "items": {
                       "type": "string"
                     }
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
-                    "type": "string"
                   }
                 }
               }
@@ -58704,12 +58187,6 @@
                     "items": {
                       "type": "string"
                     }
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
-                    "type": "string"
                   }
                 }
               }
@@ -59288,12 +58765,6 @@
                     "maxLength": 200,
                     "description": "Words as in a web search, or part of a title.",
                     "type": "string"
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
-                    "type": "string"
                   }
                 }
               }
@@ -59310,12 +58781,6 @@
                     "maxLength": 200,
                     "description": "Words as in a web search, or part of a title.",
                     "type": "string"
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
-                    "type": "string"
                   }
                 }
               }
@@ -59331,12 +58796,6 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Words as in a web search, or part of a title.",
-                    "type": "string"
-                  },
-                  "reason": {
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Why, such as a case number.",
                     "type": "string"
                   }
                 }
