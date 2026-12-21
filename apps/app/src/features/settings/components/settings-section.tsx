@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardContent, CardFooter } from "@vidcastx/ui/components/card";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 interface SettingsSectionProps {
@@ -14,7 +14,7 @@ interface SettingsSectionProps {
   danger?: boolean;
 }
 
-/** One block of a settings page: a card with a title, its fields and a footer with the action. */
+/** One block of a settings page: its title and purpose on the left, a panel with the fields on the right. */
 export function SettingsSection({
   title,
   description,
@@ -27,7 +27,7 @@ export function SettingsSection({
     <>
       {children ? <CardContent className="flex flex-col gap-4">{children}</CardContent> : null}
       {footer ? (
-        <CardFooter className={cn("justify-between gap-3 py-3", danger ? "bg-destructive/5" : "bg-muted/40")}>
+        <CardFooter className={cn("justify-between gap-3", children ? "border-t" : "border-t-0 pt-0")}>
           {footer}
         </CardFooter>
       ) : null}
@@ -35,26 +35,28 @@ export function SettingsSection({
   );
 
   return (
-    <Card className={danger ? "ring-destructive/30" : undefined}>
-      <CardHeader>
-        <CardTitle className={danger ? "text-destructive" : undefined}>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      {onSubmit ? (
-        <form
-          className="contents"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          {body}
-        </form>
-      ) : (
-        body
-      )}
-    </Card>
+    <section className="grid gap-4 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8">
+      <div className="flex flex-col gap-1 text-sm">
+        <h2 className={cn("font-semibold", danger ? "text-destructive" : "text-foreground")}>{title}</h2>
+        <p className="text-muted-foreground">{description}</p>
+      </div>
+      <Card className={cn("py-5", footer ? "pb-0" : undefined, danger && "border-utility-rose-200")}>
+        {onSubmit ? (
+          <form
+            className="contents"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSubmit();
+            }}
+          >
+            {body}
+          </form>
+        ) : (
+          body
+        )}
+      </Card>
+    </section>
   );
 }
 

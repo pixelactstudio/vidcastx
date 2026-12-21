@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { AccountSettingsPage } from "#app/features/settings";
 import { getAuthConfig } from "#app/lib/auth.functions";
+import { SettingsLayout } from "#app/features/shell";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/account")({
   loader: () => getAuthConfig(),
@@ -12,8 +13,7 @@ export const Route = createFileRoute("/_authenticated/_app/settings/account")({
 function AccountSettingsRoute() {
   const { session } = Route.useRouteContext();
   const { providers } = Route.useLoaderData();
-  return (
-    <AccountSettingsPage
+  return <SettingsLayout><AccountSettingsPage
       user={{
         id: session.user.id,
         name: session.user.name,
@@ -23,6 +23,5 @@ function AccountSettingsRoute() {
       }}
       currentSessionId={session.session.id}
       socialProviders={providers}
-    />
-  );
+    /></SettingsLayout>;
 }

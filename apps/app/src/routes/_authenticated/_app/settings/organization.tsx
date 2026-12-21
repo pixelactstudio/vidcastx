@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { OrganizationSettingsPage } from "#app/features/settings";
+import { SettingsLayout } from "#app/features/shell";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/organization")({
   head: () => ({ meta: [{ title: "Organization settings · Vidcastx" }] }),
@@ -9,5 +10,5 @@ export const Route = createFileRoute("/_authenticated/_app/settings/organization
 
 function OrganizationSettingsRoute() {
   const { session } = Route.useRouteContext();
-  return <OrganizationSettingsPage twoFactorEnabled={session.user.twoFactorEnabled === true} />;
+  return <SettingsLayout><OrganizationSettingsPage twoFactorEnabled={session.user.twoFactorEnabled === true} /></SettingsLayout>;
 }
