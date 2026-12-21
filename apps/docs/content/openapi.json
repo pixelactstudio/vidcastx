@@ -21011,7 +21011,7 @@
           "Playback"
         ],
         "summary": "Get playback metadata",
-        "description": "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+        "description": "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action and, while its watch page is on, its view count, tags and AI summary. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
         "security": [],
         "parameters": [
           {
@@ -21148,6 +21148,35 @@
                         {
                           "type": "number"
                         }
+                      ]
+                    },
+                    "views": {
+                      "description": "Views counted so far. Absent for a live stream, when the watch page is off, or when the organization hides view counts.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Views counted so far. Absent for a live stream, when the watch page is off, or when the organization hides view counts.",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "tags": {
+                      "description": "The video's tags. Absent for a live stream or when the watch page is off.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "nullable": true,
+                      "description": "The AI summary; null when there is none. Absent for a live stream or when the watch page is off.",
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "chapters": {
@@ -25486,7 +25515,8 @@
                     "playbackId",
                     "title",
                     "description",
-                    "videos"
+                    "videos",
+                    "branding"
                   ],
                   "properties": {
                     "playbackId": {
@@ -25551,6 +25581,46 @@
                               "null"
                             ]
                           }
+                        }
+                      }
+                    },
+                    "branding": {
+                      "description": "The organization's look, as on its watch pages",
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "logoUrl",
+                        "accentColor",
+                        "playerColor"
+                      ],
+                      "properties": {
+                        "name": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "logoUrl": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "accentColor": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "playerColor": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     }
@@ -43486,6 +43556,7 @@
                     "requireTwoFactor",
                     "watchPageEnabled",
                     "embedEnabled",
+                    "showViewCount",
                     "brandName",
                     "brandAccentColor",
                     "brandLogoUrl",
@@ -43605,6 +43676,9 @@
                       "type": "boolean"
                     },
                     "embedEnabled": {
+                      "type": "boolean"
+                    },
+                    "showViewCount": {
                       "type": "boolean"
                     },
                     "brandName": {
@@ -44149,6 +44223,10 @@
                     "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
                     "type": "boolean"
                   },
+                  "showViewCount": {
+                    "description": "Whether the public watch page shows each video's view count. Default on.",
+                    "type": "boolean"
+                  },
                   "embedDomains": {
                     "nullable": true,
                     "maxItems": 50,
@@ -44491,6 +44569,10 @@
                   },
                   "embedEnabled": {
                     "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
+                    "type": "boolean"
+                  },
+                  "showViewCount": {
+                    "description": "Whether the public watch page shows each video's view count. Default on.",
                     "type": "boolean"
                   },
                   "embedDomains": {
@@ -44837,6 +44919,10 @@
                     "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
                     "type": "boolean"
                   },
+                  "showViewCount": {
+                    "description": "Whether the public watch page shows each video's view count. Default on.",
+                    "type": "boolean"
+                  },
                   "embedDomains": {
                     "nullable": true,
                     "maxItems": 50,
@@ -44954,6 +45040,7 @@
                     "requireTwoFactor",
                     "watchPageEnabled",
                     "embedEnabled",
+                    "showViewCount",
                     "brandName",
                     "brandAccentColor",
                     "brandLogoUrl",
@@ -45073,6 +45160,9 @@
                       "type": "boolean"
                     },
                     "embedEnabled": {
+                      "type": "boolean"
+                    },
+                    "showViewCount": {
                       "type": "boolean"
                     },
                     "brandName": {
