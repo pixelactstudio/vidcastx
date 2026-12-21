@@ -98,5 +98,13 @@ export const VideoAnalyticsResponse = t.Object({
 
 export const OrganizationAnalyticsResponse = t.Object({
   ...analyticsFields,
-  topVideos: t.Array(t.Object({ videoId: t.String(), title: t.String(), ...Totals.properties })),
+  topVideos: t.Array(
+    t.Object({
+      videoId: t.String(),
+      title: t.String(),
+      duration: t.Nullable(t.Number({ description: "Seconds" })),
+      thumbnailUrl: t.Nullable(t.String({ description: "The poster; a signed video's address expires after an hour" })),
+      ...Totals.properties,
+    }),
+  ),
 });
