@@ -1,0 +1,1 @@
+ALTER TABLE "organization_settings" ADD COLUMN "show_view_count" boolean DEFAULT true NOT NULL;
