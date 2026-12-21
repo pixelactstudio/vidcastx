@@ -39,6 +39,7 @@ export const ReportResponse = t.Object({
     playbackId: t.String(),
     visibility: t.Union([t.Literal("public"), t.Literal("private")]),
     takenDown: t.Boolean(),
+    thumbnailUrl: t.Nullable(t.String({ description: "The video's poster" })),
   }),
 });
 
