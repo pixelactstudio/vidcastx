@@ -164,6 +164,8 @@ export const invitation = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
     role: text("role"),
+    /** Folders the invited member or viewer is limited to on accepting, comma separated. Null: the whole library. */
+    folderIds: text("folder_ids"),
     status: text("status").default("pending").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),

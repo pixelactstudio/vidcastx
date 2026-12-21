@@ -34,6 +34,7 @@ import { personLabel, recordAuditEvent } from "./audit";
 import { auditPlugin, rememberPreviousRole } from "./audit-hooks";
 import { joinOrganizationsByDomain } from "./auto-join";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+import { assertInvitableFolders, limitToInvitedFolders } from "./invitation-folders";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
 import { organizationAccess } from "./roles";
 import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
@@ -757,12 +758,19 @@ export function initAuth(options: InitAuthOptions) {
               deletedAt: { type: "date", required: false, input: false },
             },
           },
+          invitation: {
+            additionalFields: {
+              folderIds: { type: "string", required: false },
+            },
+          },
         },
         organizationHooks: {
           // An organization being deleted takes no new people and no edits
           // during its grace period.
           beforeCreateInvitation: async ({ invitation: created }) => {
             await assertOrganizationLive(created.organizationId);
+            const folderIds: unknown = "folderIds" in created ? created.folderIds : undefined;
+            await assertInvitableFolders(created.organizationId, created.role, folderIds);
             await cancelExpiredInvitations(created.organizationId, created.email);
           },
           beforeAcceptInvitation: async ({ organization: org }) => {
@@ -771,7 +779,8 @@ export function initAuth(options: InitAuthOptions) {
           beforeAddMember: async ({ organization: org }) => {
             await assertOrganizationLive(org.id);
           },
-          afterAcceptInvitation: async ({ member: joined }) => {
+          afterAcceptInvitation: async ({ invitation: accepted, member: joined }) => {
+            await limitToInvitedFolders(accepted.id, joined);
             await options.onMemberJoined?.({ organizationId: joined.organizationId, userId: joined.userId });
           },
           afterAddMember: async ({ member: joined }) => {
