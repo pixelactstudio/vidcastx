@@ -145,7 +145,9 @@ export function DirectUploadsPage() {
             setPage(1);
           }}
         />
-        <p className="text-muted-foreground text-sm">Unused URLs expire after 1 hour unless your server says otherwise</p>
+        <p className="text-muted-foreground text-sm">
+          Unused URLs expire after 1 hour unless your server says otherwise
+        </p>
       </div>
 
       {uploads.isPending ? <Skeleton className="h-32 w-full" /> : null}

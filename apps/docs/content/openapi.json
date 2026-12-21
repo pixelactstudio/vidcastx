@@ -37675,6 +37675,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "type",
                     "scopes",
                     "createdBy",
                     "secret"
@@ -37712,6 +37713,13 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "service"
+                      ]
                     },
                     "scopes": {
                       "minItems": 1,
@@ -37928,6 +37936,7 @@
                           "lastUsedAt",
                           "revokedAt",
                           "createdAt",
+                          "type",
                           "scopes",
                           "createdBy"
                         ],
@@ -37964,6 +37973,13 @@
                           },
                           "createdAt": {
                             "type": "Date"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "owner",
+                              "service"
+                            ]
                           },
                           "scopes": {
                             "minItems": 1,
@@ -38266,6 +38282,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "type",
                     "scopes",
                     "createdBy"
                   ],
@@ -38302,6 +38319,13 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "service"
+                      ]
                     },
                     "scopes": {
                       "minItems": 1,
@@ -39233,6 +39257,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "createdBy",
                     "privateKey"
                   ],
                   "properties": {
@@ -39265,6 +39290,22 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "createdBy": {
+                      "nullable": true,
+                      "description": "Who created the key; null for an API key's, or once that account is deleted",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "privateKey": {
                       "description": "The private key, PKCS #8 PEM. Sign playback tokens with it (RS256, `kid` set to the key's `id`). It is shown only here.",
@@ -39440,7 +39481,8 @@
                           "publicKey",
                           "lastUsedAt",
                           "revokedAt",
-                          "createdAt"
+                          "createdAt",
+                          "createdBy"
                         ],
                         "properties": {
                           "id": {
@@ -39472,6 +39514,22 @@
                           },
                           "createdAt": {
                             "type": "Date"
+                          },
+                          "createdBy": {
+                            "nullable": true,
+                            "description": "Who created the key; null for an API key's, or once that account is deleted",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "name"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -40263,7 +40321,10 @@
                           "disabledReason",
                           "createdAt",
                           "updatedAt",
-                          "events"
+                          "events",
+                          "successRate24h",
+                          "retrying",
+                          "lastDeliveryAt"
                         ],
                         "properties": {
                           "id": {
@@ -40308,6 +40369,52 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "successRate24h": {
+                            "nullable": true,
+                            "description": "Share (0 to 1) of the deliveries created in the last 24 hours that succeeded, among those that succeeded or gave up. Null when there were none.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "retrying": {
+                            "description": "Deliveries that failed and are waiting for another attempt",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Deliveries that failed and are waiting for another attempt",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "lastDeliveryAt": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "description": "When the newest delivery was created",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "format": "date",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -41578,7 +41685,8 @@
                   "type": "object",
                   "required": [
                     "deliveries",
-                    "nextCursor"
+                    "nextCursor",
+                    "maxAttempts"
                   ],
                   "properties": {
                     "deliveries": {
@@ -41597,6 +41705,7 @@
                           "nextAttemptAt",
                           "deliveredAt",
                           "createdAt",
+                          "durationMs",
                           "payload"
                         ],
                         "properties": {
@@ -41655,6 +41764,12 @@
                           "createdAt": {
                             "type": "Date"
                           },
+                          "durationMs": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "payload": {}
                         }
                       }
@@ -41664,6 +41779,20 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "maxAttempts": {
+                      "description": "How many attempts a delivery gets before it gives up",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "How many attempts a delivery gets before it gives up",
+                          "type": "integer"
+                        }
                       ]
                     }
                   }
@@ -42043,6 +42172,7 @@
                     "nextAttemptAt",
                     "deliveredAt",
                     "createdAt",
+                    "durationMs",
                     "payload"
                   ],
                   "properties": {
@@ -42100,6 +42230,12 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "durationMs": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "payload": {}
                   }
@@ -53602,7 +53738,7 @@
           "System"
         ],
         "summary": "Get your notification settings",
-        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member. They go to your account's address, in every organization you belong to.",
+        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member, a review request, the weekly summary. They go to your account's address, in every organization you belong to.",
         "security": [
           {
             "sessionCookie": []
@@ -53619,7 +53755,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53636,6 +53774,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }
@@ -53769,6 +53915,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53791,6 +53945,14 @@
                   },
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                     "type": "boolean"
                   }
                 }
@@ -53815,6 +53977,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53832,7 +54002,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53849,6 +54021,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }
