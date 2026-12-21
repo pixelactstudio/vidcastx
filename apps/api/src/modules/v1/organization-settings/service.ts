@@ -1,7 +1,7 @@
 import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-schema";
 import type { EncodingPreset, Mp4Support } from "@vidcastx/database/schema/video-schema";
 import type { ExtraCodec } from "@vidcastx/queue/types";
-import { aiConfig } from "@server/ai/config";
+import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
@@ -84,6 +84,7 @@ export interface OrgDefaults {
     dvrWindowSeconds: number;
     recordingEnabled: boolean;
     reconnectWindowSeconds: number;
+    captions: boolean;
     /** Null: a recording takes its stream's visibility. */
     recordingVisibility: Visibility | null;
   };
@@ -124,6 +125,7 @@ export function defaultsFromRow(
       dvrWindowSeconds: Math.min(row.liveDvrWindowSeconds, instance.liveDvrMaxSeconds),
       recordingEnabled: row.liveRecordingEnabled,
       reconnectWindowSeconds: row.liveReconnectWindowSeconds,
+      captions: row.liveCaptionsEnabled,
       recordingVisibility: row.liveRecordingVisibility,
     },
     branding: { name: row.brandName, accentColor: row.brandAccentColor, logoUrl: row.brandLogoUrl },
@@ -196,6 +198,9 @@ async function patchError(
       .where(and(eq(folders.id, patch.defaultFolderId), eq(folders.orgId, orgId)))
       .limit(1);
     if (!folder) return "Folder not found";
+  }
+  if (patch.liveCaptionsEnabled === true && !aiCapabilities(aiConfig()).transcription) {
+    return "Live captions need a speech-to-text provider on this server";
   }
   if (patch.brandLogoUrl && !URL.canParse(patch.brandLogoUrl)) return "brandLogoUrl is not a valid URL";
   const badDomain = patch.embedDomains?.find((domain) => !isDomainPattern(domain));

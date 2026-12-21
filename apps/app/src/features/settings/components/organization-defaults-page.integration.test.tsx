@@ -33,6 +33,7 @@ const stored = {
   liveRecordingEnabled: true,
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
+  liveCaptionsEnabled: false,
   brandName: null,
   brandAccentColor: null,
   brandLogoUrl: null,

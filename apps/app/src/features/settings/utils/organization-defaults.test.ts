@@ -51,6 +51,7 @@ const settings: OrganizationSettings = {
   liveRecordingEnabled: true,
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
+  liveCaptionsEnabled: false,
   brandName: null,
   brandAccentColor: "#112233",
   brandLogoUrl: null,
