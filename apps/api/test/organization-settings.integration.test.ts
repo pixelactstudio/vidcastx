@@ -66,6 +66,12 @@ describe("PATCH /api/v1/organization/settings", () => {
     expect(second.data).toMatchObject({ defaultVisibility: "public", trashRetentionDays: null });
   });
 
+  it("returns the encoding preset it stored", async () => {
+    const { headers } = await createSession();
+    const { data } = await settingsApi.patch({ encodingPreset: "high" }, { headers });
+    expect(data?.encodingPreset).toBe("high");
+  });
+
   it("is forbidden for members", async () => {
     const owner = await createSession();
     const member = await createSession({ role: "member", orgId: owner.orgId });
