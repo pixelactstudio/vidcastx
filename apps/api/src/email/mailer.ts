@@ -2,6 +2,7 @@ import type { Mailer } from "@vidcastx/auth/email";
 
 import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
+import { webAppOrigin } from "../auth/app-origin";
 import { env } from "../env";
 
 /**
@@ -9,7 +10,8 @@ import { env } from "../env";
  * provider without its key or a lone SMTP_USER stop the API with a clear
  * message instead of failing at the first sign-up.
  */
-export const emailSettings = resolveEmailSettings(env);
+const resolved = resolveEmailSettings(env);
+export const emailSettings = { ...resolved, branding: { ...resolved.branding, appUrl: webAppOrigin(env) } };
 
 let active: Mailer = createMailer({
   transport: emailSettings.transport,

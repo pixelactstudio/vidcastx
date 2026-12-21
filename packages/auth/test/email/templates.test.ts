@@ -120,7 +120,20 @@ describe("branding (CFGP-07)", () => {
   it("has no logo or footer line by default", () => {
     const plain = verificationEmail({ brand: BRAND, url: URL, expiresInSeconds: 60 });
     expect(plain.html).not.toContain("<img");
-    expect(plain.text.trimEnd().endsWith("Vidcastx")).toBe(true);
+    expect(plain.text.trimEnd().endsWith("Sent by Vidcastx.")).toBe(true);
+  });
+
+  it("names the web app and the organization under an email, in both bodies", () => {
+    const invitation = invitationEmail({
+      brand: { ...BRAND, appUrl: "https://video.acme.test" },
+      inviterName: "Grace",
+      organizationName: "Acme",
+      role: "member",
+      url: "https://video.acme.test/accept-invitation/inv_1",
+      expiresInSeconds: 3600,
+    });
+    expect(invitation.text).toContain("Sent by Vidcastx on video.acme.test for Acme.");
+    expect(invitation.html).toContain("Sent by Vidcastx on video.acme.test for Acme.");
   });
 
   it("gives every email a plain-text body as well as the HTML one", () => {
@@ -164,7 +177,7 @@ describe("security notices (DATA-27)", () => {
   it("says when a deleted account is erased for good, with no action button", () => {
     const email = accountDeletionScheduledEmail({ brand: BRAND, deleteAt: new Date("2027-01-12T23:30:00Z") });
     expect(email.subject).toBe("Your Vidcastx account will be deleted");
-    expect(email.text).toContain("erased for good on 12 January 2027");
+    expect(email.text).toContain("erased for good on January 12, 2027");
     expect(email.html).not.toContain("<a href");
   });
 

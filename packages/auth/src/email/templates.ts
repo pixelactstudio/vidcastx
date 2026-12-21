@@ -1,104 +1,13 @@
 /**
  * Transactional email templates: every email's wording lives in this file.
- * Pure functions: data in, `{ subject, text, html }` out. Every email has a
- * plain-text body next to the HTML one, and the HTML uses inline styles
- * only, so it renders the same in every mail client.
- *
- * To change the wording, edit the template functions at the bottom. To
- * change the look of every email, edit `renderHtml`. The product name, logo
- * and footer line come from the instance's settings (`EmailBranding`).
+ * Pure functions: data in, `{ subject, text, html }` out. To change the
+ * wording, edit the template functions; to change the look of every email,
+ * edit `layout.ts`.
  */
 
+import type { EmailContent, EmailSection } from "./layout";
 import type { EmailBranding } from "./settings";
-
-export interface EmailContent {
-  subject: string;
-  text: string;
-  html: string;
-}
-
-interface Layout {
-  heading: string;
-  paragraphs: string[];
-  /** A button (and the same link in plain text); omitted for notices that need no action. */
-  action?: { label: string; url: string };
-  footnote: string;
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-/** Escapes text for use in HTML content and double-quoted attributes. */
-export function escapeHtml(value: string): string {
-  return value.replaceAll(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
-}
-
-function assertHttpUrl(value: string): string {
-  const protocol = new URL(value).protocol;
-  if (protocol !== "http:" && protocol !== "https:") {
-    throw new TypeError(`Email links must use http or https, got "${protocol}"`);
-  }
-  return value;
-}
-
-function renderText(brand: EmailBranding, { heading, paragraphs, action, footnote }: Layout): string {
-  const parts = [heading, ...paragraphs];
-  if (action) parts.push(`${action.label}:\n${action.url}`);
-  parts.push(footnote, brand.productName);
-  if (brand.footerText) parts.push(brand.footerText);
-  return parts.join("\n\n") + "\n";
-}
-
-function renderLogo(brand: EmailBranding): string {
-  if (!brand.logoUrl) return "";
-  const src = escapeHtml(assertHttpUrl(brand.logoUrl));
-  return `<img src="${src}" alt="${escapeHtml(brand.productName)}" height="32" style="display:block;height:32px;width:auto;margin:0 0 16px;border:0">\n      `;
-}
-
-function renderAction(action: Layout["action"]): string {
-  if (!action) return "";
-  const url = escapeHtml(action.url);
-  return `<p style="margin:24px 0">
-        <a href="${url}" style="display:inline-block;padding:10px 16px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:6px">${escapeHtml(action.label)}</a>
-      </p>
-      <p style="margin:0 0 16px;font-size:13px;color:#52525b">Or paste this link into your browser:<br><a href="${url}" style="color:#52525b;word-break:break-all">${url}</a></p>
-      `;
-}
-
-function renderFooter(brand: EmailBranding): string {
-  const lines = [brand.productName, brand.footerText].filter((line) => line !== null).map((line) => escapeHtml(line));
-  return lines.join("<br>");
-}
-
-function renderHtml(brand: EmailBranding, { heading, paragraphs, action, footnote }: Layout): string {
-  const body = paragraphs
-    .map((paragraph) => `<p style="margin:0 0 16px">${escapeHtml(paragraph)}</p>`)
-    .join("\n      ");
-  return `<!doctype html>
-<html lang="en">
-  <body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
-    <div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:8px">
-      ${renderLogo(brand)}<h1 style="margin:0 0 16px;font-size:18px">${escapeHtml(heading)}</h1>
-      ${body}
-      ${renderAction(action)}<p style="margin:0;font-size:13px;color:#52525b">${escapeHtml(footnote)}</p>
-    </div>
-    <p style="max-width:480px;margin:12px auto 0;font-size:12px;color:#71717a">${renderFooter(brand)}</p>
-  </body>
-</html>
-`;
-}
-
-function render(brand: EmailBranding, subject: string, layout: Layout): EmailContent {
-  const checked: Layout = layout.action
-    ? { ...layout, action: { ...layout.action, url: assertHttpUrl(layout.action.url) } }
-    : layout;
-  return { subject, text: renderText(brand, checked), html: renderHtml(brand, checked) };
-}
+import { render } from "./layout";
 
 function greeting(name: string | null | undefined): string {
   const trimmed = name?.trim();
@@ -116,9 +25,9 @@ export function describeDuration(seconds: number): string {
   return plural(seconds, "second");
 }
 
-/** A date in words, in UTC so every reader sees the same day ("12 January 2027"). */
+/** A date in words, in UTC so every reader sees the same day ("January 12, 2027"). */
 export function describeDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
     date,
   );
 }
@@ -176,6 +85,7 @@ export interface InvitationEmailInput {
 export function invitationEmail({ brand, ...input }: InvitationEmailInput): EmailContent {
   return render(brand, `${input.inviterName} invited you to ${input.organizationName} on ${brand.productName}`, {
     heading: `Join ${input.organizationName}`,
+    organizationName: input.organizationName,
     paragraphs: [
       "Hi,",
       `${input.inviterName} invited you to join ${input.organizationName} on ${brand.productName} as ${input.role}.`,
@@ -266,6 +176,7 @@ export function roleChangedEmail({ brand, ...input }: RoleChangedEmailInput): Em
   const by = input.changedBy?.trim() ? ` by ${input.changedBy.trim()}` : "";
   return render(brand, `Your role in ${input.organizationName} is now ${input.role}`, {
     heading: `Your role in ${input.organizationName} changed`,
+    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
       `You were made ${input.role} of ${input.organizationName} on ${brand.productName}${by}.`,
@@ -301,11 +212,12 @@ export interface VideoOutcomeEmailInput extends NotificationInput {
 
 export function videoFailedEmail({ brand, ...input }: VideoOutcomeEmailInput): EmailContent {
   const reason = input.reason?.trim();
-  return render(brand, `"${input.videoTitle}" could not be processed`, {
+  return render(brand, `“${input.videoTitle}” could not be processed`, {
     heading: "Your video could not be processed",
+    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
-      `"${input.videoTitle}" in ${input.organizationName} failed to process.`,
+      `“${input.videoTitle}” in ${input.organizationName} failed to process.`,
       ...(reason ? [`Reason: ${reason}`] : []),
       "Open the video to retry it or upload the file again.",
     ],
@@ -315,9 +227,10 @@ export function videoFailedEmail({ brand, ...input }: VideoOutcomeEmailInput): E
 }
 
 export function videoReadyEmail({ brand, ...input }: VideoOutcomeEmailInput): EmailContent {
-  return render(brand, `"${input.videoTitle}" is ready`, {
+  return render(brand, `“${input.videoTitle}” is ready`, {
     heading: "Your video is ready",
-    paragraphs: [greeting(input.userName), `"${input.videoTitle}" in ${input.organizationName} is ready to play.`],
+    organizationName: input.organizationName,
+    paragraphs: [greeting(input.userName), `“${input.videoTitle}” in ${input.organizationName} is ready to play.`],
     action: { label: "Open the video", url: input.videoUrl },
     footnote: notificationFootnote(input.preferencesUrl),
   });
@@ -335,10 +248,11 @@ export function recordingEmail({ brand, ...input }: RecordingEmailInput): EmailC
     input.ready ? `The recording of ${input.streamName} is ready` : `The recording of ${input.streamName} failed`,
     {
       heading: input.ready ? "Your recording is ready" : "Your recording failed",
+      organizationName: input.organizationName,
       paragraphs: [
         greeting(input.userName),
         input.ready
-          ? `The recording of the live stream ${input.streamName} in ${input.organizationName} is ready to play as "${input.videoTitle}".`
+          ? `The recording of the live stream ${input.streamName} in ${input.organizationName} is ready to play as “${input.videoTitle}”.`
           : `The recording of the live stream ${input.streamName} in ${input.organizationName} could not be saved.`,
         ...(!input.ready && reason ? [`Reason: ${reason}`] : []),
       ],
@@ -360,6 +274,7 @@ export interface MemberJoinedEmailInput extends NotificationInput {
 export function memberJoinedEmail({ brand, ...input }: MemberJoinedEmailInput): EmailContent {
   return render(brand, `${input.memberName} joined ${input.organizationName}`, {
     heading: `${input.memberName} joined ${input.organizationName}`,
+    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
       `${input.memberName} (${input.memberEmail}) is now a ${input.role} of ${input.organizationName}.`,
@@ -374,6 +289,8 @@ export interface ExportReadyEmailInput {
   userName?: string | null | undefined;
   /** What was exported, such as "your account data" or "Acme's data". */
   subject: string;
+  /** Whose export it is, when it is an organization's. */
+  organizationName?: string | undefined;
   /** Where the download is: the page that lists exports. */
   downloadUrl: string;
   expiresAt: Date;
@@ -382,6 +299,7 @@ export interface ExportReadyEmailInput {
 export function exportReadyEmail({ brand, ...input }: ExportReadyEmailInput): EmailContent {
   return render(brand, `The export of ${input.subject} is ready`, {
     heading: "Your export is ready",
+    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
       `The export of ${input.subject} you asked for is ready to download until ${describeDate(input.expiresAt)}.`,
@@ -389,6 +307,131 @@ export function exportReadyEmail({ brand, ...input }: ExportReadyEmailInput): Em
     action: { label: "Download the export", url: input.downloadUrl },
     footnote:
       "You get this email because you asked for the export. If it was not you, tell the owner of your organization.",
+  });
+}
+
+export interface ReviewRequestedEmailInput extends NotificationInput {
+  videoTitle: string;
+  organizationName: string;
+  /** Who asked, when it was a person. */
+  requesterName: string | null;
+  comment: string | null;
+  videoUrl: string;
+}
+
+export function reviewRequestedEmail({ brand, ...input }: ReviewRequestedEmailInput): EmailContent {
+  const asked = input.requesterName ? `${input.requesterName} asked` : "Someone asked";
+  return render(brand, `Review requested: “${input.videoTitle}”`, {
+    heading: "A video is waiting for your review",
+    organizationName: input.organizationName,
+    paragraphs: [
+      greeting(input.userName),
+      `${asked} for a review of “${input.videoTitle}” in ${input.organizationName}.`,
+      ...(input.comment ? [`Comment: ${input.comment}`] : []),
+    ],
+    action: { label: "Open the video", url: input.videoUrl },
+    footnote: notificationFootnote(input.preferencesUrl),
+  });
+}
+
+export interface WeeklySummaryEmailInput extends NotificationInput {
+  organizationName: string;
+  /** The first and last day of the week, in UTC. */
+  weekStart: Date;
+  weekEnd: Date;
+  views: number;
+  previousViews: number;
+  watchSeconds: number;
+  previousWatchSeconds: number;
+  topVideos: { title: string; url: string; views: number }[];
+  newVideos: { title: string; url: string }[];
+  /** All the week's new videos; `newVideos` may name only the latest. */
+  newVideoCount: number;
+  analyticsUrl: string;
+}
+
+const NUMBER = new Intl.NumberFormat("en-US");
+
+/** Watch time in hours and minutes ("3 h 20 min"). */
+function describeWatchTime(seconds: number): string {
+  if (seconds < 60) return plural(seconds, "second");
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? `${String(minutes)} min` : `${NUMBER.format(hours)} h ${String(minutes % 60)} min`;
+}
+
+/** How a figure moved against the week before, in words. */
+function describeChange(current: number, previous: number): string {
+  if (current === previous) return "the same as the week before";
+  if (previous === 0) return "up from none the week before";
+  const percent = Math.round(((current - previous) / previous) * 100);
+  return `${percent > 0 ? "+" : ""}${NUMBER.format(percent)}% from the week before`;
+}
+
+export function weeklySummaryEmail({ brand, ...input }: WeeklySummaryEmailInput): EmailContent {
+  const sections: EmailSection[] = [
+    {
+      title: "This week",
+      rows: [
+        { label: `Views, ${describeChange(input.views, input.previousViews)}`, value: NUMBER.format(input.views) },
+        {
+          label: `Watch time, ${describeChange(input.watchSeconds, input.previousWatchSeconds)}`,
+          value: describeWatchTime(input.watchSeconds),
+        },
+        { label: "New videos", value: NUMBER.format(input.newVideoCount) },
+      ],
+    },
+  ];
+  if (input.topVideos.length > 0) {
+    sections.push({
+      title: "Top videos",
+      rows: input.topVideos.map((video) => ({
+        label: video.title,
+        url: video.url,
+        value: `${NUMBER.format(video.views)} ${video.views === 1 ? "view" : "views"}`,
+      })),
+    });
+  }
+  if (input.newVideos.length > 0) {
+    sections.push({
+      title: "New videos",
+      rows: input.newVideos.map((video) => ({ label: video.title, url: video.url })),
+    });
+  }
+  return render(brand, `Your week in ${input.organizationName}`, {
+    heading: `Your week in ${input.organizationName}`,
+    organizationName: input.organizationName,
+    paragraphs: [
+      greeting(input.userName),
+      `Here is what happened from ${describeDate(input.weekStart)} to ${describeDate(input.weekEnd)}.`,
+    ],
+    sections,
+    action: { label: "Open analytics", url: input.analyticsUrl },
+    footnote: notificationFootnote(input.preferencesUrl),
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Operations: told to owners and admins
+// -----------------------------------------------------------------------------
+
+export interface WebhookNoticeEmailInput {
+  brand: EmailBranding;
+  organizationName?: string | undefined;
+  /** What happened; also the subject. */
+  heading: string;
+  message: string;
+  /** The web app's webhooks page. */
+  webhooksUrl: string;
+}
+
+export function webhookNoticeEmail({ brand, ...input }: WebhookNoticeEmailInput): EmailContent {
+  return render(brand, input.heading, {
+    heading: input.heading,
+    organizationName: input.organizationName,
+    paragraphs: ["Hi,", input.message],
+    action: { label: "Open webhooks", url: input.webhooksUrl },
+    footnote: "You get this email because you own or administer the organization.",
   });
 }
 
