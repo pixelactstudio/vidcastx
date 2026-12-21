@@ -32,6 +32,8 @@ export const ltiPlatforms = pgTable(
     toolPublicKey: text("tool_public_key").notNull(),
     /** The tool's private key, a JWK as JSON, encrypted with DATA_ENCRYPTION_KEY when it is set. */
     toolPrivateKey: text("tool_private_key").notNull(),
+    /** The last verified launch from the platform, written at most once every few minutes. */
+    lastLaunchAt: timestamp("last_launch_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
