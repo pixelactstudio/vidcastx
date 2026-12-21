@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
 import type { VideoStatus } from "#app/features/videos";
-import { PIPELINE_STEP, pipelineOf } from "#app/features/home/utils/pipeline";
+import { pipelineOf, pipelineStep } from "#app/features/home/utils/pipeline";
 import { VideoStatusBadge } from "#app/features/videos";
 
 interface PipelineVideo {
@@ -11,6 +11,7 @@ interface PipelineVideo {
   title: string;
   status: VideoStatus;
   failureReason: string | null;
+  transcode?: { renditions: { name: string; progress: number }[] } | null;
 }
 
 const ROWS = 4;
@@ -44,7 +45,7 @@ export function PipelineCard({ videos }: { videos: readonly PipelineVideo[] }) {
                       : "text-muted-foreground truncate text-xs"
                   }
                 >
-                  {video.failureReason ?? PIPELINE_STEP[video.status]}
+                  {video.failureReason ?? pipelineStep(video)}
                 </p>
               </div>
               <VideoStatusBadge status={video.status} />

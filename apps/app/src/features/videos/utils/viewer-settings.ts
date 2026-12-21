@@ -4,6 +4,7 @@ import type {
   Override,
   ViewerAccessValues,
 } from "#app/features/videos/validator/viewer-settings-schema";
+import { formatDuration } from "#app/lib/format";
 import { formatList, parseList } from "#app/lib/list-input";
 import { parseStartTime } from "#app/lib/start-time";
 
@@ -56,6 +57,18 @@ export const EMPTY_CALL_TO_ACTION: CallToActionValues = {
   start: "",
   end: "",
 };
+
+/** A stored call to action as the form edits it. */
+export function callToActionValues(cta: VideoCallToAction): CallToActionValues {
+  return {
+    placement: cta.placement,
+    text: cta.text,
+    buttonLabel: cta.buttonLabel,
+    url: cta.url,
+    start: cta.startSeconds === null ? "" : formatDuration(cta.startSeconds),
+    end: cta.endSeconds === null ? "" : formatDuration(cta.endSeconds),
+  };
+}
 
 type CallToActionInput = NonNullable<VideoViewerSettingsPatch["callsToAction"]>[number];
 

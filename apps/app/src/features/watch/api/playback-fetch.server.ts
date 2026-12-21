@@ -43,7 +43,9 @@ export async function fetchMemberToken(playbackId: string): Promise<{ token: str
   const headers = forwardedHeaders();
   if (!headers.cookie && !headers.authorization) return { check: "signed-out" };
   try {
-    const response = await serverPublicApi().api.v1.playback({ playbackId })["member-token"].post(undefined, { headers });
+    const response = await serverPublicApi()
+      .api.v1.playback({ playbackId })
+      ["member-token"].post(undefined, { headers });
     if (response.data) return { token: response.data.token };
     const status: unknown = response.error.status;
     if (status === 401) return { check: "signed-out" };
