@@ -1,5 +1,5 @@
 import type { Principal } from "@server/auth/principal";
-import { searchLibrary } from "@server/ai/search";
+import { SEARCH_SCOPES, searchLibrary } from "@server/ai/search";
 import { accessControl } from "@server/auth";
 import { RateLimiter } from "@server/modules/internal/rate-limiter";
 import { operation } from "@server/openapi/operation";
@@ -20,6 +20,18 @@ const SearchQuery = t.Object({
       description: "`video`: only the best match of each video. Default `passage`: every matching moment.",
     }),
   ),
+  in: t.Optional(
+    t.String({
+      pattern: "^(titles|transcripts|chapters)(,(titles|transcripts|chapters))*$",
+      description:
+        "What to look in, comma-separated: `titles` (titles, descriptions and tags), `transcripts` and `chapters`. Everything by default.",
+    }),
+  ),
+  match: t.Optional(
+    t.Union([t.Literal("hybrid"), t.Literal("text")], {
+      description: "`text`: only passages containing the words. Default `hybrid`: by meaning too, where configured.",
+    }),
+  ),
   cursor: t.Optional(t.String({ minLength: 1, maxLength: 64, description: "`nextCursor` from the previous page" })),
 });
 
@@ -38,6 +50,7 @@ const SearchResponse = t.Object({
       snippet: t.Nullable(
         t.String({ description: "The matching transcript text; null for a title or description match" }),
       ),
+      chapter: t.Nullable(t.String({ description: "The matching chapter's title; null for any other match" })),
       score: t.Nullable(t.Number({ description: "Cosine similarity when the passage matched by meaning, else null" })),
     }),
   ),
@@ -75,13 +88,15 @@ export const searchController = new Elysia({ prefix: "/search", name: "search-co
         createdAfter: query.createdAfter ? new Date(query.createdAfter) : undefined,
         createdBefore: query.createdBefore ? new Date(query.createdBefore) : undefined,
         groupBy: query.groupBy,
+        scopes: SEARCH_SCOPES.filter((scope) => query.in?.split(",").includes(scope)),
+        match: query.match,
         cursor: query.cursor,
       });
     },
     {
       detail: operation("Search", "Search the library", {
         description:
-          "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
+          "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions, tags, chapter titles and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
       }),
       query: SearchQuery,
       response: { 200: SearchResponse, 400: ErrorResponse, 401: ErrorResponse, 429: ErrorResponse },

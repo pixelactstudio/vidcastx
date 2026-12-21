@@ -61,6 +61,23 @@ describe("playlists", () => {
     expect(await listed.json()).toMatchObject({ playlists: [{ id: playlist.id, videoCount: 2, containsVideo: true }] });
   });
 
+  it("lists each playlist with its length and its first poster", async () => {
+    const owner = await createSession();
+    const plain = await insertVideo(owner.orgId, { status: "ready", visibility: "public", duration: 60 });
+    const cover = await insertVideo(owner.orgId, { status: "ready", visibility: "public", duration: 30 });
+    await insertAsset(cover.id, "thumbnail", `thumbnails/${owner.orgId}/${cover.id}.jpg`);
+    await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "Course", videoIds: [plain.id, cover.id] },
+    });
+
+    const listed = await json<{ playlists: { duration: number; thumbnailUrl: string | null }[] }>(
+      await call("GET", "/playlists", { headers: owner.headers }),
+    );
+    expect(listed.playlists[0]?.duration).toBe(90);
+    expect(listed.playlists[0]?.thumbnailUrl).toContain(cover.playbackId);
+  });
+
   it("refuses videos of another organization and duplicates", async () => {
     const owner = await createSession();
     const other = await createSession();

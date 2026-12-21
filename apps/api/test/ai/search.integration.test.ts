@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { and, eq, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
-import { transcriptEmbeddings, transcripts } from "@vidcastx/database/schema/transcript-schema";
+import { transcriptEmbeddings, transcripts, videoChapters } from "@vidcastx/database/schema/transcript-schema";
 import { FakeAiProviders, fakeEmbedding } from "@vidcastx/testing/fake-ai";
 import { daysAgo, insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
@@ -108,6 +108,32 @@ describe("hybrid search (AI-02)", () => {
 
     const byDescription = await api.v1.search.get({ query: { q: "spending numbers" }, headers: session.headers });
     expect(byDescription.data?.results.map((r) => r.videoId)).toEqual([video.id]);
+  });
+});
+
+describe("search scope", () => {
+  it("looks only in titles and tags, transcripts or chapters when asked", async () => {
+    const session = await createSession();
+    const titled = await insertVideo(session.orgId, { status: "ready", title: "Pricing overview" });
+    const tagged = await insertVideo(session.orgId, { status: "ready", title: "Sales call", tags: ["pricing"] });
+    const spoken = await embeddedVideo(session.orgId, "Podcast", "pricing", 1);
+    const chaptered = await insertVideo(session.orgId, { status: "ready", title: "Webinar" });
+    await db.insert(videoChapters).values({ videoId: chaptered.id, timestamp: 95, title: "Pricing questions" });
+    const search = async (query: { in?: string; match?: "hybrid" | "text" }) => {
+      const response = await api.v1.search.get({ query: { q: "pricing", ...query }, headers: session.headers });
+      return response.data?.results ?? [];
+    };
+
+    expect((await search({ in: "titles" })).map((hit) => hit.videoId).toSorted()).toEqual(
+      [titled.id, tagged.id].toSorted(),
+    );
+    expect((await search({ in: "transcripts" })).map((hit) => hit.videoId)).toEqual([spoken.id]);
+    expect(await search({ in: "chapters" })).toMatchObject([
+      { videoId: chaptered.id, chapter: "Pricing questions", startSeconds: 95 },
+    ]);
+    expect(await search({})).toHaveLength(4);
+    // Only the vectors hold what was said, so an exact-text search does not find it.
+    expect(await search({ in: "transcripts", match: "text" })).toEqual([]);
   });
 });
 

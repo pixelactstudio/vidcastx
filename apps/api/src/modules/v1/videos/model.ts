@@ -294,6 +294,18 @@ export const ListVideosQuery = t.Object({
   status: t.Optional(t.Union(videoStatusEnum.enumValues.map((value) => t.Literal(value)))),
   folderId: t.Optional(t.String({ pattern: "^fld_" })),
   externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+  q: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 200,
+      description: "Only videos whose title, external ID or a tag contains this text, or whose ID is exactly it.",
+    }),
+  ),
+  type: t.Optional(
+    t.Union([t.Literal("on-demand"), t.Literal("live")], {
+      description: "`live`: recordings of live streams; `on-demand`: uploads, imports and clips.",
+    }),
+  ),
   createdAfter: t.Optional(
     t.String({ format: "date-time", description: "Only videos created strictly after this time (ISO 8601)." }),
   ),
@@ -421,6 +433,9 @@ export const VideoListResponse = t.Object({
   page: t.Numeric(),
   limit: t.Numeric(),
   total: t.Numeric(),
+  storedBytes: t.Numeric({
+    description: "Bytes every matching video keeps in object storage, as measured once an hour.",
+  }),
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
   videos: t.Array(VideoResponse),
 });

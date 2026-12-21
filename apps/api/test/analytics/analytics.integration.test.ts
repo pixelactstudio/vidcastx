@@ -142,6 +142,29 @@ describe("viewer analytics (MKT-01)", () => {
     expect(usage.data?.totals).toMatchObject({ deliveredSeconds: 84, views: 2 });
   });
 
+  it("totals the days before the window too, to compare with", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready" });
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const counts = { orgId: session.orgId, videoId: video.id, device: "desktop" as const, uniqueViewers: 1 };
+    await db.insert(videoAnalyticsDaily).values([
+      { ...counts, day: day(1), views: 5, watchSeconds: 50 },
+      { ...counts, day: day(8), views: 4, watchSeconds: 40, completions: 2 },
+      { ...counts, day: day(20), views: 9, watchSeconds: 90 },
+    ]);
+
+    const report = await api.v1.organization.analytics.get({ query: { days: 7 }, headers: session.headers });
+
+    expect(report.data?.totals).toMatchObject({ views: 5, watchSeconds: 50 });
+    expect(report.data?.previousTotals).toEqual({
+      views: 4,
+      uniqueViewers: 1,
+      watchSeconds: 40,
+      completions: 2,
+      completionRate: 0.5,
+    });
+  });
+
   it("adds a viewer once a day, and counts watch time only after a counted view", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });

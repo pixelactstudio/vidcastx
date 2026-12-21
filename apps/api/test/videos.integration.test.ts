@@ -26,7 +26,7 @@ describe("GET /api/v1/videos", () => {
     const { headers } = await createSession();
     const { data, status } = await api.v1.videos.get({ query: {}, headers });
     expect(status).toBe(200);
-    expect(data).toEqual({ page: 1, limit: 10, total: 0, nextCursor: null, videos: [] });
+    expect(data).toEqual({ page: 1, limit: 10, total: 0, storedBytes: 0, nextCursor: null, videos: [] });
   });
 });
 

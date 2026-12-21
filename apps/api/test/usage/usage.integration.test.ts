@@ -2,7 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { utcDay } from "@server/analytics/collect";
 import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
-import { measureStorage, organizationOfKey, recordEncoding } from "@server/usage/meter";
+import { measureStorage, organizationOfKey, recordEncoding, videoOfKey } from "@server/usage/meter";
 import { organizationsOverEncodingQuota, storageQuotaRefusal } from "@server/usage/quota";
 import { monthStart, usagePeriod } from "@server/usage/report";
 import { afterEach, describe, expect, it } from "vitest";
@@ -56,6 +56,15 @@ describe("organizationOfKey", () => {
   });
 });
 
+describe("videoOfKey", () => {
+  it("reads the video from the third part of a key", () => {
+    expect(videoOfKey("processed/org_a/vid_1/index.m3u8")).toBe("vid_1");
+    expect(videoOfKey("raw/org_a/vid_1.mp4")).toBe("vid_1");
+    expect(videoOfKey("raw/org_a/vid_1")).toBe("vid_1");
+    expect(videoOfKey("exports/org_a/exp_1.json")).toBeNull();
+  });
+});
+
 describe("organization usage (MKT-20)", () => {
   it("counts transcoded time, storage and keeps both after the video is gone", async () => {
     const owner = await createSession();
@@ -68,6 +77,10 @@ describe("organization usage (MKT-20)", () => {
     storage().putBytes(`processed/${owner.orgId}/${video.id}/seg-0.ts`, new Uint8Array(500));
     storage().putBytes(`raw/${other.orgId}/x.mp4`, new Uint8Array(100));
     expect(await measureStorage()).toBe(2);
+    const trashed = await api.v1.videos({ id: video.id }).delete(undefined, { headers: owner.headers });
+    expect(trashed.status).toBe(200);
+    const trash = await api.v1.videos.get({ query: { trashed: true }, headers: owner.headers });
+    expect(trash.data?.storedBytes).toBe(2000);
 
     await db.delete(videos).where(eq(videos.id, video.id));
 

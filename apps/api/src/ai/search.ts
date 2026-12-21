@@ -1,8 +1,8 @@
 import type { SQL } from "@vidcastx/database";
 
-import { and, cosineDistance, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
+import { and, arrayContains, cosineDistance, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { transcriptEmbeddings, transcripts } from "@vidcastx/database/schema/transcript-schema";
+import { transcriptEmbeddings, transcripts, videoChapters } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
 import type { EmbeddingsProvider } from "./types";
@@ -21,6 +21,8 @@ export interface SearchHit {
   endSeconds: number | null;
   /** The matching stretch of transcript, or null for a title or description match. */
   snippet: string | null;
+  /** The matching chapter's title, or null for any other match. */
+  chapter: string | null;
   /** Cosine similarity of the passage when the vector search found it, else null. */
   score: number | null;
 }
@@ -39,6 +41,10 @@ export interface SearchResult {
   nextCursor: string | null;
 }
 
+/** What a search looks in: titles, descriptions and tags; what is said; chapter titles. */
+export const SEARCH_SCOPES = ["titles", "transcripts", "chapters"] as const;
+export type SearchScope = (typeof SEARCH_SCOPES)[number];
+
 export interface SearchOptions {
   limit: number;
   folderId?: string;
@@ -48,6 +54,10 @@ export interface SearchOptions {
   createdBefore?: Date;
   /** `video`: the best match of each video only. Default `passage`: every match. */
   groupBy?: "passage" | "video";
+  /** Which text to look in; undefined: all of it. */
+  scopes?: readonly SearchScope[];
+  /** `text`: full-text matches only, even with embeddings configured. */
+  match?: "hybrid" | "text";
   cursor?: string;
 }
 
@@ -179,12 +189,13 @@ async function vectorCandidates(
         startSeconds: row.startTime,
         endSeconds: row.endTime,
         snippet: snippet(row.text),
+        chapter: null,
         score: 1 - row.distance,
       },
     }));
 }
 
-/** Videos whose title or description match, best first. */
+/** Videos whose title, description or a tag match, best first. */
 async function videoTextCandidates(
   orgId: string,
   query: string,
@@ -194,15 +205,60 @@ async function videoTextCandidates(
   const document = sql`to_tsvector(${TS_CONFIG}, coalesce(${videos.title}, '') || ' ' || coalesce(${videos.description}, ''))`;
   const tsQuery = sql`websearch_to_tsquery(${TS_CONFIG}, ${query})`;
   const titleMatch = ilike(videos.title, likePattern(query));
+  const tagMatch = arrayContains(videos.tags, [query.trim().toLowerCase()]);
   const rows = await db
     .select({ videoId: videos.id, title: videos.title, playbackId: videos.playbackId })
     .from(videos)
-    .where(and(...videoFilters(orgId, options), or(sql`${document} @@ ${tsQuery}`, titleMatch)))
+    .where(and(...videoFilters(orgId, options), or(sql`${document} @@ ${tsQuery}`, titleMatch, tagMatch)))
     .orderBy(desc(sql`${titleMatch}`), desc(sql`ts_rank_cd(${document}, ${tsQuery})`), desc(videos.createdAt))
     .limit(depth);
   return rows.map((row) => ({
     key: `${row.videoId}@title`,
-    hit: { ...row, startSeconds: 0, endSeconds: null, snippet: null, score: null },
+    hit: { ...row, startSeconds: 0, endSeconds: null, snippet: null, chapter: null, score: null },
+  }));
+}
+
+/** Chapters whose title matches, best first, each pointing at its start. */
+async function chapterCandidates(
+  orgId: string,
+  query: string,
+  depth: number,
+  options: SearchOptions,
+): Promise<Candidate[]> {
+  const document = sql`to_tsvector(${TS_CONFIG}, ${videoChapters.title})`;
+  const tsQuery = sql`websearch_to_tsquery(${TS_CONFIG}, ${query})`;
+  const rows = await db
+    .select({
+      videoId: videos.id,
+      title: videos.title,
+      playbackId: videos.playbackId,
+      chapter: videoChapters.title,
+      start: videoChapters.timestamp,
+      end: videoChapters.endTimestamp,
+    })
+    .from(videoChapters)
+    .innerJoin(videos, eq(videoChapters.videoId, videos.id))
+    .where(
+      and(
+        isNull(videoChapters.deletedAt),
+        ...videoFilters(orgId, options),
+        or(sql`${document} @@ ${tsQuery}`, ilike(videoChapters.title, likePattern(query))),
+      ),
+    )
+    .orderBy(desc(sql`ts_rank_cd(${document}, ${tsQuery})`), desc(videos.createdAt))
+    .limit(depth);
+  return rows.map((row) => ({
+    key: `${row.videoId}@chapter${String(row.start)}`,
+    hit: {
+      videoId: row.videoId,
+      title: row.title,
+      playbackId: row.playbackId,
+      startSeconds: row.start,
+      endSeconds: row.end,
+      snippet: null,
+      chapter: row.chapter,
+      score: null,
+    },
   }));
 }
 
@@ -241,6 +297,7 @@ async function transcriptTextCandidates(
         startSeconds: start,
         endSeconds: segment ? Math.ceil(segment.end) : null,
         snippet: segment ? snippet(segment.text) : null,
+        chapter: null,
         score: null,
       },
     };
@@ -295,8 +352,8 @@ function bestPerVideo(hits: SearchHit[]): SearchHit[] {
 }
 
 /**
- * Search the organization's library (trash excluded). Titles, descriptions
- * and transcripts are always matched as full text; with embeddings
+ * Search the organization's library (trash excluded). Titles, descriptions, tags,
+ * chapter titles and transcripts are matched as full text; with embeddings
  * configured, transcript passages are also matched by meaning, and the
  * lists are merged with reciprocal rank fusion. When the query cannot be
  * embedded the full-text results still answer.
@@ -311,14 +368,18 @@ export async function searchLibrary(
   // One more than the page, so we know whether there is a next one; grouping needs extra depth.
   const depth = Math.min(MAX_SEARCH_DEPTH, (offset + options.limit) * (options.groupBy === "video" ? 4 : 1) + 1);
 
-  const [vectorList, titleList, transcriptList] = await Promise.all([
-    embeddings ? semanticCandidates(orgId, query, depth, options, embeddings) : Promise.resolve(null),
-    videoTextCandidates(orgId, query, depth, options),
-    transcriptTextCandidates(orgId, query, depth, options),
+  const looksIn = (scope: SearchScope) => !options.scopes?.length || options.scopes.includes(scope);
+  const semantic = embeddings !== null && options.match !== "text" && looksIn("transcripts");
+
+  const [vectorList, titleList, transcriptList, chapterList] = await Promise.all([
+    semantic ? semanticCandidates(orgId, query, depth, options, embeddings) : Promise.resolve(null),
+    looksIn("titles") ? videoTextCandidates(orgId, query, depth, options) : Promise.resolve([]),
+    looksIn("transcripts") ? transcriptTextCandidates(orgId, query, depth, options) : Promise.resolve([]),
+    looksIn("chapters") ? chapterCandidates(orgId, query, depth, options) : Promise.resolve([]),
   ]);
   const mode: SearchMode = vectorList ? "hybrid" : "text";
 
-  let hits = fuseRankings([vectorList ?? [], transcriptList, titleList]);
+  let hits = fuseRankings([vectorList ?? [], transcriptList, titleList, chapterList]);
   if (options.groupBy === "video") hits = bestPerVideo(hits);
   const page = hits.slice(offset, offset + options.limit);
   const end = offset + page.length;
