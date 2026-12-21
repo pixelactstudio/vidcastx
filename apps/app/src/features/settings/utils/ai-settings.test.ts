@@ -34,6 +34,7 @@ describe("AI settings patches", () => {
     expect(extractionPatch({ extractionPrompt: "", extractionSchema: "" })).toEqual({
       extractionPrompt: null,
       extractionSchema: null,
+      keywords: [],
     });
     expect(() => extractionPatch({ extractionPrompt: "x", extractionSchema: "[1]" })).toThrow(TypeError);
   });

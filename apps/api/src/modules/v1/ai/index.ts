@@ -34,6 +34,7 @@ function presentAiSettings(row: AiOrgSettingsRow) {
   return {
     tagsEnabled: row.tagsEnabled,
     instructions: row.instructions,
+    keywords: row.keywords,
     extractionPrompt: row.extractionPrompt,
     extractionSchema: jsonObject(row.extractionSchema),
     monthlyMinutesLimit: row.monthlyMinutesLimit,

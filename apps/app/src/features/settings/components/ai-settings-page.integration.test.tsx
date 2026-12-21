@@ -14,6 +14,7 @@ const stored = {
   instructions: null,
   extractionPrompt: null,
   extractionSchema: null,
+  keywords: [],
   monthlyMinutesLimit: null,
   monthlyCostLimitUsd: null,
   serverLimits: { monthlyMinutes: 1000, monthlyCostUsd: null },

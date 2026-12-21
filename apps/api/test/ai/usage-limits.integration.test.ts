@@ -199,10 +199,20 @@ describe("AI settings (AI-18, MKT-43)", () => {
       instructions: null,
       extractionPrompt: null,
       extractionSchema: null,
+      keywords: [],
       monthlyMinutesLimit: null,
       monthlyCostLimitUsd: null,
       available: { tags: true, extraction: true },
     });
+  });
+
+  it("stores keywords trimmed and once each", async () => {
+    const session = await createSession();
+    const { data } = await api.v1.ai.settings.patch(
+      { keywords: [" Vidcastx ", "Vidcastx", "Maya Chen"] },
+      { headers: session.headers },
+    );
+    expect(data?.keywords).toEqual(["Vidcastx", "Maya Chen"]);
   });
 
   it("lets only owners and admins change them", async () => {

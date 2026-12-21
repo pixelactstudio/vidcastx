@@ -40,6 +40,11 @@ const settingsFields = {
         "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
     }),
   ),
+  keywords: t.Array(t.String({ minLength: 1, maxLength: 60 }), {
+    maxItems: 100,
+    description:
+      "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
+  }),
   extractionPrompt: t.Nullable(
     t.String({
       maxLength: MAX_EXTRACTION_PROMPT_CHARS,

@@ -137,3 +137,15 @@ describe("translateCues", () => {
     expect(result.texts).toEqual(["UNO", "♪"]);
   });
 });
+
+describe("translationUserPrompt with keywords", () => {
+  it("lists the names to keep as written", () => {
+    const prompt = translationUserPrompt({
+      sourceLanguage: "en",
+      targetLanguage: "es",
+      cues: [{ id: 1, text: "Hi" }],
+      keywords: ["Vidcastx"],
+    });
+    expect(JSON.parse(prompt)).toMatchObject({ keep_as_written: ["Vidcastx"] });
+  });
+});
