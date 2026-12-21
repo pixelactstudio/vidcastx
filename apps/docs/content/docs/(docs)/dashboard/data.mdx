@@ -7,7 +7,7 @@ description: Export everything an organization holds, keep videos for a set time
 
 ## Export the organization
 
-**Export everything** queues an export. It is usually ready within minutes, and the person who asked gets an email with a link back to this page. Only one export runs at a time: the button waits until the current one is done.
+**Request export** queues an export. It is usually ready within minutes, and the person who asked gets an email with a link back to this page. Only one export runs at a time: the button waits until the current one is done.
 
 The file is JSON and holds:
 
@@ -49,13 +49,13 @@ Drafts, and videos under a legal hold, are never moved.
 | Removing old [audit log](/docs/audit-log) events | Skipped: the whole log is kept.                        |
 | Moving to the trash, and restoring               | Still allowed.                                         |
 
-Owners and admins can put a hold on; only an owner can lift it. The audit log records each change to the retention, each hold placed or lifted, and each export asked for. To hold single videos instead, use **Discovery** below: they show under **Videos on hold**, and each owner sees **Lift** next to them.
+Owners and admins can put a hold on; only an owner can lift it. The audit log records each change to the retention, each hold placed or lifted, and each export asked for. To hold single videos instead, use **Discovery** below: they show under **Videos on hold**, and each owner sees **Lift hold** next to them. Holding asks for a reason, such as a case number; the list shows who placed each hold, when and why. The API takes it as `reason` and returns `heldBy` and `reason`.
 
 Drafts are never held: they have nothing in them yet.
 
 ## Discovery
 
-**Search for** finds every video whose title, description or transcript mentions the words, in the trash too. It takes words as a web search does: `"exact phrase"`, `-word` to leave one out, `or`. A part of a title (`kick` for "Kickoff") matches too.
+**Words or names** and **Find videos** find every video whose title, description or transcript mentions the words, in the trash too. It takes words as a web search does: `"exact phrase"`, `-word` to leave one out, `or`. A part of a title (`kick` for "Kickoff") matches too.
 
 Each match says where it matched and whether it is in the trash or on hold. **Hold** holds one video, **Hold all** every match, and **Export all** writes the matches, with their transcripts, captions, chapters, summaries and links to the original files, to an export listed under **Export the organization**. A search shows up to 200 videos; **Hold all** and **Export all** cover up to 10,000.
 
