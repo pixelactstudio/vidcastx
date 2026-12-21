@@ -1,13 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { ANALYTICS_WINDOWS, AnalyticsPage } from "#app/features/analytics";
+import { ANALYTICS_RANGES, AnalyticsPage } from "#app/features/analytics";
 
 const AnalyticsSearchSchema = z.object({
-  days: z
-    .union(ANALYTICS_WINDOWS.map((days) => z.literal(days)))
-    .optional()
-    .catch(undefined),
+  // The router reads `?range=28` as a number.
+  range: z.union([z.string(), z.number()]).transform(String).pipe(z.enum(ANALYTICS_RANGES)).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/_app/analytics")({
@@ -17,13 +15,13 @@ export const Route = createFileRoute("/_authenticated/_app/analytics")({
 });
 
 function AnalyticsRoute() {
-  const { days } = Route.useSearch();
+  const { range } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <AnalyticsPage
-      days={days ?? 30}
-      onDaysChange={(next) => {
-        void navigate({ search: { days: next }, replace: true });
+      range={range ?? "28"}
+      onRangeChange={(next) => {
+        void navigate({ search: { range: next }, replace: true });
       }}
     />
   );

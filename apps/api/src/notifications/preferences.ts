@@ -3,7 +3,14 @@ import { db } from "@vidcastx/database/client";
 import { notificationPreferences } from "@vidcastx/database/schema/notification-schema";
 
 /** The product emails a person can turn on or off (CFGO-11). */
-export const NOTIFICATION_KINDS = ["videoFailed", "videoReady", "recordingReady", "memberJoined"] as const;
+export const NOTIFICATION_KINDS = [
+  "videoFailed",
+  "videoReady",
+  "recordingReady",
+  "memberJoined",
+  "reviewRequests",
+  "weeklySummary",
+] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export type NotificationPreferences = Record<NotificationKind, boolean>;
@@ -14,6 +21,8 @@ export const DEFAULT_PREFERENCES: NotificationPreferences = {
   videoReady: false,
   recordingReady: true,
   memberJoined: true,
+  reviewRequests: true,
+  weeklySummary: false,
 };
 
 function present(row: typeof notificationPreferences.$inferSelect | undefined): NotificationPreferences {
@@ -23,6 +32,8 @@ function present(row: typeof notificationPreferences.$inferSelect | undefined): 
     videoReady: row.videoReady,
     recordingReady: row.recordingReady,
     memberJoined: row.memberJoined,
+    reviewRequests: row.reviewRequests,
+    weeklySummary: row.weeklySummary,
   };
 }
 

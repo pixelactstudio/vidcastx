@@ -50,8 +50,8 @@ describe("Calls to action card", () => {
     fakeServer([ENROLL]);
     await renderInApp(<CallsToActionCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
-    expect(await screen.findByText("Enroll")).toBeVisible();
-    expect(screen.getByText("End screen · https://example.com/course")).toBeVisible();
+    expect(await screen.findByText("End screen · example.com/course")).toBeVisible();
+    expect(screen.getByText("End screen · example.com/course")).toBeVisible();
   });
 
   test("adds an overlay and keeps the ones already there (MKT-24)", async () => {
@@ -80,6 +80,23 @@ describe("Calls to action card", () => {
             },
           ],
         },
+      ]);
+    });
+  });
+
+  test("changes one in place and keeps its ID", async () => {
+    const api = fakeServer([ENROLL]);
+    const { user } = await renderInApp(<CallsToActionCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.click(await screen.findByRole("button", { name: "Edit Enroll" }));
+    const label = await screen.findByLabelText("Button label");
+    await user.clear(label);
+    await user.type(label, "Join");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        { callsToAction: [{ ...ENROLL, buttonLabel: "Join" }] },
       ]);
     });
   });
@@ -114,7 +131,7 @@ describe("Calls to action card", () => {
     fakeServer([ENROLL]);
     await renderInApp(<CallsToActionCard orgId={TEST_ORG.id} videoId="vid_1" canManage={false} />, { role: "member" });
 
-    expect(await screen.findByText("Enroll")).toBeVisible();
+    expect(await screen.findByText("End screen · example.com/course")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add call to action" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Enroll" })).toBeNull();
   });

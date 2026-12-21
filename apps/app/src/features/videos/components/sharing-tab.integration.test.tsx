@@ -1,21 +1,15 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import type { ShareLink } from "#app/features/videos/types";
 import type { FakeApi } from "#app/test/fake-api";
-import { ProcessingCard } from "#app/features/videos/components/processing-card";
-import { ShareCard } from "#app/features/videos/components/share-card";
+import { SharingTab } from "#app/features/videos/components/sharing-tab";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
 const LINKS_PATH = "/api/v1/videos/:id/share-links";
-
-/** Which state the timeline put a step in. */
-function state(step: HTMLElement) {
-  return ["complete", "current", "upcoming"].find((name) => step.hasAttribute(`data-${name}`));
-}
 
 function shareLink(overrides: Partial<ShareLink> = {}): ShareLink {
   return {
@@ -30,10 +24,31 @@ function shareLink(overrides: Partial<ShareLink> = {}): ShareLink {
   };
 }
 
+/** The other cards of the tab, with nothing in them. */
+function installSharingApi(): FakeApi {
+  return installFakeApi()
+    .on("GET", "/api/v1/videos/:id/playback-ids", reply({ playbackIds: [] }))
+    .on(
+      "GET",
+      "/api/v1/videos/:id/viewer-settings",
+      reply({
+        access: "token",
+        hasPassword: false,
+        watchPageEnabled: null,
+        embedEnabled: null,
+        embedDomains: null,
+        ipAllowList: null,
+        ipDenyList: null,
+        callsToAction: [],
+        effective: { watchPage: true, embed: true, embedDomains: [], ipAllowList: [], ipDenyList: [] },
+      }),
+    );
+}
+
 /** A fake API whose share links change as links are created and revoked, like the real one. */
 function fakeLinkServer(initial: ShareLink[]): FakeApi {
   const links = [...initial];
-  return installFakeApi()
+  return installSharingApi()
     .on("GET", LINKS_PATH, () => reply({ shareLinks: links }))
     .on("POST", LINKS_PATH, ({ body }) => {
       const label = typeof body === "object" && body !== null && "label" in body ? String(body.label) : null;
@@ -59,15 +74,14 @@ function fakeLinkServer(initial: ShareLink[]): FakeApi {
     });
 }
 
-describe("Share card", () => {
+describe("Sharing tab", () => {
   test("creates a labelled signed link for a private video, with the chosen lifetime", async () => {
     const api = fakeLinkServer([]);
-    const { user } = await renderInApp(<ShareCard video={videoDetail()} />);
+    const { user } = await renderInApp(<SharingTab video={videoDetail()} canManage startAt={0} />);
 
-    expect(screen.queryByLabelText("Public link")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Label (optional)"), " Acme review ");
     await user.selectOptions(screen.getByLabelText("Expires after"), "7 days");
-    await user.click(screen.getByRole("button", { name: "Create signed link" }));
+    await user.click(screen.getByRole("button", { name: "Create link" }));
 
     expect(await screen.findByLabelText("Signed watch link")).toHaveValue(
       "http://localhost:4000/v/pb_weekly?token=eyJ.signed.token",
@@ -76,11 +90,10 @@ describe("Share card", () => {
       "http://localhost:4000/embed/pb_weekly?token=eyJ.signed.token",
     );
     expect(screen.getByText(/^Works until Dec 17, 2026/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Create another" })).toBeVisible();
     expect(api.requestsTo("POST", LINKS_PATH).map((request) => [request.path, request.body])).toEqual([
       ["/api/v1/videos/vid_weekly/share-links", { ttlSeconds: 604_800, label: "Acme review" }],
     ]);
-    const list = within(await screen.findByRole("region", { name: "Share links" }));
+    const list = within(await screen.findByRole("region", { name: "Links handed out" }));
     expect(list.getByText("Acme review")).toBeVisible();
   });
 
@@ -89,9 +102,9 @@ describe("Share card", () => {
       shareLink(),
       shareLink({ id: "shl_old", label: null, createdBy: null, revokedAt: new Date("2026-12-09T10:00:00Z") }),
     ]);
-    const { user } = await renderInApp(<ShareCard video={videoDetail()} />);
+    const { user } = await renderInApp(<SharingTab video={videoDetail()} canManage startAt={0} />);
 
-    const list = within(await screen.findByRole("region", { name: "Share links" }));
+    const list = within(await screen.findByRole("region", { name: "Links handed out" }));
     expect(list.getByText("Acme review")).toBeVisible();
     expect(list.getByText(/Ada Admin/)).toBeVisible();
     expect(list.getByText("Revoked")).toBeVisible();
@@ -112,9 +125,9 @@ describe("Share card", () => {
 
   test("revokes every link at once", async () => {
     const api = fakeLinkServer([shareLink(), shareLink({ id: "shl_b", label: "Board" })]);
-    const { user } = await renderInApp(<ShareCard video={videoDetail()} />);
+    const { user } = await renderInApp(<SharingTab video={videoDetail()} canManage startAt={0} />);
 
-    const list = within(await screen.findByRole("region", { name: "Share links" }));
+    const list = within(await screen.findByRole("region", { name: "Links handed out" }));
     await user.click(list.getByRole("button", { name: "Revoke all" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke every link?" });
     expect(within(confirm).getByText(/The 2 links of this video stop working/)).toBeVisible();
@@ -127,84 +140,28 @@ describe("Share card", () => {
   });
 
   test("offers no signed link until the video is ready", async () => {
-    installFakeApi();
-    await renderInApp(<ShareCard video={videoDetail({ status: "processing" })} />);
+    installSharingApi();
+    await renderInApp(<SharingTab video={videoDetail({ status: "processing" })} canManage startAt={0} />);
 
-    expect(screen.getByLabelText("Playback ID")).toHaveValue("pb_weekly");
-    expect(screen.queryByRole("button", { name: "Create signed link" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Watch page link")).toHaveValue("http://localhost:4000/v/pb_weekly");
+    expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
   });
 
-  test("shows the public link of a public video and no signed link", async () => {
-    installFakeApi();
-    await renderInApp(<ShareCard video={videoDetail({ visibility: "public", playbackPolicy: "public" })} />);
+  test("puts the player options in a public video's embed link and code", async () => {
+    installSharingApi();
+    const video = videoDetail({ visibility: "public", playbackPolicy: "public" });
+    const { user } = await renderInApp(<SharingTab video={video} canManage startAt={320} />);
 
-    expect(screen.getByLabelText("Public link")).toHaveValue("http://localhost:4000/v/pb_weekly");
-    expect(screen.queryByRole("button", { name: "Create signed link" })).not.toBeInTheDocument();
-  });
-});
+    expect(screen.queryByRole("radio", { name: "Signed link" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Embed" }));
+    await user.click(screen.getByRole("switch", { name: "Autoplay" }));
+    await user.click(screen.getByRole("switch", { name: "Start at" }));
 
-describe("Processing card", () => {
-  test("marks the steps done, the current one, and those still to come", async () => {
-    installFakeApi();
-    await renderInApp(
-      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={null} canRetry />,
+    expect(screen.getByLabelText("Embed link")).toHaveValue(
+      "http://localhost:4000/embed/pb_weekly?autoplay=1&muted=1&t=320",
     );
-
-    const steps = within(screen.getByRole("list", { name: "Processing steps" })).getAllByRole("listitem");
-    expect(steps.map((step) => state(step))).toEqual(["complete", "complete", "current", "upcoming"]);
-    expect(steps.map((step) => step.textContent)).toEqual([
-      expect.stringContaining("Upload"),
-      expect.stringContaining("Queue"),
-      expect.stringContaining("Transcod"),
-      expect.stringContaining("Ready"),
-    ]);
-  });
-
-  test("puts the failure reason on the step that failed", async () => {
-    installFakeApi();
-    await renderInApp(
-      <ProcessingCard
-        videoId="vid_1"
-        status="failed"
-        failureReason="The file has no video stream."
-        progress={null}
-        canRetry={false}
-      />,
-    );
-
-    expect(screen.getByText("Processing failed")).toBeVisible();
-    expect(screen.getByText("The file has no video stream.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-  });
-
-  test("retries a failed video from its kept source (TX-06)", async () => {
-    const api = installFakeApi().on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_1" }));
-    const { user } = await renderInApp(
-      <ProcessingCard videoId="vid_1" status="failed" failureReason="Processing timed out" progress={null} canRetry />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Retry" }));
-
-    await vi.waitFor(() => {
-      expect(api.requestsTo("POST", "/api/v1/videos/:id/retry")).toHaveLength(1);
-    });
-  });
-
-  test("shows how far the transcode is (TX-19)", async () => {
-    installFakeApi();
-    await renderInApp(
-      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={42} canRetry />,
-    );
-
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
-  });
-
-  test("offers no retry while the video is still processing", async () => {
-    installFakeApi();
-    await renderInApp(
-      <ProcessingCard videoId="vid_1" status="processing" failureReason={null} progress={null} canRetry />,
-    );
-
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/start-time="320".*autoplay.*muted/);
+    await user.click(screen.getByRole("tab", { name: "React" }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/startTime=\{320\}/);
   });
 });

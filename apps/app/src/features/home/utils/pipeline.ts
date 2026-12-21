@@ -22,8 +22,7 @@ export function pipelineOf<T extends PipelineVideo>(videos: readonly T[], limit:
     .slice(0, limit);
 }
 
-/** What the server is doing with a video, for the line under its title. */
-export const PIPELINE_STEP: Record<VideoStatus, string> = {
+const PIPELINE_STEP: Record<VideoStatus, string> = {
   draft: "Uploading",
   uploaded: "Waiting for a transcoder",
   queued: "Waiting for a transcoder",
@@ -32,3 +31,15 @@ export const PIPELINE_STEP: Record<VideoStatus, string> = {
   ready: "Ready to play",
   failed: "The transcode failed",
 };
+
+interface TranscodingVideo extends PipelineVideo {
+  transcode?: { renditions: { name: string; progress: number }[] } | null;
+}
+
+/** What the server is doing with a video, for the line under its title: names the rendition being encoded. */
+export function pipelineStep(video: TranscodingVideo): string {
+  const step = PIPELINE_STEP[video.status];
+  if (video.status !== "processing") return step;
+  const running = video.transcode?.renditions.find((rendition) => rendition.progress < 100);
+  return running ? `${step} · ${running.name}` : step;
+}

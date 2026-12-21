@@ -79,7 +79,9 @@ export function storyboardQueryOptions(
     queryKey: [...queryKeys.videos(orgId), video.id, "storyboard"] as const,
     queryFn: async () => {
       const playback = publicApi.api.v1.playback({ playbackId: video.playbackId });
-      return parseStoryboard(unwrap(await playback["storyboard.vtt"].get({ query: token ? { token } : {} })));
+      const response = await playback["storyboard.vtt"].get({ query: token ? { token } : {} });
+      // Videos transcoded before storyboards existed have none: nothing to preview, not a failure.
+      return response.error?.status === 404 ? [] : parseStoryboard(unwrap(response));
     },
     enabled,
     retry: false,

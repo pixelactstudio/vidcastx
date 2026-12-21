@@ -6,6 +6,11 @@ import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/prin
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { inArray } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { videos } from "@vidcastx/database/schema/video-schema";
+
+import { stillUrl } from "../videos/presenter";
 import { VideoService } from "../videos/service";
 import {
   AnalyticsQuery,
@@ -29,6 +34,30 @@ async function annotationRefusal(principal: Principal, videoId: string | null) {
   return canEditVideo(principal, video) ? null : { code: 403 as const, error: EDIT_VIDEO_FORBIDDEN };
 }
 
+/** The most viewed videos with what a list shows of them: length and poster (none for a trashed video). */
+async function withPosters<T extends { videoId: string }>(topVideos: T[]) {
+  if (topVideos.length === 0) return [];
+  const rows = await db.query.videos.findMany({
+    where: inArray(
+      videos.id,
+      topVideos.map((video) => video.videoId),
+    ),
+    columns: { id: true, duration: true, playbackId: true, playbackPolicy: true, deletedAt: true },
+    with: { assets: { columns: { type: true, storageKey: true } } },
+  });
+  return Promise.all(
+    topVideos.map(async (top) => {
+      const video = rows.find((row) => row.id === top.videoId);
+      const poster = video?.deletedAt === null ? video.assets.find((asset) => asset.type === "thumbnail") : undefined;
+      return {
+        ...top,
+        duration: video?.duration ?? null,
+        thumbnailUrl: video ? await stillUrl(video, poster, "thumbnail") : null,
+      };
+    }),
+  );
+}
+
 /**
  * The organization's viewer analytics (MKT-01): views, watch time, viewers
  * and completions by day, device and referring site, and its most watched
@@ -44,7 +73,8 @@ export const organizationAnalyticsController = new Elysia({
   .get(
     "/",
     async function getOrganizationAnalytics({ principal, query }) {
-      return organizationAnalytics(principal.orgId, query.range ?? query.days ?? 30);
+      const report = await organizationAnalytics(principal.orgId, query.range ?? query.days ?? 30);
+      return { ...report, topVideos: await withPosters(report.topVideos) };
     },
     {
       detail: operation("Organization", "Get the organization's viewer analytics", {

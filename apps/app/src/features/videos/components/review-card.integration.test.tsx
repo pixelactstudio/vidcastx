@@ -33,7 +33,7 @@ describe("Review card", () => {
 
     expect(await screen.findByText("Ready for a look")).toBeInTheDocument();
     expect(screen.getByText("Waiting for review")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ask for review" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /review/ })).not.toBeInTheDocument();
     const requestChanges = screen.getByRole("button", { name: "Request changes" });
     expect(requestChanges).toBeDisabled();
 

@@ -1,33 +1,41 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Ban } from "lucide-react";
+import { Ban, Copy, KeyRound, MoreHorizontal, Plus } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
+import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { PlaybackIdItem } from "#app/features/videos/types";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
-import { CopyButton } from "#app/components/copy-button";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
+import { RadioCards } from "#app/components/radio-cards";
 import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { useCreatePlaybackId, useRevokePlaybackId } from "#app/features/videos/api/video-mutations";
 import { playbackIdsQueryOptions } from "#app/features/videos/api/video-queries";
+import { useCopy } from "#app/lib/use-copy";
 
 const POLICIES = [
-  { value: "public", label: "Public" },
-  { value: "signed", label: "Signed (token)" },
+  { value: "public", label: "Public", hint: "Plays for anyone who has the ID." },
+  { value: "signed", label: "Signed", hint: "Needs a playback token." },
 ] as const;
 
 type Policy = (typeof POLICIES)[number]["value"];
 
-function isPolicy(value: string): value is Policy {
-  return POLICIES.some((policy) => policy.value === value);
-}
+/** The API's limit for a label. */
+const MAX_LABEL_LENGTH = 100;
 
 function PlaybackIdRow({
   item,
@@ -36,29 +44,112 @@ function PlaybackIdRow({
 }: {
   item: PlaybackIdItem;
   canManage: boolean;
-  onRevoke: (item: PlaybackIdItem) => void;
+  onRevoke: () => void;
 }) {
+  const { copy } = useCopy();
+  const note = item.default ? "Default" : item.label;
   return (
-    <li className="flex items-center justify-between gap-2 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <code className="bg-muted truncate rounded-md px-1.5 py-0.5 font-mono text-sm">{item.id}</code>
-        <CopyButton value={item.id} label={`Copy ${item.id}`} />
-        <Badge variant="outline">{item.policy === "public" ? "Public" : "Signed"}</Badge>
-        {item.default ? <Badge variant="secondary">Default</Badge> : null}
+    <li className="flex items-center gap-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <code className="truncate font-mono text-sm">{item.id}</code>
+        <span className="flex items-center gap-2 text-xs">
+          <Badge variant={item.policy === "signed" ? "default" : "outline"}>
+            {item.policy === "public" ? "Public" : "Signed"}
+          </Badge>
+          {note ? <span className="text-muted-foreground truncate">{note}</span> : null}
+        </span>
       </div>
-      {canManage && !item.default ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`Revoke ${item.id}`}
-          onClick={() => {
-            onRevoke(item);
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon-sm" className="text-quaternary" aria-label={`Actions for ${item.id}`} />
+          }
+        >
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem
+            onClick={() => {
+              void copy(item.id);
+            }}
+          >
+            <Copy />
+            Copy ID
+          </DropdownMenuItem>
+          {canManage && !item.default ? (
+            <DropdownMenuItem variant="destructive" onClick={onRevoke}>
+              <Ban />
+              Revoke
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
+function AddPlaybackIdDialog({
+  videoId,
+  open,
+  onOpenChange,
+}: {
+  videoId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const create = useCreatePlaybackId(videoId);
+  const [policy, setPolicy] = useState<Policy>("public");
+  const [label, setLabel] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogIconHeader icon={KeyRound}>
+          <DialogTitle>Add a playback ID</DialogTitle>
+          <DialogDescription>Play the same video under another ID, with its own policy.</DialogDescription>
+        </DialogIconHeader>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const trimmed = label.trim();
+            create.mutate(trimmed === "" ? { policy } : { policy, label: trimmed }, {
+              onSuccess: () => {
+                onOpenChange(false);
+                setLabel("");
+              },
+            });
           }}
         >
-          Revoke
-        </Button>
-      ) : null}
-    </li>
+          <RadioCards
+            id="playback-policy"
+            label="Policy"
+            className="grid-cols-2"
+            value={policy}
+            options={POLICIES}
+            onChange={setPolicy}
+          />
+          <Field>
+            <FieldLabel htmlFor="playback-label">Label (optional)</FieldLabel>
+            <Input
+              id="playback-label"
+              placeholder="Press kit"
+              maxLength={MAX_LABEL_LENGTH}
+              value={label}
+              onChange={(event) => {
+                setLabel(event.target.value);
+              }}
+            />
+          </Field>
+          <DialogFooter>
+            <DialogCancel />
+            <Button type="submit" disabled={create.isPending}>
+              {create.isPending ? <Spinner /> : null}
+              Add ID
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -72,9 +163,8 @@ interface PlaybackIdsCardProps {
 export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
   const { id: orgId } = useActiveOrg();
   const ids = useQuery(playbackIdsQueryOptions(orgId, videoId));
-  const create = useCreatePlaybackId(videoId);
   const revoke = useRevokePlaybackId(videoId);
-  const [policy, setPolicy] = useState<Policy>("public");
+  const [adding, setAdding] = useState(false);
   const [revoking, setRevoking] = useState<PlaybackIdItem | null>(null);
 
   return (
@@ -82,11 +172,11 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
       <CardHeader>
         <CardTitle>Playback IDs</CardTitle>
         <CardDescription>
-          Play one video under several IDs, each public or signed on its own: for example public on your site and signed
-          in an app. The default ID follows the video&apos;s visibility.
+          Each ID has its own policy. Revoke one to break links that use it. The default follows the video&apos;s
+          visibility.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-col gap-4">
         {ids.isPending ? <Skeleton className="h-16 w-full" /> : null}
         {ids.isError ? (
           <ErrorState
@@ -100,43 +190,30 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
         {ids.data ? (
           <ul className="divide-y" aria-label="Playback IDs">
             {ids.data.map((item) => (
-              <PlaybackIdRow key={item.id} item={item} canManage={canManage} onRevoke={setRevoking} />
+              <PlaybackIdRow
+                key={item.id}
+                item={item}
+                canManage={canManage}
+                onRevoke={() => {
+                  setRevoking(item);
+                }}
+              />
             ))}
           </ul>
         ) : null}
         {canManage ? (
-          <div className="flex items-end gap-2">
-            <Field className="w-40">
-              <FieldLabel htmlFor="new-playback-policy">Policy</FieldLabel>
-              <NativeSelect
-                id="new-playback-policy"
-                className="w-full"
-                value={policy}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (isPolicy(value)) setPolicy(value);
-                }}
-              >
-                {POLICIES.map((option) => (
-                  <NativeSelectOption key={option.value} value={option.value}>
-                    {option.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Button
-              variant="outline"
-              disabled={create.isPending}
-              onClick={() => {
-                create.mutate(policy);
-              }}
-            >
-              {create.isPending ? <Spinner /> : <Plus />}
-              Add playback ID
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            <Plus />
+            Add playback ID
+          </Button>
         ) : null}
       </CardContent>
+      <AddPlaybackIdDialog videoId={videoId} open={adding} onOpenChange={setAdding} />
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => {

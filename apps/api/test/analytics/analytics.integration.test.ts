@@ -139,7 +139,7 @@ describe("viewer analytics (MKT-01)", () => {
     const organization = await api.v1.organization.analytics.get({ query: {}, headers: session.headers });
     expect(organization.data?.days).toBe(30);
     expect(organization.data?.topVideos).toEqual([
-      expect.objectContaining({ videoId: video.id, title: "Launch", views: 2, watchSeconds: 84 }),
+      expect.objectContaining({ videoId: video.id, title: "Launch", views: 2, watchSeconds: 84, thumbnailUrl: null }),
     ]);
 
     // The same flush adds the played time to the organization's usage (MKT-20).

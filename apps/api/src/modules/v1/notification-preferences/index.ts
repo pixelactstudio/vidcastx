@@ -14,6 +14,12 @@ const fields = {
   memberJoined: t.Boolean({
     description: "Someone joined an organization you own or administer. On by default.",
   }),
+  reviewRequests: t.Boolean({
+    description: "Someone asked for a review of a video in an organization you own or administer. On by default.",
+  }),
+  weeklySummary: t.Boolean({
+    description: "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+  }),
 };
 
 const PreferencesResponse = t.Object(fields);
@@ -42,7 +48,7 @@ export const notificationPreferencesController = new Elysia({
       detail: operation("System", "Get your notification settings", {
         auth: "session",
         description:
-          "Which product emails you get: a failed or finished upload, a live recording, a new member. They go to your account's address, in every organization you belong to.",
+          "Which product emails you get: a failed or finished upload, a live recording, a new member, a review request, the weekly summary. They go to your account's address, in every organization you belong to.",
       }),
       response: { 200: PreferencesResponse, 401: ErrorResponse, 403: ErrorResponse },
     },
