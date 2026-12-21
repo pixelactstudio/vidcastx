@@ -9941,7 +9941,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
@@ -9958,7 +9958,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
@@ -9975,7 +9975,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
