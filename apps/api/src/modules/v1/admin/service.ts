@@ -5,8 +5,8 @@ import { refreshOrganizationPlayback } from "@server/modules/v1/playback/organiz
 import { organizationsOnlyOwnedBy } from "@vidcastx/auth";
 import { alias, and, count, desc, eq, ilike, inArray, isNull, or, sql, sum } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { organizationDomains } from "@vidcastx/database/schema/access-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 export interface AdminPage {

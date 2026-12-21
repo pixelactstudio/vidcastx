@@ -80,7 +80,11 @@ function WebhooksContent() {
         />
       ) : null}
       {webhooks.data?.length === 0 ? (
-        <EmptyState icon={Webhook} title="No webhooks yet" description="Add an endpoint to be told when a video is ready.">
+        <EmptyState
+          icon={Webhook}
+          title="No webhooks yet"
+          description="Add an endpoint to be told when a video is ready."
+        >
           <Button onClick={openCreate}>
             <Plus />
             Add webhook

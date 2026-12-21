@@ -74,9 +74,7 @@ function KeyRow({ apiKey, onEdit, onRevoke }: { apiKey: ApiKeyItem } & Omit<Keys
       <TableCell className="py-4">
         <div className="flex flex-col">
           <span className="truncate font-medium">{apiKey.name}</span>
-          <span className="text-muted-foreground text-xs">
-            {apiKey.type === "owner" ? "Owner key" : "Service key"}
-          </span>
+          <span className="text-muted-foreground text-xs">{apiKey.type === "owner" ? "Owner key" : "Service key"}</span>
         </div>
       </TableCell>
       <TableCell>

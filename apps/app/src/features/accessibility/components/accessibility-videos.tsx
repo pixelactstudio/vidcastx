@@ -15,7 +15,10 @@ import type {
   AccessibilityVideo,
 } from "#app/features/accessibility/api/accessibility-queries";
 import { ErrorState } from "#app/components/error-state";
-import { accessibilityVideosQueryOptions, useGenerateCaptions } from "#app/features/accessibility/api/accessibility-queries";
+import {
+  accessibilityVideosQueryOptions,
+  useGenerateCaptions,
+} from "#app/features/accessibility/api/accessibility-queries";
 import { Pager } from "#app/features/library";
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 
@@ -70,7 +73,10 @@ function VideoRow({ video }: { video: AccessibilityVideo }) {
             Generate captions
           </Button>
         ) : (
-          <Link {...page} className={buttonVariants({ variant: video.captions === "auto" ? "outline" : "ghost", size: "sm" })}>
+          <Link
+            {...page}
+            className={buttonVariants({ variant: video.captions === "auto" ? "outline" : "ghost", size: "sm" })}
+          >
             {video.captions === "auto" ? "Review captions" : "Open"}
           </Link>
         )}

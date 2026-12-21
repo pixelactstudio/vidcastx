@@ -52,28 +52,28 @@ export function PasswordSection({ userId }: { userId: string }) {
       }
     >
       <div className="grid items-start gap-4 sm:grid-cols-2">
-      {PASSWORD_FIELDS.map((entry) => (
-        <form.Field key={entry.name} name={entry.name}>
-          {(field) => {
-            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
-            return (
-              <Field data-invalid={invalid}>
-                <FieldLabel htmlFor={entry.name}>{entry.label}</FieldLabel>
-                <PasswordField
-                  id={entry.name}
-                  name={entry.name}
-                  autoComplete={entry.autoComplete}
-                  value={field.state.value}
-                  invalid={invalid}
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
-                />
-                {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
-              </Field>
-            );
-          }}
-        </form.Field>
-      ))}
+        {PASSWORD_FIELDS.map((entry) => (
+          <form.Field key={entry.name} name={entry.name}>
+            {(field) => {
+              const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor={entry.name}>{entry.label}</FieldLabel>
+                  <PasswordField
+                    id={entry.name}
+                    name={entry.name}
+                    autoComplete={entry.autoComplete}
+                    value={field.state.value}
+                    invalid={invalid}
+                    onBlur={field.handleBlur}
+                    onValueChange={field.handleChange}
+                  />
+                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                </Field>
+              );
+            }}
+          </form.Field>
+        ))}
       </div>
       <form.Field name="revokeOtherSessions">
         {(field) => (

@@ -16,7 +16,10 @@ const PROVIDER_LABELS: Record<SocialProviderId, string> = { google: "Google", gi
 
 function Initial({ label }: { label: string }) {
   return (
-    <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold">
+    <span
+      aria-hidden
+      className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold"
+    >
       {label.slice(0, 1)}
     </span>
   );

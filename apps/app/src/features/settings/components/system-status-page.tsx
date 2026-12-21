@@ -95,11 +95,7 @@ function dependenciesOf({ checks, details }: SystemStatus): Dependency[] {
     {
       name: "PostgreSQL",
       icon: Database,
-      facts: [
-        postgres?.version,
-        postgres?.vectorVersion ? `pgvector ${postgres.vectorVersion}` : null,
-        postgres?.host,
-      ],
+      facts: [postgres?.version, postgres?.vectorVersion ? `pgvector ${postgres.vectorVersion}` : null, postgres?.host],
       latencyMs: postgres?.latencyMs,
       up: checks.postgres === "up",
     },
@@ -137,7 +133,10 @@ function DependenciesSection({ status }: { status: SystemStatus }) {
           const line = facts.filter(Boolean).join(" · ");
           return (
             <li key={name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <span aria-hidden className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border">
+              <span
+                aria-hidden
+                className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border"
+              >
                 <Icon className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
@@ -147,9 +146,7 @@ function DependenciesSection({ status }: { status: SystemStatus }) {
               {latencyMs === null || latencyMs === undefined ? null : (
                 <span className="text-muted-foreground font-mono text-xs">{latencyMs} ms</span>
               )}
-              {up === null ? null : (
-                <Badge variant={up ? "success" : "destructive"}>{up ? "Healthy" : "Down"}</Badge>
-              )}
+              {up === null ? null : <Badge variant={up ? "success" : "destructive"}>{up ? "Healthy" : "Down"}</Badge>}
             </li>
           );
         })}
@@ -280,14 +277,14 @@ function SystemStatusContent() {
         <>
           {status.data ? <Release status={status.data} /> : null}
           <Button
-          variant="outline"
-          disabled={status.isFetching}
-          onClick={() => {
-            void status.refetch();
-          }}
-        >
-          <RefreshCw />
-          Check again
+            variant="outline"
+            disabled={status.isFetching}
+            onClick={() => {
+              void status.refetch();
+            }}
+          >
+            <RefreshCw />
+            Check again
           </Button>
         </>
       }

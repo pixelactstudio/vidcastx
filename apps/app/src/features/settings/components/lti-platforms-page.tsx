@@ -68,44 +68,44 @@ function RegisterSection({ orgId }: { orgId: string }) {
   });
   return (
     <div id="register-platform">
-    <SettingsSection
-      title="Register a platform"
-      description="Copy these values from the platform once it has the tool details."
-      onSubmit={() => {
-        void form.handleSubmit();
-      }}
-      footer={
-        <>
-          <SectionHint>An issuer and client ID can be registered once.</SectionHint>
-          <form.AppForm>
-            <form.SubmitButton pendingLabel="Registering...">Register</form.SubmitButton>
-          </form.AppForm>
-        </>
-      }
-    >
-      <form.AppField name="name">{(field) => <field.TextField label="Name" placeholder="Canvas" />}</form.AppField>
-      <form.AppField name="issuer">
-        {(field) => (
-          <field.TextField
-            label="Issuer"
-            placeholder="https://canvas.instructure.com"
-            description="The platform's issuer (iss)."
-          />
-        )}
-      </form.AppField>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <form.AppField name="clientId">{(field) => <field.TextField label="Client ID" />}</form.AppField>
-        <form.AppField name="deploymentId">
-          {(field) => <field.TextField label="Deployment ID" description="Empty: every deployment of this client." />}
+      <SettingsSection
+        title="Register a platform"
+        description="Copy these values from the platform once it has the tool details."
+        onSubmit={() => {
+          void form.handleSubmit();
+        }}
+        footer={
+          <>
+            <SectionHint>An issuer and client ID can be registered once.</SectionHint>
+            <form.AppForm>
+              <form.SubmitButton pendingLabel="Registering...">Register</form.SubmitButton>
+            </form.AppForm>
+          </>
+        }
+      >
+        <form.AppField name="name">{(field) => <field.TextField label="Name" placeholder="Canvas" />}</form.AppField>
+        <form.AppField name="issuer">
+          {(field) => (
+            <field.TextField
+              label="Issuer"
+              placeholder="https://canvas.instructure.com"
+              description="The platform's issuer (iss)."
+            />
+          )}
         </form.AppField>
-      </div>
-      <form.AppField name="authLoginUrl">
-        {(field) => <field.TextField label="Authentication request URL" placeholder="https://…/authorize" />}
-      </form.AppField>
-      <form.AppField name="jwksUrl">
-        {(field) => <field.TextField label="Platform JWK set URL" placeholder="https://…/jwks" />}
-      </form.AppField>
-    </SettingsSection>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <form.AppField name="clientId">{(field) => <field.TextField label="Client ID" />}</form.AppField>
+          <form.AppField name="deploymentId">
+            {(field) => <field.TextField label="Deployment ID" description="Empty: every deployment of this client." />}
+          </form.AppField>
+        </div>
+        <form.AppField name="authLoginUrl">
+          {(field) => <field.TextField label="Authentication request URL" placeholder="https://…/authorize" />}
+        </form.AppField>
+        <form.AppField name="jwksUrl">
+          {(field) => <field.TextField label="Platform JWK set URL" placeholder="https://…/jwks" />}
+        </form.AppField>
+      </SettingsSection>
     </div>
   );
 }
@@ -121,7 +121,10 @@ function PlatformsSection({ orgId, platforms }: { orgId: string; platforms: LtiP
         <ul aria-label="Learning platforms" className="flex flex-col divide-y">
           {platforms.map((platform) => (
             <li key={platform.id} className="flex items-center gap-3 py-3 text-sm first:pt-0 last:pb-0">
-              <span aria-hidden className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border">
+              <span
+                aria-hidden
+                className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border"
+              >
                 <GraduationCap className="size-4" />
               </span>
               <div className="min-w-0 flex-1">

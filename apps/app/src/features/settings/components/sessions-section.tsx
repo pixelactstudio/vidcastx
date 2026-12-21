@@ -78,9 +78,7 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
                     {describeUserAgent(session.userAgent)}
                     {current ? <Badge variant="secondary">This device</Badge> : null}
                   </p>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {details.filter(Boolean).join(" · ")}
-                  </p>
+                  <p className="text-muted-foreground truncate text-xs">{details.filter(Boolean).join(" · ")}</p>
                 </div>
                 {current ? null : (
                   <Button

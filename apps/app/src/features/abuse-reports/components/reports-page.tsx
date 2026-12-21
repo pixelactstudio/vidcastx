@@ -108,7 +108,10 @@ function ReportActions({ report }: { report: AbuseReport }) {
 
 function ReportCard({ report }: { report: AbuseReport }) {
   return (
-    <li aria-label={report.video.title} className="bg-card flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row">
+    <li
+      aria-label={report.video.title}
+      className="bg-card flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row"
+    >
       <div className="bg-media-placeholder aspect-video w-full shrink-0 self-start overflow-hidden rounded-lg sm:w-48">
         {report.video.thumbnailUrl ? (
           <img src={report.video.thumbnailUrl} alt="" className="size-full object-cover" />
