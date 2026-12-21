@@ -23,9 +23,7 @@ async function findKeys(orgId: string, id?: string) {
     .select({ ...publicColumns, creatorName: user.name })
     .from(playbackSigningKeys)
     .leftJoin(user, eq(user.id, playbackSigningKeys.createdBy))
-    .where(
-      and(eq(playbackSigningKeys.orgId, orgId), id === undefined ? undefined : eq(playbackSigningKeys.id, id)),
-    )
+    .where(and(eq(playbackSigningKeys.orgId, orgId), id === undefined ? undefined : eq(playbackSigningKeys.id, id)))
     .orderBy(desc(playbackSigningKeys.createdAt));
   return rows.map(({ creatorName, ...key }) => ({
     ...key,

@@ -31321,7 +31321,10 @@
                           "createdAt",
                           "updatedAt",
                           "playbackUrl",
-                          "ingest"
+                          "ingest",
+                          "viewers",
+                          "sessionCount",
+                          "lastSession"
                         ],
                         "properties": {
                           "id": {
@@ -31455,6 +31458,120 @@
                               "srtUrl": {
                                 "description": "SRT server.",
                                 "type": "string"
+                              }
+                            }
+                          },
+                          "viewers": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "minimum": 0,
+                                "description": "Distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. Null while the stream is not live, and when it cannot be counted.",
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "minimum": 0,
+                                    "description": "Distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. Null while the stream is not live, and when it cannot be counted.",
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sessionCount": {
+                            "minimum": 0,
+                            "description": "How many times the stream has gone live.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "minimum": 0,
+                                "description": "How many times the stream has gone live.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "lastSession": {
+                            "nullable": true,
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "id",
+                              "liveStreamId",
+                              "startedAt",
+                              "endedAt",
+                              "endReason",
+                              "endMessage",
+                              "latency",
+                              "peakViewers",
+                              "recordingVideoId"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "liveStreamId": {
+                                "type": "string"
+                              },
+                              "startedAt": {
+                                "type": "Date"
+                              },
+                              "endedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "endReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "disconnected",
+                                  "completed",
+                                  "disabled",
+                                  "deleted",
+                                  "error"
+                                ]
+                              },
+                              "endMessage": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "latency": {
+                                "type": "string",
+                                "enum": [
+                                  "standard",
+                                  "low"
+                                ]
+                              },
+                              "peakViewers": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "recordingVideoId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             }
                           }
@@ -34018,7 +34135,10 @@
                     "createdAt",
                     "updatedAt",
                     "playbackUrl",
-                    "ingest"
+                    "ingest",
+                    "viewers",
+                    "sessionCount",
+                    "lastSession"
                   ],
                   "properties": {
                     "id": {
@@ -34152,6 +34272,120 @@
                         "srtUrl": {
                           "description": "SRT server.",
                           "type": "string"
+                        }
+                      }
+                    },
+                    "viewers": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "description": "Distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. Null while the stream is not live, and when it cannot be counted.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "description": "Distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. Null while the stream is not live, and when it cannot be counted.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionCount": {
+                      "minimum": 0,
+                      "description": "How many times the stream has gone live.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "How many times the stream has gone live.",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "lastSession": {
+                      "nullable": true,
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "id",
+                        "liveStreamId",
+                        "startedAt",
+                        "endedAt",
+                        "endReason",
+                        "endMessage",
+                        "latency",
+                        "peakViewers",
+                        "recordingVideoId"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "liveStreamId": {
+                          "type": "string"
+                        },
+                        "startedAt": {
+                          "type": "Date"
+                        },
+                        "endedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "endReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "disconnected",
+                            "completed",
+                            "disabled",
+                            "deleted",
+                            "error"
+                          ]
+                        },
+                        "endMessage": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "latency": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "low"
+                          ]
+                        },
+                        "peakViewers": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "recordingVideoId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     }
@@ -35116,7 +35350,7 @@
           "Live Streams"
         ],
         "summary": "Get a live stream's health",
-        "description": "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so while someone asks. `health` is null when the stream is not live and for the first seconds of a session.",
+        "description": "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so, with the frames the ingest server could not read and the bitrate over the last 10 minutes. `health` is null when the stream is not live and for the first seconds of a session.",
         "security": [
           {
             "apiKey": []
@@ -35145,6 +35379,8 @@
                   "type": "object",
                   "required": [
                     "status",
+                    "framesInError",
+                    "bitrateHistory",
                     "health"
                   ],
                   "properties": {
@@ -35157,6 +35393,50 @@
                         "disconnected",
                         "disabled"
                       ]
+                    },
+                    "framesInError": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "description": "Frames of the encoder's stream the ingest server could not read since the encoder connected. Null while the stream is not live, or when the ingest server cannot say.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "description": "Frames of the encoder's stream the ingest server could not read since the encoder connected. Null while the stream is not live, or when the ingest server cannot say.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "bitrateHistory": {
+                      "description": "The video's bitrate over the last 10 minutes of the session, sampled about every 10 seconds, oldest first.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "at",
+                          "kbps"
+                        ],
+                        "properties": {
+                          "at": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "kbps": {
+                            "type": "number"
+                          }
+                        }
+                      }
                     },
                     "health": {
                       "description": "What the encoder sends, measured from a few seconds of its video.",
@@ -35365,6 +35645,227 @@
           }
         },
         "operationId": "getApiV1Live-streamsByIdHealth"
+      }
+    },
+    "/api/v1/live-streams/{id}/upload-test": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Test the upload speed",
+        "description": "Takes a file of up to 2 MB and throws it away, answering with its size: a client times the request to estimate its upload speed before going live from a browser. 12 a minute per member. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "default": "File",
+                    "maxSize": "2m",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "default": "File",
+                    "maxSize": "2m",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "default": "File",
+                    "maxSize": "2m",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "bytes"
+                  ],
+                  "properties": {
+                    "bytes": {
+                      "minimum": 0,
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdUpload-test"
       }
     },
     "/api/v1/live-streams/{id}/playback-token": {
@@ -37337,6 +37838,7 @@
                           "endReason",
                           "endMessage",
                           "latency",
+                          "peakViewers",
                           "recordingVideoId"
                         ],
                         "properties": {
@@ -37380,6 +37882,12 @@
                             "enum": [
                               "standard",
                               "low"
+                            ]
+                          },
+                          "peakViewers": {
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "recordingVideoId": {
@@ -37675,6 +38183,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "type",
                     "scopes",
                     "createdBy",
                     "secret"
@@ -37712,6 +38221,13 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "service"
+                      ]
                     },
                     "scopes": {
                       "minItems": 1,
@@ -37928,6 +38444,7 @@
                           "lastUsedAt",
                           "revokedAt",
                           "createdAt",
+                          "type",
                           "scopes",
                           "createdBy"
                         ],
@@ -37964,6 +38481,13 @@
                           },
                           "createdAt": {
                             "type": "Date"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "owner",
+                              "service"
+                            ]
                           },
                           "scopes": {
                             "minItems": 1,
@@ -38266,6 +38790,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "type",
                     "scopes",
                     "createdBy"
                   ],
@@ -38302,6 +38827,13 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "service"
+                      ]
                     },
                     "scopes": {
                       "minItems": 1,
@@ -39233,6 +39765,7 @@
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "createdBy",
                     "privateKey"
                   ],
                   "properties": {
@@ -39265,6 +39798,22 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "createdBy": {
+                      "nullable": true,
+                      "description": "Who created the key; null for an API key's, or once that account is deleted",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "privateKey": {
                       "description": "The private key, PKCS #8 PEM. Sign playback tokens with it (RS256, `kid` set to the key's `id`). It is shown only here.",
@@ -39440,7 +39989,8 @@
                           "publicKey",
                           "lastUsedAt",
                           "revokedAt",
-                          "createdAt"
+                          "createdAt",
+                          "createdBy"
                         ],
                         "properties": {
                           "id": {
@@ -39472,6 +40022,22 @@
                           },
                           "createdAt": {
                             "type": "Date"
+                          },
+                          "createdBy": {
+                            "nullable": true,
+                            "description": "Who created the key; null for an API key's, or once that account is deleted",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "name"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -40263,7 +40829,10 @@
                           "disabledReason",
                           "createdAt",
                           "updatedAt",
-                          "events"
+                          "events",
+                          "successRate24h",
+                          "retrying",
+                          "lastDeliveryAt"
                         ],
                         "properties": {
                           "id": {
@@ -40308,6 +40877,52 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "successRate24h": {
+                            "nullable": true,
+                            "description": "Share (0 to 1) of the deliveries created in the last 24 hours that succeeded, among those that succeeded or gave up. Null when there were none.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "retrying": {
+                            "description": "Deliveries that failed and are waiting for another attempt",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Deliveries that failed and are waiting for another attempt",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "lastDeliveryAt": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "description": "When the newest delivery was created",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "format": "date",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -41578,7 +42193,8 @@
                   "type": "object",
                   "required": [
                     "deliveries",
-                    "nextCursor"
+                    "nextCursor",
+                    "maxAttempts"
                   ],
                   "properties": {
                     "deliveries": {
@@ -41597,6 +42213,7 @@
                           "nextAttemptAt",
                           "deliveredAt",
                           "createdAt",
+                          "durationMs",
                           "payload"
                         ],
                         "properties": {
@@ -41655,6 +42272,12 @@
                           "createdAt": {
                             "type": "Date"
                           },
+                          "durationMs": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "payload": {}
                         }
                       }
@@ -41664,6 +42287,20 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "maxAttempts": {
+                      "description": "How many attempts a delivery gets before it gives up",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "How many attempts a delivery gets before it gives up",
+                          "type": "integer"
+                        }
                       ]
                     }
                   }
@@ -42043,6 +42680,7 @@
                     "nextAttemptAt",
                     "deliveredAt",
                     "createdAt",
+                    "durationMs",
                     "payload"
                   ],
                   "properties": {
@@ -42100,6 +42738,12 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "durationMs": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "payload": {}
                   }
@@ -53602,7 +54246,7 @@
           "System"
         ],
         "summary": "Get your notification settings",
-        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member. They go to your account's address, in every organization you belong to.",
+        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member, a review request, the weekly summary. They go to your account's address, in every organization you belong to.",
         "security": [
           {
             "sessionCookie": []
@@ -53619,7 +54263,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53636,6 +54282,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }
@@ -53769,6 +54423,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53791,6 +54453,14 @@
                   },
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                     "type": "boolean"
                   }
                 }
@@ -53815,6 +54485,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53832,7 +54510,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53849,6 +54529,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }

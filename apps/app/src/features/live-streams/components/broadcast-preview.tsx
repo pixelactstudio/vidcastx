@@ -22,7 +22,10 @@ function MicMeter({ level, on }: { level: number; on: boolean }) {
       <Icon aria-hidden className="size-3.5" />
       <span aria-hidden className="flex gap-0.5">
         {Array.from({ length: METER_BARS }, (_, index) => (
-          <span key={index} className={cn("h-2.5 w-1 rounded-full", index < lit ? "bg-status-ready" : "bg-media-fg/30")} />
+          <span
+            key={index}
+            className={cn("h-2.5 w-1 rounded-full", index < lit ? "bg-status-ready" : "bg-media-fg/30")}
+          />
         ))}
       </span>
     </div>

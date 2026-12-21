@@ -39,7 +39,8 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {stream ? `${stream.name}. ` : ""}Paste the server and stream key into OBS (Settings → Stream, Service Custom), or use a full URL with FFmpeg.
+            {stream ? `${stream.name}. ` : ""}Paste the server and stream key into OBS (Settings → Stream, Service
+            Custom), or use a full URL with FFmpeg.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {stream ? (

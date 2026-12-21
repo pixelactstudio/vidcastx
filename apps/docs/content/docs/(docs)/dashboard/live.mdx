@@ -29,15 +29,15 @@ Streams that are live show first, as cards with their viewers, how long they hav
 
 Choose **New live stream** (or **New**, **New live stream** anywhere in the dashboard). The dialog asks for:
 
-| Field                                | Default    | Meaning                                                                                                                                                                                          |
-| ------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Name**                             | (required) | Up to 200 characters.                                                                                                                                                                            |
-| **Latency**                          | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low-Latency HLS** puts them about 2 to 4 seconds behind. See [Low latency](/docs/live/low-latency).                                       |
-| **Quality**                          | Standard   | **Standard** re-encodes into the same quality ladder as videos. **Passthrough** sends the encoder's stream as is.                                                                                |
-| **Visibility and playback**          | Private    | **Private** needs a signed playback token; **Public** plays for anyone with the playback ID.                                                                                                     |
-| **Caption the stream as it happens** | Off        | Speech to text, a few seconds behind live. Needs standard latency and a speech-to-text provider, which bills per minute. See [Live captions](/docs/live/live-captions).                          |
-| **Folder for recordings**            | Library    | Each session's recording is saved here as a video.                                                                                                                                               |
-| **DVR window (minutes)**             | 0 (off)    | How far back viewers can seek while live, up to the server's limit. Hidden when the server allows no DVR.                                                                                        |
+| Field                                | Default    | Meaning                                                                                                                                                                 |
+| ------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                             | (required) | Up to 200 characters.                                                                                                                                                   |
+| **Latency**                          | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low-Latency HLS** puts them about 2 to 4 seconds behind. See [Low latency](/docs/live/low-latency).               |
+| **Quality**                          | Standard   | **Standard** re-encodes into the same quality ladder as videos. **Passthrough** sends the encoder's stream as is.                                                       |
+| **Visibility and playback**          | Private    | **Private** needs a signed playback token; **Public** plays for anyone with the playback ID.                                                                            |
+| **Caption the stream as it happens** | Off        | Speech to text, a few seconds behind live. Needs standard latency and a speech-to-text provider, which bills per minute. See [Live captions](/docs/live/live-captions). |
+| **Folder for recordings**            | Library    | Each session's recording is saved here as a video.                                                                                                                      |
+| **DVR window (minutes)**             | 0 (off)    | How far back viewers can seek while live, up to the server's limit. Hidden when the server allows no DVR.                                                               |
 
 **More settings** holds **Reconnect window (seconds)** (0 to 1,800, default 60), **Record each session as a video** (on), **Sub-second playback over WebRTC** (off, for small audiences), **External ID** and **Passthrough**. The server may limit how many streams an organization can have; creating one past the limit fails with a message.
 
@@ -94,13 +94,13 @@ See [Going live](/docs/live/going-live) for OBS, FFmpeg and SRT in detail.
 
 While an encoder is streaming, **Stream health** shows what the server measures from the incoming stream:
 
-| Measure             | Shown as                                                                 |
-| ------------------- | ------------------------------------------------------------------------ |
-| **Video bitrate**   | Mb/s                                                                     |
-| **Frame rate**      | Frames per second                                                        |
-| **Resolution**      | Width × height                                                           |
-| **Keyframes**       | Seconds between keyframes                                                |
-| **Frames in error** | Frames the ingest server could not read since the encoder connected      |
+| Measure             | Shown as                                                            |
+| ------------------- | ------------------------------------------------------------------- |
+| **Video bitrate**   | Mb/s                                                                |
+| **Frame rate**      | Frames per second                                                   |
+| **Resolution**      | Width × height                                                      |
+| **Keyframes**       | Seconds between keyframes                                           |
+| **Frames in error** | Frames the ingest server could not read since the encoder connected |
 
 Below the numbers, a chart shows the bitrate over the last 10 minutes, with dips marked. It warns when the keyframe interval is not 2 seconds (segments are cut on keyframes, so other intervals add delay and stalls) and when the bitrate is under 500 kbps. See [Stream health](/docs/live/health).
 
