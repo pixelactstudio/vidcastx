@@ -29,6 +29,13 @@ function limitsObject(description: string) {
   );
 }
 
+const ServerModel = t.Nullable(
+  t.Object({
+    provider: t.Union([t.Literal("anthropic"), t.Literal("openai-compatible")]),
+    model: t.String(),
+  }),
+);
+
 const settingsFields = {
   tagsEnabled: t.Boolean({
     description: "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
@@ -90,6 +97,10 @@ export const AiSettingsResponse = t.Object({
       extraction: t.Boolean({ description: "The server can run an extraction (an LLM is configured)" }),
     },
     { description: "What the server's AI configuration allows" },
+  ),
+  models: t.Object(
+    { transcription: ServerModel, insights: ServerModel, translation: ServerModel, embeddings: ServerModel },
+    { description: "The model behind each job on this server; `null` when that job is not configured" },
   ),
   updatedAt: t.Date(),
 });

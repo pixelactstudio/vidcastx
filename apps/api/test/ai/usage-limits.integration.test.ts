@@ -204,6 +204,7 @@ describe("AI settings (AI-18, MKT-43)", () => {
       monthlyCostLimitUsd: null,
       available: { tags: true, extraction: true },
     });
+    expect(data?.models.insights?.model).toBeTruthy();
   });
 
   it("stores keywords trimmed and once each", async () => {

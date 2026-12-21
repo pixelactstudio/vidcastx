@@ -1,3 +1,4 @@
+import type { AiConfig } from "@server/ai/config";
 import type { AiOrgSettingsPatch, AiOrgSettingsRow } from "@server/ai/org-settings";
 import { aiCapabilities, aiConfig, aiServerLimits } from "@server/ai/config";
 import { AiOrgSettingsService, effectiveLimits } from "@server/ai/org-settings";
@@ -27,6 +28,17 @@ function jsonObject(value: unknown): Record<string, unknown> | null {
   return isJsonObject(value) ? value : null;
 }
 
+/** Which model does each job and over which API, so members know where their data goes. No addresses or keys. */
+function presentModels({ stt, llm, embeddings }: AiConfig) {
+  const language = llm ? { provider: llm.provider, model: llm.model } : null;
+  return {
+    transcription: stt ? { provider: "openai-compatible" as const, model: stt.model } : null,
+    insights: language,
+    translation: language,
+    embeddings: embeddings ? { provider: "openai-compatible" as const, model: embeddings.model } : null,
+  };
+}
+
 /** The stored AI settings as the API returns them: an allowlist, with the limits in force. */
 function presentAiSettings(row: AiOrgSettingsRow) {
   const server = aiServerLimits(aiConfig());
@@ -42,6 +54,7 @@ function presentAiSettings(row: AiOrgSettingsRow) {
     serverLimits: presentLimits(server),
     effectiveLimits: presentLimits(effectiveLimits(row, server)),
     available: { tags: capabilities.tags, extraction: capabilities.extraction },
+    models: presentModels(aiConfig()),
     updatedAt: row.updatedAt,
   };
 }
