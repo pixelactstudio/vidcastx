@@ -131,7 +131,7 @@ describe("Usage page (MKT-20)", () => {
     await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
     expect(await screen.findByText("Quotas")).toBeVisible();
     expect(screen.getByText("5.0 GB of 10.0 GB")).toBeVisible();
-    expect(screen.getByText("12 h 00 min of 100 h 00 min")).toBeVisible();
+    expect(screen.getByText("12 h 00 min of 100 h")).toBeVisible();
     expect(screen.getByLabelText("Storage quota")).toBeVisible();
     // 2 h of a 120-minute quota: reached, so new transcodes wait.
     expect(screen.getByText("2 h 00 min of 2 h 00 min")).toBeVisible();

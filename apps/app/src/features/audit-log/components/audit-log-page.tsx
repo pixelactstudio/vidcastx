@@ -298,7 +298,7 @@ export function AuditLogPage() {
           )}
         </EmptyState>
       ) : null}
-      {rows.length > 0 ? <EventsTable events={rows} /> : null}
+      {rows.length > 0 ? <EventsTable events={rows} members={members} /> : null}
       {events.hasNextPage ? (
         <Button
           variant="outline"
