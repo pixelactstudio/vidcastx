@@ -11,12 +11,12 @@ The **Developers** group of the sidebar holds **API keys**, **Signing keys** and
 
 An API key lets a server call the API with an `Authorization: Bearer` header. A key belongs to the organization, not to you, and acts as an admin of it within its access, except that a key cannot manage API keys. See [Authentication](/docs/authentication#scopes).
 
-The table lists each key's **Name**, the start of the key (such as `vcx_live_eUS-L7…`), its **Access** (**Full access**, or each resource it may use, such as "Videos: read & write, Uploads: read"), who created it (**Created by**, with their email on hover; **A former member** once their account is gone), when it was **Created**, when it was **Last used** (**Never** until its first call) and when it **Expires** (**Never**, a date, or an **Expired** badge). **Edit** on a row changes the key's name and access; the key keeps working.
+The table lists each key's **Name**, with **Owner key** or **Service key** under it (an owner key was created by someone who is an owner of the organization now; the label grants nothing), the start of the key (such as `vcx_live_eUS-L7…`), its **Access** (**Full access**, or each resource it may use, such as "Videos · Uploads read"), who created it (**Created by**, with their email on hover; **A former member** once their account is gone), when it was **Created**, when it was **Last used** (**Never** until its first call) and when it **Expires** (**Never**, a date, or an **Expired** badge). **Edit** in a row's **…** menu changes the key's name and access; the key keeps working.
 
 ### Creating a key
 
 1. Choose **Create key**. Name the key after what will use it, such as "CI pipeline" (up to 100 characters).
-   - Leave **Full access** on for a key that can do anything an admin can, or turn it off and pick, for each resource (videos, uploads, playback, live streams, webhooks, organization), **No access**, **Read** or **Read & write**. At least one resource needs access.
+   - Leave **Full access** on for a key that can do anything an admin can, or turn it off and pick, for each resource (videos, uploads, playback, live streams, webhooks, organization), **None**, **Read** or **Write**. At least one resource needs access.
    - Under **Expires**, pick **Never**, **In 30 days**, **In 90 days** or **In 1 year**. An expired key stops working; create a new one to replace it.
 
    Then choose **Create key**.
@@ -28,14 +28,14 @@ If you lose a key, revoke it and create a new one.
 
 ### Revoking a key
 
-**Revoke** on a key's row asks you to confirm, then anything using the key stops working right away. This cannot be undone. A revoked key stays in the list with a **Revoked** badge.
+**Revoke** in a key's **…** menu asks you to confirm, then anything using the key stops working right away. This cannot be undone. A revoked key stays in the list with a **Revoked** badge.
 
 ## Signing keys
 
-A signing key lets your servers sign [playback tokens](/docs/video/signed-playback#sign-tokens-with-a-signing-key) for private videos themselves, without calling the API for each one. The table lists each key's **Name**, its **Key ID (kid)** with a copy button (put it in the token's `kid` header), when it was **Created** and when it was **Last used**.
+A signing key lets your servers sign [playback tokens](/docs/video/signed-playback#sign-tokens-with-a-signing-key) for private videos themselves, without calling the API for each one. The table lists each key's **Key ID (kid)** with a copy button (put it in the token's `kid` header) and its name, when it was **Created**, who it was **Created by**, when it was **Last used** and its **Status**. Below it, the page shows what a playback token holds.
 
-1. Choose **Create key** and name it after the server that will hold it.
-2. **Your new private key** shows the whole RS256 private key (PEM) once. Copy it to your server's secrets, then choose **I have saved it**. Vidcastx keeps only the public key.
+1. Choose **Create a signing key** and name it after the server that will hold it.
+2. **Your new private key** shows the whole RS256 private key (PEM) once. Copy it or download the `.pem` file into your server's secrets, then choose **I have saved it**. Vidcastx keeps only the public key.
 
 **Revoke** on a row asks you to confirm; tokens signed with the key stop playing within 30 seconds. To rotate, create a new key, move your servers to it, then revoke the old one.
 
@@ -43,11 +43,11 @@ A signing key lets your servers sign [playback tokens](/docs/video/signed-playba
 
 ![The webhooks page with one endpoint subscribed to video.ready and video.failed](/images/dashboard/webhooks.webp)
 
-A webhook endpoint is a URL on your server that Vidcastx sends a signed JSON `POST` to when something happens, such as a video becoming ready. Each endpoint shows its URL, its description, **Enabled** or **Disabled**, and the events it receives (or **All events**). See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
+A webhook endpoint is a URL on your server that Vidcastx sends a signed JSON `POST` to when something happens, such as a video becoming ready. Each endpoint shows its URL, its description, the events it receives (or **All events**), a switch that turns it on and off, when the last delivery was made, and how it is doing: the share of the last 24 hours' deliveries that arrived (counting those that succeeded or gave up), how many are retrying, since when it has been failing, or **Disabled**. The API returns the same as `successRate24h` (0 to 1, or null with no deliveries), `retrying` and `lastDeliveryAt` in [the endpoint list](/docs/api-reference/webhooks/list-webhook-endpoints). See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
 
 ### Adding an endpoint
 
-Choose **Add webhook**:
+Choose **Add endpoint**:
 
 | Field                         | Meaning                                                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,28 +74,25 @@ The **…** menu on an endpoint has:
 
 ![The Deliveries dialog with a pending delivery, its attempts and the error from the last response](/images/dashboard/webhook-deliveries.webp)
 
-**Deliveries** on an endpoint opens its log, newest first:
+The newest endpoint's log is open below the list; **Deliveries** on another endpoint switches to it. **All events** and **All statuses** narrow it. Newest first:
 
-| Column       | Meaning                                                                               |
-| ------------ | ------------------------------------------------------------------------------------- |
-| **Event**    | The event type.                                                                       |
-| **Status**   | **Pending** (not delivered yet, or waiting for a retry), **Delivered** or **Failed**. |
-| **Attempts** | How many times Vidcastx has tried.                                                    |
-| **Response** | The HTTP status of the last attempt, and the error when there was one.                |
-| **When**     | When the delivery was created.                                                        |
+| Column       | Meaning                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| **Event**    | The event type and its **Event ID** (`evt_…`).                                                                |
+| **Status**   | The response code with **Delivered**, **after retry**, **Retrying** or **Failed**, or **Pending** (not sent). |
+| **Attempts** | How many times Vidcastx has tried.                                                                            |
+| **Created**  | When the delivery was created.                                                                                |
 
 The log shows the latest 50 deliveries; **Show older deliveries** shows up to 100. **Refresh** reloads it.
 
-![A delivery row opened to show its event ID, next attempt and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
+![A delivery's details: its event ID, next attempt and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
 
-Open a row with the arrow at its left to see the **Event ID** (`evt_…`), when it was **Delivered** (or **Not yet**), the **Next attempt** when a retry is due, and the exact **Payload** Vidcastx sent, with **Copy payload**.
+Choose a delivery to see beside the log which attempt it is on, the **Next attempt** when a retry is due (or when it was **Delivered**), the **Response** with how long the request took, the signature header, the exact **Payload** Vidcastx sent, with **Copy payload**, and the **Response body**. **Resend** sends a delivered or failed event again as a new delivery.
 
 ### Sending a test event
 
 **Send test event** at the top of the log queues a `webhook.test` event for this endpoint, whatever its event filter and whether it is enabled. It appears in the log like any other delivery, so you can check that your server answers and verifies the signature.
 
-The dashboard has no button to send an old delivery again. Vidcastx retries a failed attempt on its own, and **Next attempt** in the delivery's details says when.
-
 ## Direct uploads
 
-**Direct uploads** lists the upload URLs your servers created with [`POST /v1/uploads`](/docs/video/uploads), newest first, twenty to a page: the upload ID, the draft video it fills (a link), its status, the browser origin it accepts, and when it was created and expires. **Status** narrows the list to **Waiting**, **Completed**, **Cancelled**, **Timed out** or **Errored**, which helps when a customer's browser upload seems stuck. **Cancel** stops a waiting upload that has not expired: its URL stops working, what the browser sent is discarded, the draft video is deleted and `upload.cancelled` is sent. Every member can see and cancel direct uploads, as the API allows.
+**Direct uploads** lists the upload URLs your servers created with [`POST /v1/uploads`](/docs/video/uploads), newest first, twenty to a page: the upload ID, the draft video it fills (a link), its status, the browser origin it accepts, and when it was created and expires. The tabs above the list narrow it to **Waiting**, **Asset created**, **Cancelled**, **Timed out** or **Errored**, which helps when a customer's browser upload seems stuck. **Cancel** stops a waiting upload that has not expired: its URL stops working, what the browser sent is discarded, the draft video is deleted and `upload.cancelled` is sent. Every member can see and cancel direct uploads, as the API allows.

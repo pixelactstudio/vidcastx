@@ -14,6 +14,12 @@ type WebhookItem = ReturnType<(typeof api.api.v1)["webhooks"]>;
 /** One row of an endpoint's delivery log. */
 export type WebhookDelivery = Treaty.Data<WebhookItem["deliveries"]["get"]>["deliveries"][number];
 
+/** What narrows a delivery log; an unset field means everything. */
+export interface DeliveryFilters {
+  eventType?: string;
+  status?: WebhookDelivery["status"];
+}
+
 export function webhooksQueryOptions(orgId: string) {
   return queryOptions({
     queryKey: [...queryKeys.developers(orgId), "webhooks"] as const,
@@ -26,14 +32,19 @@ export function deliveriesKey(orgId: string, webhookId: string) {
   return [...queryKeys.developers(orgId), "webhooks", webhookId, "deliveries"] as const;
 }
 
-export function deliveriesQueryOptions(orgId: string, webhookId: string, limit: number = DELIVERY_PAGE) {
+export function deliveriesQueryOptions(
+  orgId: string,
+  webhookId: string,
+  limit: number = DELIVERY_PAGE,
+  filters: DeliveryFilters = {},
+) {
   return queryOptions({
-    queryKey: [...deliveriesKey(orgId, webhookId), limit] as const,
+    queryKey: [...deliveriesKey(orgId, webhookId), limit, filters] as const,
     queryFn: async () =>
-      unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries.get({ query: { limit } })).deliveries,
-    // Asking for more keeps the rows on screen until the longer log arrives.
+      unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries.get({ query: { limit, ...filters } })),
+    // Asking for more, or filtering, keeps the rows on screen until the new log arrives.
     placeholderData: keepPreviousData,
-    // Deliveries retry in the background; keep the log moving while it is open.
+    // Deliveries retry in the background; keep the log and its detail moving while open.
     refetchInterval: 10_000,
   });
 }

@@ -1,99 +1,115 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, CloudUpload } from "lucide-react";
+import { ArrowUpRight, CloudUpload } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { DirectUpload, DirectUploadStatus } from "#app/features/developers/api/upload-queries";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
+import { RelativeDate } from "#app/components/relative-date";
 import { useCancelDirectUpload } from "#app/features/developers/api/upload-mutations";
 import { DIRECT_UPLOADS_PAGE_SIZE, directUploadsQueryOptions } from "#app/features/developers/api/upload-queries";
-import { DocsNote } from "#app/features/developers/components/docs-note";
+import { ApiReferenceButton } from "#app/features/developers/components/docs-note";
 import {
   canCancelDirectUpload,
   DIRECT_UPLOAD_STATUSES,
+  directUploadBadge,
   directUploadLabel,
   isDirectUploadStatus,
-  pageCount,
 } from "#app/features/developers/utils/direct-upload";
+import { formatUntil } from "#app/features/developers/utils/until";
+import { Pager } from "#app/features/library";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDateTime } from "#app/lib/format";
-import { useHydrated } from "#app/lib/use-hydrated";
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "All" },
+  ...DIRECT_UPLOAD_STATUSES.map((value) => ({ value, label: directUploadLabel(value) })),
+] as const;
+
+/** When a waiting URL runs out; "Expired" for one that timed out; a dash once it no longer matters. */
+function Expiry({ upload, now }: { upload: DirectUpload; now: number }) {
+  if (upload.status === "timed_out") return "Expired";
+  if (upload.status !== "waiting") return "—";
+  return new Date(upload.expiresAt).getTime() > now ? formatUntil(upload.expiresAt, now) : "Expired";
+}
 
 function UploadsTable({ uploads }: { uploads: DirectUpload[] }) {
   const cancel = useCancelDirectUpload();
-  const hydrated = useHydrated();
-  const zone = hydrated ? undefined : "UTC";
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   return (
     <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
-            <TableHead>Upload</TableHead>
+            <TableHead>Upload ID</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="hidden md:table-cell">Origin</TableHead>
-            <TableHead className="hidden sm:table-cell">Created</TableHead>
-            <TableHead className="hidden sm:table-cell">Expires</TableHead>
+            <TableHead>Video</TableHead>
+            <TableHead>CORS origin</TableHead>
+            <TableHead>Created</TableHead>
+            <TableHead>Expires</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {uploads.map((upload) => (
-            <TableRow key={upload.id}>
-              <TableCell>
-                <div className="flex flex-col gap-0.5">
-                  <code className="font-mono text-sm">{upload.id}</code>
-                  {upload.videoId && upload.status !== "cancelled" ? (
+          {uploads.map((upload) => {
+            const badge = directUploadBadge(upload.status);
+            return (
+              <TableRow key={upload.id}>
+                <TableCell className="py-3">
+                  <code className="font-mono text-sm font-medium">{upload.id}</code>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={badge.variant}>{badge.label}</Badge>
+                </TableCell>
+                <TableCell>
+                  {upload.videoId && upload.status !== "cancelled" && upload.status !== "timed_out" ? (
                     <Link
                       to="/videos/$videoId"
                       params={{ videoId: upload.videoId }}
-                      className="text-muted-foreground text-sm underline-offset-2 hover:underline"
+                      className="text-brand-secondary inline-flex items-center gap-1 font-mono text-sm hover:underline"
                     >
                       {upload.videoId}
+                      <ArrowUpRight className="size-3.5" aria-hidden />
                     </Link>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-muted-foreground max-w-64 truncate font-mono text-sm">
+                  {upload.corsOrigin}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  <RelativeDate value={upload.createdAt} />
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  <Expiry upload={upload} now={now} />
+                </TableCell>
+                <TableCell className="text-right">
+                  {canCancelDirectUpload(upload, now) ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={cancel.isPending}
+                      onClick={() => {
+                        cancel.mutate(upload.id);
+                      }}
+                    >
+                      Cancel
+                    </Button>
                   ) : null}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge variant={upload.status === "errored" ? "destructive" : "outline"}>
-                  {directUploadLabel(upload.status)}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-muted-foreground hidden max-w-48 truncate md:table-cell">
-                {upload.corsOrigin}
-              </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {formatDateTime(upload.createdAt, zone)}
-              </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {formatDateTime(upload.expiresAt, zone)}
-              </TableCell>
-              <TableCell className="text-right">
-                {canCancelDirectUpload(upload, now) ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={cancel.isPending}
-                    onClick={() => {
-                      cancel.mutate(upload.id);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                ) : null}
-              </TableCell>
-            </TableRow>
-          ))}
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>
@@ -110,33 +126,27 @@ export function DirectUploadsPage() {
   const [status, setStatus] = useState<DirectUploadStatus | null>(null);
   const uploads = useQuery(directUploadsQueryOptions(orgId, page, status));
   const total = uploads.data?.total ?? 0;
-  const totalPages = pageCount(total, DIRECT_UPLOADS_PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Direct uploads"
         description="Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to Vidcastx."
-        actions={
-          <NativeSelect
-            aria-label="Status"
-            value={status ?? "all"}
-            onChange={(event) => {
-              const value = event.target.value;
-              setStatus(isDirectUploadStatus(value) ? value : null);
-              setPage(1);
-            }}
-          >
-            <NativeSelectOption value="all">All statuses</NativeSelectOption>
-            {DIRECT_UPLOAD_STATUSES.map((value) => (
-              <NativeSelectOption key={value} value={value}>
-                {directUploadLabel(value)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        }
+        actions={<ApiReferenceButton />}
       />
-      <DocsNote />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl
+          aria-label="Status"
+          value={status ?? "all"}
+          options={STATUS_OPTIONS}
+          className="max-w-full overflow-x-auto"
+          onValueChange={(value) => {
+            setStatus(isDirectUploadStatus(value) ? value : null);
+            setPage(1);
+          }}
+        />
+        <p className="text-muted-foreground text-sm">Unused URLs expire after 1 hour unless your server says otherwise</p>
+      </div>
 
       {uploads.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {uploads.isError ? (
@@ -157,34 +167,8 @@ export function DirectUploadsPage() {
       ) : null}
       {uploads.data && uploads.data.uploads.length > 0 ? <UploadsTable uploads={uploads.data.uploads} /> : null}
 
-      {totalPages > 1 ? (
-        <nav aria-label="Pages" className="flex items-center justify-end gap-2">
-          <span className="text-muted-foreground text-sm tabular-nums">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Previous page"
-            disabled={page <= 1}
-            onClick={() => {
-              setPage((current) => current - 1);
-            }}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Next page"
-            disabled={page >= totalPages}
-            onClick={() => {
-              setPage((current) => current + 1);
-            }}
-          >
-            <ChevronRight />
-          </Button>
-        </nav>
+      {total > DIRECT_UPLOADS_PAGE_SIZE ? (
+        <Pager page={page} limit={DIRECT_UPLOADS_PAGE_SIZE} total={total} onPageChange={setPage} className="px-0" />
       ) : null}
     </div>
   );

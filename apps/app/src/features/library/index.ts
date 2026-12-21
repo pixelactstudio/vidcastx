@@ -15,4 +15,5 @@ export { FolderPicker } from "./components/folder-picker";
 export { MoveVideoButton } from "./components/move-video-button";
 export { NewFolderDialog } from "./components/new-folder-dialog";
 export { UploadDialog } from "./components/upload-dialog";
+export { Pager } from "./components/pager";
 export type { UploadSource } from "./validator/library-schema";
