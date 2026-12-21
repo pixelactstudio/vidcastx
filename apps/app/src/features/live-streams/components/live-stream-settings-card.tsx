@@ -9,11 +9,11 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useUpdateLiveStream } from "#app/features/live-streams/api/live-stream-mutations";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { LiveStreamFields } from "#app/features/live-streams/components/live-stream-fields";
@@ -64,13 +64,13 @@ function EditSettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+        <DialogIconHeader icon={Settings2}>
           <DialogTitle>Live stream settings</DialogTitle>
           <DialogDescription>
             The name and visibility change at once. Mode, latency, DVR, recording and captions apply from the next
             session.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -86,6 +86,7 @@ function EditSettingsDialog({
             developerOpen={stream.externalId !== null || stream.passthrough !== null}
           />
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Saving...">Save settings</form.SubmitButton>
             </form.AppForm>

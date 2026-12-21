@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, Plus } from "lucide-react";
+import { KeyRound, Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -201,6 +201,7 @@ function ApiKeysContent() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title="Revoke this key?"
         description={`Anything using "${revoking?.name ?? ""}" stops working right away. This cannot be undone.`}
         confirmLabel="Revoke key"

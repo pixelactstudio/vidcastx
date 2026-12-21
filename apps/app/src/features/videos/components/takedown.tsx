@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShieldOff } from "lucide-react";
+import { ShieldAlert, ShieldOff } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button } from "@vidcastx/ui/components/button";
@@ -8,12 +8,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Textarea } from "@vidcastx/ui/components/textarea";
 
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { useTakedown } from "#app/features/videos/api/video-mutations";
 
 /** Shown on a video's page while it is taken down: it plays nowhere (MKT-36). */
@@ -69,12 +69,12 @@ export function TakedownButton({ videoId }: { videoId: string }) {
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader>
+          <DialogIconHeader icon={ShieldAlert}>
             <DialogTitle>Take this video down?</DialogTitle>
             <DialogDescription>
               It stops playing everywhere until you reinstate it. Its open abuse reports are marked actioned.
             </DialogDescription>
-          </DialogHeader>
+          </DialogIconHeader>
           <Field>
             <FieldLabel htmlFor="takedown-reason">Reason</FieldLabel>
             <Textarea

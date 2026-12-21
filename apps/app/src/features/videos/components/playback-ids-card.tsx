@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -142,6 +142,7 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title="Revoke this playback ID?"
         description={`Players and links that use ${revoking?.id ?? ""} stop working right away. The video and its other IDs keep playing. This cannot be undone.`}
         confirmLabel="Revoke ID"

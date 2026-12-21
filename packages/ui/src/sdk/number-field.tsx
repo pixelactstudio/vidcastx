@@ -29,7 +29,7 @@ interface NumberFieldProps {
 }
 
 const STEP_BUTTON =
-  "text-muted-foreground hover:bg-muted hover:text-foreground flex w-8 shrink-0 items-center justify-center transition-colors outline-none data-disabled:pointer-events-none data-disabled:opacity-40";
+  "text-muted-foreground hover:bg-muted hover:text-foreground flex w-9 shrink-0 items-center justify-center transition-colors outline-none data-disabled:pointer-events-none data-disabled:opacity-40";
 
 /** A number input with step buttons (UI SDK Number Input): typed values clamp and snap on commit. */
 export function NumberField({
@@ -62,7 +62,7 @@ export function NumberField({
     >
       <NumberInputGroup
         data-invalid={invalid ? "" : undefined}
-        className="border-input focus-within:border-ring focus-within:ring-ring/50 data-invalid:border-destructive dark:bg-input/30 flex h-8 w-full items-stretch border bg-transparent transition-colors focus-within:ring-1 data-disabled:opacity-50"
+        className="border-input bg-background shadow-xs focus-within:border-ring focus-within:ring-ring/20 data-invalid:border-destructive flex h-9 w-full items-stretch overflow-hidden rounded-md border transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50"
       >
         <NumberInputDecrement aria-label="Decrease" className={cn(STEP_BUTTON, "border-r")}>
           <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} className="size-3.5" aria-hidden="true" />
@@ -72,10 +72,10 @@ export function NumberField({
           aria-describedby={describedBy}
           aria-invalid={invalid}
           onBlur={onBlur}
-          className="min-w-0 flex-1 bg-transparent px-2 text-center text-xs tabular-nums outline-none"
+          className="min-w-0 flex-1 bg-transparent px-2 text-center text-sm tabular-nums outline-none"
         />
         {unit ? (
-          <span className="text-muted-foreground flex items-center pr-2 text-xs" aria-hidden="true">
+          <span className="text-muted-foreground flex items-center pr-2 text-sm" aria-hidden="true">
             {unit}
           </span>
         ) : null}

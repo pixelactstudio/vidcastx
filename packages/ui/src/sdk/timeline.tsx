@@ -56,7 +56,7 @@ function TimelineConnector({ className, ...props }: ComponentProps<typeof Timeli
 function TimelineTitle({ className, ...props }: ComponentProps<typeof TimelineTitlePrimitive>) {
   return (
     <TimelineTitlePrimitive
-      className={cn("data-upcoming:text-muted-foreground col-start-2 text-xs leading-4 font-medium", className)}
+      className={cn("data-upcoming:text-muted-foreground col-start-2 text-sm leading-4 font-medium", className)}
       {...props}
     />
   );
@@ -65,7 +65,7 @@ function TimelineTitle({ className, ...props }: ComponentProps<typeof TimelineTi
 function TimelineTime({ className, ...props }: ComponentProps<typeof TimelineTimePrimitive>) {
   return (
     <TimelineTimePrimitive
-      className={cn("text-muted-foreground col-start-2 text-[11px] tabular-nums", className)}
+      className={cn("text-muted-foreground col-start-2 text-xs tabular-nums", className)}
       {...props}
     />
   );
@@ -74,7 +74,7 @@ function TimelineTime({ className, ...props }: ComponentProps<typeof TimelineTim
 function TimelineDescription({ className, ...props }: ComponentProps<typeof TimelineDescriptionPrimitive>) {
   return (
     <TimelineDescriptionPrimitive
-      className={cn("text-muted-foreground col-start-2 mt-0.5 text-xs", className)}
+      className={cn("text-muted-foreground col-start-2 mt-0.5 text-sm", className)}
       {...props}
     />
   );

@@ -1,16 +1,18 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { Radio } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { LiveStreamFields } from "#app/features/live-streams/components/live-stream-fields";
 import { useLiveStreamForm } from "#app/features/live-streams/hooks/use-live-stream-form";
@@ -51,12 +53,12 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+        <DialogIconHeader icon={Radio}>
           <DialogTitle>Create a live stream</DialogTitle>
           <DialogDescription>
             A live stream is a lasting place to stream to. Its key is shown once, right after it is created.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -68,6 +70,7 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
           <LiveStreamFields form={form} dvrMaxMinutes={dvrMaxMinutes} idPrefix="live-create" />
 
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Creating...">Create live stream</form.SubmitButton>
             </form.AppForm>

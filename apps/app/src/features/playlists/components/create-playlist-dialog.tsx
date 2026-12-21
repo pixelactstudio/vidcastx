@@ -1,15 +1,17 @@
 import { useEffect } from "react";
 
+import { ListVideo } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
 import type { PlaylistBody, PlaylistValues } from "#app/features/playlists/validator/playlist-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { VisibilitySelect } from "#app/features/playlists/components/playlist-form-fields";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
@@ -45,10 +47,10 @@ export function CreatePlaylistDialog({ open, onOpenChange, onCreate }: CreatePla
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogIconHeader icon={ListVideo}>
           <DialogTitle>Create a playlist</DialogTitle>
           <DialogDescription>An ordered set of videos that plays one after another.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -71,6 +73,7 @@ export function CreatePlaylistDialog({ open, onOpenChange, onCreate }: CreatePla
             )}
           </form.Field>
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Creating...">Create playlist</form.SubmitButton>
             </form.AppForm>

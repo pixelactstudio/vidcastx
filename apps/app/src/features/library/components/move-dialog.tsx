@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 
+import { FolderInput } from "lucide-react";
+
 import { Button } from "@vidcastx/ui/components/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { Spinner } from "#app/components/spinner";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
 
@@ -46,10 +48,10 @@ export function MoveDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={FolderInput}>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <FolderPicker value={target} onChange={setTarget} disabledId={disabledId} />
         <DialogFooter>
           <Button

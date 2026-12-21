@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Ban, CirclePlay, Square, Trash2 } from "lucide-react";
+import { Ban, CirclePlay, Square, Trash2, TriangleAlert } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -111,6 +111,7 @@ export function StreamActions({ stream }: { stream: LiveStream }) {
         onOpenChange={(open) => {
           if (!open) close();
         }}
+        icon={TriangleAlert}
         title={copy?.title ?? ""}
         description={copy?.description ?? ""}
         confirmLabel={copy?.confirmLabel ?? ""}

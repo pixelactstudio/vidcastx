@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 
+import { Webhook } from "lucide-react";
+
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
@@ -14,6 +15,7 @@ import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { WEBHOOK_EVENTS } from "#app/features/developers/constants/webhook-events";
 import {
@@ -56,10 +58,10 @@ export function WebhookFormDialog({ open, onOpenChange, endpoint, onSubmit }: We
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={Webhook}>
           <DialogTitle>{endpoint ? "Edit webhook" : "Add a webhook"}</DialogTitle>
           <DialogDescription>Vidcastx sends a signed JSON POST to this URL when something happens.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -140,6 +142,7 @@ export function WebhookFormDialog({ open, onOpenChange, endpoint, onSubmit }: We
           </form.Subscribe>
 
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Saving...">
                 {endpoint ? "Save changes" : "Add webhook"}

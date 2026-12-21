@@ -7,7 +7,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@vidcastx/ui/components/dialog";
@@ -16,6 +15,7 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 
 import type { ReportValues } from "#app/features/watch/validator/report-schema";
 import type { AbuseReason } from "#app/lib/abuse-reasons";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { reportBody, ReportSchema } from "#app/features/watch/validator/report-schema";
@@ -138,14 +138,14 @@ export function ReportVideoDialog({
         Report
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={Flag}>
           <DialogTitle>Report this video</DialogTitle>
           <DialogDescription>
             {sent
               ? "Thank you. The video's owners will look at your report."
               : "Tell the video's owners what is wrong. Reports are private."}
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {sent ? null : (
           <ReportForm
             playbackId={playbackId}

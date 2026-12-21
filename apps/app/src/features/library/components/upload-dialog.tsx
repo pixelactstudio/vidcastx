@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, CircleCheck, FileVideo, Link2, MonitorUp, X } from "lucide-react";
+import { CloudUpload, ChevronDown, CircleCheck, FileVideo, Link2, MonitorUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -12,7 +12,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
@@ -23,6 +22,7 @@ import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { UploadFormValues, UploadSource } from "#app/features/library/validator/library-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
@@ -261,13 +261,13 @@ export function UploadDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+        <DialogIconHeader icon={CloudUpload}>
           <DialogTitle>Upload a video</DialogTitle>
           <DialogDescription>
             Send files from this computer in resumable parts, or give a link and the server fetches the file. You can
             keep working while it runs.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
 
         {upload ? (
           <DoneView
@@ -489,6 +489,7 @@ export function UploadDialog({
 
             <FormError message={submitError} />
             <DialogFooter>
+              <DialogCancel />
               <form.AppForm>
                 <form.Subscribe selector={(state) => submitLabel(state.values.source, state.values.files.length)}>
                   {(label) => <form.SubmitButton pendingLabel="Starting...">{label}</form.SubmitButton>}

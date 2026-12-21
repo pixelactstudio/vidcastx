@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 
+import { UserPlus } from "lucide-react";
+
 import { Button } from "@vidcastx/ui/components/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
@@ -14,6 +15,7 @@ import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 
 import type { OrgRole } from "#app/lib/permissions";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { CopyButton } from "#app/components/copy-button";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { env } from "#app/env";
@@ -46,14 +48,14 @@ function InvitationCreated({
 }) {
   return (
     <>
-      <DialogHeader>
+      <DialogIconHeader icon={UserPlus}>
         <DialogTitle>Invitation created</DialogTitle>
         <DialogDescription>
           {emailDelivery === "log"
             ? `This server has no email set up, so ${email} got no email. Send them this link yourself.`
             : `We emailed ${email} a link. You can also send them this one.`}
         </DialogDescription>
-      </DialogHeader>
+      </DialogIconHeader>
       <div className="flex items-center gap-2">
         <Input readOnly value={link} aria-label="Invitation link" className="font-mono text-sm" />
         <CopyButton value={link} label="Copy link" />
@@ -108,10 +110,10 @@ export function InviteMemberDialog({ open, onOpenChange, roles, onInvite, emailD
           />
         ) : (
           <>
-            <DialogHeader>
+            <DialogIconHeader icon={UserPlus}>
               <DialogTitle>Invite a member</DialogTitle>
               <DialogDescription>They join this organization once they accept the invitation.</DialogDescription>
-            </DialogHeader>
+            </DialogIconHeader>
             <form
               className="flex flex-col gap-4"
               noValidate
@@ -146,6 +148,7 @@ export function InviteMemberDialog({ open, onOpenChange, roles, onInvite, emailD
                 )}
               </form.Field>
               <DialogFooter>
+                <DialogCancel />
                 <form.AppForm>
                   <form.SubmitButton pendingLabel="Inviting...">Send invitation</form.SubmitButton>
                 </form.AppForm>

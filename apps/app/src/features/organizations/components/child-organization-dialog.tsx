@@ -1,14 +1,16 @@
 import { useEffect } from "react";
 
+import { Network } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { ChildOrganizationSchema } from "#app/features/organizations/validator/organization-schema";
 
@@ -45,7 +47,7 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={Network}>
           <DialogTitle>
             {renaming === undefined ? "Create a child organization" : "Rename the organization"}
           </DialogTitle>
@@ -54,7 +56,7 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
               ? "It has its own library, members, keys and settings. You become its owner; this organization's owners and admins manage it too."
               : "Only the name changes."}
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -67,6 +69,7 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
             {(field) => <field.TextField label="Name" placeholder="Acme Europe" autoFocus />}
           </form.AppField>
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               {renaming === undefined ? (
                 <form.SubmitButton pendingLabel="Creating...">Create organization</form.SubmitButton>

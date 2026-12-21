@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { Folder } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
@@ -14,6 +15,7 @@ import { Switch } from "@vidcastx/ui/components/switch";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { FolderSettingsSource } from "#app/features/library/utils/folder-settings";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateFolder } from "#app/features/library/api/folder-mutations";
@@ -140,6 +142,7 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
         )}
       </form.Field>
       <DialogFooter>
+        <DialogCancel />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Saving...">Save settings</form.SubmitButton>
         </form.AppForm>
@@ -156,10 +159,10 @@ export function FolderSettingsDialog({ open, onOpenChange, folderId }: FolderSet
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
+        <DialogIconHeader icon={Folder}>
           <DialogTitle>Folder settings</DialogTitle>
           <DialogDescription>How the folder looks in the library and what new videos in it start as.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {folder.isPending ? <Skeleton className="h-72 w-full" /> : null}
         {folder.isError ? (
           <ErrorState

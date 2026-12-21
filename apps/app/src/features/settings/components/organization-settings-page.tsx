@@ -132,6 +132,7 @@ function MembershipSection() {
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
+        icon={LogOut}
         title={`Leave ${name}?`}
         description="You lose access to its videos, live streams and keys until someone invites you again. The only owner cannot leave."
         confirmLabel="Leave organization"

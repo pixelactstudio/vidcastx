@@ -39,9 +39,9 @@ export function SegmentedControl<T extends string>({
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
-      className={cn("bg-muted/50 relative isolate inline-flex items-center gap-0.5 border p-0.5", className)}
+      className={cn("bg-secondary relative isolate inline-flex items-center gap-0.5 rounded-md border p-0.5", className)}
     >
-      <SegmentedControlIndicator className="bg-background ring-foreground/10 absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) shadow-xs ring-1 transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none" />
+      <SegmentedControlIndicator className="bg-background ring-input absolute rounded-sm top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) shadow-xs ring-1 transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none" />
       {options.map((option) => (
         <SegmentedControlItem
           key={option.value}
@@ -49,8 +49,8 @@ export function SegmentedControl<T extends string>({
           aria-label={option.ariaLabel}
           title={option.ariaLabel}
           className={cn(
-            "text-muted-foreground hover:text-foreground data-checked:text-foreground focus-visible:ring-ring/50 inline-flex items-center justify-center gap-1.5 px-2.5 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-1 [&_svg]:size-3.5 [&_svg]:shrink-0",
-            size === "sm" ? "h-6 text-[11px]" : "h-7 text-xs",
+            "text-muted-foreground hover:text-foreground data-checked:text-foreground focus-visible:ring-ring/50 inline-flex items-center justify-center gap-1.5 rounded-sm px-3 font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 [&_svg]:size-4 [&_svg]:shrink-0",
+            size === "sm" ? "h-7 text-xs" : "h-7.5 text-sm",
           )}
         >
           {option.label}

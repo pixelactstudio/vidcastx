@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, RefreshCw, RotateCcw, Send } from "lucide-react";
+import { History, ChevronRight, RefreshCw, RotateCcw, Send } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
 import { Spinner } from "#app/components/spinner";
@@ -234,10 +235,10 @@ export function WebhookDeliveriesDialog({ endpoint, onClose }: WebhookDeliveries
       }}
     >
       <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
+        <DialogIconHeader icon={History}>
           <DialogTitle>Deliveries</DialogTitle>
           <DialogDescription>{endpoint?.url}</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {endpoint ? <DeliveryLog webhookId={endpoint.id} /> : null}
       </DialogContent>
     </Dialog>

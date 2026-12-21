@@ -315,6 +315,7 @@ export function TrashPage() {
       <ConfirmDialog
         open={confirm === "restore-all"}
         onOpenChange={closeConfirm}
+        icon={RotateCcw}
         title="Restore everything?"
         description={`All ${countLabel(total, "video")} go back to the library and play again.`}
         confirmLabel="Restore all"

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Mail, UserPlus } from "lucide-react";
+import { Mail, UserPlus, UserMinus } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -360,6 +360,7 @@ export function MembersPage({
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
+        icon={UserMinus}
         title="Remove this member?"
         description={`${removing?.user.name ?? "They"} loses access to this organization's videos. Their uploads stay.`}
         confirmLabel="Remove member"

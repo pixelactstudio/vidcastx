@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Flag, MoreHorizontal } from "lucide-react";
+import { Flag, MoreHorizontal, ShieldAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -103,6 +103,7 @@ function ReportActions({ report }: { report: AbuseReport }) {
       <ConfirmDialog
         open={confirmingTakedown}
         onOpenChange={setConfirmingTakedown}
+        icon={ShieldAlert}
         title={`Take ${report.video.title} down?`}
         description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked actioned. You can reinstate it from its page."
         confirmLabel="Take down"

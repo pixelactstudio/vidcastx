@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { Globe, ArrowLeft, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
 import type { AdminOrganization, AdminUser } from "#app/features/admin/api/admin-api";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
@@ -245,13 +246,13 @@ function OrganizationDomainsDialog({
   return (
     <Dialog open={organization !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogIconHeader icon={Globe}>
           <DialogTitle>Email domains of {organization?.name ?? ""}</DialogTitle>
           <DialogDescription>
             Verify a domain here when its owner cannot add the DNS record. People who sign up with a verified address at
             it join the organization.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {domains.isPending ? <Skeleton className="h-16 w-full" /> : null}
         {domains.data?.length === 0 ? <p className="text-muted-foreground text-sm">No domains yet.</p> : null}
         {domains.data && domains.data.length > 0 ? (
@@ -472,6 +473,7 @@ export function AdminPage() {
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}
+        icon={TriangleAlert}
         title={pending?.title ?? ""}
         description={pending?.description ?? ""}
         confirmLabel={pending?.confirmLabel ?? "Confirm"}

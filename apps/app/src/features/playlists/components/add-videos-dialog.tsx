@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ListPlus, Search } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
@@ -9,12 +9,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
 import { pickableVideosQueryOptions } from "#app/features/playlists/api/playlist-queries";
@@ -51,10 +51,10 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+        <DialogIconHeader icon={ListPlus}>
           <DialogTitle>Add videos</DialogTitle>
           <DialogDescription>Ready videos, newest first. They go to the end of the playlist.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <InputGroup>
           <InputGroupAddon>
             <Search />
