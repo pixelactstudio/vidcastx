@@ -9,8 +9,14 @@ import { addAudioRenditions } from "@server/modules/v1/playback/playlist";
 import { downloadTitle } from "@server/modules/v1/playback/service";
 import { describe, expect, it } from "vitest";
 
-const MEDIA_DEFAULTS: OrgDefaults["media"] = { mp4Support: "none", maxResolution: null, codecs: [], encrypt: false };
-const UNSET = { mp4Support: null, maxResolution: null, posterTime: null };
+const MEDIA_DEFAULTS: OrgDefaults["media"] = {
+  mp4Support: "none",
+  maxResolution: null,
+  encodingPreset: "standard",
+  codecs: [],
+  encrypt: false,
+};
+const UNSET = { mp4Support: null, maxResolution: null, encodingPreset: null, posterTime: null };
 
 describe("the downloads of an mp4Support (MKT-07)", () => {
   it("are none, both, or the audio alone", () => {
@@ -29,6 +35,7 @@ describe("transcodeOutputFor", () => {
     const media: OrgDefaults["media"] = {
       mp4Support: "audio-only",
       maxResolution: 1440,
+      encodingPreset: "high",
       codecs: ["hevc"],
       encrypt: true,
     };
@@ -39,7 +46,7 @@ describe("transcodeOutputFor", () => {
       staticRenditions: ["audio.m4a"],
       encrypt: true,
     });
-    expect(transcodeOutputFor({ mp4Support: "none", maxResolution: 720, posterTime: 4.5 }, media)).toEqual({
+    expect(transcodeOutputFor({ mp4Support: "none", maxResolution: 720, encodingPreset: "standard", posterTime: 4.5 }, media)).toEqual({
       maxHeight: 720,
       codecs: ["hevc"],
       encrypt: true,

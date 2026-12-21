@@ -28,6 +28,14 @@ export type ExtraCodec = (typeof EXTRA_CODECS)[number];
 export const STATIC_RENDITION_NAMES = ["highest.mp4", "audio.m4a"] as const;
 export type StaticRenditionName = (typeof STATIC_RENDITION_NAMES)[number];
 
+/**
+ * How much a video's renditions weigh against how good they look: `economy`
+ * is smaller files, `standard` the operator's own settings, `high` more
+ * bits for detail.
+ */
+export const ENCODING_PRESETS = ["economy", "standard", "high"] as const;
+export type EncodingPreset = (typeof ENCODING_PRESETS)[number];
+
 /** What one transcode makes beyond the operator's defaults, from the video's and organization's settings. */
 export interface TranscodeOutputOptions {
   /** Tallest rendition (720 to 2160); absent: the worker's TRANSCODE_MAX_HEIGHT. Never above the source. */
@@ -38,6 +46,8 @@ export interface TranscodeOutputOptions {
   staticRenditions?: StaticRenditionName[];
   /** HLS AES-128 (MKT-04): the H.264 ladder and source audio tracks are encrypted with a fresh key. */
   encrypt?: boolean;
+  /** Quality tier; absent: `standard`. */
+  preset?: EncodingPreset;
   /** Seconds into the video for the poster; absent: the worker's own choice. */
   posterSeconds?: number;
 }

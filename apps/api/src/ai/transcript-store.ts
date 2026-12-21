@@ -24,6 +24,8 @@ export interface StoredTranscript {
   content: string;
   segments: TranscriptSegment[];
   durationProcessed: number | null;
+  /** 0 to 100, when the speech-to-text model says how sure it was. */
+  confidence: number | null;
 }
 
 /** The video's completed transcript, or null. */
@@ -36,6 +38,7 @@ export async function findTranscript(videoId: string): Promise<StoredTranscript 
       segments: transcripts.segments,
       status: transcripts.status,
       durationProcessed: transcripts.durationProcessed,
+      confidence: transcripts.confidence,
     })
     .from(transcripts)
     .where(eq(transcripts.videoId, videoId))

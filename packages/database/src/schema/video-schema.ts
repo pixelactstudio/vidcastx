@@ -64,6 +64,26 @@ export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "audio-only"] as const;
 export type Mp4Support = (typeof MP4_SUPPORT_VALUES)[number];
 
+/**
+ * Quality tier of a transcode: `economy` makes smaller files, `standard` follows the transcoder's own
+ * settings, `high` spends more bits on detail.
+ */
+export const ENCODING_PRESETS = ["economy", "standard", "high"] as const;
+export type EncodingPreset = (typeof ENCODING_PRESETS)[number];
+
+/** What the last transcode found and did, as the transcoder reported it while it ran. */
+export interface TranscodeInfo {
+  /** The transcoder's host name. */
+  worker?: string;
+  ffmpegVersion?: string;
+  /** The uploaded file. `width` and `height` are 0 for an audio-only one. */
+  source?: { codec: string | null; width: number; height: number; fps: number; bytes: number };
+  /** Its H.264 renditions, tallest first (`1080p`, `720p60`). */
+  renditions?: string[];
+  /** ISO 8601. */
+  startedAt?: string;
+}
+
 /** Tallest renditions a video or organization may ask for (MKT-08); never above the source. */
 export const MAX_RESOLUTIONS = [720, 1080, 1440, 2160] as const;
 
@@ -155,6 +175,10 @@ export const videos = pgTable(
     mp4Support: text("mp4_support", { enum: MP4_SUPPORT_VALUES }),
     /** Tallest rendition (`MAX_RESOLUTIONS`); null follows the organization's, then the server's. */
     maxResolution: integer("max_resolution"),
+    /** Quality tier (`ENCODING_PRESETS`); null follows the organization's. */
+    encodingPreset: text("encoding_preset", { enum: ENCODING_PRESETS }),
+    /** What the last transcode found and did; null before the first one reported. */
+    transcodeInfo: jsonb("transcode_info").$type<TranscodeInfo>(),
     /** Extra codec ladders the master playlist carries (`hevc`, `av1`), as the last transcode made them. */
     extraCodecs: text("extra_codecs")
       .array()
@@ -164,6 +188,13 @@ export const videos = pgTable(
     encrypted: boolean("encrypted").notNull().default(false),
     /** Seconds into the video the poster is taken at; null lets the transcoder pick. */
     posterTime: doublePrecision("poster_time"),
+    /** The poster is an image someone uploaded: transcodes keep it. */
+    customPoster: boolean("custom_poster").notNull().default(false),
+    /** People who asked for an email once this video is ready, whatever their account's setting. */
+    readyNotifyUserIds: text("ready_notify_user_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** The video this one is a clip of (MKT-28), and the range of it. */
     clipOfId: text("clip_of_id").references((): AnyPgColumn => videos.id, { onDelete: "set null" }),
     clipStart: doublePrecision("clip_start"),

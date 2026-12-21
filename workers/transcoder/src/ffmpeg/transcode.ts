@@ -57,6 +57,8 @@ interface TranscodeOptions {
   /** Drawn on each rendition after scaling: the watermark (MKT-37). */
   overlayFilter?: (variant: StreamVariant) => string;
   keyInfoPath?: string;
+  /** The master playlist's file name; default `master.m3u8`. */
+  masterName?: string;
 }
 
 /**
@@ -80,6 +82,7 @@ export async function runFFmpegTranscode(options: TranscodeOptions): Promise<voi
     loudnorm: encoding.loudnorm,
     ...(options.overlayFilter ? { overlayFilter: options.overlayFilter } : {}),
     ...(options.keyInfoPath === undefined ? {} : { keyInfoPath: options.keyInfoPath }),
+    ...(options.masterName === undefined ? {} : { masterName: options.masterName }),
   });
 
   await runFfmpeg(args, {

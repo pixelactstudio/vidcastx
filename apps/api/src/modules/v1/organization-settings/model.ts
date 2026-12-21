@@ -74,6 +74,12 @@ const fields = {
         "Tallest rendition of new transcodes, never above the source. 1440 and 2160 cost far more encoding time and storage. `null`: the transcoder's `TRANSCODE_MAX_HEIGHT` (1080 unless set).",
     }),
   ),
+  encodingPreset: t.Nullable(
+    t.Union([t.Literal("economy"), t.Literal("standard"), t.Literal("high")], {
+      description:
+        "Quality of new transcodes: `economy` makes smaller files, `high` spends about 40% more bits on detail. `null`: `standard`, the transcoder's own settings.",
+    }),
+  ),
   hevcEnabled: t.Boolean({
     description:
       "Add HEVC renditions (fMP4) next to H.264 in new transcodes. HDR sources keep HDR in them. Skipped for encrypted videos, and when the transcoder's FFmpeg has no HEVC encoder.",

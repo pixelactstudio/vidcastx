@@ -1,5 +1,5 @@
 import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-schema";
-import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { EncodingPreset, Mp4Support } from "@vidcastx/database/schema/video-schema";
 import type { ExtraCodec } from "@vidcastx/queue/types";
 import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
@@ -73,6 +73,7 @@ export interface OrgDefaults {
     mp4Support: Mp4Support;
     /** Null: the transcoder's `TRANSCODE_MAX_HEIGHT`. */
     maxResolution: number | null;
+    encodingPreset: EncodingPreset;
     codecs: ExtraCodec[];
     encrypt: boolean;
   };
@@ -111,6 +112,7 @@ export function defaultsFromRow(
     media: {
       mp4Support: row.defaultMp4Support ?? "none",
       maxResolution: row.maxResolution,
+      encodingPreset: row.encodingPreset ?? "standard",
       codecs: [...(row.hevcEnabled ? (["hevc"] as const) : []), ...(row.av1Enabled ? (["av1"] as const) : [])],
       encrypt: row.hlsEncryption,
     },

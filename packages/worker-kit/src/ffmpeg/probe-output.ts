@@ -50,12 +50,15 @@ export interface ProbeResult {
   hdr: HdrTransfer | null;
   /** The source stores fields, not frames (1080i, 576i): it needs deinterlacing. */
   interlaced: boolean;
+  /** The picture's codec as ffprobe names it (`h264`, `hevc`), or the sound's of an audio-only source; null when unnamed. */
+  codec: string | null;
   /** Streams of every kind in the file. */
   streamCount: number;
 }
 
 const StreamSchema = z.object({
   codec_type: z.string().optional(),
+  codec_name: z.string().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
   duration: z.string().optional(),
@@ -190,6 +193,7 @@ function audioOnlyResult(meta: z.infer<typeof ProbeOutputSchema>, audio: ProbeSt
     audioStreams: audioStreamsOf(meta.streams),
     hdr: null,
     interlaced: false,
+    codec: audio.codec_name ?? null,
     streamCount: meta.streams.length,
   };
 }
@@ -233,6 +237,7 @@ export function parseProbeOutput(raw: unknown, options: ParseProbeOptions = {}):
     audioStreams: audioStreamsOf(meta.streams),
     hdr: HDR_TRANSFERS[video.color_transfer ?? ""] ?? null,
     interlaced: INTERLACED_FIELD_ORDERS.has(video.field_order ?? ""),
+    codec: video.codec_name ?? null,
     streamCount: meta.streams.length,
   };
 }

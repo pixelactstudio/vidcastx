@@ -18,7 +18,7 @@ import type { ReportedAudioTrack, ReportedStaticRendition } from "./api";
 import type { RunLimits } from "./ffmpeg/limits";
 import type { MediaContext } from "./media-outputs";
 import type { TranscoderSettings } from "./settings";
-import { notifyApiAudioTrack, notifyApiStaticRenditions, notifyApiStatus, notifyApiStoryboard } from "./api";
+import { notifyApiAudioTrack, notifyApiStaticRenditions, notifyApiStatus, notifyApiStoryboard, notifyApiTranscode } from "./api";
 import { renderCodecLadders } from "./codec-ladders";
 import { createHlsKey } from "./encryption";
 import { classifyFailure, errorForQueue, reportFailure } from "./failure";
@@ -34,7 +34,7 @@ import {
 } from "./ffmpeg";
 import { LOUDNORM_FILTER } from "./ffmpeg/args";
 import { AUDIO_ONLY_RENDITION, buildUploadedTrackArgs } from "./ffmpeg/audio-hls";
-import { detectToneMapping } from "./ffmpeg/capabilities";
+import { detectToneMapping, ffmpegVersion } from "./ffmpeg/capabilities";
 import { limitsFor } from "./ffmpeg/limits";
 import { planRenditions } from "./ffmpeg/transcode";
 import { prepareWatermark } from "./ffmpeg/watermark";
@@ -49,9 +49,12 @@ import {
   renderStaticRenditions,
   runAudioLadder,
 } from "./media-outputs";
-import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
+import { mergeMasters, planPasses, weighPasses } from "./early-playback";
+import { note } from "./job-log";
+import type { JobProgress } from "./progress";
+import { downloadProgress, encodeProgress, uploadProgress } from "./progress";
 import { assertScratchSpace } from "./scratch";
-import { settingsFromEnv } from "./settings";
+import { settingsFromEnv, withPreset } from "./settings";
 import { createStoryboard } from "./storyboard";
 import { isSupersededReport } from "./superseded";
 import { jobWorkspacePath } from "./workspace";
@@ -205,11 +208,17 @@ async function uploadFolder(
 }
 
 /** Upload the HLS ladder, every playlist and segment, under `processed/{orgId}/{videoId}/`. */
-async function uploadLadder(job: Job<TranscodeJobData>, outputDir: string, liveness: Liveness): Promise<string> {
+async function uploadLadder(
+  job: Job<TranscodeJobData>,
+  outputDir: string,
+  liveness: Liveness,
+  variants: readonly StreamVariant[],
+): Promise<string> {
   const prefix = processedPrefix(job);
+  const renditions = Object.fromEntries(variants.map((variant) => [variant.name, 100]));
   await uploadFolder(outputDir, prefix, async (done, total) => {
     liveness.tick();
-    await job.updateProgress(uploadProgress(done, total));
+    await job.updateProgress({ percent: uploadProgress(done, total), renditions } satisfies JobProgress);
   });
   return `${prefix}/master.m3u8`;
 }
@@ -382,7 +391,33 @@ interface LadderStep {
   keyInfoPath: string | undefined;
   /** The watermark (MKT-37), drawn on every rendition and download. */
   overlayFilter: ((variant: StreamVariant) => string) | undefined;
+  /** Shortest source whose 720p rendition is made first (`TranscoderSettings`). */
+  earlyPlaybackMinSeconds: number;
+  liveness: Liveness;
   log: Logger;
+}
+
+/**
+ * Upload the renditions made so far and tell the API, so the video plays while
+ * the rest of the ladder is encoded. The full ladder replaces the master
+ * playlist later. Best effort: without it the video plays when it is ready.
+ */
+async function publishEarly({ job, outputDir, probe, liveness, log }: LadderStep): Promise<void> {
+  const prefix = processedPrefix(job);
+  try {
+    await uploadFolder(outputDir, prefix, () => {
+      liveness.tick();
+      return Promise.resolve();
+    });
+  } catch (error) {
+    log.error("could not upload the first rendition; the video plays once the whole ladder is done", { error });
+    return;
+  }
+  await notifyApiTranscode(job.data.videoId, {
+    playbackKey: `${prefix}/master.m3u8`,
+    ...(probe.durationKnown ? { duration: Math.round(probe.duration) } : {}),
+  });
+  await note(job, "The first rendition is uploaded: the video plays from now on");
 }
 
 /** Encode the H.264 ladder, or the single AAC rendition of an audio-only source (TX-30). */
@@ -409,22 +444,37 @@ async function encodeLadder(step: LadderStep): Promise<LadderResult> {
     renditions: variants.map((variant) => variant.name),
     encrypted: keyInfoPath !== undefined,
   });
-  const logProgress = progressLogger(log);
-  await runFFmpegTranscode({
-    inputPath,
-    outputDir,
-    probe,
-    variants,
-    encoding,
-    toneMapping,
-    limits,
-    ...encrypted,
-    ...(step.overlayFilter ? { overlayFilter: step.overlayFilter } : {}),
-    onProgress: (percent) => {
-      logProgress(percent);
-      void job.updateProgress(transcodeProgress(percent));
-    },
-  });
+  await notifyApiTranscode(job.data.videoId, { renditions: variants.map((variant) => variant.name) });
+  // An encrypted ladder plays only once its key is stored, which the ready report does: no early start.
+  const passes =
+    keyInfoPath === undefined ? planPasses(variants, probe.duration, step.earlyPlaybackMinSeconds) : [variants];
+  const shares = weighPasses(passes);
+  const masterPath = path.join(outputDir, "master.m3u8");
+  const masters: string[] = [];
+  for (const [index, pass] of passes.entries()) {
+    const names = pass.map((variant) => variant.name).join(", ");
+    await note(job, `Encoding ${names}`);
+    const logProgress = progressLogger(log);
+    await runFFmpegTranscode({
+      inputPath,
+      outputDir,
+      probe,
+      variants: pass,
+      encoding,
+      toneMapping,
+      limits,
+      ...encrypted,
+      ...(step.overlayFilter ? { overlayFilter: step.overlayFilter } : {}),
+      onProgress: (percent) => {
+        logProgress(percent);
+        void job.updateProgress(encodeProgress(shares, index, percent));
+      },
+    });
+    await note(job, `Encoded ${names}`);
+    masters.push(await fsp.readFile(masterPath, "utf8"));
+    if (index < passes.length - 1) await publishEarly(step);
+  }
+  if (passes.length > 1) await fsp.writeFile(masterPath, mergeMasters(masters, variants));
   const [top] = variants;
   return { variants, topPlaylist: `${top?.name ?? ""}_playlist.m3u8` };
 }
@@ -481,6 +531,19 @@ function withPosterTime(settings: TranscoderSettings, output: TranscodeOutputOpt
   return output.posterSeconds === undefined ? settings : { ...settings, posterSeconds: output.posterSeconds };
 }
 
+/** Tell the API what the source is and which worker has it, and note it in the job's log. */
+async function reportSource(job: Job<TranscodeJobData>, probe: ProbeResult, inputPath: string): Promise<void> {
+  const { size } = await fsp.stat(inputPath);
+  const version = await ffmpegVersion();
+  await notifyApiTranscode(job.data.videoId, {
+    worker: os.hostname(),
+    ...(version === null ? {} : { ffmpegVersion: version }),
+    source: { codec: probe.codec, width: probe.width, height: probe.height, fps: probe.fps, bytes: size },
+  });
+  const picture = probe.hasVideo ? ` ${String(probe.width)}x${String(probe.height)} at ${probe.fps.toFixed(2)} fps` : "";
+  await note(job, `Source: ${probe.codec ?? "unknown codec"}${picture}, ${String(Math.round(probe.duration))} s`);
+}
+
 /**
  * Transcode one video: download the source (or cut a clip's from its
  * parent), render the HLS ladder with its extra codecs and audio tracks, the
@@ -494,6 +557,7 @@ async function transcodeVideo(
 ): Promise<TranscodeJobResult> {
   const { videoId, orgId } = job.data;
   const output = job.data.output ?? {};
+  const encoding = withPreset(settings.encoding, output.preset ?? "standard");
   const log = jobLogger(job);
   const startedAt = Date.now();
   log.info("transcode started", { output });
@@ -518,10 +582,12 @@ async function transcodeVideo(
     await fsp.mkdir(outputDir, { recursive: true });
 
     await job.updateProgress(downloadProgress());
+    await note(job, `Attempt ${String(job.attemptsMade + 1)} on ${os.hostname()}: downloading the source`);
     await obtainSource(job, inputPath, settings, liveness);
 
     const probe = await probeVideo(inputPath, [], undefined, AUDIO_ONLY);
     checkSource(probe, settings.source);
+    await reportSource(job, probe, inputPath);
     const toneMapping = await toneMappingFor(probe, log);
     const picture: SourcePicture = { interlaced: probe.interlaced, hdr: probe.hdr };
     const hlsKey = output.encrypt === true ? await createHlsKey(jobWorkspace) : undefined;
@@ -538,12 +604,14 @@ async function transcodeVideo(
       probe,
       inputPath,
       outputDir,
-      encoding: settings.encoding,
+      encoding,
       maxHeight: output.maxHeight ?? settings.encoding.maxHeight,
       toneMapping,
       limits,
       keyInfoPath: hlsKey?.infoPath,
       overlayFilter,
+      earlyPlaybackMinSeconds: settings.earlyPlaybackMinSeconds,
+      liveness,
       log,
     };
     const { variants, topPlaylist } = await encodeLadder(step);
@@ -554,14 +622,16 @@ async function transcodeVideo(
       inputPath,
       workspace: jobWorkspace,
       probe,
-      encoding: settings.encoding,
+      encoding,
       limits,
       log,
     };
     const audioTracks = await renderSourceAudioTracks(media, outputDir, processedPrefix(job), hlsKey?.infoPath);
 
     const duration = await playedDuration(probe, outputDir, topPlaylist);
-    const playbackKey = await uploadLadder(job, outputDir, liveness);
+    await note(job, "Uploading the renditions");
+    const playbackKey = await uploadLadder(job, outputDir, liveness, variants);
+    await note(job, "Making the poster, preview and storyboard");
     const derivedLimits: RunLimits = {
       ...limitsFor(duration, settings.limits),
       onProgress: () => {
@@ -612,6 +682,7 @@ async function transcodeVideo(
       return { status: "superseded" };
     }
     logFailure(log, "transcode failed", error);
+    await note(job, `Failed: ${classifyFailure(error).code}`);
 
     // Only the final attempt (or a permanent failure) marks the video failed; earlier ones leave it `processing`.
     await reportFailure(job, error, (errorReason) => notifyApiStatus(videoId, "failed", { errorReason }));

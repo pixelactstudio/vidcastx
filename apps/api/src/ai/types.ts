@@ -13,6 +13,8 @@ export interface TranscriptionResult {
   segments: TranscriptSegment[];
   /** Audio length in seconds, when the provider reports it. */
   durationSeconds: number | null;
+  /** 0 to 1: how sure the model was of its words, when it says. */
+  confidence?: number | null;
 }
 
 /** A chapter marker. `start` is in whole seconds. */

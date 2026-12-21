@@ -55,6 +55,8 @@ export const videoPlaybackIds = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     policy: text("policy", { enum: PLAYBACK_POLICIES }).notNull(),
+    /** Where the ID is used, to tell IDs apart. */
+    label: text("label"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     revokedAt: timestamp("revoked_at"),
   },

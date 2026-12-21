@@ -38,14 +38,72 @@ const defaultOptions: QueueOptions = {
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);
 
+/** How a running transcode stands. */
+export interface TranscodeState {
+  /** 0 to 100. */
+  progress: number;
+  /** Each H.264 rendition with its own percentage; empty until they are planned. */
+  renditions: { name: string; progress: number }[];
+  /** Seconds left at the pace so far; null while it is too early to say. */
+  etaSeconds: number | null;
+}
+
+/** Below this the pace is the download's, not the encoder's. */
+const ETA_MIN_PERCENT = 12;
+
+function percentOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(Math.max(Math.round(value), 0), 100) : null;
+}
+
+/** The parts of a job's progress: a plain percentage, or `{ percent, renditions }`. */
+function readProgress(progress: unknown): Pick<TranscodeState, "progress" | "renditions"> | null {
+  const plain = percentOf(progress);
+  if (plain !== null) return { progress: plain, renditions: [] };
+  if (typeof progress !== "object" || progress === null || !("percent" in progress)) return null;
+  const percent = percentOf(progress.percent);
+  if (percent === null) return null;
+  const renditions = "renditions" in progress ? progress.renditions : undefined;
+  return {
+    progress: percent,
+    renditions:
+      typeof renditions === "object" && renditions !== null
+        ? Object.entries(renditions).map(([name, value]) => ({ name, progress: percentOf(value) ?? 0 }))
+        : [],
+  };
+}
+
 /**
- * How far the running transcode of dispatch round `round` is (0 to 100), as
- * its worker reports it on the job, or null when no job reports any.
+ * How the running transcode of dispatch round `round` stands, as its worker
+ * reports it on the job, or null when no job reports any.
  */
-export async function transcodeProgress(videoId: string, round: number): Promise<number | null> {
+export async function transcodeState(videoId: string, round: number): Promise<TranscodeState | null> {
   const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
-  const progress = job?.progress;
-  return typeof progress === "number" ? Math.min(Math.max(Math.round(progress), 0), 100) : null;
+  const state = readProgress(job?.progress);
+  if (!job || !state) return null;
+  const { progress } = state;
+  const elapsed = job.processedOn === undefined ? 0 : (Date.now() - job.processedOn) / 1000;
+  const etaSeconds =
+    elapsed > 0 && progress >= ETA_MIN_PERCENT && progress < 100
+      ? Math.round((elapsed * (100 - progress)) / progress)
+      : null;
+  return { ...state, etaSeconds };
+}
+
+/** Lines of a transcode's log the studio shows at most. */
+const MAX_LOG_LINES = 500;
+
+/**
+ * The log lines a video's transcode jobs wrote, oldest first, over every
+ * dispatch round. A finished job's log goes with the job; a failed one's is
+ * kept as long as the job (a week).
+ */
+export async function transcodeLog(videoId: string, lastRound: number): Promise<string[]> {
+  const lines: string[] = [];
+  for (let round = 0; round <= lastRound; round += 1) {
+    const { logs } = await transcodeQueue.getJobLogs(transcodeJobId(videoId, round), 0, MAX_LOG_LINES - 1);
+    lines.push(...logs);
+  }
+  return lines.slice(-MAX_LOG_LINES);
 }
 
 /** States in which BullMQ still holds a transcode job that no worker has taken. */

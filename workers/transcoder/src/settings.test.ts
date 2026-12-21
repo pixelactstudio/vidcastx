@@ -51,3 +51,16 @@ describe("settingsFromEnv (CFGM-04, CFGM-14, CFGP-22)", () => {
     expect(resolved.limits).toEqual({ stallTimeoutSeconds: 600, timeoutFactor: 10 });
   });
 });
+
+describe("withPreset", () => {
+  it("keeps the operator's settings for standard, and trades size for quality otherwise", () => {
+    const { encoding } = settings.settingsFromEnv();
+    expect(settings.withPreset(encoding, "standard")).toEqual(encoding);
+    const economy = settings.withPreset(encoding, "economy");
+    const high = settings.withPreset(encoding, "high");
+    expect(economy.crf).toBeGreaterThan(encoding.crf);
+    expect(high.crf).toBeLessThan(encoding.crf);
+    expect(economy.ladder[0]?.bitrate).toBeLessThan(encoding.ladder[0]?.bitrate ?? 0);
+    expect(high.ladder[0]?.bitrate).toBeGreaterThan(encoding.ladder[0]?.bitrate ?? 0);
+  });
+});

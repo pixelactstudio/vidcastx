@@ -59,6 +59,7 @@ async function videoContext(videoId: string) {
       status: videos.status,
       errorReason: videos.errorReason,
       uploaderId: videos.uploaderId,
+      readyNotifyUserIds: videos.readyNotifyUserIds,
       deletedAt: videos.deletedAt,
       organizationName: organization.name,
     })
@@ -90,30 +91,42 @@ function kindFor(isRecording: boolean, outcome: "ready" | "failed") {
  * Email the person a processed video concerns (CFGO-11): its uploader when
  * it failed (or, if they asked, when it is ready), or the creator of the live
  * stream whose recording it is. Uploads made with an API key have no person
- * to tell. Their preferences decide; nothing is sent for a trashed video.
+ * to tell. Their preferences decide, and anyone who asked about this one
+ * video hears when it is ready; nothing is sent for a trashed video.
  */
 export async function notifyVideoOutcome(videoId: string, outcome: "ready" | "failed"): Promise<void> {
   await bestEffort(`the ${outcome} notification of ${videoId}`, async () => {
     const video = await videoContext(videoId);
     if (!video || video.deletedAt !== null) return;
-    const recipient = await activeUser(video.stream ? video.stream.createdBy : video.uploaderId);
-    if (!recipient) return;
+    const concerned = video.stream ? video.stream.createdBy : video.uploaderId;
     const kind = kindFor(video.stream !== null, outcome);
-    if (!(await wantingNotification([recipient.id], kind)).has(recipient.id)) return;
+    const wanting = await wantingNotification(concerned === null ? [] : [concerned], kind);
+    // Whoever asked for an email about this one video gets it whatever their preferences say.
+    if (outcome === "ready") for (const id of video.readyNotifyUserIds) wanting.add(id);
+    const found = await Promise.all([...wanting].map(async (id) => activeUser(id)));
+    const recipients = found.filter((recipient) => recipient !== null);
 
     const common = {
       brand: emailSettings.branding,
-      userName: recipient.name,
       videoTitle: video.title,
       organizationName: video.organizationName,
       videoUrl: appUrl(`/videos/${encodeURIComponent(video.id)}`),
       preferencesUrl: appUrl(PREFERENCES_PATH),
       reason: outcome === "failed" ? video.errorReason : null,
     };
-    const content = video.stream
-      ? recordingEmail({ ...common, streamName: video.stream.name, ready: outcome === "ready" })
-      : outcomeEmail(outcome, common);
-    await sender.send({ to: recipient.email, ...content });
+    await Promise.all(
+      recipients.map(async (recipient) => {
+        const input = { ...common, userName: recipient.name };
+        const content = video.stream
+          ? recordingEmail({ ...input, streamName: video.stream.name, ready: outcome === "ready" })
+          : outcomeEmail(outcome, input);
+        await sender.send({ to: recipient.email, ...content });
+      }),
+    );
+    // They asked about this upload, not about every later file of the video.
+    if (outcome === "ready" && video.readyNotifyUserIds.length > 0) {
+      await db.update(videos).set({ readyNotifyUserIds: [] }).where(eq(videos.id, videoId));
+    }
   });
 }
 

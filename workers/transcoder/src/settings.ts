@@ -1,3 +1,4 @@
+import type { EncodingPreset } from "@vidcastx/queue/types";
 import type { LadderRung } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 import { parseLadder, STANDARD_RUNGS } from "@vidcastx/worker-kit/ffmpeg/variants";
@@ -11,6 +12,28 @@ import { env } from "./env";
 /** The lowest standard rung in the default ladder: 360p, for slow mobile connections. */
 const DEFAULT_LOWEST_RUNG = 360;
 
+/** Below a minute the whole ladder is done about as fast as its first rendition. */
+const EARLY_PLAYBACK_MIN_SECONDS = 60;
+
+/** What a preset does to the operator's encoding: a CRF step (lower looks better) and a factor on every rung's bitrate. */
+const PRESET_CHANGES: Record<EncodingPreset, { crf: number; bitrate: number }> = {
+  economy: { crf: 4, bitrate: 0.7 },
+  standard: { crf: 0, bitrate: 1 },
+  high: { crf: -3, bitrate: 1.4 },
+};
+
+const MAX_CRF = 51;
+
+/** The operator's encoding with a video's quality tier applied. */
+export function withPreset(encoding: EncodingSettings, preset: EncodingPreset): EncodingSettings {
+  const change = PRESET_CHANGES[preset];
+  return {
+    ...encoding,
+    crf: Math.min(MAX_CRF, Math.max(0, encoding.crf + change.crf)),
+    ladder: encoding.ladder.map((rung) => ({ ...rung, bitrate: Math.round(rung.bitrate * change.bitrate) })),
+  };
+}
+
 /** Everything about a transcode the operator sets through the environment. */
 export interface TranscoderSettings {
   encoding: EncodingSettings;
@@ -19,6 +42,8 @@ export interface TranscoderSettings {
   storyboardMaxFrames: number;
   /** An operator's fixed poster time; unset picks a representative frame near the start. */
   posterSeconds: number | undefined;
+  /** A source at least this long gets its 720p rendition first, so it plays before the whole ladder is done. */
+  earlyPlaybackMinSeconds: number;
   limits: LimitSettings;
   source: SourceLimits;
 }
@@ -49,6 +74,7 @@ export function settingsFromEnv(): TranscoderSettings {
     previewSeconds: env.TRANSCODE_PREVIEW_SECONDS,
     storyboardMaxFrames: env.TRANSCODE_STORYBOARD_MAX_FRAMES,
     posterSeconds: env.TRANSCODE_POSTER_SECONDS,
+    earlyPlaybackMinSeconds: EARLY_PLAYBACK_MIN_SECONDS,
     limits: {
       stallTimeoutSeconds: env.TRANSCODE_STALL_TIMEOUT_SECONDS,
       timeoutFactor: env.TRANSCODE_TIMEOUT_FACTOR,

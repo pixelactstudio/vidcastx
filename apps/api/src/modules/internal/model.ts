@@ -87,6 +87,24 @@ export const InternalModel = {
     t.Object({ status: t.Literal("failed"), errorReason: t.String({ maxLength: 2000 }) }),
   ]),
 
+  // What a running transcode found and did; `playbackKey` once its first rendition plays
+  recordTranscode: t.Object({
+    worker: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
+    ffmpegVersion: t.Optional(t.String({ maxLength: 50 })),
+    source: t.Optional(
+      t.Object({
+        codec: t.Nullable(t.String({ maxLength: 50 })),
+        width: t.Integer({ minimum: 0 }),
+        height: t.Integer({ minimum: 0 }),
+        fps: t.Number({ minimum: 0 }),
+        bytes: t.Integer({ minimum: 0 }),
+      }),
+    ),
+    renditions: t.Optional(t.Array(t.String({ maxLength: 20 }), { maxItems: 32 })),
+    duration: t.Optional(t.Integer({ minimum: 0 })),
+    playbackKey: t.Optional(t.String({ minLength: 1 })),
+  }),
+
   // Storyboard of a ready video, from a storyboard-only job
   recordStoryboard: t.Object({
     storyboardKey: t.String({ minLength: 1 }),

@@ -23,6 +23,7 @@ import { trackAccessibility } from "./accessibility-events";
 import { videoAnalyticsController } from "./analytics";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
+import { videoEditingController } from "./editing";
 import { parseMetadataFilter, parseTagFilter } from "./labels";
 import { decodeListCursor } from "./list-cursor";
 import { audioTrackItemController, videoMediaController } from "./media-routes";
@@ -56,6 +57,7 @@ import {
 } from "./model";
 import { moderationController } from "./moderation";
 import { PlaybackIdService, playbackIdsController } from "./playback-ids";
+import { peopleOf } from "./people";
 import { presentVideo } from "./presenter";
 import { mustStartPrivate, publishRefusal, REVIEW_REQUIRED } from "./publishing";
 import { reviewController } from "./review";
@@ -139,19 +141,27 @@ const videoItemController = new Elysia({
   // Get video details, with the running transcode's progress
   .get(
     "/",
-    async function getVideo({ video: { assets, ...video } }) {
-      const progress = video.status === "processing" ? await VideoService.transcodeProgress(video) : null;
-      const [presented, staticRenditions, replacement] = await Promise.all([
+    async function getVideo({ video: { assets, ...video }, principal }) {
+      const [presented, transcode, people, staticRenditions, replacement] = await Promise.all([
         presentVideo(video, assets),
+        VideoService.presentTranscode(video),
+        peopleOf(video),
         presentStaticRenditions(video.id, video.playbackId),
         presentReplacement(video.id),
       ]);
-      return { ...presented, progress, staticRenditions, replacement };
+      return {
+        ...presented,
+        ...transcode,
+        ...people,
+        notifyWhenReady: principal.userId !== null && video.readyNotifyUserIds.includes(principal.userId),
+        staticRenditions,
+        replacement,
+      };
     },
     {
       detail: operation("Videos", "Get a video", {
         description:
-          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
+          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100, and `transcode` has each rendition's progress and the time left; both are null otherwise. A long video plays as soon as its first rendition is uploaded: `playbackUrl` is then set while it is still `processing`. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
       }),
       response: { 200: VideoDetailResponse, 404: ErrorResponse },
     },
@@ -284,7 +294,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+          "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `encodingPreset`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution`, `encodingPreset` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
       beforeHandle: function requireEditor({ video, principal, status }) {
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
@@ -611,6 +621,9 @@ export const videoController = new Elysia({
 
   // Caption tracks: /:id/captions and /:id/captions/:language
   .use(captionsController)
+
+  // Poster image, chapters, summary, ready email and job log
+  .use(videoEditingController)
 
   // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
   .use(videoMediaController)

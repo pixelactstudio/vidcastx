@@ -27,6 +27,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   playbackTokenTtlSeconds: null,
   defaultMp4Support: null,
   maxResolution: null,
+  encodingPreset: null,
   hevcEnabled: false,
   av1Enabled: false,
   hlsEncryption: false,
@@ -61,6 +62,8 @@ describe("defaultsFromRow", () => {
     expect(defaultsFromRow(row(), instance).media).toEqual({
       mp4Support: "none",
       maxResolution: null,
+      encodingPreset: "standard",
+  encodingPreset: null,
       codecs: [],
       encrypt: false,
     });
@@ -74,7 +77,13 @@ describe("defaultsFromRow", () => {
       }),
       instance,
     ).media;
-    expect(media).toEqual({ mp4Support: "audio-only", maxResolution: 2160, codecs: ["hevc", "av1"], encrypt: true });
+    expect(media).toEqual({
+      mp4Support: "audio-only",
+      maxResolution: 2160,
+      encodingPreset: "standard",
+      codecs: ["hevc", "av1"],
+      encrypt: true,
+    });
   });
 
   it("falls back to the instance's defaults where the organization set none", () => {
