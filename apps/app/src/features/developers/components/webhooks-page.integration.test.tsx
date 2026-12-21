@@ -326,9 +326,7 @@ describe("Webhooks page", () => {
     const { api } = fakeWebhookServer([endpoint()]);
     const { user } = await renderInApp(<WebhooksPage />);
 
-    await user.click(
-      await screen.findByRole("switch", { name: "Enabled: https://example.com/hooks/vidcastx" }),
-    );
+    await user.click(await screen.findByRole("switch", { name: "Enabled: https://example.com/hooks/vidcastx" }));
 
     expect(await screen.findByText("Disabled")).toBeVisible();
     expect(api.requestsTo("PATCH", "/api/v1/webhooks/wh_prod").map((request) => request.body)).toEqual([
