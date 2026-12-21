@@ -14,9 +14,9 @@ describe("isPaletteShortcut", () => {
   });
 });
 
-describe("matchShortcut", () => {
-  const press = (key: string, shiftKey = false) => ({ key, shiftKey });
+const press = (key: string, shiftKey = false) => ({ key, shiftKey });
 
+describe("matchShortcut", () => {
   it("runs a one-key shortcut", () => {
     expect(matchShortcut(null, press("u"))).toEqual({ run: "upload" });
     expect(matchShortcut(null, press("?", true))).toEqual({ run: "help" });

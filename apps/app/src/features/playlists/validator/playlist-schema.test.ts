@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPlaylistVisibility, playlistBody, PlaylistSchema } from "./playlist-schema";
+import { playlistBody, PlaylistSchema } from "./playlist-schema";
 
 describe("PlaylistSchema", () => {
   it("needs a title", () => {
@@ -9,8 +9,7 @@ describe("PlaylistSchema", () => {
   });
 
   it("only knows public and private", () => {
-    expect(isPlaylistVisibility("public")).toBe(true);
-    expect(isPlaylistVisibility("unlisted")).toBe(false);
+    expect(PlaylistSchema.safeParse({ title: "Course", description: "", visibility: "unlisted" }).success).toBe(false);
   });
 });
 

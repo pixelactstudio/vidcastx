@@ -18,6 +18,19 @@ async function renderPalette() {
   return { ...rendered, actions, onOpenChange };
 }
 
+/** A search hit. */
+const found = (overrides: Record<string, unknown>) => ({
+  videoId: "vid_demo",
+  title: "Sales demo",
+  playbackId: "pb_demo",
+  startSeconds: 0,
+  endSeconds: null,
+  snippet: null,
+  chapter: null,
+  score: null,
+  ...overrides,
+});
+
 describe("CommandPalette", () => {
   test("offers to search the videos for whatever is typed, even when no page matches", async () => {
     const { user, router } = await renderPalette();
@@ -55,17 +68,6 @@ describe("CommandPalette", () => {
   });
 
   test("finds videos by name and by what is said in them", async () => {
-    const found = (overrides: Record<string, unknown>) => ({
-      videoId: "vid_demo",
-      title: "Sales demo",
-      playbackId: "pb_demo",
-      startSeconds: 0,
-      endSeconds: null,
-      snippet: null,
-      chapter: null,
-      score: null,
-      ...overrides,
-    });
     installFakeApi()
       .on(
         "GET",
