@@ -11,8 +11,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { CopyButton } from "#app/components/copy-button";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { Spinner } from "#app/components/spinner";
 import { useRedeliver, useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
@@ -60,7 +60,7 @@ function DeliveryDetails({ webhookId, delivery }: { webhookId: string; delivery:
       {delivery.lastResponseBody ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Response body</p>
-          <pre className="bg-background max-h-32 overflow-auto border p-3 font-mono text-xs break-all whitespace-pre-wrap rounded-lg">
+          <pre className="bg-background max-h-32 overflow-auto rounded-lg border p-3 font-mono text-xs break-all whitespace-pre-wrap">
             {delivery.lastResponseBody}
           </pre>
         </div>
@@ -70,7 +70,7 @@ function DeliveryDetails({ webhookId, delivery }: { webhookId: string; delivery:
           <p className="text-sm font-medium">Payload</p>
           <CopyButton value={payload} label="Copy payload" />
         </div>
-        <pre className="bg-background max-h-64 overflow-auto border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap rounded-lg">
+        <pre className="bg-background max-h-64 overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
           {payload}
         </pre>
       </div>
@@ -123,7 +123,7 @@ function DeliveryRow({ webhookId, delivery }: { webhookId: string; delivery: Web
 
 function DeliveryTable({ webhookId, deliveries }: { webhookId: string; deliveries: WebhookDelivery[] }) {
   return (
-    <div className="max-h-[60vh] overflow-y-auto border rounded-lg">
+    <div className="max-h-[60vh] overflow-y-auto rounded-lg border">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>

@@ -1,14 +1,7 @@
 import { useEffect } from "react";
-
 import { Share2 } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 

@@ -1,15 +1,8 @@
 import { useEffect } from "react";
-
 import { Webhook } from "lucide-react";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 

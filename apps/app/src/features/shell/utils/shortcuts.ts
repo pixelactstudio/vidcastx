@@ -44,10 +44,7 @@ type KeyPress = Pick<KeyboardEvent, "key" | "shiftKey">;
  * What a key press does after `pending` (the first key of a two-key shortcut, or null): a shortcut to run, a key
  * to wait on, or nothing.
  */
-export function matchShortcut(
-  pending: string | null,
-  event: KeyPress,
-): { run: ShortcutId } | { wait: string } | null {
+export function matchShortcut(pending: string | null, event: KeyPress): { run: ShortcutId } | { wait: string } | null {
   const key = event.key.toLowerCase();
   const typed = pending === null ? [key] : [pending, key];
   const match = SHORTCUTS.find(
@@ -68,6 +65,7 @@ export function isTyping(event: KeyboardEvent): boolean {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return false;
   return (
-    target.isContentEditable || target.closest("input, textarea, select, [role=dialog], [role=menu], [role=slider]") !== null
+    target.isContentEditable ||
+    target.closest("input, textarea, select, [role=dialog], [role=menu], [role=slider]") !== null
   );
 }

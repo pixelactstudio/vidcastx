@@ -88,7 +88,9 @@ export function useAddToPlaylist() {
       return unwrap(await playlist.videos.put({ videoIds: appendNew(held, videoIds) }));
     },
     onSuccess: async (playlist, { videoIds }) => {
-      toast.success(`Added ${videoIds.length === 1 ? "1 video" : `${String(videoIds.length)} videos`} to ${playlist.title}`);
+      toast.success(
+        `Added ${videoIds.length === 1 ? "1 video" : `${String(videoIds.length)} videos`} to ${playlist.title}`,
+      );
       await store(playlist);
     },
     onError: reportFailure("Could not add the videos to the playlist"),

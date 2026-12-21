@@ -27,12 +27,42 @@ interface GettingStartedCardProps {
 }
 
 const COPY = {
-  system: { icon: ServerCog, action: "Review", title: "Fix the server's setup", description: "Something on this server needs attention." },
-  upload: { icon: CloudUpload, action: "Upload", title: "Upload your first video", description: "Drop a file or import one from a link." },
-  "api-key": { icon: KeyRound, action: "Create key", title: "Create an API key", description: "Call the API from your own servers." },
-  webhook: { icon: Webhook, action: "Add endpoint", title: "Add a webhook endpoint", description: "Hear the moment a video is ready." },
-  invite: { icon: UserRoundPlus, action: "Invite", title: "Invite a teammate", description: "Share the library with your team." },
-  live: { icon: Radio, action: "Create stream", title: "Create a live stream", description: "Go live from OBS or the browser." },
+  system: {
+    icon: ServerCog,
+    action: "Review",
+    title: "Fix the server's setup",
+    description: "Something on this server needs attention.",
+  },
+  upload: {
+    icon: CloudUpload,
+    action: "Upload",
+    title: "Upload your first video",
+    description: "Drop a file or import one from a link.",
+  },
+  "api-key": {
+    icon: KeyRound,
+    action: "Create key",
+    title: "Create an API key",
+    description: "Call the API from your own servers.",
+  },
+  webhook: {
+    icon: Webhook,
+    action: "Add endpoint",
+    title: "Add a webhook endpoint",
+    description: "Hear the moment a video is ready.",
+  },
+  invite: {
+    icon: UserRoundPlus,
+    action: "Invite",
+    title: "Invite a teammate",
+    description: "Share the library with your team.",
+  },
+  live: {
+    icon: Radio,
+    action: "Create stream",
+    title: "Create a live stream",
+    description: "Go live from OBS or the browser.",
+  },
 } as const satisfies Record<SetupStepId, { icon: LucideIcon; action: string; title: string; description: string }>;
 
 /** Where the steps that are pages lead. */

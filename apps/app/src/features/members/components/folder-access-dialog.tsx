@@ -1,15 +1,8 @@
 import { useEffect } from "react";
-
 import { FolderLock } from "lucide-react";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 
@@ -100,7 +93,10 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
                         There are no folders yet. Create one in the library first.
                       </p>
                     ) : (
-                      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto border p-3 rounded-lg" aria-label="Folders">
+                      <ul
+                        className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border p-3"
+                        aria-label="Folders"
+                      >
                         {lines.map((line) => (
                           <li
                             key={line.id}

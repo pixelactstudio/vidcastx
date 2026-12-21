@@ -7,8 +7,8 @@ import { insertVideo } from "@vidcastx/testing/fixtures";
 import { useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
 import { call } from "./helpers/http";
-import { insertLiveStream } from "./live/helpers";
 import { useRecordedWebhooks } from "./helpers/webhook-events";
+import { insertLiveStream } from "./live/helpers";
 
 useTestApp();
 useRecordedWebhooks();

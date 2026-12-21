@@ -2,7 +2,17 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ExternalLink, GripVertical, ListVideo, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  GripVertical,
+  ListVideo,
+  Plus,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -308,9 +318,7 @@ function DeleteCard({ playlist }: { playlist: PlaylistDetail }) {
     <Card className="border-destructive/40">
       <CardHeader>
         <CardTitle className="text-destructive">Delete playlist</CardTitle>
-        <CardDescription>
-          The playlist, its page and its embed go away. Its videos stay in the library.
-        </CardDescription>
+        <CardDescription>The playlist, its page and its embed go away. Its videos stay in the library.</CardDescription>
       </CardHeader>
       <CardContent>
         <Button

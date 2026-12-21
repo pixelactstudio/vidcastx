@@ -41,7 +41,7 @@ export function PasswordField({
         onValueChange(next);
       }}
       className={cn(
-        "border-input bg-background shadow-xs focus-within:border-ring focus-within:ring-ring/20 flex h-9 w-full items-stretch rounded-md border transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50",
+        "border-input bg-background focus-within:border-ring focus-within:ring-ring/20 flex h-9 w-full items-stretch rounded-md border shadow-xs transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50",
         invalid && "border-destructive",
         className,
       )}

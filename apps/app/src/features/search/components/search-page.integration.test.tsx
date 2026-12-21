@@ -9,7 +9,15 @@ import { renderInApp } from "#app/test/render";
 
 const ROUTES = ["/search", "/videos/$videoId"];
 
-function hit(overrides: Partial<{ videoId: string; title: string; startSeconds: number; snippet: string | null; score: number | null }>) {
+function hit(
+  overrides: Partial<{
+    videoId: string;
+    title: string;
+    startSeconds: number;
+    snippet: string | null;
+    score: number | null;
+  }>,
+) {
   return {
     videoId: "vid_weekly",
     title: "Weekly sync",

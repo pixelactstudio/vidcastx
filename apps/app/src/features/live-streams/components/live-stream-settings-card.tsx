@@ -4,13 +4,7 @@ import { Settings2 } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";

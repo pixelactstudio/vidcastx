@@ -54,7 +54,7 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
         />
       ) : null}
       {accounts.data ? (
-        <ul aria-label="Sign-in methods" className="flex flex-col divide-y border rounded-lg">
+        <ul aria-label="Sign-in methods" className="flex flex-col divide-y rounded-lg border">
           <li className="flex items-center gap-3 px-3 py-2.5">
             <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center">
               <KeyRound className="size-4" />

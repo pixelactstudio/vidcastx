@@ -3,13 +3,7 @@ import { ShieldAlert, ShieldOff } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Textarea } from "@vidcastx/ui/components/textarea";
 

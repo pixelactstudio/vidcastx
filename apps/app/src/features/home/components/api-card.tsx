@@ -93,7 +93,13 @@ export function ApiCard() {
             icon={KeyRound}
             to="/developers/api-keys"
             label="API keys"
-            hint={active === undefined ? "Authenticate your servers" : active === 0 ? "None yet" : `${String(active)} active`}
+            hint={
+              active === undefined
+                ? "Authenticate your servers"
+                : active === 0
+                  ? "None yet"
+                  : `${String(active)} active`
+            }
           />
           <QuickLink
             icon={Webhook}

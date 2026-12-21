@@ -7,13 +7,7 @@ import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -339,7 +333,7 @@ export function UploadDialog({
             onClose={close}
             status={
               <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                <CircleCheck className="size-3.5 text-success" aria-hidden />
+                <CircleCheck className="text-success size-3.5" aria-hidden />
                 Import started. Processing begins as soon as the server has the file.
               </p>
             }

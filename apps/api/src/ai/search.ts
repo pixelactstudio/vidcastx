@@ -1,6 +1,20 @@
 import type { SQL } from "@vidcastx/database";
 
-import { and, arrayContains, cosineDistance, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, or, sql } from "@vidcastx/database";
+import {
+  and,
+  arrayContains,
+  cosineDistance,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { transcriptEmbeddings, transcripts, videoChapters } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";

@@ -37,7 +37,7 @@ export function PublicPlayer({
 }: PublicPlayerProps) {
   if (!playback.playbackUrl && !playback.live) {
     return (
-      <div className="bg-muted text-muted-foreground flex aspect-video size-full items-center justify-center p-4 text-center text-sm rounded-md">
+      <div className="bg-muted text-muted-foreground flex aspect-video size-full items-center justify-center rounded-md p-4 text-center text-sm">
         This video is not ready to play yet.
       </div>
     );

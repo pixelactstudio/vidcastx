@@ -58,7 +58,12 @@ function RailItem({
           playing && (embed ? "bg-white/15" : "bg-muted"),
         )}
       >
-        <span className={cn("relative aspect-video shrink-0 overflow-hidden bg-black rounded-md", embed ? "w-full" : "w-28")}>
+        <span
+          className={cn(
+            "relative aspect-video shrink-0 overflow-hidden rounded-md bg-black",
+            embed ? "w-full" : "w-28",
+          )}
+        >
           {video.posterUrl ? (
             <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
           ) : null}
@@ -93,7 +98,9 @@ function PlaylistPlayer({ playlist, start, embed }: { playlist: PublicPlaylist; 
   const rail = (
     <ol
       aria-label="Videos in this playlist"
-      className={cn(embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[70svh] flex-col overflow-y-auto border rounded-lg")}
+      className={cn(
+        embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[70svh] flex-col overflow-y-auto rounded-lg border",
+      )}
     >
       {playlist.videos.map((item, index) => (
         <RailItem

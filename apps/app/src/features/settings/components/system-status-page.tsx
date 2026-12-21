@@ -39,7 +39,7 @@ function IssueRow({ issue }: { issue: SystemIssue }) {
           </a>
         ) : (
           <p className="text-muted-foreground text-sm">
-            See <code className="bg-muted px-1 py-0.5 rounded-md">{issue.docsPath}</code> in the docs.
+            See <code className="bg-muted rounded-md px-1 py-0.5">{issue.docsPath}</code> in the docs.
           </p>
         )}
       </div>
@@ -57,7 +57,7 @@ function IssuesCard({ issues }: { issues: SystemIssue[] }) {
       <CardContent>
         {issues.length === 0 ? (
           <p className="flex items-center gap-2 text-sm">
-            <CircleCheck className="size-4 text-success" />
+            <CircleCheck className="text-success size-4" />
             Everything is working.
           </p>
         ) : (

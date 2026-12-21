@@ -62,7 +62,7 @@ export function NumberField({
     >
       <NumberInputGroup
         data-invalid={invalid ? "" : undefined}
-        className="border-input bg-background shadow-xs focus-within:border-ring focus-within:ring-ring/20 data-invalid:border-destructive flex h-9 w-full items-stretch overflow-hidden rounded-md border transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50"
+        className="border-input bg-background focus-within:border-ring focus-within:ring-ring/20 data-invalid:border-destructive flex h-9 w-full items-stretch overflow-hidden rounded-md border shadow-xs transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50"
       >
         <NumberInputDecrement aria-label="Decrease" className={cn(STEP_BUTTON, "border-r")}>
           <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} className="size-3.5" aria-hidden="true" />

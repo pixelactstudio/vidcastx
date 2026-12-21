@@ -39,9 +39,12 @@ export function SegmentedControl<T extends string>({
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
-      className={cn("bg-secondary relative isolate inline-flex items-center gap-0.5 rounded-md border p-0.5", className)}
+      className={cn(
+        "bg-secondary relative isolate inline-flex items-center gap-0.5 rounded-md border p-0.5",
+        className,
+      )}
     >
-      <SegmentedControlIndicator className="bg-background ring-input absolute rounded-sm top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) shadow-xs ring-1 transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none" />
+      <SegmentedControlIndicator className="bg-background ring-input absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-sm shadow-xs ring-1 transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none" />
       {options.map((option) => (
         <SegmentedControlItem
           key={option.value}

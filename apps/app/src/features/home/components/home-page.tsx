@@ -10,7 +10,11 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import { PageHeader } from "#app/components/page-header";
 import { env } from "#app/env";
-import { formatChange, organizationAnalyticsQueryOptions, organizationUsageQueryOptions } from "#app/features/analytics";
+import {
+  formatChange,
+  organizationAnalyticsQueryOptions,
+  organizationUsageQueryOptions,
+} from "#app/features/analytics";
 import { ApiCard } from "#app/features/home/components/api-card";
 import { GettingStartedCard } from "#app/features/home/components/getting-started-card";
 import { LiveNowCard } from "#app/features/home/components/live-now-card";
@@ -88,9 +92,7 @@ function ViewsMetric() {
     enabled: !folderLimited,
     retry: false,
   });
-  const change = analytics.data
-    ? formatChange(analytics.data.totals.views, analytics.data.previousTotals.views)
-    : null;
+  const change = analytics.data ? formatChange(analytics.data.totals.views, analytics.data.previousTotals.views) : null;
   return (
     <Metric
       label={`Views · ${String(VIEWS_WINDOW)} days`}
@@ -181,7 +183,10 @@ export function HomePage({ userName }: { userName: string }) {
         }
       />
 
-      <section aria-label="At a glance" className="grid gap-4 sm:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+      <section
+        aria-label="At a glance"
+        className="grid gap-4 sm:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
+      >
         <VideosMetric />
         <ViewsMetric />
         {canManage ? <StorageMetric /> : null}

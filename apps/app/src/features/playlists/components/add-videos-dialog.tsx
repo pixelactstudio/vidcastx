@@ -4,13 +4,7 @@ import { ListPlus, Search } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -70,7 +64,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             }}
           />
         </InputGroup>
-        <div className="flex max-h-96 flex-col overflow-y-auto border rounded-lg">
+        <div className="flex max-h-96 flex-col overflow-y-auto rounded-lg border">
           {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
           {videos.isError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
           {videos.data && shown.length === 0 ? (
@@ -80,7 +74,10 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             const inPlaylist = held.has(video.id);
             const checked = inPlaylist || picked.includes(video.id);
             return (
-              <div key={video.id} className="hover:bg-secondary has-data-checked:not-has-disabled:bg-brand-subtle flex items-center gap-3 border-b px-3 py-2 last:border-b-0">
+              <div
+                key={video.id}
+                className="hover:bg-secondary has-data-checked:not-has-disabled:bg-brand-subtle flex items-center gap-3 border-b px-3 py-2 last:border-b-0"
+              >
                 <Checkbox
                   aria-label={`Add ${video.title}`}
                   checked={checked}
@@ -92,7 +89,11 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                   }}
                 />
                 <VideoThumbnail url={video.thumbnailUrl} className={cn("w-16", inPlaylist && "opacity-50")} />
-                <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", inPlaylist && "text-muted-foreground")}>{video.title}</span>
+                <span
+                  className={cn("min-w-0 flex-1 truncate text-sm font-medium", inPlaylist && "text-muted-foreground")}
+                >
+                  {video.title}
+                </span>
                 <span className={cn("text-muted-foreground text-xs tabular-nums", !inPlaylist && "font-mono")}>
                   {inPlaylist ? "In playlist" : formatDuration(video.duration)}
                 </span>

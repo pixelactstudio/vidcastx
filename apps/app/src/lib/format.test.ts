@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBytes, formatDate, formatDateTime, formatDuration, formatCompact, formatLength, formatRelative, formatViews, formatViewsShort } from "#app/lib/format";
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatCompact,
+  formatLength,
+  formatRelative,
+  formatViews,
+  formatViewsShort,
+} from "#app/lib/format";
 
 describe("formatDuration", () => {
   it.each([

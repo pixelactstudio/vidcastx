@@ -20,7 +20,7 @@ export function ChaptersList({ chapters, currentTime, onSeek }: ChaptersListProp
           <button
             type="button"
             className={cn(
-              "hover:bg-muted flex w-full items-baseline gap-3 px-2 py-1.5 text-left text-sm rounded-md",
+              "hover:bg-muted flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm",
               index === active && "bg-muted font-medium",
             )}
             onClick={() => {

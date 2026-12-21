@@ -13,7 +13,22 @@ import { refuseOverStorageQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
-import { and, arrayContains, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, lt, not, or, sql } from "@vidcastx/database";
+import {
+  and,
+  arrayContains,
+  desc,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+} from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
@@ -142,7 +157,10 @@ function textFilter(query: string): SQL | undefined {
 
 function isLiveRecording(): SQL {
   return exists(
-    db.select({ one: sql`1` }).from(liveSessions).where(eq(liveSessions.recordingVideoId, videos.id)),
+    db
+      .select({ one: sql`1` })
+      .from(liveSessions)
+      .where(eq(liveSessions.recordingVideoId, videos.id)),
   );
 }
 

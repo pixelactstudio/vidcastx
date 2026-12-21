@@ -1,15 +1,8 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-
 import { Radio } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";

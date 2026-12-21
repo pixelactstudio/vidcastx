@@ -12,8 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
 import type { AdminOrganization, AdminUser } from "#app/features/admin/api/admin-api";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
@@ -258,7 +258,7 @@ function OrganizationDomainsDialog({
         {domains.data && domains.data.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Domains">
             {domains.data.map((domain) => (
-              <li key={domain.id} className="flex items-center justify-between gap-2 border p-2 rounded-lg">
+              <li key={domain.id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
                 <span className="truncate text-sm">{domain.domain}</span>
                 {domain.verified ? (
                   <Badge>Verified</Badge>

@@ -27,8 +27,8 @@ import { matchesQuery, sortFolders } from "#app/features/library/utils/library-v
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
-import { queryKeys } from "#app/lib/query-keys";
 import { usePageCrumbs } from "#app/lib/page-crumbs";
+import { queryKeys } from "#app/lib/query-keys";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
 
 /** How long the search box waits for typing to stop before asking the API. */
@@ -92,9 +92,10 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const isEmpty = firstPage !== undefined && !filtering && allFolders.length === 0 && videoCount === 0;
   const visibility = folder?.defaultVideoPrivate === false ? "public" : "private";
 
-  const summary = [countLabel(videoCount, "video"), ...(allFolders.length > 0 ? [countLabel(allFolders.length, "folder")] : [])].join(
-    " · ",
-  );
+  const summary = [
+    countLabel(videoCount, "video"),
+    ...(allFolders.length > 0 ? [countLabel(allFolders.length, "folder")] : []),
+  ].join(" · ");
   const playback = visibility === "public" ? "new videos start public" : "new videos default to signed playback";
   const description = folder
     ? [folder.description, `${summary} · ${playback}`].filter(Boolean).join(" · ")
@@ -103,7 +104,11 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
     firstPage && firstPage.ancestors.length > 0
       ? [
           { label: ROOT_LABEL, to: "/library" },
-          ...firstPage.ancestors.map((ancestor) => ({ label: ancestor.name, to: "/library" as const, folder: ancestor.id })),
+          ...firstPage.ancestors.map((ancestor) => ({
+            label: ancestor.name,
+            to: "/library" as const,
+            folder: ancestor.id,
+          })),
         ]
       : null,
   );
@@ -131,43 +136,43 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-          title={folder?.name ?? ROOT_LABEL}
-          description={description}
-          actions={
-            canEdit ? (
-              <>
-                {folder ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditingFolder(true);
-                    }}
-                  >
-                    <Settings2 />
-                    Folder settings
-                  </Button>
-                ) : null}
+        title={folder?.name ?? ROOT_LABEL}
+        description={description}
+        actions={
+          canEdit ? (
+            <>
+              {folder ? (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   onClick={() => {
-                    setCreating(true);
+                    setEditingFolder(true);
                   }}
                 >
-                  <FolderPlus />
-                  New folder
+                  <Settings2 />
+                  Folder settings
                 </Button>
-                <Button
-                  onClick={() => {
-                    setUploading(true);
-                  }}
-                >
-                  <Upload />
-                  Upload
-                </Button>
-              </>
-            ) : undefined
-          }
-        />
+              ) : null}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                <FolderPlus />
+                New folder
+              </Button>
+              <Button
+                onClick={() => {
+                  setUploading(true);
+                }}
+              >
+                <Upload />
+                Upload
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       {isEmpty ? null : (
         <LibraryToolbar
@@ -261,9 +266,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                 selection.setAll(checked);
               }}
             />
-            <h2 className="text-muted-foreground text-sm font-medium">
-              Videos
-            </h2>
+            <h2 className="text-muted-foreground text-sm font-medium">Videos</h2>
           </div>
           <div className={GRID}>
             {videos.map((video) => (

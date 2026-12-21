@@ -17,7 +17,7 @@ export function DocsNote() {
       ) : (
         <>
           See the API reference in the docs site under{" "}
-          <code className="bg-muted px-1 py-0.5 rounded-md">{API_REFERENCE_PATH}</code>.
+          <code className="bg-muted rounded-md px-1 py-0.5">{API_REFERENCE_PATH}</code>.
         </>
       )}
     </p>

@@ -140,7 +140,7 @@ function CueList({
 
   return (
     <div className="flex flex-col gap-3">
-      <ol className="max-h-[28rem] overflow-y-auto border rounded-lg" aria-label="Cues">
+      <ol className="max-h-[28rem] overflow-y-auto rounded-lg border" aria-label="Cues">
         {cues.map((cue, index) => (
           <CueRow
             // Cues have no ID; the position is the identity while editing.

@@ -66,7 +66,7 @@ function KeysTable({ keys, onEdit, onRevoke }: KeysTableProps) {
                 </div>
               </TableCell>
               <TableCell>
-                <code className="bg-muted px-1.5 py-0.5 font-mono text-sm rounded-md">{key.prefix}…</code>
+                <code className="bg-muted rounded-md px-1.5 py-0.5 font-mono text-sm">{key.prefix}…</code>
               </TableCell>
               <TableCell className="text-muted-foreground hidden max-w-64 truncate lg:table-cell">
                 <span title={describeScopes(key.scopes)}>{describeScopes(key.scopes)}</span>

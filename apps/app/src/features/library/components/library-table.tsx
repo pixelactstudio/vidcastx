@@ -124,9 +124,7 @@ export function LibraryTable({ folders = [], videos, selection, footer }: Librar
                     <VideoThumbnail url={video.thumbnailUrl} className="w-16" />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-foreground flex items-center gap-1.5 font-medium">
-                        {video.pinned ? (
-                          <Pin className="text-quaternary size-3 shrink-0" aria-label="Pinned" />
-                        ) : null}
+                        {video.pinned ? <Pin className="text-quaternary size-3 shrink-0" aria-label="Pinned" /> : null}
                         <span className="truncate group-hover:underline">{video.title}</span>
                       </span>
                       <span className="text-quaternary truncate font-mono text-xs">{video.id}</span>

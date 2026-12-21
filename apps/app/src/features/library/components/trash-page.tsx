@@ -108,7 +108,15 @@ const URGENCY = {
   "last-day": "text-destructive before:bg-destructive",
 } as const satisfies Record<PurgeUrgency, string>;
 
-function PurgeCell({ deletedAt, now, retentionDays }: { deletedAt: Date | string; now: number; retentionDays: number }) {
+function PurgeCell({
+  deletedAt,
+  now,
+  retentionDays,
+}: {
+  deletedAt: Date | string;
+  now: number;
+  retentionDays: number;
+}) {
   const urgency = purgeUrgency(deletedAt, now, retentionDays);
   return (
     <span
@@ -302,9 +310,7 @@ export function TrashPage() {
                         "—"
                       )}
                     </TableCell>
-                    <TableCell>
-                      {canManage ? <RowActions video={video} /> : null}
-                    </TableCell>
+                    <TableCell>{canManage ? <RowActions video={video} /> : null}</TableCell>
                   </TableRow>
                 );
               })}

@@ -28,7 +28,11 @@ export function purgeLabel(deletedAt: Date | string, now: number, retentionDays 
 export type PurgeUrgency = "none" | "soon" | "last-day";
 
 /** How close a trashed video is to its end: within a week is soon. */
-export function purgeUrgency(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): PurgeUrgency {
+export function purgeUrgency(
+  deletedAt: Date | string,
+  now: number,
+  retentionDays = TRASH_RETENTION_DAYS,
+): PurgeUrgency {
   const days = daysUntilPurge(deletedAt, now, retentionDays);
   if (days <= 1) return "last-day";
   return days <= 7 ? "soon" : "none";

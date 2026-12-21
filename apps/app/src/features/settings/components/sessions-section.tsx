@@ -58,7 +58,7 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
         />
       ) : null}
       {list.length > 0 ? (
-        <ul aria-label="Sessions" className="flex flex-col divide-y border rounded-lg">
+        <ul aria-label="Sessions" className="flex flex-col divide-y rounded-lg border">
           {list.map((session) => {
             const current = session.id === currentSessionId;
             return (

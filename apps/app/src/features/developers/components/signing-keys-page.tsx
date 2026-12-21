@@ -4,20 +4,14 @@ import { FileKey, Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -113,7 +107,7 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
-                  <code className="bg-muted px-1.5 py-0.5 font-mono text-sm rounded-md">{key.id}</code>
+                  <code className="bg-muted rounded-md px-1.5 py-0.5 font-mono text-sm">{key.id}</code>
                   <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} />
                 </div>
               </TableCell>

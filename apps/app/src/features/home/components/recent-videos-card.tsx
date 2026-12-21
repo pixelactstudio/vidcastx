@@ -16,7 +16,11 @@ const SHOWN = 6;
 const GRID = "grid gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-3";
 
 /** The newest videos across every folder. */
-export function RecentVideosCard({ recent }: { recent: Pick<UseQueryResult<{ videos: VideoCardData[] }>, "data" | "error" | "isPending" | "refetch"> }) {
+export function RecentVideosCard({
+  recent,
+}: {
+  recent: Pick<UseQueryResult<{ videos: VideoCardData[] }>, "data" | "error" | "isPending" | "refetch">;
+}) {
   const actions = useCreateActions();
   const canEdit = useCanEdit();
   const videos = recent.data?.videos.slice(0, SHOWN) ?? [];
