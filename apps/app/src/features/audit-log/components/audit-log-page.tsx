@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { Download, ScrollText } from "lucide-react";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Download, KeyRound, ListFilter, Search, Server } from "lucide-react";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
@@ -16,9 +17,11 @@ import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { auditEventsQueryOptions, useExportAuditEvents } from "#app/features/audit-log/api/audit-queries";
-import { actionLabel, detailsText } from "#app/features/audit-log/utils/audit-format";
+import { actionLabel, actorName, daysAgoDate, detailsText } from "#app/features/audit-log/utils/audit-format";
+import { membersQueryOptions } from "#app/features/members";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { formatDateTime } from "#app/lib/format";
+import { initialsOf } from "#app/lib/initials";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
 
 const TARGET_TYPES = [
@@ -41,97 +44,177 @@ const ACTOR_LABELS: Record<AuditEvent["actorType"], string> = {
   system: "System",
 };
 
-const NO_FILTERS: AuditFilters = { targetType: "", action: "", since: "" };
+const NO_FILTERS: AuditFilters = { targetType: "", actorUserId: "", action: "", since: "" };
 
-function FilterBar({ filters, onChange }: { filters: AuditFilters; onChange: (next: AuditFilters) => void }) {
+/** How far back to look; `date` asks for a day. */
+const PERIODS = [
+  { value: "", label: "Any time" },
+  { value: "7", label: "Last 7 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
+  { value: "date", label: "Since a date" },
+] as const;
+
+interface Member {
+  userId: string;
+  name: string;
+  image: string | null;
+}
+
+function FilterBar({
+  filters,
+  members,
+  onChange,
+}: {
+  filters: AuditFilters;
+  members: Member[];
+  onChange: (next: AuditFilters) => void;
+}) {
+  const [period, setPeriod] = useState("");
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Field>
-        <FieldLabel htmlFor="audit-target">Show</FieldLabel>
-        <NativeSelect
-          id="audit-target"
-          value={filters.targetType}
-          onChange={(event) => {
-            onChange({ ...filters, targetType: event.target.value });
-          }}
-        >
-          {TARGET_TYPES.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="audit-action">Action</FieldLabel>
-        <Input
-          id="audit-action"
+    <div className="flex flex-wrap items-center gap-3">
+      <NativeSelect
+        aria-label="Show"
+        value={filters.targetType}
+        onChange={(event) => {
+          onChange({ ...filters, targetType: event.target.value });
+        }}
+      >
+        {TARGET_TYPES.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        aria-label="Person"
+        value={filters.actorUserId}
+        onChange={(event) => {
+          onChange({ ...filters, actorUserId: event.target.value });
+        }}
+      >
+        <NativeSelectOption value="">Any person</NativeSelectOption>
+        {members.map((member) => (
+          <NativeSelectOption key={member.userId} value={member.userId}>
+            {member.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <InputGroup className="min-w-56 flex-1">
+        <InputGroupAddon>
+          <Search />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label="Action"
           placeholder="member.role_changed"
+          className="font-mono"
           value={filters.action}
           onChange={(event) => {
             onChange({ ...filters, action: event.target.value });
           }}
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="audit-since">Since</FieldLabel>
+      </InputGroup>
+      <NativeSelect
+        aria-label="Period"
+        value={period}
+        onChange={(event) => {
+          const next = event.target.value;
+          setPeriod(next);
+          if (next !== "date") onChange({ ...filters, since: next === "" ? "" : daysAgoDate(Number(next)) });
+        }}
+      >
+        {PERIODS.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {period === "date" ? (
         <Input
-          id="audit-since"
           type="date"
+          aria-label="Since"
+          className="w-auto"
           value={filters.since}
           onChange={(event) => {
             onChange({ ...filters, since: event.target.value });
           }}
         />
-      </Field>
+      ) : null}
     </div>
   );
 }
 
-function EventRow({ event }: { event: AuditEvent }) {
+function ActorIcon({ event, image }: { event: AuditEvent; image: string | null }) {
+  if (event.actorType === "api_key" || event.actorType === "system") {
+    const Icon = event.actorType === "api_key" ? KeyRound : Server;
+    return (
+      <span aria-hidden className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full">
+        <Icon className="size-3.5" />
+      </span>
+    );
+  }
+  return (
+    <Avatar size="sm" aria-hidden>
+      {image ? <AvatarImage src={image} alt="" /> : null}
+      <AvatarFallback>{initialsOf(actorName(event.actorLabel))}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+function EventRow({ event, image }: { event: AuditEvent; image: string | null }) {
   const details = detailsText(event.details);
+  const target = event.targetLabel ?? event.targetId;
   return (
     <TableRow>
-      <TableCell className="text-muted-foreground align-top text-sm whitespace-nowrap">
+      <TableCell>
+        <div className="flex items-center gap-2.5">
+          <ActorIcon event={event} image={image} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium" title={event.actorLabel}>
+              {actorName(event.actorLabel)}
+            </p>
+            {event.actorType === "user" ? null : (
+              <p className="text-muted-foreground text-xs">{ACTOR_LABELS[event.actorType]}</p>
+            )}
+          </div>
+        </div>
+      </TableCell>
+      <TableCell className="whitespace-normal">
+        <p className="text-sm font-medium">
+          {actionLabel(event.action)}
+          {target ? ` · ${target}` : ""}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="font-mono">
+            {event.action}
+          </Badge>
+          {details ? <span className="text-muted-foreground text-xs break-words">{details}</span> : null}
+        </div>
+      </TableCell>
+      <TableCell className="text-muted-foreground text-sm">
         <time dateTime={new Date(event.createdAt).toISOString()}>{formatDateTime(event.createdAt)}</time>
       </TableCell>
-      <TableCell className="align-top">
-        <p className="truncate text-sm">{event.actorLabel}</p>
-        <p className="text-muted-foreground text-sm">
-          {ACTOR_LABELS[event.actorType]}
-          {event.ipAddress ? ` · ${event.ipAddress}` : ""}
-        </p>
-      </TableCell>
-      <TableCell className="align-top">
-        <p className="text-sm font-medium">{actionLabel(event.action)}</p>
-        <p className="text-muted-foreground font-mono text-sm">{event.action}</p>
-      </TableCell>
-      <TableCell className="hidden align-top md:table-cell">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{event.targetType}</Badge>
-          <span className="truncate text-sm">{event.targetLabel ?? event.targetId ?? ""}</span>
-        </div>
-        {details ? <p className="text-muted-foreground mt-1 text-sm break-words">{details}</p> : null}
-      </TableCell>
+      <TableCell className="text-muted-foreground font-mono text-sm">{event.ipAddress ?? "–"}</TableCell>
     </TableRow>
   );
 }
 
-function EventsTable({ events }: { events: AuditEvent[] }) {
+function EventsTable({ events, members }: { events: AuditEvent[]; members: Member[] }) {
+  const images = new Map(members.map((member) => [member.userId, member.image]));
   return (
     <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
-            <TableHead className="w-44">When</TableHead>
-            <TableHead className="w-56">Who</TableHead>
+            <TableHead className="w-52">Who</TableHead>
             <TableHead>What</TableHead>
-            <TableHead className="hidden md:table-cell">On</TableHead>
+            <TableHead className="w-44">When</TableHead>
+            <TableHead className="w-36">IP address</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {events.map((event) => (
-            <EventRow key={event.id} event={event} />
+            <EventRow key={event.id} event={event} image={images.get(event.actorUserId ?? "") ?? null} />
           ))}
         </TableBody>
       </Table>
@@ -151,6 +234,12 @@ export function AuditLogPage() {
     placeholderData: keepPreviousData,
   });
   const exportCsv = useExportAuditEvents();
+  const memberList = useQuery({ ...membersQueryOptions(orgId), enabled: canManage });
+  const members = (memberList.data ?? []).map((member) => ({
+    userId: member.userId,
+    name: member.user.name,
+    image: member.user.image ?? null,
+  }));
 
   if (!canManage) {
     return (
@@ -181,7 +270,7 @@ export function AuditLogPage() {
           </Button>
         }
       />
-      <FilterBar filters={filters} onChange={setFilters} />
+      <FilterBar filters={filters} members={members} onChange={setFilters} />
       {events.isPending ? <Skeleton className="h-40 w-full" /> : null}
       {events.isError ? (
         <ErrorState
@@ -193,7 +282,7 @@ export function AuditLogPage() {
         />
       ) : null}
       {events.data && rows.length === 0 ? (
-        <EmptyState icon={ScrollText} title="No events" description="Nothing matches these filters yet." />
+        <EmptyState icon={ListFilter} title="No events" description="Nothing matches these filters yet." />
       ) : null}
       {rows.length > 0 ? <EventsTable events={rows} /> : null}
       {events.hasNextPage ? (
