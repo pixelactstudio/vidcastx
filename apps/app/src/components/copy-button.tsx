@@ -9,7 +9,16 @@ import { errorMessage } from "#app/lib/api-error";
 const COPIED_FLASH_MS = 1500;
 
 /** Copies `value` to the clipboard. */
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = "Copy",
+  iconOnly = false,
+}: {
+  value: string;
+  label?: string;
+  /** A bare icon button, for inside a copy field. */
+  iconOnly?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -23,6 +32,23 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       console.error("could not copy to the clipboard", error);
       toast.error(errorMessage(error, "Could not copy"));
     }
+  }
+
+  if (iconOnly) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copied ? "Copied" : label}
+        className="text-quaternary"
+        onClick={() => {
+          void copy();
+        }}
+      >
+        {copied ? <Check className="text-success" /> : <Copy />}
+      </Button>
+    );
   }
 
   return (
