@@ -191,12 +191,13 @@ describe("the schema after the migrations", () => {
 
     // drizzle-kit reads a `text[]` default back from Postgres in another spelling and reports it as a change on
     // every run, though the migrations and the schema define the same default: `webhook.events` (0009),
-    // `api_key.scopes` (0029), `video.extra_codecs` and `video.tags`.
+    // `api_key.scopes` (0029), `video.extra_codecs`, `video.tags` and `video.ready_notify_user_ids`.
     const knownFalsePositives = new Set([
       `ALTER TABLE "webhook" ALTER COLUMN "events" SET DEFAULT '{}'::text[];`,
       `ALTER TABLE "api_key" ALTER COLUMN "scopes" SET DEFAULT '{admin}'::text[];`,
       `ALTER TABLE "video" ALTER COLUMN "extra_codecs" SET DEFAULT '{}'::text[];`,
       `ALTER TABLE "video" ALTER COLUMN "tags" SET DEFAULT '{}'::text[];`,
+      `ALTER TABLE "video" ALTER COLUMN "ready_notify_user_ids" SET DEFAULT '{}'::text[];`,
     ]);
     expect(pending.statementsToExecute.filter((statement) => !knownFalsePositives.has(statement))).toEqual([]);
   });
