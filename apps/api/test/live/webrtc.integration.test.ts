@@ -518,7 +518,14 @@ describe("WebRTC viewer limits (LIVE-16)", () => {
     });
     expect(mediaMtx.requests).toHaveLength(0);
 
-    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max - 1, framesInError: 0 });
+    controlApi.paths.set(name, {
+      name,
+      online: true,
+      onlineSince: null,
+      source: null,
+      readers: max - 1,
+      framesInError: 0,
+    });
     expect((await offer(stream.playbackId)).status).toBe(201);
   });
 

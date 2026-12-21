@@ -16,8 +16,8 @@ import { PageHeader } from "#app/components/page-header";
 import { useCreateLiveStream } from "#app/features/live-streams/api/live-stream-mutations";
 import { liveStreamsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { CreateLiveStreamDialog } from "#app/features/live-streams/components/create-live-stream-dialog";
-import { LiveOffState } from "#app/features/live-streams/components/live-off-state";
 import { LiveNowCards } from "#app/features/live-streams/components/live-now-cards";
+import { LiveOffState } from "#app/features/live-streams/components/live-off-state";
 import { StreamKeyDialog } from "#app/features/live-streams/components/stream-key-dialog";
 import { StreamsTable } from "#app/features/live-streams/components/streams-table";
 import {
@@ -154,7 +154,12 @@ export function LiveStreamsPage({ startCreating = false, onStartCreating }: Live
                 }}
               />
             </InputGroup>
-            <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={filterOptions(streams.data.liveStreams)} />
+            <SegmentedControl
+              aria-label="Status"
+              value={filter}
+              onValueChange={setFilter}
+              options={filterOptions(streams.data.liveStreams)}
+            />
           </div>
           <FilteredStreams
             streams={streams.data.liveStreams}

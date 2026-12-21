@@ -167,8 +167,8 @@ export function WebrtcField({ form, idPrefix }: FieldGroupProps) {
           <FieldContent>
             <FieldLabel htmlFor={`${idPrefix}-webrtc`}>Sub-second playback over WebRTC</FieldLabel>
             <FieldDescription>
-              Next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set up
-              on this install.
+              Next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set
+              up on this install.
             </FieldDescription>
           </FieldContent>
         </Field>
