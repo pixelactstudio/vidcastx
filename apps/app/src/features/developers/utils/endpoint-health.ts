@@ -13,7 +13,8 @@ export interface EndpointHealth {
 export function endpointHealth(endpoint: WebhookEndpoint): EndpointHealth {
   if (!endpoint.enabled) return { label: "Disabled", tone: "muted" };
   if (endpoint.retrying > 0) return { label: `${String(endpoint.retrying)} failing · retrying`, tone: "warning" };
-  if (endpoint.failingSince) return { label: `Failing since ${formatDate(endpoint.failingSince)}`, tone: "destructive" };
+  if (endpoint.failingSince)
+    return { label: `Failing since ${formatDate(endpoint.failingSince)}`, tone: "destructive" };
   const rate = endpoint.successRate24h;
   if (rate === null) return { label: "No deliveries in the last 24 h", tone: "muted" };
   // Rounded down, so "100%" only ever means every one.
