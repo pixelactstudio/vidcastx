@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { env } from "#app/env";
-import { errorMessage, unwrapAuth } from "#app/lib/api-error";
+import { api } from "#app/lib/api";
+import { errorMessage, unwrap, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { queryKeys } from "#app/lib/query-keys";
 
@@ -36,6 +37,31 @@ export function useUpdateProfile() {
   });
 }
 
+/** Stores a new profile photo; the shell reads it from the session, so the route data reloads. */
+export function useUploadPhoto() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (image: File) => unwrap(await api.api.v1.me.photo.post({ image })),
+    onSuccess: async () => {
+      toast.success("Photo saved");
+      await router.invalidate();
+    },
+    onError: reportFailure("Could not save the photo"),
+  });
+}
+
+export function useRemovePhoto() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.api.v1.me.photo.delete()),
+    onSuccess: async () => {
+      toast.success("Photo removed");
+      await router.invalidate();
+    },
+    onError: reportFailure("Could not remove the photo"),
+  });
+}
+
 /**
  * Asks to sign in with another address. A verified account gets a link at the new address and keeps the
  * old one until it is opened; an unverified one (a server that does not verify) changes at once.
@@ -62,8 +88,12 @@ export function useChangePassword(userId: string) {
   return useMutation({
     mutationFn: async (input: { currentPassword: string; newPassword: string; revokeOtherSessions: boolean }) =>
       unwrapAuth(await auth.changePassword(input)),
-    onSuccess: async () => {
-      toast.success("Password changed");
+    onSuccess: async (_result, { revokeOtherSessions }) => {
+      toast.success(
+        revokeOtherSessions
+          ? "Password changed. Other devices were signed out."
+          : "Password changed. Other devices stay signed in.",
+      );
       await refresh();
     },
     onError: reportFailure("Could not change the password"),

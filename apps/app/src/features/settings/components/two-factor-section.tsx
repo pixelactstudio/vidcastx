@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 
-import { Badge } from "@vidcastx/ui/components/badge";
+import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
 import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import {
   useConfirmTwoFactor,
@@ -153,26 +155,104 @@ function VerifySetup({ setup, onDone }: { setup: TwoFactorSetup; onDone: () => v
   );
 }
 
+/** New backup codes: the password first, then the codes, which are shown this once. */
+function BackupCodesDialog({
+  open,
+  onOpenChange,
+  hasPassword,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hasPassword: boolean;
+}) {
+  const regenerate = useRegenerateBackupCodes();
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const change = (next: boolean) => {
+    if (!next) setCodes(null);
+    onOpenChange(next);
+  };
+  return (
+    <Dialog open={open} onOpenChange={change}>
+      <DialogContent className="sm:max-w-md">
+        <DialogIconHeader icon={KeyRound}>
+          <DialogTitle>New backup codes</DialogTitle>
+          <DialogDescription>
+            Each code signs you in once if you lose your phone. The old codes stop working.
+          </DialogDescription>
+        </DialogIconHeader>
+        {codes ? (
+          <>
+            <BackupCodes codes={codes} />
+            <Button
+              className="self-end"
+              onClick={() => {
+                change(false);
+              }}
+            >
+              I have saved them
+            </Button>
+          </>
+        ) : (
+          <PasswordForm
+            hasPassword={hasPassword}
+            label="Create codes"
+            pendingLabel="Creating..."
+            onConfirm={async (password) => {
+              setCodes(await regenerate.mutateAsync(password));
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TurnOffDialog({
+  open,
+  onOpenChange,
+  hasPassword,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hasPassword: boolean;
+}) {
+  const disable = useDisableTwoFactor();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogIconHeader icon={ShieldOff}>
+          <DialogTitle>Turn off two-factor?</DialogTitle>
+          <DialogDescription>
+            Sign-in goes back to your password only. Some organizations require it before you can open them.
+          </DialogDescription>
+        </DialogIconHeader>
+        <PasswordForm
+          hasPassword={hasPassword}
+          label="Turn off two-factor"
+          pendingLabel="Turning off..."
+          destructive
+          onConfirm={async (password) => {
+            await disable.mutateAsync(password);
+            onOpenChange(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Two-factor sign-in with an authenticator app and backup codes (DATA-09). */
 export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps) {
   const start = useStartTwoFactor();
-  const regenerate = useRegenerateBackupCodes();
-  const disable = useDisableTwoFactor();
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
-  const [newCodes, setNewCodes] = useState<string[] | null>(null);
-  const [turningOff, setTurningOff] = useState(false);
+  const [dialog, setDialog] = useState<"codes" | "off" | null>(null);
 
   return (
     <SettingsSection
       title="Two-factor authentication"
       description="After your password, sign-in asks for a code from an authenticator app on your phone."
       footer={
-        <SectionHint>
-          {enabled ? <Badge variant="secondary">On</Badge> : <Badge variant="outline">Off</Badge>}{" "}
-          {enabled
-            ? "Lost your phone? Sign in with a backup code."
-            : "Some organizations require it before you can open them."}
-        </SectionHint>
+        enabled ? undefined : <SectionHint>Some organizations require it before you can open them.</SectionHint>
       }
     >
       {!enabled && setup === null ? (
@@ -194,42 +274,48 @@ export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps
         />
       ) : null}
       {enabled ? (
-        <div className="flex flex-col gap-4">
-          {newCodes ? <BackupCodes codes={newCodes} /> : null}
-          <PasswordForm
-            hasPassword={hasPassword}
-            label="New backup codes"
-            pendingLabel="Creating..."
-            onConfirm={async (password) => {
-              setNewCodes(await regenerate.mutateAsync(password));
-            }}
-          />
-          {turningOff ? (
-            <PasswordForm
-              hasPassword={hasPassword}
-              label="Turn off two-factor"
-              pendingLabel="Turning off..."
-              destructive
-              onConfirm={async (password) => {
-                await disable.mutateAsync(password);
-                setTurningOff(false);
-                setNewCodes(null);
-              }}
-            />
-          ) : (
+        <>
+          <Alert variant="success">
+            <ShieldCheck />
+            <AlertTitle>Two-factor is on</AlertTitle>
+            <AlertDescription>Lost your phone? Sign in with a backup code.</AlertDescription>
+          </Alert>
+          <div className="flex flex-wrap justify-between gap-3">
             <Button
               variant="outline"
-              size="sm"
-              className="self-start"
               onClick={() => {
-                setTurningOff(true);
+                setDialog("codes");
               }}
             >
-              Turn off two-factor…
+              <RefreshCw />
+              New backup codes
             </Button>
-          )}
-        </div>
+            <Button
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => {
+                setDialog("off");
+              }}
+            >
+              Turn off two-factor
+            </Button>
+          </div>
+        </>
       ) : null}
+      <BackupCodesDialog
+        open={dialog === "codes"}
+        onOpenChange={(open) => {
+          if (!open) setDialog(null);
+        }}
+        hasPassword={hasPassword}
+      />
+      <TurnOffDialog
+        open={enabled && dialog === "off"}
+        onOpenChange={(open) => {
+          if (!open) setDialog(null);
+        }}
+        hasPassword={hasPassword}
+      />
     </SettingsSection>
   );
 }
