@@ -42,6 +42,7 @@ describe("transcodeOutputFor", () => {
 
     expect(transcodeOutputFor(UNSET, media)).toEqual({
       maxHeight: 1440,
+      preset: "high",
       codecs: ["hevc"],
       staticRenditions: ["audio.m4a"],
       encrypt: true,
