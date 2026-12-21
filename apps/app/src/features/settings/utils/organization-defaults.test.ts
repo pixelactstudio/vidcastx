@@ -52,6 +52,7 @@ const settings: OrganizationSettings = {
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
   liveCaptionsEnabled: false,
+  encodingPreset: null,
   brandName: null,
   brandAccentColor: "#112233",
   brandLogoUrl: null,
@@ -83,6 +84,7 @@ describe("Media section", () => {
     expect(mediaValues(settings)).toEqual({
       defaultMp4Support: "none",
       maxResolution: "",
+      encodingPreset: "standard",
       hevcEnabled: false,
       av1Enabled: false,
       hlsEncryption: false,

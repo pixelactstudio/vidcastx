@@ -67,6 +67,7 @@ export function mediaValues(settings: OrganizationSettings): MediaDefaultsValues
   return {
     defaultMp4Support: settings.defaultMp4Support ?? "none",
     maxResolution: maxResolutionValue(settings.maxResolution),
+    encodingPreset: settings.encodingPreset ?? "standard",
     hevcEnabled: settings.hevcEnabled,
     av1Enabled: settings.av1Enabled,
     hlsEncryption: settings.hlsEncryption,
@@ -77,6 +78,7 @@ export function mediaPatch(values: MediaDefaultsValues): OrganizationSettingsPat
   return {
     defaultMp4Support: values.defaultMp4Support === "none" ? null : values.defaultMp4Support,
     maxResolution: maxResolutionPatch(values.maxResolution),
+    encodingPreset: values.encodingPreset === "standard" ? null : values.encodingPreset,
     hevcEnabled: values.hevcEnabled,
     av1Enabled: values.av1Enabled,
     hlsEncryption: values.hlsEncryption,
@@ -131,6 +133,7 @@ export function liveValues(settings: OrganizationSettings): LiveDefaultsValues {
     liveLatency: settings.liveLatency,
     liveDvrWindowMinutes: Math.round(settings.liveDvrWindowSeconds / 60),
     liveRecordingEnabled: settings.liveRecordingEnabled,
+    liveCaptionsEnabled: settings.liveCaptionsEnabled,
     liveReconnectWindowSeconds: settings.liveReconnectWindowSeconds,
     liveRecordingVisibility: settings.liveRecordingVisibility ?? "stream",
   };
@@ -141,6 +144,7 @@ export function livePatch(values: LiveDefaultsValues): OrganizationSettingsPatch
     liveLatency: values.liveLatency,
     liveDvrWindowSeconds: values.liveDvrWindowMinutes * 60,
     liveRecordingEnabled: values.liveRecordingEnabled,
+    liveCaptionsEnabled: values.liveCaptionsEnabled,
     liveReconnectWindowSeconds: values.liveReconnectWindowSeconds,
     liveRecordingVisibility: values.liveRecordingVisibility === "stream" ? null : values.liveRecordingVisibility,
   };

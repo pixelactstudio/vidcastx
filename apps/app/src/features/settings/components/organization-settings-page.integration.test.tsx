@@ -27,6 +27,7 @@ const settings = {
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
   liveCaptionsEnabled: false,
+  encodingPreset: null,
   requireTwoFactor: false,
   brandName: null,
   brandAccentColor: null,
