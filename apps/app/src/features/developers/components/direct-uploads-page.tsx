@@ -33,7 +33,7 @@ function UploadsTable({ uploads }: { uploads: DirectUpload[] }) {
   const zone = hydrated ? undefined : "UTC";
   const now = Date.now();
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -52,12 +52,12 @@ function UploadsTable({ uploads }: { uploads: DirectUpload[] }) {
             <TableRow key={upload.id}>
               <TableCell>
                 <div className="flex flex-col gap-0.5">
-                  <code className="font-mono text-xs">{upload.id}</code>
+                  <code className="font-mono text-sm">{upload.id}</code>
                   {upload.videoId && upload.status !== "cancelled" ? (
                     <Link
                       to="/videos/$videoId"
                       params={{ videoId: upload.videoId }}
-                      className="text-muted-foreground text-xs underline-offset-2 hover:underline"
+                      className="text-muted-foreground text-sm underline-offset-2 hover:underline"
                     >
                       {upload.videoId}
                     </Link>
@@ -159,7 +159,7 @@ export function DirectUploadsPage() {
 
       {totalPages > 1 ? (
         <nav aria-label="Pages" className="flex items-center justify-end gap-2">
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <span className="text-muted-foreground text-sm tabular-nums">
             Page {page} of {totalPages}
           </span>
           <Button

@@ -21,7 +21,7 @@ import { docsLink, queueLabel } from "#app/features/settings/utils/system-status
 
 const SEVERITY = {
   error: { icon: CircleAlert, label: "Error", className: "text-destructive" },
-  warning: { icon: TriangleAlert, label: "Warning", className: "text-amber-600 dark:text-amber-400" },
+  warning: { icon: TriangleAlert, label: "Warning", className: "text-warning" },
   info: { icon: Info, label: "Note", className: "text-muted-foreground" },
 } as const;
 
@@ -32,14 +32,14 @@ function IssueRow({ issue }: { issue: SystemIssue }) {
     <li className="flex items-start gap-3 py-3">
       <Icon className={cn("mt-0.5 size-4 shrink-0", className)} aria-label={label} />
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-xs">{issue.message}</p>
+        <p className="text-sm">{issue.message}</p>
         {href ? (
-          <a href={href} target="_blank" rel="noreferrer" className="text-muted-foreground text-xs underline">
+          <a href={href} target="_blank" rel="noreferrer" className="text-muted-foreground text-sm underline">
             How to fix it
           </a>
         ) : (
-          <p className="text-muted-foreground text-xs">
-            See <code className="bg-muted px-1 py-0.5">{issue.docsPath}</code> in the docs.
+          <p className="text-muted-foreground text-sm">
+            See <code className="bg-muted px-1 py-0.5 rounded-md">{issue.docsPath}</code> in the docs.
           </p>
         )}
       </div>
@@ -56,8 +56,8 @@ function IssuesCard({ issues }: { issues: SystemIssue[] }) {
       </CardHeader>
       <CardContent>
         {issues.length === 0 ? (
-          <p className="flex items-center gap-2 text-xs">
-            <CircleCheck className="size-4 text-emerald-600" />
+          <p className="flex items-center gap-2 text-sm">
+            <CircleCheck className="size-4 text-success" />
             Everything is working.
           </p>
         ) : (
@@ -79,7 +79,7 @@ function State({ on, yes = "Configured", no = "Not configured" }: { on: boolean;
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <dt className="text-xs">{label}</dt>
+      <dt className="text-sm">{label}</dt>
       <dd>{children}</dd>
     </div>
   );
@@ -260,7 +260,7 @@ function SystemStatusContent() {
         <ServicesCard status={data} />
       </div>
       <QueuesCard queues={data.queues} />
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         Checked <LocalDate value={data.checkedAt} />.
       </p>
     </div>

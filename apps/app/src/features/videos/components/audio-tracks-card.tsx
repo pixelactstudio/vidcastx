@@ -66,7 +66,7 @@ function AudioTrackRow({
             <Badge variant={track.status === "failed" ? "destructive" : "outline"}>{STATUS_LABELS[track.status]}</Badge>
           )}
         </span>
-        <span className="text-muted-foreground text-xs">{details.filter(Boolean).join(" · ")}</span>
+        <span className="text-muted-foreground text-sm">{details.filter(Boolean).join(" · ")}</span>
       </div>
       {canManage ? (
         <div className="flex shrink-0 gap-1">
@@ -102,12 +102,12 @@ function AudioTrackRow({
 
 function ChosenAudioFile({ file, onRemove }: { file: File; onRemove: () => void }) {
   return (
-    <div className="flex items-center gap-3 border px-3 py-2">
+    <div className="flex items-center gap-3 border px-3 py-2 rounded-lg">
       <FileAudio className="text-muted-foreground size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium" title={file.name}>
         {file.name}
       </span>
-      <span className="text-muted-foreground text-[11px] tabular-nums">{formatBytes(file.size)}</span>
+      <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${file.name}`} onClick={onRemove}>
         <X />
       </Button>

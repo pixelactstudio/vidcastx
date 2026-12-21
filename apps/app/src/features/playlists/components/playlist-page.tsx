@@ -124,10 +124,10 @@ function VideosCard({ playlist }: { playlist: PlaylistDetail }) {
         {playlist.videos.length === 0 ? (
           <EmptyState icon={ListVideo} title="No videos yet" description="Add videos to start the playlist." />
         ) : (
-          <ol className="flex flex-col border" aria-label="Videos in playing order">
+          <ol className="flex flex-col border rounded-lg" aria-label="Videos in playing order">
             {playlist.videos.map((video, index) => (
               <li key={video.id} className="flex items-center gap-3 border-b p-2 last:border-b-0">
-                <span className="text-muted-foreground w-6 text-right text-xs tabular-nums">{index + 1}</span>
+                <span className="text-muted-foreground w-6 text-right text-sm tabular-nums">{index + 1}</span>
                 <VideoThumbnail url={video.thumbnailUrl} className="w-24" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <Link
@@ -137,7 +137,7 @@ function VideosCard({ playlist }: { playlist: PlaylistDetail }) {
                   >
                     {video.title}
                   </Link>
-                  <span className="flex items-center gap-2 text-xs">
+                  <span className="flex items-center gap-2 text-sm">
                     <span className="text-muted-foreground tabular-nums">{formatDuration(video.duration)}</span>
                     <VideoNotes video={video} />
                   </span>
@@ -262,7 +262,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const playlist = useQuery(playlistQueryOptions(orgId, playlistId));
 
   const back = (
-    <Link to="/playlists" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs">
+    <Link to="/playlists" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm">
       <ArrowLeft className="size-3.5" />
       Playlists
     </Link>

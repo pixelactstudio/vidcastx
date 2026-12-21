@@ -5,7 +5,7 @@ import { API_REFERENCE_PATH, apiReferenceUrl } from "#app/features/developers/ut
 export function DocsNote() {
   const url = apiReferenceUrl(env.VITE_DOCS_URL);
   return (
-    <p className="text-muted-foreground text-xs">
+    <p className="text-muted-foreground text-sm">
       {url ? (
         <>
           See the{" "}
@@ -17,7 +17,7 @@ export function DocsNote() {
       ) : (
         <>
           See the API reference in the docs site under{" "}
-          <code className="bg-muted px-1 py-0.5">{API_REFERENCE_PATH}</code>.
+          <code className="bg-muted px-1 py-0.5 rounded-md">{API_REFERENCE_PATH}</code>.
         </>
       )}
     </p>

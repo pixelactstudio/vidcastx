@@ -83,7 +83,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                 <item.icon />
                 <span>{item.label}</span>
                 {/* As a shortcut, the description takes the item's right edge; the item's check mark stays hidden. */}
-                <CommandShortcut className="truncate text-[11px] tracking-normal">{item.description}</CommandShortcut>
+                <CommandShortcut className="truncate text-xs tracking-normal">{item.description}</CommandShortcut>
               </CommandItem>
             ))}
           </CommandGroup>

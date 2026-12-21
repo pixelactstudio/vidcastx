@@ -25,7 +25,7 @@ function BackToLiveStreams() {
   return (
     <Link
       to="/live/streams"
-      className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-xs underline-offset-4 hover:underline"
+      className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-sm underline-offset-4 hover:underline"
     >
       <ArrowLeft className="size-3" />
       Back to live streams

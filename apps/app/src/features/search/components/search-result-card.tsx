@@ -22,7 +22,7 @@ function useHitVideo(videoId: string) {
 
 function Poster({ url, duration }: { url: string | null | undefined; duration: number | null | undefined }) {
   return (
-    <div className="bg-muted relative aspect-video w-40 shrink-0 overflow-hidden">
+    <div className="bg-muted relative aspect-video w-40 shrink-0 overflow-hidden rounded-md">
       {url ? (
         <img src={url} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
@@ -31,7 +31,7 @@ function Poster({ url, duration }: { url: string | null | undefined; duration: n
         </div>
       )}
       {duration ? (
-        <span className="absolute right-1 bottom-1 bg-black/75 px-1 py-px font-mono text-[10px] text-white tabular-nums">
+        <span className="absolute right-1 bottom-1 bg-black/75 px-1 py-px font-mono text-xs text-white tabular-nums">
           {formatDuration(duration)}
         </span>
       ) : null}
@@ -50,7 +50,7 @@ export function SearchResultCard({ hit }: { hit: SearchHit }) {
       to="/videos/$videoId"
       params={{ videoId }}
       search={{ t }}
-      className="hover:bg-muted/60 focus-visible:ring-ring flex gap-4 p-2 outline-none focus-visible:ring-2"
+      className="hover:bg-secondary focus-visible:ring-ring flex gap-4 p-2 outline-none focus-visible:ring-2 rounded-md"
     >
       <Poster url={video?.thumbnailUrl} duration={video?.duration} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
@@ -66,11 +66,11 @@ export function SearchResultCard({ hit }: { hit: SearchHit }) {
           )}
         </div>
         {video ? (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Uploaded <LocalDate value={video.createdAt} />
           </p>
         ) : null}
-        {hit.snippet ? <p className="text-muted-foreground line-clamp-2 text-xs">{hit.snippet}</p> : null}
+        {hit.snippet ? <p className="text-muted-foreground line-clamp-2 text-sm">{hit.snippet}</p> : null}
       </div>
     </Link>
   );

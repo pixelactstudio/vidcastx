@@ -30,7 +30,7 @@ function DeliveryDetails({ webhookId, delivery }: { webhookId: string; delivery:
   const redeliver = useRedeliver(webhookId);
   return (
     <div className="flex flex-col gap-3 py-1">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Event ID</dt>
         <dd className="font-mono">{delivery.eventId}</dd>
         <dt className="text-muted-foreground">Delivered</dt>
@@ -58,18 +58,18 @@ function DeliveryDetails({ webhookId, delivery }: { webhookId: string; delivery:
       )}
       {delivery.lastResponseBody ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium">Response body</p>
-          <pre className="bg-background max-h-32 overflow-auto border p-3 font-mono text-[11px] break-all whitespace-pre-wrap">
+          <p className="text-sm font-medium">Response body</p>
+          <pre className="bg-background max-h-32 overflow-auto border p-3 font-mono text-xs break-all whitespace-pre-wrap rounded-lg">
             {delivery.lastResponseBody}
           </pre>
         </div>
       ) : null}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium">Payload</p>
+          <p className="text-sm font-medium">Payload</p>
           <CopyButton value={payload} label="Copy payload" />
         </div>
-        <pre className="bg-background max-h-64 overflow-auto border p-3 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap">
+        <pre className="bg-background max-h-64 overflow-auto border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap rounded-lg">
           {payload}
         </pre>
       </div>
@@ -98,20 +98,20 @@ function DeliveryRow({ webhookId, delivery }: { webhookId: string; delivery: Web
             <ChevronRight className={cn("transition-transform", open && "rotate-90")} />
           </Button>
         </TableCell>
-        <TableCell className="font-mono text-xs">{delivery.eventType}</TableCell>
+        <TableCell className="font-mono text-sm">{delivery.eventType}</TableCell>
         <TableCell>
           <Badge variant={deliveryBadgeVariant(delivery.status)}>{DELIVERY_STATUS_LABELS[delivery.status]}</Badge>
         </TableCell>
         <TableCell className="tabular-nums">{delivery.attemptCount}</TableCell>
-        <TableCell className="text-xs">
+        <TableCell className="text-sm">
           {delivery.lastResponseCode === null ? "—" : String(delivery.lastResponseCode)}
           {delivery.lastError ? <p className="text-destructive">{delivery.lastError}</p> : null}
         </TableCell>
-        <TableCell className="text-muted-foreground text-xs">{formatWhen(delivery.createdAt)}</TableCell>
+        <TableCell className="text-muted-foreground text-sm">{formatWhen(delivery.createdAt)}</TableCell>
       </TableRow>
       {open ? (
         <TableRow id={detailsId} className="hover:bg-transparent">
-          <TableCell colSpan={6} className="bg-muted/20 whitespace-normal">
+          <TableCell colSpan={6} className="bg-secondary whitespace-normal">
             <DeliveryDetails webhookId={webhookId} delivery={delivery} />
           </TableCell>
         </TableRow>
@@ -122,7 +122,7 @@ function DeliveryRow({ webhookId, delivery }: { webhookId: string; delivery: Web
 
 function DeliveryTable({ webhookId, deliveries }: { webhookId: string; deliveries: WebhookDelivery[] }) {
   return (
-    <div className="max-h-[60vh] overflow-y-auto border">
+    <div className="max-h-[60vh] overflow-y-auto border rounded-lg">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -191,7 +191,7 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
         />
       ) : null}
       {deliveries.data?.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-sm">
           Nothing has been sent to this endpoint yet. Send a test event to see how it responds.
         </p>
       ) : null}
@@ -213,7 +213,7 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
         </Button>
       ) : null}
       {full && limit >= DELIVERY_MAX ? (
-        <p className="text-muted-foreground text-center text-xs">Showing the latest {DELIVERY_MAX} deliveries.</p>
+        <p className="text-muted-foreground text-center text-sm">Showing the latest {DELIVERY_MAX} deliveries.</p>
       ) : null}
     </div>
   );

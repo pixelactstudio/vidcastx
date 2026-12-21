@@ -81,7 +81,7 @@ function LimitMeter({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground tabular-nums">
           {used}
@@ -95,7 +95,7 @@ function LimitMeter({
 
 function UsageTable({ usage }: { usage: AiUsage }) {
   if (usage.byStage.length === 0) {
-    return <p className="text-muted-foreground text-xs">No AI runs this month.</p>;
+    return <p className="text-muted-foreground text-sm">No AI runs this month.</p>;
   }
   return (
     <Table>
@@ -181,7 +181,7 @@ function UsageBody({ usage }: { usage: AiUsage }) {
         limit={limits.monthlyCostUsd === null ? null : formatUsd(limits.monthlyCostUsd)}
         value={percentOf(usage.estimatedCostUsd, limits.monthlyCostUsd)}
       />
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {formatCount(usage.runs)} stage runs, {formatCount(usage.inputTokens)} tokens read and{" "}
         {formatCount(usage.outputTokens)} written.
         {unpriced ? " No unit prices are set on this server, so every cost shows as $0." : null}
@@ -392,7 +392,7 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
                 <FieldLabel htmlFor="extraction-schema">Result schema (JSON Schema)</FieldLabel>
                 <Textarea
                   id="extraction-schema"
-                  className="min-h-40 font-mono text-xs"
+                  className="min-h-40 font-mono text-sm"
                   placeholder={SCHEMA_EXAMPLE}
                   value={field.state.value}
                   aria-invalid={invalid}

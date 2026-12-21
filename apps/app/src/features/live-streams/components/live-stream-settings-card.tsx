@@ -131,7 +131,7 @@ export function LiveStreamSettingsCard({ stream, canManage }: { stream: LiveStre
         ) : null}
       </CardHeader>
       <CardContent>
-        <dl className="grid gap-2 text-xs">
+        <dl className="grid gap-2 text-sm">
           {rows.map((row) => (
             <div key={row.label} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{row.label}</dt>

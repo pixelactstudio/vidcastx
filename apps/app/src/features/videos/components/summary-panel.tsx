@@ -36,7 +36,7 @@ function Extraction({ extraction }: { extraction: Record<string, unknown> }) {
               {entry.kind === "text" ? (
                 <span className="whitespace-pre-line">{entry.text}</span>
               ) : (
-                <pre className="bg-muted overflow-x-auto rounded p-2 font-mono text-[11px]">{entry.text}</pre>
+                <pre className="bg-muted overflow-x-auto rounded p-2 font-mono text-xs">{entry.text}</pre>
               )}
             </dd>
           </div>
@@ -48,7 +48,7 @@ function Extraction({ extraction }: { extraction: Record<string, unknown> }) {
 
 export function SummaryPanel({ summary, aiTags, extraction }: SummaryPanelProps) {
   const hasExtras = aiTags.length > 0 || extraction !== null;
-  if (!summary && !hasExtras) return <p className="text-muted-foreground text-xs">No summary yet.</p>;
+  if (!summary && !hasExtras) return <p className="text-muted-foreground text-sm">No summary yet.</p>;
 
   return (
     <div className="flex flex-col gap-4 text-xs/relaxed">

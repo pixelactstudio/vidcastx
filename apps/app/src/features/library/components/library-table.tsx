@@ -33,7 +33,7 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
   const some = selection.count > 0 && !selection.allSelected;
 
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -77,7 +77,7 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
                       <span className="truncate hover:underline">{folder.name}</span>
                       {folder.pinned ? <Pin className="text-muted-foreground size-3" aria-label="Pinned" /> : null}
                     </span>
-                    <span className="text-muted-foreground block text-[11px] font-normal">
+                    <span className="text-muted-foreground block text-xs font-normal">
                       {countLabel(folder.videoCount, "video")} · {countLabel(folder.subfolderCount, "folder")}
                     </span>
                   </span>

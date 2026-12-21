@@ -100,17 +100,17 @@ export function GettingStartedCard({ videos, canManage, liveOff, streams }: Gett
         <Progress value={(done / steps.length) * 100} aria-label="Setup progress" />
         <ol className="flex flex-col">
           {steps.map((step) => (
-            <li key={step.id} className="hover:bg-muted/40 relative -mx-2 flex items-start gap-3 px-2 py-2">
+            <li key={step.id} className="hover:bg-secondary relative -mx-2 flex items-start gap-3 px-2 py-2 rounded-md">
               {step.done ? (
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Done" />
+                <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-label="Done" />
               ) : (
                 <Circle className="text-muted-foreground/60 mt-0.5 size-4 shrink-0" aria-label="To do" />
               )}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={cn("text-xs font-medium", step.done && "text-muted-foreground line-through")}>
+                <span className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>
                   {COPY[step.id].title}
                 </span>
-                <span className="text-muted-foreground text-[11px]">{COPY[step.id].description}</span>
+                <span className="text-muted-foreground text-xs">{COPY[step.id].description}</span>
               </span>
               {step.done ? null : <StepAction id={step.id} />}
             </li>

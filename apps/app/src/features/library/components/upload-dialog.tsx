@@ -105,14 +105,14 @@ function fileKey(file: File, index: number): string {
 
 function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: number) => void }) {
   return (
-    <ul aria-label="Chosen files" className="flex max-h-48 flex-col divide-y overflow-y-auto border">
+    <ul aria-label="Chosen files" className="flex max-h-48 flex-col divide-y overflow-y-auto border rounded-lg">
       {files.map((file, index) => (
         <li key={fileKey(file, index)} className="flex items-center gap-3 px-3 py-2">
           <FileVideo className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={file.name}>
             {file.name}
           </span>
-          <span className="text-muted-foreground text-[11px] tabular-nums">{formatBytes(file.size)}</span>
+          <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
           <Button
             type="button"
             variant="ghost"
@@ -146,7 +146,7 @@ function DoneView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <p className="truncate text-xs font-medium">{title}</p>
+        <p className="truncate text-sm font-medium">{title}</p>
         {status}
       </div>
       {extra}
@@ -300,8 +300,8 @@ export function UploadDialog({
             videoId={imported.id}
             onClose={close}
             status={
-              <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <CircleCheck className="size-3.5 text-emerald-600" aria-hidden />
+              <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+                <CircleCheck className="size-3.5 text-success" aria-hidden />
                 Import started. Processing begins as soon as the server has the file.
               </p>
             }
@@ -375,7 +375,7 @@ export function UploadDialog({
                             />
                           ) : null}
                           {rejected.map((message) => (
-                            <p key={message} role="alert" className="text-destructive text-xs">
+                            <p key={message} role="alert" className="text-destructive text-sm">
                               {message}
                             </p>
                           ))}
@@ -423,7 +423,7 @@ export function UploadDialog({
                       {(field) => <field.TextField label="Title" description="Defaults to the file name." />}
                     </form.AppField>
                     <Collapsible>
-                      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-xs font-medium">
+                      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-sm font-medium">
                         <ChevronDown className="size-3.5 transition-transform group-data-panel-open/more:rotate-180" />
                         More options
                       </CollapsibleTrigger>

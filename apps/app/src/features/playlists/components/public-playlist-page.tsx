@@ -54,23 +54,23 @@ function RailItem({
         onClick={onSelect}
         className={cn(
           "flex w-full gap-2 p-2 text-left transition-colors",
-          embed ? "flex-col hover:bg-white/10" : "hover:bg-muted/60 items-center",
+          embed ? "flex-col hover:bg-white/10" : "hover:bg-secondary items-center",
           playing && (embed ? "bg-white/15" : "bg-muted"),
         )}
       >
-        <span className={cn("relative aspect-video shrink-0 overflow-hidden bg-black", embed ? "w-full" : "w-28")}>
+        <span className={cn("relative aspect-video shrink-0 overflow-hidden bg-black rounded-md", embed ? "w-full" : "w-28")}>
           {video.posterUrl ? (
             <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
           ) : null}
           {video.duration === null ? null : (
-            <span className="absolute right-1 bottom-1 bg-black/80 px-1 text-[10px] text-white tabular-nums">
+            <span className="absolute right-1 bottom-1 bg-black/80 px-1 text-xs text-white tabular-nums">
               {formatDuration(video.duration)}
             </span>
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-xs font-medium">{video.title}</span>
-          <span className={cn("text-[11px]", embed ? "text-white/60" : "text-muted-foreground")}>
+          <span className="truncate text-sm font-medium">{video.title}</span>
+          <span className={cn("text-xs", embed ? "text-white/60" : "text-muted-foreground")}>
             {playing ? "Now playing" : index === current + 1 ? "Up next" : String(index + 1)}
           </span>
         </span>
@@ -93,7 +93,7 @@ function PlaylistPlayer({ playlist, start, embed }: { playlist: PublicPlaylist; 
   const rail = (
     <ol
       aria-label="Videos in this playlist"
-      className={cn(embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[70svh] flex-col overflow-y-auto border")}
+      className={cn(embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[70svh] flex-col overflow-y-auto border rounded-lg")}
     >
       {playlist.videos.map((item, index) => (
         <RailItem
@@ -133,7 +133,7 @@ function PlaylistPlayer({ playlist, start, embed }: { playlist: PublicPlaylist; 
   return (
     <main className="bg-background mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
       <header className="flex flex-col gap-1">
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-sm">
           Playlist · {playlist.videos.length} {playlist.videos.length === 1 ? "video" : "videos"}
         </p>
         <h1 className="text-xl font-semibold tracking-tight">{playlist.title}</h1>

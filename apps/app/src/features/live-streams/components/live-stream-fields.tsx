@@ -24,7 +24,7 @@ interface LiveStreamFieldsProps {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-4">
-      <legend className="text-muted-foreground mb-3 text-[11px] font-medium tracking-wider uppercase">{title}</legend>
+      <legend className="text-muted-foreground mb-3 text-xs font-medium tracking-wider uppercase">{title}</legend>
       {children}
     </fieldset>
   );
@@ -296,7 +296,7 @@ export function LiveStreamFields({ form, dvrMaxMinutes, idPrefix, developerOpen 
       </Section>
 
       <Collapsible defaultOpen={developerOpen}>
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-xs font-medium">
+        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-sm font-medium">
           <ChevronDown className="size-3.5 transition-transform group-data-panel-open/dev:rotate-180" />
           Developer fields
         </CollapsibleTrigger>

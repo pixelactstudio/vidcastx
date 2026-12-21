@@ -32,7 +32,7 @@ function BackToStream({ liveStreamId }: { liveStreamId: string }) {
     <Link
       to="/live/$liveStreamId"
       params={{ liveStreamId }}
-      className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-xs underline-offset-4 hover:underline"
+      className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-sm underline-offset-4 hover:underline"
     >
       <ArrowLeft className="size-3" />
       Back to the stream
@@ -49,7 +49,7 @@ function LocalPreview({ media }: { media: MediaStream | null }) {
 
   if (media === null) {
     return (
-      <div className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center rounded-md text-xs">
+      <div className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center rounded-md text-sm">
         No camera or screen selected
       </div>
     );
@@ -108,7 +108,7 @@ function Broadcaster({ stream }: { stream: LiveStream }) {
             </Button>
           )}
         </div>
-        <p className="text-muted-foreground text-xs" role="status" data-broadcast-phase={broadcast.phase}>
+        <p className="text-muted-foreground text-sm" role="status" data-broadcast-phase={broadcast.phase}>
           {PHASE_LABELS[broadcast.phase]}
         </p>
         {broadcast.error === null ? null : (

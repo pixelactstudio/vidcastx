@@ -137,7 +137,7 @@ function DomainRow({ domain, onRemove }: { domain: OrganizationDomain; onRemove:
   const update = useUpdateOrganizationDomain();
 
   return (
-    <li className="flex flex-col gap-3 border p-3">
+    <li className="flex flex-col gap-3 border p-3 rounded-lg">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="font-medium">{domain.domain}</span>

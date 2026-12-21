@@ -165,7 +165,7 @@ export function TrashPage() {
       ) : null}
 
       {videos.length > 0 ? (
-        <div className="border">
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -230,7 +230,7 @@ export function TrashPage() {
 
       {totalPages > 1 ? (
         <nav aria-label="Pages" className="flex items-center justify-end gap-2">
-          <span className="text-muted-foreground text-xs tabular-nums">{pageRangeLabel(page, PAGE_SIZE, total)}</span>
+          <span className="text-muted-foreground text-sm tabular-nums">{pageRangeLabel(page, PAGE_SIZE, total)}</span>
           <Button
             variant="outline"
             size="icon-sm"

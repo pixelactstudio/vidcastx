@@ -34,7 +34,7 @@ export function SelectionBar({ count, pending, onClear, children }: SelectionBar
       aria-label="Selected videos"
       className="bg-foreground text-background fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto px-2 py-1.5 shadow-lg"
     >
-      <span className="px-2 text-xs font-medium whitespace-nowrap tabular-nums">{count} selected</span>
+      <span className="px-2 text-sm font-medium whitespace-nowrap tabular-nums">{count} selected</span>
       <SelectionBarDivider />
       {pending ? <Spinner className="text-background mx-2 size-3.5" /> : null}
       {children}

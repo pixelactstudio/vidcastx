@@ -45,8 +45,8 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   return (
     <li className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <p className="truncate text-xs">{upload.title}</p>
-        <p className="text-muted-foreground truncate text-[11px]">Interrupted. Choose {upload.filename} to resume.</p>
+        <p className="truncate text-sm">{upload.title}</p>
+        <p className="text-muted-foreground truncate text-xs">Interrupted. Choose {upload.filename} to resume.</p>
       </div>
       <div className="flex shrink-0 gap-1">
         <input
@@ -77,7 +77,7 @@ export function InterruptedUploads({ uploads }: { uploads: readonly ResumableUpl
   if (uploads.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-[11px] font-medium">Interrupted uploads</p>
+      <p className="text-muted-foreground text-xs font-medium">Interrupted uploads</p>
       <ul className="flex flex-col gap-2">
         {uploads.map((upload) => (
           <InterruptedUpload key={upload.videoId} upload={upload} />

@@ -98,7 +98,7 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
                         There are no folders yet. Create one in the library first.
                       </p>
                     ) : (
-                      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto border p-3" aria-label="Folders">
+                      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto border p-3 rounded-lg" aria-label="Folders">
                         {lines.map((line) => (
                           <li
                             key={line.id}

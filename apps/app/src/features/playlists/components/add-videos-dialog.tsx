@@ -69,7 +69,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             }}
           />
         </InputGroup>
-        <div className="flex max-h-96 flex-col overflow-y-auto border">
+        <div className="flex max-h-96 flex-col overflow-y-auto border rounded-lg">
           {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
           {videos.isError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
           {videos.data && shown.length === 0 ? (
@@ -79,7 +79,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             const inPlaylist = held.has(video.id);
             const checked = inPlaylist || picked.includes(video.id);
             return (
-              <div key={video.id} className="hover:bg-muted/40 flex items-center gap-3 border-b p-2 last:border-b-0">
+              <div key={video.id} className="hover:bg-secondary flex items-center gap-3 border-b p-2 last:border-b-0 rounded-md">
                 <Checkbox
                   aria-label={`Add ${video.title}`}
                   checked={checked}
@@ -92,7 +92,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                 />
                 <VideoThumbnail url={video.thumbnailUrl} className="w-20" />
                 <span className="min-w-0 flex-1 truncate text-sm">{video.title}</span>
-                <span className="text-muted-foreground text-xs tabular-nums">
+                <span className="text-muted-foreground text-sm tabular-nums">
                   {inPlaylist ? "In playlist" : formatDuration(video.duration)}
                 </span>
               </div>

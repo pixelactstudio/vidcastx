@@ -16,7 +16,7 @@ const PROVIDER_LABELS: Record<SocialProviderId, string> = { google: "Google", gi
 
 function Initial({ label }: { label: string }) {
   return (
-    <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center text-xs font-semibold">
+    <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center text-sm font-semibold">
       {label.slice(0, 1)}
     </span>
   );
@@ -54,14 +54,14 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
         />
       ) : null}
       {accounts.data ? (
-        <ul aria-label="Sign-in methods" className="flex flex-col divide-y border">
+        <ul aria-label="Sign-in methods" className="flex flex-col divide-y border rounded-lg">
           <li className="flex items-center gap-3 px-3 py-2.5">
             <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center">
               <KeyRound className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium">Email and password</p>
-              <p className="text-muted-foreground text-[11px]">
+              <p className="text-sm font-medium">Email and password</p>
+              <p className="text-muted-foreground text-xs">
                 {hasPassword ? "Set" : "No password: you sign in with a connected account"}
               </p>
             </div>
@@ -74,8 +74,8 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
               <li key={provider} className="flex items-center gap-3 px-3 py-2.5">
                 <Initial label={label} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium">{label}</p>
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-sm font-medium">{label}</p>
+                  <p className="text-muted-foreground text-xs">
                     {account ? `Connected ${formatDate(account.createdAt)}` : "Not connected"}
                   </p>
                 </div>

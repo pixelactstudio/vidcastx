@@ -141,11 +141,11 @@ function CallsToActionList({
       {ctas.length === 0 ? <p className="text-muted-foreground text-sm">No calls to action yet.</p> : null}
       <ul className="flex flex-col gap-2">
         {ctas.map((cta) => (
-          <li key={cta.id} className="flex items-start justify-between gap-2 border p-2 text-sm">
+          <li key={cta.id} className="flex items-start justify-between gap-2 border p-2 text-sm rounded-lg">
             <div className="flex min-w-0 flex-col">
               <span className="font-medium">{cta.buttonLabel}</span>
-              {cta.text ? <span className="text-muted-foreground truncate text-xs">{cta.text}</span> : null}
-              <span className="text-muted-foreground truncate text-xs">
+              {cta.text ? <span className="text-muted-foreground truncate text-sm">{cta.text}</span> : null}
+              <span className="text-muted-foreground truncate text-sm">
                 {when(cta)} · {cta.url}
               </span>
             </div>

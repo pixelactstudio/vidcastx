@@ -26,8 +26,8 @@ export function FolderPicker({ value, onChange, disabledId = null }: FolderPicke
   const level = useQuery(folderLevelQueryOptions(orgId, value));
 
   return (
-    <div className="flex flex-col gap-2 border p-2">
-      <div className="flex flex-wrap items-center gap-1 text-xs">
+    <div className="flex flex-col gap-2 border p-2 rounded-lg">
+      <div className="flex flex-wrap items-center gap-1 text-sm">
         <Button
           type="button"
           variant="ghost"
@@ -78,14 +78,14 @@ export function FolderPicker({ value, onChange, disabledId = null }: FolderPicke
 }
 
 function FolderList({ folders, onOpen }: { folders: { id: string; name: string }[]; onOpen: (id: string) => void }) {
-  if (folders.length === 0) return <p className="text-muted-foreground p-2 text-xs">No folders here.</p>;
+  if (folders.length === 0) return <p className="text-muted-foreground p-2 text-sm">No folders here.</p>;
   return (
     <ul className="flex flex-col">
       {folders.map((folder) => (
         <li key={folder.id}>
           <button
             type="button"
-            className="hover:bg-muted flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs"
+            className="hover:bg-muted flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm rounded-md"
             onClick={() => {
               onOpen(folder.id);
             }}

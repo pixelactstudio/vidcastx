@@ -21,12 +21,12 @@ import { useActiveOrg } from "#app/features/organizations";
 function Tile({ label, value, total, access }: { label: string; value: number; total: number; access?: AccessFilter }) {
   const body = (
     <>
-      <span className="text-muted-foreground text-xs">{label}</span>
+      <span className="text-muted-foreground text-sm">{label}</span>
       <span className="text-2xl font-semibold tabular-nums">{value}</span>
-      <span className="text-muted-foreground text-xs tabular-nums">{percentOf(value, total)}% of ready videos</span>
+      <span className="text-muted-foreground text-sm tabular-nums">{percentOf(value, total)}% of ready videos</span>
     </>
   );
-  const className = "flex flex-col gap-1 border p-3";
+  const className = "flex flex-col gap-1 border p-3 rounded-lg";
   return access ? (
     <Link to="/videos" search={{ access }} className={`${className} hover:bg-muted/40`}>
       {body}
@@ -55,7 +55,7 @@ function ReportBody({ report }: { report: AccessibilityReport }) {
           <Link
             to="/videos"
             search={{ access: "incomplete" }}
-            className="self-start text-xs underline-offset-4 hover:underline"
+            className="self-start text-sm underline-offset-4 hover:underline"
           >
             See the videos that are not yet accessible
           </Link>

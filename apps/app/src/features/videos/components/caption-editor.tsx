@@ -35,7 +35,7 @@ function CueTimeInput({ label, value, onChange }: { label: string; value: number
   return (
     <Input
       aria-label={label}
-      className="h-7 w-24 font-mono text-xs tabular-nums"
+      className="h-7 w-24 font-mono text-sm tabular-nums"
       value={text}
       onChange={(event) => {
         setText(event.target.value);
@@ -89,7 +89,7 @@ function CueRow({ cue, index, active, onChange, onRemove, onSeek }: CueRowProps)
             onChange({ ...cue, start });
           }}
         />
-        <span className="text-muted-foreground text-xs">→</span>
+        <span className="text-muted-foreground text-sm">→</span>
         <CueTimeInput
           label={`End of ${which}`}
           value={cue.end}
@@ -110,7 +110,7 @@ function CueRow({ cue, index, active, onChange, onRemove, onSeek }: CueRowProps)
       </div>
       <Textarea
         aria-label={`Text of ${which}`}
-        className="min-h-12 text-xs"
+        className="min-h-12 text-sm"
         value={cue.text}
         onChange={(event) => {
           onChange({ ...cue, text: event.target.value });
@@ -140,7 +140,7 @@ function CueList({
 
   return (
     <div className="flex flex-col gap-3">
-      <ol className="max-h-[28rem] overflow-y-auto border" aria-label="Cues">
+      <ol className="max-h-[28rem] overflow-y-auto border rounded-lg" aria-label="Cues">
         {cues.map((cue, index) => (
           <CueRow
             // Cues have no ID; the position is the identity while editing.
@@ -192,7 +192,7 @@ function CueList({
         >
           {save.isPending ? "Saving..." : "Save captions"}
         </Button>
-        <span className="text-muted-foreground text-[11px]">Saved captions count as reviewed.</span>
+        <span className="text-muted-foreground text-xs">Saved captions count as reviewed.</span>
       </div>
     </div>
   );

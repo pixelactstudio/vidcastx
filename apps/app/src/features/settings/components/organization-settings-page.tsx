@@ -85,7 +85,7 @@ function GeneralSection({ name, slug, canEdit }: { name: string; slug: string; c
           </form.AppField>
         </>
       ) : (
-        <dl className="grid gap-2 text-xs">
+        <dl className="grid gap-2 text-sm">
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Name</dt>
             <dd className="font-medium">{name}</dd>

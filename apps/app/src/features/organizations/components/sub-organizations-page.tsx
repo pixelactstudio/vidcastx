@@ -37,7 +37,7 @@ function ChildrenTable({
   onDelete: (child: ChildOrganization) => void;
 }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -57,7 +57,7 @@ function ChildrenTable({
                   <span className="font-medium">{child.name}</span>
                   {child.suspended ? <Badge variant="destructive">Suspended</Badge> : null}
                 </div>
-                <p className="text-muted-foreground font-mono text-xs">{child.slug}</p>
+                <p className="text-muted-foreground font-mono text-sm">{child.slug}</p>
               </TableCell>
               <TableCell className="hidden sm:table-cell">{child.memberCount}</TableCell>
               <TableCell className="hidden sm:table-cell">{child.videoCount}</TableCell>

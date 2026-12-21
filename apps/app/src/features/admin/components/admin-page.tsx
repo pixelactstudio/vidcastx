@@ -45,7 +45,7 @@ function Pager({ offset, total, onChange }: { offset: number; total: number; onC
   const last = Math.min(offset + ADMIN_PAGE_SIZE, total);
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {offset + 1}–{last} of {total}
       </p>
       <div className="flex gap-2">
@@ -140,7 +140,7 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
         />
       ) : null}
       {users.data ? (
-        <div className="border">
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -161,7 +161,7 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                       {user.name}
                       {user.instanceAdmin ? <span className="text-muted-foreground font-normal"> (admin)</span> : null}
                     </p>
-                    <p className="text-muted-foreground text-xs">{user.email}</p>
+                    <p className="text-muted-foreground text-sm">{user.email}</p>
                   </TableCell>
                   <TableCell>
                     <UserStatus user={user} />
@@ -257,7 +257,7 @@ function OrganizationDomainsDialog({
         {domains.data && domains.data.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Domains">
             {domains.data.map((domain) => (
-              <li key={domain.id} className="flex items-center justify-between gap-2 border p-2">
+              <li key={domain.id} className="flex items-center justify-between gap-2 border p-2 rounded-lg">
                 <span className="truncate text-sm">{domain.domain}</span>
                 {domain.verified ? (
                   <Badge>Verified</Badge>
@@ -323,7 +323,7 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
         />
       ) : null}
       {organizations.data ? (
-        <div className="border">
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -342,7 +342,7 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
                 <TableRow key={organization.id}>
                   <TableCell>
                     <p className="font-medium">{organization.name}</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-sm">
                       {organization.slug}
                       {organization.parent ? ` · in ${organization.parent.name}` : ""}
                     </p>

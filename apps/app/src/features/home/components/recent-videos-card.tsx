@@ -60,9 +60,9 @@ export function RecentVideosCard() {
           </div>
         ) : null}
         {recent.data && videos.length === 0 ? (
-          <div className="mx-4 flex flex-col items-center gap-3 border border-dashed px-6 py-10 text-center">
+          <div className="mx-4 flex flex-col items-center gap-3 border border-dashed px-6 py-10 text-center rounded-lg">
             <p className="text-sm font-medium">No videos yet</p>
-            <p className="text-muted-foreground max-w-xs text-xs">
+            <p className="text-muted-foreground max-w-xs text-sm">
               Upload a file or import one from a link. It is transcoded for streaming on any device.
             </p>
             <Button
@@ -83,12 +83,12 @@ export function RecentVideosCard() {
                 <Link
                   to="/videos/$videoId"
                   params={{ videoId: video.id }}
-                  className="hover:bg-muted/40 flex items-center gap-3 px-4 py-2.5 transition-colors"
+                  className="hover:bg-secondary flex items-center gap-3 px-4 py-2.5 transition-colors rounded-md"
                 >
                   <VideoThumbnail url={video.thumbnailUrl} className="w-24" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-xs font-medium">{video.title}</span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="truncate text-sm font-medium">{video.title}</span>
+                    <span className="text-muted-foreground text-xs">
                       <LocalDate value={video.createdAt} />
                       {video.duration === null ? null : ` · ${formatDuration(video.duration)}`}
                     </span>

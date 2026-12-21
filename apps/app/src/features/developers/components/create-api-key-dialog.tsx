@@ -112,14 +112,14 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
                 <form.Field name="access">
                   {(field) => (
                     <fieldset className="flex flex-col gap-2">
-                      <legend className="mb-1 text-xs font-medium">Access</legend>
+                      <legend className="mb-1 text-sm font-medium">Access</legend>
                       {API_KEY_RESOURCES.map((resource) => (
                         <div key={resource.id} className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-col">
                             <label htmlFor={`scope-${resource.id}`} className="text-sm">
                               {resource.label}
                             </label>
-                            <span className="text-muted-foreground truncate text-xs">{resource.description}</span>
+                            <span className="text-muted-foreground truncate text-sm">{resource.description}</span>
                           </div>
                           <NativeSelect
                             id={`scope-${resource.id}`}

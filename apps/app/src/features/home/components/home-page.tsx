@@ -63,7 +63,7 @@ function StatTile({ label, icon: Icon, value, hint, to, tone = "default" }: Stat
             {value === null ? "—" : value.toLocaleString("en-US")}
           </p>
         )}
-        <p className="text-muted-foreground text-[11px]">{hint}</p>
+        <p className="text-muted-foreground text-xs">{hint}</p>
       </CardContent>
     </Card>
   );
@@ -87,13 +87,13 @@ interface QuickLinkProps {
 
 function QuickLink({ icon: Icon, description, children }: QuickLinkProps) {
   return (
-    <div className="hover:bg-muted/50 relative flex items-start gap-3 p-3 transition-colors">
-      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center border">
+    <div className="hover:bg-secondary relative flex items-start gap-3 p-3 transition-colors rounded-md">
+      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center border rounded-md">
         <Icon className="size-4" />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="text-xs font-medium">{children}</p>
-        <p className="text-muted-foreground text-[11px]">{description}</p>
+        <p className="text-sm font-medium">{children}</p>
+        <p className="text-muted-foreground text-xs">{description}</p>
       </div>
     </div>
   );
@@ -120,7 +120,7 @@ export function HomePage({ userName }: { userName: string }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-muted-foreground text-xs">{orgName}</p>
+          <p className="text-muted-foreground text-sm">{orgName}</p>
           <h1 className="text-xl font-semibold tracking-tight">{name ? `Welcome back, ${name}` : "Welcome back"}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -206,7 +206,7 @@ export function HomePage({ userName }: { userName: string }) {
               <CardTitle>Build with the API</CardTitle>
               <CardDescription>Upload, play and search from your own app with an API key and webhooks.</CardDescription>
             </CardHeader>
-            <CardContent className="bg-border [&>*]:bg-card grid gap-px border p-0 sm:grid-cols-3">
+            <CardContent className="bg-border [&>*]:bg-card grid gap-px border p-0 sm:grid-cols-3 rounded-lg">
               <QuickLink icon={KeyRound} description="Authenticate your servers">
                 <Link to="/developers/api-keys" className="after:absolute after:inset-0">
                   API keys

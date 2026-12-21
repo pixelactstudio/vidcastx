@@ -78,7 +78,7 @@ function isTranslating(insights: VideoInsights | undefined): boolean {
 
 function VideoMeta({ video }: { video: VideoDetail }) {
   return (
-    <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <VideoStatusBadge status={video.status} />
       <span className="inline-flex items-center gap-1">
         {video.visibility === "public" ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}

@@ -121,7 +121,7 @@ export function VideoDetailsForm({ video }: { video: VideoDetail }) {
       <Collapsible
         defaultOpen={video.externalId !== null || video.passthrough !== null || Object.keys(video.metadata).length > 0}
       >
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-xs font-medium">
+        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-sm font-medium">
           <ChevronDown className="size-3.5 transition-transform group-data-panel-open/dev:rotate-180" />
           Developer fields
         </CollapsibleTrigger>

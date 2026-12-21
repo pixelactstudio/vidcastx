@@ -134,7 +134,7 @@ export function WebhookFormDialog({ open, onOpenChange, endpoint, onSubmit }: We
                   )}
                 </form.Field>
               ) : (
-                <p className="text-muted-foreground text-xs">Every event is sent, including ones added later.</p>
+                <p className="text-muted-foreground text-sm">Every event is sent, including ones added later.</p>
               )
             }
           </form.Subscribe>

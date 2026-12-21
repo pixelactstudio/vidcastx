@@ -32,7 +32,7 @@ const FILTER_OPTIONS = LIVE_FILTERS.map((value) => ({ value, label: LIVE_FILTER_
 
 function StreamsTable({ streams }: { streams: LiveStream[] }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>

@@ -44,7 +44,7 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
   const poster = (
     <div
       className={cn(
-        "bg-muted ring-foreground/10 group-hover/video:ring-foreground/25 relative aspect-video w-full overflow-hidden ring-1 transition-shadow",
+        "bg-muted ring-foreground/10 group-hover/video:ring-foreground/25 relative aspect-video w-full overflow-hidden ring-1 transition-shadow rounded-md",
         selection?.selected && "ring-primary group-hover/video:ring-primary ring-2",
       )}
       onPointerEnter={() => {
@@ -80,7 +80,7 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
         {video.status === "ready" ? null : <VideoStatusBadge status={video.status} />}
       </div>
       {video.status === "ready" ? (
-        <span className="absolute right-1.5 bottom-1.5 bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums">
+        <span className="absolute right-1.5 bottom-1.5 bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">
           {formatDuration(video.duration)}
         </span>
       ) : null}
@@ -97,11 +97,11 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
         poster
       )}
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="flex items-center gap-1.5 text-xs font-medium" title={video.title}>
+        <p className="flex items-center gap-1.5 text-sm font-medium" title={video.title}>
           {video.pinned ? <Pin className="text-muted-foreground size-3 shrink-0" aria-label="Pinned" /> : null}
           <span className="truncate">{video.title}</span>
         </p>
-        <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
           {video.visibility === "public" ? (
             <Globe className="size-3" aria-label="Public" />
           ) : (

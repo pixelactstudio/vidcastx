@@ -31,7 +31,7 @@ export function UploadsTray() {
   return (
     <div className="bg-popover text-popover-foreground ring-foreground/10 fixed right-4 bottom-4 z-40 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3 shadow-lg ring-1">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium">Uploads</p>
+        <p className="text-sm font-medium">Uploads</p>
         {anyFinished ? (
           <Button
             variant="ghost"
@@ -53,7 +53,7 @@ export function UploadsTray() {
           <li key={upload.id} className="flex flex-col gap-1.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-xs">{upload.title}</p>
+                <p className="truncate text-sm">{upload.title}</p>
                 <UploadStatusLine upload={upload} />
               </div>
               {isActive(upload) ? (
@@ -92,7 +92,7 @@ export function UploadsTray() {
                 <Link
                   to="/videos/$videoId"
                   params={{ videoId: upload.videoId }}
-                  className="text-xs underline underline-offset-4"
+                  className="text-sm underline underline-offset-4"
                 >
                   Open
                 </Link>

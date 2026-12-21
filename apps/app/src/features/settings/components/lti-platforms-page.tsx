@@ -113,7 +113,7 @@ function PlatformsSection({ orgId, platforms }: { orgId: string; platforms: LtiP
             <li key={platform.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <div className="min-w-0">
                 <p className="font-medium">{platform.name}</p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="text-muted-foreground truncate text-sm">
                   {platform.issuer} · client {platform.clientId}
                   {platform.deploymentId ? ` · deployment ${platform.deploymentId}` : ""} · added{" "}
                   {formatDate(platform.createdAt)}

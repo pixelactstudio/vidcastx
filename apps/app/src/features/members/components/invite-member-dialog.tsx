@@ -55,10 +55,10 @@ function InvitationCreated({
         </DialogDescription>
       </DialogHeader>
       <div className="flex items-center gap-2">
-        <Input readOnly value={link} aria-label="Invitation link" className="font-mono text-xs" />
+        <Input readOnly value={link} aria-label="Invitation link" className="font-mono text-sm" />
         <CopyButton value={link} label="Copy link" />
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         It works once, for the person signed in with {email}, until it expires.
       </p>
       <DialogFooter>

@@ -29,7 +29,7 @@ function MatchRow({ orgId, match }: { orgId: string; match: DiscoveryMatch }) {
           {match.deletedAt ? <Badge variant="outline">In the trash</Badge> : null}
           {match.held ? <Badge variant="secondary">On hold</Badge> : null}
         </p>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-sm">
           {where(match)} · uploaded {formatDate(match.createdAt)}
         </p>
       </div>

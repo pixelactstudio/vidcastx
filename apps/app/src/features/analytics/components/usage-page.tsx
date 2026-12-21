@@ -47,10 +47,10 @@ function UsageSummary({ usage }: { usage: OrganizationUsage }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {tiles.map((tile) => (
-        <div key={tile.label} className="bg-muted/40 rounded-lg border p-3">
-          <dt className="text-muted-foreground text-xs">{tile.label}</dt>
+        <div key={tile.label} className="bg-secondary rounded-lg border p-3">
+          <dt className="text-muted-foreground text-sm">{tile.label}</dt>
           <dd className="text-xl font-semibold tabular-nums">{tile.value}</dd>
-          {tile.hint ? <dd className="text-muted-foreground text-xs">{tile.hint}</dd> : null}
+          {tile.hint ? <dd className="text-muted-foreground text-sm">{tile.hint}</dd> : null}
         </div>
       ))}
     </dl>
@@ -116,7 +116,7 @@ function UsageQuotas({ usage }: { usage: OrganizationUsage }) {
                 </span>
               </div>
               <Progress value={Math.min(100, (line.used / line.limit) * 100)} aria-label={`${line.label} quota`} />
-              {reached ? <p className="text-destructive text-xs">Quota reached. {line.over}</p> : null}
+              {reached ? <p className="text-destructive text-sm">Quota reached. {line.over}</p> : null}
             </div>
           );
         })}

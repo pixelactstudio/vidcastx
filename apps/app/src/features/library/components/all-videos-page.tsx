@@ -232,7 +232,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
           </Button>
         ) : null}
         <div className="ml-auto flex items-center gap-3">
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <span className="text-muted-foreground text-sm tabular-nums">
             {list.data ? `${total.toLocaleString("en-US")} ${total === 1 ? "video" : "videos"}` : null}
           </span>
           <SegmentedControl
@@ -286,7 +286,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
 
       {list.data && total > 0 ? (
         <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-muted-foreground flex items-center gap-2 text-xs">
+          <div className="text-muted-foreground flex items-center gap-2 text-sm">
             <span>Rows per page</span>
             <NativeSelect
               size="sm"
@@ -305,7 +305,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
             </NativeSelect>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-xs tabular-nums">
+            <span className="text-muted-foreground text-sm tabular-nums">
               {pageRangeLabel(filters.page, filters.limit, total)}
             </span>
             <Button

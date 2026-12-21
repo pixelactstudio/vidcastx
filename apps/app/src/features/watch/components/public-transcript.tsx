@@ -53,7 +53,7 @@ export function PublicTranscript({ playbackId, token, title, currentTime, onSeek
   return (
     <section className="flex flex-col gap-2" aria-labelledby="transcript-heading">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="transcript-heading" className="text-muted-foreground text-xs font-medium">
+        <h2 id="transcript-heading" className="text-muted-foreground text-sm font-medium">
           Transcript
         </h2>
         <Button

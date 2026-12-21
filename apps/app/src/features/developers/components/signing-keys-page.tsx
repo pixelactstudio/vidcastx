@@ -91,7 +91,7 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
 
 function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke: (key: SigningKeyItem) => void }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -112,7 +112,7 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
-                  <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.id}</code>
+                  <code className="bg-muted px-1.5 py-0.5 font-mono text-sm rounded-md">{key.id}</code>
                   <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} />
                 </div>
               </TableCell>

@@ -19,7 +19,7 @@ import { CreatePlaylistDialog } from "#app/features/playlists/components/create-
 
 function PlaylistsTable({ playlists }: { playlists: PlaylistSummary[] }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>

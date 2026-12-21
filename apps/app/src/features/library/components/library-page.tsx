@@ -207,7 +207,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       ) : null}
 
       {firstPage && !isEmpty && filtering && folders.length === 0 && videos.length === 0 ? (
-        <p className="text-muted-foreground border border-dashed px-4 py-10 text-center text-xs">
+        <p className="text-muted-foreground border border-dashed px-4 py-10 text-center text-sm rounded-lg">
           Nothing here matches the filter.
         </p>
       ) : null}
@@ -218,7 +218,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
 
       {view === "grid" && folders.length > 0 ? (
         <section className="flex flex-col gap-3" aria-label="Folders">
-          <h2 className="text-muted-foreground text-xs font-medium">Folders</h2>
+          <h2 className="text-muted-foreground text-sm font-medium">Folders</h2>
           <div className={FOLDER_GRID}>
             {folders.map((item) => (
               <FolderCard key={item.id} folder={item} />
@@ -238,7 +238,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                 selection.setAll(checked);
               }}
             />
-            <h2 className="text-muted-foreground text-xs font-medium">
+            <h2 className="text-muted-foreground text-sm font-medium">
               Videos <span className="tabular-nums">({videoCount})</span>
             </h2>
           </div>
@@ -263,7 +263,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
 
       {browse.hasNextPage ? (
         <div className="flex flex-col items-center gap-2">
-          <p className="text-muted-foreground text-xs tabular-nums">
+          <p className="text-muted-foreground text-sm tabular-nums">
             Showing {videos.length.toLocaleString("en-US")} of {videoCount.toLocaleString("en-US")} videos
           </p>
           <Button
