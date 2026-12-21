@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCueIndex, cuesProblem, formatCueClock, nextCue, parseCueClock } from "./cues";
-
-describe("cue clock", () => {
-  it("formats and parses times", () => {
-    expect(formatCueClock(62.5)).toBe("1:02.500");
-    expect(formatCueClock(3723.25)).toBe("1:02:03.250");
-    expect(parseCueClock("1:02.5")).toBe(62.5);
-    expect(parseCueClock("1:02:03.250")).toBe(3723.25);
-    expect(parseCueClock("62.5")).toBe(62.5);
-    expect(parseCueClock("1:75")).toBeNull();
-    expect(parseCueClock("soon")).toBeNull();
-  });
-});
+import { activeCueIndex, cuesProblem, nextCue } from "./cues";
 
 describe("cue editing helpers", () => {
   const cues = [

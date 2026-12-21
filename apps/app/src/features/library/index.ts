@@ -12,7 +12,7 @@ export {
 } from "./utils/library-view";
 export type { AccessFilter, AllVideosFilters } from "./utils/library-view";
 export { FolderPicker } from "./components/folder-picker";
-export { MoveVideoButton } from "./components/move-video-button";
+export { MoveVideoDialog } from "./components/move-video-dialog";
 export { NewFolderDialog } from "./components/new-folder-dialog";
 export { UploadDialog } from "./components/upload-dialog";
 export type { UploadSource } from "./validator/library-schema";

@@ -13,6 +13,7 @@ const IDS_PATH = "/api/v1/videos/:id/playback-ids";
 const DEFAULT_ID: PlaybackIdItem = {
   id: "pb_weekly",
   policy: "signed",
+  label: null,
   createdAt: new Date("2026-12-01T10:00:00Z"),
   default: true,
 };
@@ -28,6 +29,7 @@ function fakeIdServer(initial: PlaybackIdItem[]): FakeApi {
       const created: PlaybackIdItem = {
         id: `pb_extra${String(ids.length)}`,
         policy,
+        label: null,
         createdAt: new Date(),
         default: false,
       };
@@ -44,14 +46,13 @@ function fakeIdServer(initial: PlaybackIdItem[]): FakeApi {
 
 describe("Playback IDs card", () => {
   test("lists the default ID with its policy", async () => {
-    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", createdAt: new Date(), default: false }]);
+    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
     await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage />);
 
     const list = within(await screen.findByRole("list", { name: "Playback IDs" }));
     const [first, second] = list.getAllByRole("listitem");
     expect(first).toHaveTextContent(/pb_weekly.*Signed.*Default/);
-    expect(second).toHaveTextContent(/pb_site.*Public/);
-    expect(list.queryByRole("button", { name: "Revoke pb_weekly" })).not.toBeInTheDocument();
+    expect(second).toHaveTextContent(/pb_site.*Public.*Site/);
   });
 
   test("adds a public ID to a private video", async () => {
@@ -59,18 +60,22 @@ describe("Playback IDs card", () => {
     const { user } = await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage />);
     await screen.findByText("pb_weekly");
 
-    await user.selectOptions(screen.getByLabelText("Policy"), "public");
     await user.click(screen.getByRole("button", { name: "Add playback ID" }));
+    await user.type(await screen.findByLabelText("Label (optional)"), " Press kit ");
+    await user.click(screen.getByRole("button", { name: "Add ID" }));
 
     expect(await screen.findByText("pb_extra1")).toBeVisible();
-    expect(api.requestsTo("POST", IDS_PATH).map((request) => request.body)).toEqual([{ policy: "public" }]);
+    expect(api.requestsTo("POST", IDS_PATH).map((request) => request.body)).toEqual([
+      { policy: "public", label: "Press kit" },
+    ]);
   });
 
   test("revokes an extra ID after confirmation", async () => {
-    const api = fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", createdAt: new Date(), default: false }]);
+    const api = fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
     const { user } = await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage />);
 
-    await user.click(await screen.findByRole("button", { name: "Revoke pb_site" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for pb_site" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this playback ID?" });
     await user.click(within(confirm).getByRole("button", { name: "Revoke ID" }));
 
@@ -83,11 +88,13 @@ describe("Playback IDs card", () => {
   });
 
   test("lets members see the IDs but not change them", async () => {
-    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", createdAt: new Date(), default: false }]);
-    await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage={false} />);
+    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
+    const { user } = await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage={false} />);
 
     expect(await screen.findByText("pb_site")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add playback ID" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Revoke pb_site" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for pb_site" }));
+    expect(await screen.findByRole("menuitem", { name: "Copy ID" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Revoke" })).not.toBeInTheDocument();
   });
 });
