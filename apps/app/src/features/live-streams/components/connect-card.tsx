@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { ChevronDown, Info, KeyRound } from "lucide-react";
 
+import { Alert, AlertDescription } from "@vidcastx/ui/components/alert";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import { Input } from "@vidcastx/ui/components/input";
 import { Label } from "@vidcastx/ui/components/label";
 import { Table, TableBody, TableCell, TableRow } from "@vidcastx/ui/components/table";
@@ -40,24 +42,25 @@ function StreamKeyRow({ canManage, onReset }: { canManage: boolean; onReset: () 
 }
 
 function ObsSettings({ server }: { server: string }) {
-  const settings = obsSettings({ server, obsStreamKey: null });
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">OBS settings</h3>
-        <CopyButton label="Copy OBS settings" value={obsSettingsText({ server, obsStreamKey: null })} />
-      </div>
-      <Table aria-label="OBS settings">
-        <TableBody>
-          {settings.map((setting) => (
-            <TableRow key={setting.label}>
-              <TableCell className="text-muted-foreground w-0 whitespace-nowrap">{setting.label}</TableCell>
-              <TableCell className="font-mono text-sm break-all whitespace-normal">{setting.value}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <Collapsible>
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/obs flex items-center gap-1 text-sm font-medium">
+        <ChevronDown className="size-3.5 transition-transform group-data-panel-open/obs:rotate-180" />
+        Every OBS setting
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-3">
+        <Table aria-label="OBS settings">
+          <TableBody>
+            {obsSettings({ server, obsStreamKey: null }).map((setting) => (
+              <TableRow key={setting.label}>
+                <TableCell className="text-muted-foreground w-0 whitespace-nowrap">{setting.label}</TableCell>
+                <TableCell className="font-mono text-sm break-all whitespace-normal">{setting.value}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -71,20 +74,35 @@ export function ConnectCard({ stream, canManage }: { stream: LiveStream; canMana
     <Card>
       <CardHeader>
         <CardTitle>Connect your encoder</CardTitle>
-        <CardDescription>Use H.264 video and AAC audio, with a keyframe every 2 seconds.</CardDescription>
+        <CardDescription>Point OBS, FFmpeg or any RTMP or SRT encoder here.</CardDescription>
+        <CardAction>
+          <CopyButton
+            label="Copy OBS settings"
+            value={obsSettingsText({ server: stream.ingest.rtmpUrl, obsStreamKey: null })}
+          />
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <CopyField id="ingest-rtmp" label="Server (RTMP)" value={stream.ingest.rtmpUrl} />
-        {stream.ingest.rtmpsUrl ? (
-          <CopyField id="ingest-rtmps" label="Server (RTMPS)" value={stream.ingest.rtmpsUrl} />
-        ) : null}
-        <CopyField id="ingest-srt" label="Server (SRT)" value={stream.ingest.srtUrl} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CopyField id="ingest-rtmp" label="Server (RTMP)" value={stream.ingest.rtmpUrl} />
+          {stream.ingest.rtmpsUrl ? (
+            <CopyField id="ingest-rtmps" label="Server (RTMPS)" value={stream.ingest.rtmpsUrl} />
+          ) : null}
+          <CopyField id="ingest-srt" label="Server (SRT)" value={stream.ingest.srtUrl} />
+        </div>
         <StreamKeyRow
           canManage={canManage}
           onReset={() => {
             setConfirming(true);
           }}
         />
+        <Alert>
+          <Info />
+          <AlertDescription>
+            Use H.264 video and AAC audio, with a keyframe every 2 seconds. RTMP and SRT are not encrypted: use them
+            only over a network you trust{stream.ingest.rtmpsUrl ? "; RTMPS is encrypted" : ""}.
+          </AlertDescription>
+        </Alert>
         <ObsSettings server={stream.ingest.rtmpUrl} />
       </CardContent>
 
@@ -95,7 +113,6 @@ export function ConnectCard({ stream, canManage }: { stream: LiveStream; canMana
         title="Reset the stream key?"
         description="The current key stops working for new connections at once. An encoder already streaming is not cut off, but it needs the new key to reconnect."
         confirmLabel="Reset key"
-        destructive
         pending={reset.isPending}
         onConfirm={() => {
           reset.mutate(undefined, {

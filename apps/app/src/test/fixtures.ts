@@ -94,6 +94,9 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
     passthrough: null,
     createdAt: new Date("2026-12-08T10:00:00Z"),
     updatedAt: new Date("2026-12-08T10:00:00Z"),
+    viewers: null,
+    sessionCount: 0,
+    lastSession: null,
     ...overrides,
   };
 }

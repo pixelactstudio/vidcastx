@@ -150,7 +150,7 @@ A server without WebRTC refuses publish tokens (`409`) and plays its streams ove
 
 ### Going live from the browser
 
-1. The web app's **Go live from the browser** page, or your server, asks for a publish token with `POST /api/v1/live-streams/{id}/publish-token`. Its `whipUrl` is always the API's `POST /api/v1/whip/{liveStreamId}`.
+1. The web app's **Broadcast from browser** page, or your server, asks for a publish token with `POST /api/v1/live-streams/{id}/publish-token`. Its `whipUrl` is always the API's `POST /api/v1/whip/{liveStreamId}`.
 2. The browser sends its WebRTC offer there with the token as `Authorization: Bearer`. The API checks the token and forwards the offer to the MediaMTX of the stream's own ingest server, the one an encoder would publish to.
 3. MediaMTX checks again with `POST /api/internal/live/auth`: a valid publish token for that stream, on that stream's server. These checks do not count toward the refused-attempts limit, because every browser arrives from the API's address.
 4. `DELETE /api/v1/whip/{liveStreamId}/{sessionId}` ends the session; the web app sends it when it stops.

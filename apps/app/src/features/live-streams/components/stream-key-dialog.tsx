@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { KeyRound, TriangleAlert } from "lucide-react";
 
 import { Alert, AlertDescription } from "@vidcastx/ui/components/alert";
 import {
@@ -8,6 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@vidcastx/ui/components/alert-dialog";
 
@@ -33,9 +34,12 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
     <AlertDialog open={stream !== null}>
       <AlertDialogContent className="data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-xl">
         <AlertDialogHeader>
+          <AlertDialogMedia className="bg-brand-subtle text-brand-secondary size-10 rounded-full border-0 shadow-none">
+            <KeyRound className="size-5" />
+          </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            Paste the server and stream key into OBS (Settings → Stream, Service Custom), or use a full URL with FFmpeg.
+            {stream ? `${stream.name}. ` : ""}Paste the server and stream key into OBS (Settings → Stream, Service Custom), or use a full URL with FFmpeg.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {stream ? (
@@ -56,7 +60,7 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
             </div>
           </div>
         ) : null}
-        <Alert>
+        <Alert variant="warning">
           <TriangleAlert />
           <AlertDescription>
             This is the only time the stream key is shown. Anyone with it can stream to this live stream. Store it

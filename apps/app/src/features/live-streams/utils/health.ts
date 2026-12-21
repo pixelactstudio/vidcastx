@@ -12,9 +12,10 @@ export interface HealthSample {
   keyframeIntervalSeconds: number | null;
 }
 
-export interface HealthRow {
+export interface HealthCell {
   label: string;
   value: string;
+  unit: string;
 }
 
 /** Keyframe intervals within this much of 2 s count as 2 s (timestamps jitter). */
@@ -22,29 +23,37 @@ const KEYFRAME_TOLERANCE_SECONDS = 0.25;
 /** Below this, the stream is too thin to look good at any common resolution. */
 const LOW_BITRATE_KBPS = 500;
 
-function frameRateText(fps: number | null): string {
+function frameRateValue(fps: number | null): string {
   if (fps === null) return "—";
-  return `${Number.isInteger(fps) ? String(fps) : fps.toFixed(2)} fps`;
+  return Number.isInteger(fps) ? String(fps) : fps.toFixed(2);
 }
 
-/** The four numbers the health card shows. */
-export function healthRows(health: HealthSample): HealthRow[] {
+/** The numbers the health card shows: the encoder's, then what the ingest server could not read. */
+export function healthCells(health: HealthSample, framesInError: number | null): HealthCell[] {
   return [
     {
-      label: "Bitrate",
-      value: health.videoBitrateKbps === null ? "—" : `${health.videoBitrateKbps.toLocaleString("en-US")} kbps (video)`,
+      label: "Video bitrate",
+      value: health.videoBitrateKbps === null ? "—" : (health.videoBitrateKbps / 1000).toFixed(1),
+      unit: "Mb/s",
     },
-    { label: "Frame rate", value: frameRateText(health.frameRate) },
+    { label: "Frame rate", value: frameRateValue(health.frameRate), unit: "fps" },
     {
       label: "Resolution",
       value: health.width === null || health.height === null ? "—" : `${String(health.width)}×${String(health.height)}`,
+      unit: "",
     },
     {
-      label: "Keyframe interval",
+      label: "Keyframes",
       value:
         health.keyframeIntervalSeconds === null
-          ? `Over ${String(health.sampleSeconds / 2)} s`
-          : `${health.keyframeIntervalSeconds.toFixed(2)} s`,
+          ? `Over ${String(health.sampleSeconds / 2)}`
+          : health.keyframeIntervalSeconds.toFixed(1),
+      unit: "s",
+    },
+    {
+      label: "Frames in error",
+      value: framesInError === null ? "—" : framesInError.toLocaleString("en-US"),
+      unit: "",
     },
   ];
 }

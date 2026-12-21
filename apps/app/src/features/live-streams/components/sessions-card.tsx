@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
@@ -16,8 +17,11 @@ import {
   SESSIONS_MAX,
   SESSIONS_PAGE,
 } from "#app/features/live-streams/api/live-stream-queries";
+import { peakViewersLabel, sessionLength } from "#app/features/live-streams/utils/stream-labels";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDuration } from "#app/lib/format";
+
+/** How many sessions the overview lists; the Sessions tab has them all. */
+const SUMMARY_SESSIONS = 4;
 
 const END_REASONS = {
   disconnected: "Encoder left",
@@ -45,11 +49,6 @@ function dateTime(value: Date | string): string {
   });
 }
 
-function sessionLength(session: LiveSession): string {
-  if (!session.endedAt) return "—";
-  return formatDuration((new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 1000);
-}
-
 function Recording({ session, recordingEnabled }: { session: LiveSession; recordingEnabled: boolean }) {
   if (session.recordingVideoId) {
     return (
@@ -73,6 +72,7 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
         <TableRow>
           <TableHead>Started</TableHead>
           <TableHead>Length</TableHead>
+          <TableHead>Peak viewers</TableHead>
           <TableHead>Ended</TableHead>
           <TableHead>Recording</TableHead>
         </TableRow>
@@ -82,6 +82,7 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
           <TableRow key={session.id}>
             <TableCell>{dateTime(session.startedAt)}</TableCell>
             <TableCell>{sessionLength(session)}</TableCell>
+            <TableCell className="tabular-nums">{session.peakViewers?.toLocaleString("en-US") ?? "—"}</TableCell>
             <TableCell>{session.endedAt ? <EndedAs session={session} /> : <Badge>Live now</Badge>}</TableCell>
             <TableCell>
               <Recording session={session} recordingEnabled={recordingEnabled} />
@@ -90,6 +91,65 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function SummaryRow({ session }: { session: LiveSession }) {
+  const peak = peakViewersLabel(session.peakViewers);
+  return (
+    <li className="flex items-center justify-between gap-3 border-b py-3 last:border-b-0">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="text-sm font-medium">
+          {session.endedAt
+            ? new Date(session.startedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+            : "Now"}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {[session.endedAt ? sessionLength(session) : "Still live", peak].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      {session.recordingVideoId ? (
+        <Link
+          to="/videos/$videoId"
+          params={{ videoId: session.recordingVideoId }}
+          className="text-secondary-foreground flex items-center gap-1 text-sm font-semibold hover:underline"
+        >
+          Recording
+          <ArrowUpRight aria-hidden className="size-4" />
+        </Link>
+      ) : null}
+    </li>
+  );
+}
+
+/** The latest sessions beside the preview. */
+export function SessionsSummary({ stream }: { stream: LiveStream }) {
+  const { id: orgId } = useActiveOrg();
+  const sessions = useQuery(liveSessionsQueryOptions(orgId, stream.id));
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent sessions</CardTitle>
+        <CardDescription>Each session's recording is saved as a video.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {sessions.isPending ? <Skeleton className="h-24 w-full" /> : null}
+        {sessions.isError ? <p className="text-muted-foreground text-sm">Sessions are unavailable right now.</p> : null}
+        {sessions.data?.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No sessions yet. Each time the stream goes live, one appears here.
+          </p>
+        ) : null}
+        {sessions.data && sessions.data.length > 0 ? (
+          <ul aria-label="Recent sessions">
+            {sessions.data.slice(0, SUMMARY_SESSIONS).map((session) => (
+              <SummaryRow key={session.id} session={session} />
+            ))}
+          </ul>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
