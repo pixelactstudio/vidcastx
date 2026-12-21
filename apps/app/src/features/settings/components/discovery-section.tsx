@@ -10,6 +10,7 @@ import type { DiscoveryMatch } from "#app/features/settings/api/retention";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { discoveryQueryOptions, useExportMatches, usePlaceHolds } from "#app/features/settings/api/retention";
+import { HoldReasonDialog } from "#app/features/settings/components/hold-reason-dialog";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import { DiscoverySchema } from "#app/features/settings/validator/data-settings-schema";
 import { formatDate } from "#app/lib/format";
@@ -19,8 +20,7 @@ function where(match: DiscoveryMatch): string {
   return match.inTranscript ? "Transcript" : "Title or description";
 }
 
-function MatchRow({ orgId, match }: { orgId: string; match: DiscoveryMatch }) {
-  const hold = usePlaceHolds(orgId);
+function MatchRow({ match, onHold }: { match: DiscoveryMatch; onHold: () => void }) {
   return (
     <li className="flex items-center justify-between gap-3 px-3 py-2">
       <div className="min-w-0">
@@ -34,15 +34,7 @@ function MatchRow({ orgId, match }: { orgId: string; match: DiscoveryMatch }) {
         </p>
       </div>
       {match.held ? null : (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`Hold ${match.title}`}
-          disabled={hold.isPending}
-          onClick={() => {
-            hold.mutate({ videoIds: [match.id] });
-          }}
-        >
+        <Button variant="outline" size="sm" aria-label={`Hold ${match.title}`} onClick={onHold}>
           <Lock />
           Hold
         </Button>
@@ -53,7 +45,9 @@ function MatchRow({ orgId, match }: { orgId: string; match: DiscoveryMatch }) {
 
 function Results({ orgId, query }: { orgId: string; query: string }) {
   const results = useQuery(discoveryQueryOptions(orgId, query));
-  const holdAll = usePlaceHolds(orgId);
+  const hold = usePlaceHolds(orgId);
+  /** What the reason dialog is open for: one match, or all of them. */
+  const [holding, setHolding] = useState<DiscoveryMatch | "all" | null>(null);
   const exportAll = useExportMatches(orgId);
 
   if (results.isPending) return <Skeleton className="h-24 w-full" />;
@@ -81,9 +75,8 @@ function Results({ orgId, query }: { orgId: string; query: string }) {
           <Button
             variant="outline"
             size="sm"
-            disabled={holdAll.isPending}
             onClick={() => {
-              holdAll.mutate({ query });
+              setHolding("all");
             }}
           >
             <Lock />
@@ -104,9 +97,27 @@ function Results({ orgId, query }: { orgId: string; query: string }) {
       </div>
       <ul aria-label="Matches" className="divide-y rounded-md border">
         {matches.map((match) => (
-          <MatchRow key={match.id} orgId={orgId} match={match} />
+          <MatchRow
+            key={match.id}
+            match={match}
+            onHold={() => {
+              setHolding(match);
+            }}
+          />
         ))}
       </ul>
+      <HoldReasonDialog
+        open={holding !== null}
+        onOpenChange={(open) => {
+          if (!open) setHolding(null);
+        }}
+        target={holding === null || holding === "all" ? `Every match of “${query}”` : holding.title}
+        onPlace={(reason) =>
+          hold.mutateAsync(
+            holding === null || holding === "all" ? { query, reason } : { videoIds: [holding.id], reason },
+          )
+        }
+      />
     </div>
   );
 }
@@ -126,25 +137,27 @@ export function DiscoverySection({ orgId }: { orgId: string }) {
     <div id="discovery">
       <SettingsSection
         title="Discovery"
-        description="Search every title, description and transcript, the trash included. Hold what you find so it cannot be deleted, or export it."
+        description="Find every video that mentions a person or topic, for a legal or privacy request. Hold what you find so it cannot be deleted, or export it."
         onSubmit={() => {
           void form.handleSubmit();
         }}
-        footer={
-          <>
-            <SectionHint>{'Words as in a web search: "exact phrase", -leave-out, or.'}</SectionHint>
-            <form.AppForm>
-              <form.SubmitButton pendingLabel="Searching...">
-                <Search />
-                Search
-              </form.SubmitButton>
-            </form.AppForm>
-          </>
-        }
       >
-        <form.AppField name="query">
-          {(field) => <field.TextField label="Search for" placeholder={'merger, "project falcon"'} />}
-        </form.AppField>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <form.AppField name="query">
+              {(field) => <field.TextField label="Words or names" placeholder={'merger, "project falcon"'} />}
+            </form.AppField>
+          </div>
+          <form.AppForm>
+            <form.SubmitButton pendingLabel="Searching...">
+              <Search />
+              Find videos
+            </form.SubmitButton>
+          </form.AppForm>
+        </div>
+        <SectionHint>
+          {'Searches every title, description and transcript, the trash included. Words as in a web search: "exact phrase", -leave-out, or.'}
+        </SectionHint>
         {query === "" ? null : <Results orgId={orgId} query={query} />}
       </SettingsSection>
     </div>

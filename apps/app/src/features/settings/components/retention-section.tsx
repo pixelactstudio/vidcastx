@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Clock } from "lucide-react";
 
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -45,7 +46,7 @@ function RetentionForm({ orgId, retention }: { orgId: string; retention: Retenti
       }}
       footer={
         <>
-          <SectionHint>Checked every hour. Drafts and videos under a legal hold are never moved.</SectionHint>
+          <span />
           <form.AppForm>
             <form.Subscribe selector={(state) => state.isDirty}>
               {(isDirty) => (
@@ -67,6 +68,10 @@ function RetentionForm({ orgId, retention }: { orgId: string; retention: Retenti
           />
         )}
       </form.AppField>
+      <p className="bg-secondary text-muted-foreground flex items-start gap-2 rounded-lg border p-3 text-sm">
+        <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
+        Checked every hour. Drafts and videos under a legal hold are never moved.
+      </p>
     </SettingsSection>
   );
 }
@@ -98,7 +103,7 @@ function LegalHoldSwitch({ orgId, retention, isOwner }: { orgId: string; retenti
         />
         <FieldContent>
           <FieldLabel htmlFor="legal-hold">Hold everything in this organization</FieldLabel>
-          <FieldDescription>Videos can still be moved to the trash and restored.</FieldDescription>
+          <FieldDescription>Videos can still be moved to the trash and restored, but never deleted for good.</FieldDescription>
         </FieldContent>
       </Field>
     </SettingsSection>
