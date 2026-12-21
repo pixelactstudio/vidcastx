@@ -66,7 +66,7 @@ export function TakedownButton({ videoId }: { videoId: string }) {
           <DialogIconHeader icon={ShieldAlert}>
             <DialogTitle>Take this video down?</DialogTitle>
             <DialogDescription>
-              It stops playing everywhere until you reinstate it. Its open abuse reports are marked actioned.
+              It stops playing everywhere until you reinstate it. Its open abuse reports are marked dealt with.
             </DialogDescription>
           </DialogIconHeader>
           <Field>
