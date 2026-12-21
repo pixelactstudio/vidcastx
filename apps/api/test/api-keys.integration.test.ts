@@ -342,3 +342,22 @@ describe("scopes and expiry", () => {
     expect(error?.value).toEqual({ error: "expiresAt must be in the future" });
   });
 });
+
+describe("key type label", () => {
+  it("calls an owner's key an owner key and any other a service key", async () => {
+    const owner = await createSession();
+    const admin = await createSession({ role: "admin", orgId: owner.orgId });
+    const mine = await createKey(owner.headers, "Mine");
+    const theirs = await createKey(admin.headers, "Theirs");
+    expect(mine.type).toBe("owner");
+    expect(theirs.type).toBe("service");
+
+    // The label follows the creator's role as it is now, and survives their account.
+    await db.delete(user).where(eq(user.id, admin.userId));
+    const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
+    expect(Object.fromEntries((data?.keys ?? []).map((key) => [key.name, key.type]))).toEqual({
+      Mine: "owner",
+      Theirs: "service",
+    });
+  });
+});
