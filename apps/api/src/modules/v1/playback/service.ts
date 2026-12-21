@@ -8,7 +8,7 @@ import { recordViewAnalytics, recordWatchAnalytics } from "@server/analytics/col
 import { objectStorage } from "@server/lib/object-storage";
 import { liveSettings } from "@server/live/settings";
 
-import { and, asc, eq, isNull, sql } from "@vidcastx/database";
+import { and, asc, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -237,12 +237,13 @@ export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null
   return publishedAt ? `${base}p${String(publishedAt.getTime())}` : base;
 }
 
-/** A ready video, neither trashed nor taken down, of a live organization for this playback ID, with its asset keys, from the database. */
+/** A ready video (or one whose first rendition already plays), neither trashed nor taken down, of a live organization for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
       id: true,
       orgId: true,
+      status: true,
       playbackId: true,
       playbackPolicy: true,
       title: true,
@@ -260,7 +261,8 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     },
     where: and(
       eq(videos.playbackId, playbackId),
-      eq(videos.status, "ready"),
+      // A long video plays once its first rendition is uploaded, while the rest is still encoded.
+      inArray(videos.status, ["ready", "processing"]),
       isNull(videos.deletedAt),
       // A video taken down after an abuse report (MKT-36) stops playing everywhere.
       isNull(videos.takenDownAt),
@@ -298,6 +300,7 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   });
   if (!video) return null;
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
+  if (video.status === "processing" && !playlist) return null;
   const storyboard = video.assets.find((a) => a.type === "storyboard");
   return {
     kind: "video",
@@ -435,6 +438,8 @@ function viewKey(playbackId: string, viewerId: string): string {
 export interface PlaybackClient {
   ip: string;
   userAgent: string;
+  /** The viewer's country, when a trusted proxy names it. */
+  country?: string | null;
 }
 
 /** A short, non-reversible tag for a client value, so Redis keys never hold addresses. */
@@ -865,14 +870,24 @@ export const PlaybackService = {
       await redis.del(key, clientKey);
       throw error;
     }
-    await recordViewAnalytics(playable.videoPlaybackId, viewerId, { userAgent: client.userAgent, referrer });
+    await recordViewAnalytics(playable.videoPlaybackId, viewerId, {
+      userAgent: client.userAgent,
+      referrer,
+      country: client.country,
+    });
     return true;
   },
 
   /** Adds a player's watch-time report to the video's analytics (MKT-01); live streams have none. */
   async recordWatch(
     playable: Playable,
-    report: { viewerId: string; seconds: number; ended?: boolean | undefined; referrer?: string | undefined },
+    report: {
+      viewerId: string;
+      seconds: number;
+      ended?: boolean | undefined;
+      position?: number | undefined;
+      referrer?: string | undefined;
+    },
     client: PlaybackClient,
   ): Promise<boolean> {
     if (playable.kind === "live") return false;
@@ -880,7 +895,7 @@ export const PlaybackService = {
       playable.videoPlaybackId,
       report,
       { userAgent: client.userAgent, referrer: report.referrer },
-      playbackSettings.viewDedupeSeconds,
+      { completionWindowSeconds: playbackSettings.viewDedupeSeconds, duration: playable.duration },
     );
   },
 };

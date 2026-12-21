@@ -1,4 +1,4 @@
-import { deviceOf } from "@server/analytics/collect";
+import { deviceOf, playedStretch, recordViewAnalytics, retentionBuckets } from "@server/analytics/collect";
 import { flushAnalytics } from "@server/analytics/flush";
 import { app } from "@server/app";
 import { viewRateLimiter, watchRateLimiter } from "@server/modules/v1/playback/rate-limit";
@@ -212,5 +212,75 @@ describe("viewer analytics (MKT-01)", () => {
       completionRate: 0,
     });
     expect(empty.data?.daily).toHaveLength(30);
+  });
+});
+
+describe("audience retention", () => {
+  it("goes on from the last report and counts the parts whose middle was played", () => {
+    expect(playedStretch(30, 15, null)).toEqual({ from: 15, to: 30 });
+    expect(playedStretch(30, 15, 14)).toEqual({ from: 14, to: 30 });
+    expect(playedStretch(90, 15, 14)).toEqual({ from: 75, to: 90 });
+    expect(retentionBuckets({ from: 0, to: 3 }, 100)).toEqual([0, 1, 2]);
+    expect(retentionBuckets({ from: 0, to: 3 }, 0)).toEqual([]);
+  });
+
+  it("shares the audience over the video and tells who played a part again", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public", duration: 100 });
+    const [all, half] = [viewer(), viewer()];
+    await startWatching(video.playbackId, all, LAPTOP);
+    await startWatching(video.playbackId, half, PHONE);
+    await reportWatch(video.playbackId, LAPTOP, { viewerId: all, seconds: 50, position: 50 });
+    await reportWatch(video.playbackId, LAPTOP, { viewerId: all, seconds: 50, position: 100 });
+    await reportWatch(video.playbackId, PHONE, { viewerId: half, seconds: 50, position: 50 });
+    await reportWatch(video.playbackId, PHONE, { viewerId: half, seconds: 10, position: 20 });
+    await flushAnalytics();
+
+    const report = await api.v1.videos({ id: video.id }).analytics.get({ query: {}, headers: session.headers });
+
+    expect(report.data?.retention).toHaveLength(100);
+    expect(report.data?.retention[0]).toEqual({ watching: 1, rewatched: 0 });
+    expect(report.data?.retention[15]).toEqual({ watching: 1, rewatched: 0.5 });
+    expect(report.data?.retention[80]).toEqual({ watching: 0.5, rewatched: 0 });
+  });
+});
+
+describe("countries, all time and annotations", () => {
+  it("adds views up by country and reaches back to the first view", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+    const twoYearsAgo = new Date(Date.now() - 730 * 86_400_000);
+    await recordViewAnalytics(video.playbackId, viewer(), { userAgent: LAPTOP, country: "PT" }, twoYearsAgo);
+    await recordViewAnalytics(video.playbackId, viewer(), { userAgent: LAPTOP, country: "PT" });
+    await recordViewAnalytics(video.playbackId, viewer(), { userAgent: LAPTOP });
+    await flushAnalytics();
+
+    const report = await api.v1.organization.analytics.get({ query: { range: "all" }, headers: session.headers });
+
+    expect(report.data?.days).toBe(731);
+    expect(report.data?.totals.views).toBe(3);
+    expect(report.data?.previousTotals).toBeNull();
+    expect(report.data?.countries).toEqual([{ country: "PT", views: 2 }]);
+  });
+
+  it("notes a day on a video or everywhere, for those who may", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const video = await insertVideo(owner.orgId, { status: "ready" });
+    const day = new Date().toISOString().slice(0, 10);
+    const notes = api.v1.organization.analytics.annotations;
+
+    const everywhere = await notes.post({ day, label: "Launch" }, { headers: owner.headers });
+    await notes.post({ day, label: "Newsletter send", videoId: video.id }, { headers: owner.headers });
+    expect((await notes.post({ day, label: "No" }, { headers: member.headers })).status).toBe(403);
+
+    const one = await api.v1.videos({ id: video.id }).analytics.get({ query: {}, headers: member.headers });
+    expect(one.data?.annotations.map((note) => note.label)).toEqual(["Launch", "Newsletter send"]);
+    const all = await api.v1.organization.analytics.get({ query: {}, headers: owner.headers });
+    expect(all.data?.annotations.map((note) => note.label)).toEqual(["Launch"]);
+
+    const id = everywhere.data?.id ?? "";
+    expect((await notes({ annotationId: id }).delete(undefined, { headers: member.headers })).status).toBe(403);
+    expect((await notes({ annotationId: id }).delete(undefined, { headers: owner.headers })).status).toBe(200);
   });
 });

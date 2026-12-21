@@ -1,13 +1,17 @@
 import { inArray, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { videoAnalyticsDaily } from "@vidcastx/database/schema/analytics-schema";
+import {
+  videoAnalyticsDaily,
+  videoCountryDaily,
+  videoRetentionDaily,
+} from "@vidcastx/database/schema/analytics-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
 import type { UsageIncrement } from "../usage/meter";
 import type { AnalyticsDevice } from "./collect";
 import { addUsage } from "../usage/meter";
-import { parsePendingField, PENDING_KEY } from "./collect";
+import { parsePendingDetail, parsePendingField, PENDING_KEY } from "./collect";
 
 /** The batch being written; it stays until the write succeeds, so a failed flush is retried, not lost. */
 const FLUSHING_KEY = "analytics:flushing";
@@ -50,6 +54,33 @@ function totalsOf(counters: Record<string, string>): Totals[] {
   return [...rows.values()];
 }
 
+interface Details {
+  countries: { playbackId: string; day: string; country: string; views: number }[];
+  retention: { playbackId: string; day: string; bucket: number; viewers: number; rewatchers: number }[];
+}
+
+/** The buffered counters of the side tables: views by country, viewers by part of the video. */
+function detailsOf(counters: Record<string, string>): Details {
+  const countries: Details["countries"] = [];
+  const retention = new Map<string, Details["retention"][number]>();
+  for (const [name, raw] of Object.entries(counters)) {
+    const detail = parsePendingDetail(name);
+    const value = Number(raw);
+    if (!detail || !Number.isSafeInteger(value) || value <= 0) continue;
+    const { playbackId, day } = detail;
+    if (detail.kind === "country") {
+      countries.push({ playbackId, day, country: detail.value, views: value });
+      continue;
+    }
+    const key = `${playbackId}|${day}|${detail.value}`;
+    const row = retention.get(key) ?? { playbackId, day, bucket: Number(detail.value), viewers: 0, rewatchers: 0 };
+    if (detail.kind === "retention") row.viewers += value;
+    else row.rewatchers += value;
+    retention.set(key, row);
+  }
+  return { countries, retention: [...retention.values()] };
+}
+
 /** The views and watch time of a batch, by organization and day, for usage (MKT-20). */
 function usageOf(values: { orgId: string; day: string; views: number; watchSeconds: number }[]): UsageIncrement[] {
   const byDay = new Map<string, UsageIncrement & { deliveredSeconds: number; views: number }>();
@@ -80,7 +111,9 @@ async function claimBatch(): Promise<Record<string, string>> {
  * many rows it added to or created.
  */
 export async function flushAnalytics(): Promise<number> {
-  const totals = totalsOf(await claimBatch());
+  const batch = await claimBatch();
+  const totals = totalsOf(batch);
+  const details = detailsOf(batch);
   if (totals.length === 0) {
     await redis.del(FLUSHING_KEY);
     return 0;
@@ -98,6 +131,15 @@ export async function flushAnalytics(): Promise<number> {
     if (!video) return [];
     const { playbackId: _playbackId, ...counts } = row;
     return [{ ...counts, videoId: video.id, orgId: video.orgId }];
+  });
+
+  const countries = details.countries.flatMap(({ playbackId, ...counts }) => {
+    const video = byPlaybackId.get(playbackId);
+    return video ? [{ ...counts, videoId: video.id, orgId: video.orgId }] : [];
+  });
+  const retention = details.retention.flatMap(({ playbackId, ...counts }) => {
+    const video = byPlaybackId.get(playbackId);
+    return video ? [{ ...counts, videoId: video.id }] : [];
   });
 
   // One transaction: a batch is written whole or not at all, so a retry never counts twice.
@@ -118,6 +160,27 @@ export async function flushAnalytics(): Promise<number> {
             uniqueViewers: sql`${videoAnalyticsDaily.uniqueViewers} + excluded.unique_viewers`,
             watchSeconds: sql`${videoAnalyticsDaily.watchSeconds} + excluded.watch_seconds`,
             completions: sql`${videoAnalyticsDaily.completions} + excluded.completions`,
+          },
+        });
+    }
+    for (let start = 0; start < countries.length; start += ROWS_PER_INSERT) {
+      await tx
+        .insert(videoCountryDaily)
+        .values(countries.slice(start, start + ROWS_PER_INSERT))
+        .onConflictDoUpdate({
+          target: [videoCountryDaily.videoId, videoCountryDaily.day, videoCountryDaily.country],
+          set: { views: sql`${videoCountryDaily.views} + excluded.views` },
+        });
+    }
+    for (let start = 0; start < retention.length; start += ROWS_PER_INSERT) {
+      await tx
+        .insert(videoRetentionDaily)
+        .values(retention.slice(start, start + ROWS_PER_INSERT))
+        .onConflictDoUpdate({
+          target: [videoRetentionDaily.videoId, videoRetentionDaily.day, videoRetentionDaily.bucket],
+          set: {
+            viewers: sql`${videoRetentionDaily.viewers} + excluded.viewers`,
+            rewatchers: sql`${videoRetentionDaily.rewatchers} + excluded.rewatchers`,
           },
         });
     }

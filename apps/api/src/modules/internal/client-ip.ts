@@ -76,3 +76,21 @@ export function requestClientIp({ request, server }: IncomingRequest): string {
     trustProxy: env.TRUST_PROXY,
   });
 }
+
+/** Codes that are no country: unknown, Tor. */
+const NO_COUNTRY = new Set(["XX", "T1"]);
+
+/**
+ * The viewer's country as the proxy or CDN in front of the API names it
+ * (`CLIENT_COUNTRY_HEADER`, such as `CF-IPCountry`): two upper-case letters,
+ * or null. Read only from a trusted peer, like the address headers.
+ */
+export function requestCountry({ request, server }: IncomingRequest): string | null {
+  if (!env.CLIENT_COUNTRY_HEADER) return null;
+  const socketIp = server?.requestIP(request)?.address;
+  const trusted =
+    configuredProxies.length > 0 ? socketIp !== undefined && inRanges(socketIp, configuredProxies) : env.TRUST_PROXY;
+  if (!trusted) return null;
+  const country = request.headers.get(env.CLIENT_COUNTRY_HEADER)?.trim().toUpperCase() ?? "";
+  return /^[A-Z]{2}$/.test(country) && !NO_COUNTRY.has(country) ? country : null;
+}
