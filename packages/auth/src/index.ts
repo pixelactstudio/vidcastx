@@ -34,6 +34,7 @@ import { personLabel, recordAuditEvent } from "./audit";
 import { auditPlugin, rememberPreviousRole } from "./audit-hooks";
 import { joinOrganizationsByDomain } from "./auto-join";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+import { assertInvitableFolders, limitToInvitedFolders } from "./invitation-folders";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
 import { organizationAccess } from "./roles";
 import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
@@ -104,6 +105,8 @@ export interface InitAuthOptions {
   /** Google OAuth client credentials (Google Cloud console → APIs & Services → Credentials). The provider is on only when both are set. */
   googleClientId?: string | undefined;
   googleClientSecret?: string | undefined;
+  /** The header naming the client's ISO country, written by the server itself; kept on each new session. */
+  clientCountryHeader?: string | undefined;
   /**
    * The request header that carries the client's address, written by the
    * consumer from the socket or its trusted proxy. Better Auth keys sign-in
@@ -500,7 +503,10 @@ export function initAuth(options: InitAuthOptions) {
            *   4. If they're in zero orgs, let the session through WITHOUT an
            *      active org so the frontend can redirect to onboarding.
            */
-          before: async (session) => {
+          before: async (session, context) => {
+            const countryHeader = options.clientCountryHeader;
+            const country = countryHeader ? (context?.headers?.get(countryHeader) ?? null) : null;
+
             const [userData] = await db.select().from(userTable).where(eq(userTable.id, session.userId)).limit(1);
 
             if (!userData) {
@@ -554,6 +560,7 @@ export function initAuth(options: InitAuthOptions) {
                 return {
                   data: {
                     ...session,
+                    country,
                   },
                 };
               }
@@ -564,6 +571,7 @@ export function initAuth(options: InitAuthOptions) {
             return {
               data: {
                 ...session,
+                country,
                 activeOrganizationId,
               },
             };
@@ -678,6 +686,7 @@ export function initAuth(options: InitAuthOptions) {
     // marked. Useful for audit logs and "sign out of all devices" UIs.
     session: {
       storeSessionInDatabase: true,
+      additionalFields: { country: { type: "string", required: false, input: false } },
       preserveSessionInDatabase: true,
       ...(options.sessionMaxAgeSeconds === undefined ? {} : { expiresIn: options.sessionMaxAgeSeconds }),
       ...(options.sessionUpdateAgeSeconds === undefined ? {} : { updateAge: options.sessionUpdateAgeSeconds }),
@@ -757,12 +766,19 @@ export function initAuth(options: InitAuthOptions) {
               deletedAt: { type: "date", required: false, input: false },
             },
           },
+          invitation: {
+            additionalFields: {
+              folderIds: { type: "string", required: false },
+            },
+          },
         },
         organizationHooks: {
           // An organization being deleted takes no new people and no edits
           // during its grace period.
           beforeCreateInvitation: async ({ invitation: created }) => {
             await assertOrganizationLive(created.organizationId);
+            const folderIds: unknown = "folderIds" in created ? created.folderIds : undefined;
+            await assertInvitableFolders(created.organizationId, created.role, folderIds);
             await cancelExpiredInvitations(created.organizationId, created.email);
           },
           beforeAcceptInvitation: async ({ organization: org }) => {
@@ -771,7 +787,8 @@ export function initAuth(options: InitAuthOptions) {
           beforeAddMember: async ({ organization: org }) => {
             await assertOrganizationLive(org.id);
           },
-          afterAcceptInvitation: async ({ member: joined }) => {
+          afterAcceptInvitation: async ({ invitation: accepted, member: joined }) => {
+            await limitToInvitedFolders(accepted.id, joined);
             await options.onMemberJoined?.({ organizationId: joined.organizationId, userId: joined.userId });
           },
           afterAddMember: async ({ member: joined }) => {

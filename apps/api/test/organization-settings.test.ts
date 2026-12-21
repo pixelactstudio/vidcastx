@@ -36,6 +36,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   liveRecordingEnabled: true,
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
+  liveCaptionsEnabled: false,
   requireReview: false,
   brandName: null,
   brandAccentColor: null,
@@ -64,7 +65,7 @@ describe("defaultsFromRow", () => {
       mp4Support: "none",
       maxResolution: null,
       encodingPreset: "standard",
-  encodingPreset: null,
+      encodingPreset: null,
       codecs: [],
       encrypt: false,
     });
@@ -101,6 +102,7 @@ describe("defaultsFromRow", () => {
       recordingEnabled: true,
       reconnectWindowSeconds: 60,
       recordingVisibility: null,
+      captions: false,
     });
     expect(defaults.requireReview).toBe(false);
   });

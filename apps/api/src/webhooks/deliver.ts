@@ -254,7 +254,9 @@ async function attemptHeldDelivery(
     deliveryId,
     attempt: context.attempt,
   };
+  const startedAt = performance.now();
   const result = await send(endpoint.url, headers, body, target.addresses);
+  const durationMs = Math.round(performance.now() - startedAt);
   const now = new Date();
 
   if (result.ok) {
@@ -265,6 +267,7 @@ async function attemptHeldDelivery(
         attemptCount: context.attempt,
         lastResponseCode: result.code,
         lastResponseBody: result.body,
+        durationMs,
         lastError: null,
         nextAttemptAt: null,
         deliveredAt: now,
@@ -282,6 +285,7 @@ async function attemptHeldDelivery(
       attemptCount: context.attempt,
       lastResponseCode: result.code,
       lastResponseBody: result.body,
+      durationMs,
       lastError: result.error,
       nextAttemptAt: isLast
         ? null

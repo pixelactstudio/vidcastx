@@ -14,7 +14,14 @@ import { SessionsSection } from "#app/features/settings/components/sessions-sect
 import { TwoFactorSection } from "#app/features/settings/components/two-factor-section";
 
 interface AccountSettingsPageProps {
-  user: { id: string; name: string; email: string; emailVerified: boolean; twoFactorEnabled: boolean };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    twoFactorEnabled: boolean;
+    image?: string | null | undefined;
+  };
   currentSessionId: string;
   socialProviders: readonly SocialProviderId[];
 }
@@ -29,15 +36,18 @@ export function AccountSettingsPage({ user, currentSessionId, socialProviders }:
   const hasPassword = accounts.data?.some((account) => account.providerId === "credential") ?? false;
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader title="Account settings" description="Your own profile and sign-in, across every organization." />
-      <ProfileSection name={user.name} email={user.email} />
+      <PageHeader
+        title="Your account"
+        description="Only you see these. They follow you across every organization you belong to."
+      />
+      <ProfileSection name={user.name} image={user.image ?? null} />
       <EmailSection email={user.email} emailVerified={user.emailVerified} />
       {hasPassword ? <PasswordSection userId={user.id} /> : null}
       <TwoFactorSection enabled={user.twoFactorEnabled} hasPassword={hasPassword} />
-      <NotificationsSection userId={user.id} email={user.email} />
-      <AccountExportSection userId={user.id} />
       <ConnectedAccountsSection userId={user.id} providers={socialProviders} />
       <SessionsSection userId={user.id} currentSessionId={currentSessionId} />
+      <NotificationsSection userId={user.id} email={user.email} />
+      <AccountExportSection userId={user.id} />
       <DeleteAccountSection userId={user.id} />
     </div>
   );

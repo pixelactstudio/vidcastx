@@ -1,11 +1,15 @@
 import type { MailSender } from "@vidcastx/auth/email";
 
+import { webhookNoticeEmail } from "@vidcastx/auth/email";
 import { and, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member, user } from "@vidcastx/database/schema/auth-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { webhooks } from "@vidcastx/database/schema/webhook-schema";
 
+import { webAppOrigin } from "../auth/app-origin";
+import { emailSettings } from "../email/mailer";
 import { queuedMailSender } from "../email/sender";
+import { env } from "../env";
 import { webhookSettings } from "./settings";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,21 +27,31 @@ export function setWebhookHealthMailer(next: MailSender): void {
   mailer = next;
 }
 
-async function managerEmails(orgId: string): Promise<string[]> {
-  const rows = await db
-    .select({ email: user.email })
+async function managers(orgId: string): Promise<{ email: string; organizationName: string }[]> {
+  return db
+    .select({ email: user.email, organizationName: organization.name })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
+    .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(and(eq(member.organizationId, orgId), inArray(member.role, ["owner", "admin"])));
-  return rows.map((row) => row.email);
 }
 
 /** Tell the organization's owners and admins; a mail that cannot be sent is logged, never thrown. */
-async function notifyManagers(orgId: string, subject: string, text: string): Promise<void> {
-  const recipients = await managerEmails(orgId);
-  const html = `<p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("\n", "<br>")}</p>`;
+async function notifyManagers(orgId: string, heading: string, message: string): Promise<void> {
+  const recipients = await managers(orgId);
   const results = await Promise.allSettled(
-    recipients.map(async (to) => healthMailer().send({ to, subject, text, html })),
+    recipients.map(async ({ email, organizationName }) =>
+      healthMailer().send({
+        to: email,
+        ...webhookNoticeEmail({
+          brand: emailSettings.branding,
+          organizationName,
+          heading,
+          message,
+          webhooksUrl: `${webAppOrigin(env)}/developers/webhooks`,
+        }),
+      }),
+    ),
   );
   for (const result of results) {
     if (result.status === "rejected")

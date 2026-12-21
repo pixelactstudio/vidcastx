@@ -5,6 +5,7 @@ import { member, organization } from "@vidcastx/database/schema/auth-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 import { personLabel, recordAuditEvent } from "./audit";
+import { hasFolderLimitedInvitation } from "./invitation-folders";
 import { emailDomain } from "./sign-in-policy";
 
 interface VerifiedUser {
@@ -40,6 +41,8 @@ export async function joinOrganizationsByDomain(person: VerifiedUser): Promise<s
 
   const joined: string[] = [];
   for (const claim of claims) {
+    // A folder-limited invitation was chosen on purpose: they join through it, with its limit.
+    if (await hasFolderLimitedInvitation(claim.orgId, person.email, new Date())) continue;
     const inserted = await db
       .insert(member)
       .values({

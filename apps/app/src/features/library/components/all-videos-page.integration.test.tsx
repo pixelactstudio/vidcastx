@@ -64,6 +64,8 @@ function fakeListServer(count: number) {
       )
       // The tag filter lists the organization's tags.
       .on("GET", "/api/v1/videos/tags", reply({ tags: [] }))
+      // The bulk bar offers the organization's playlists.
+      .on("GET", "/api/v1/playlists", reply({ playlists: [] }))
   );
 }
 

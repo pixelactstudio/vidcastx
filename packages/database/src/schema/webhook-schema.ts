@@ -73,6 +73,8 @@ export const webhookDeliveries = pgTable(
     lastError: text("last_error"),
     /** The start of the receiver's last response body (at most 1 KB), for debugging. */
     lastResponseBody: text("last_response_body"),
+    /** How long the last attempt's request took, in milliseconds. */
+    durationMs: integer("duration_ms"),
     nextAttemptAt: timestamp("next_attempt_at"),
     deliveredAt: timestamp("delivered_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { initAuth } from "@vidcastx/auth";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { memberFolderAccess } from "@vidcastx/database/schema/access-schema";
 import { member } from "@vidcastx/database/schema/auth-schema";
-import { resetDatabase } from "@vidcastx/testing/fixtures";
+import { insertFolder, resetDatabase } from "@vidcastx/testing/fixtures";
 
 const APP_URL = "http://localhost:4000";
 const PASSWORD = "correct-horse-battery";
@@ -97,5 +98,51 @@ describe("invitations to an unverified address", () => {
 
     const members = await db.select({ userId: member.userId }).from(member).where(eq(member.organizationId, orgId));
     expect(members.map((row) => row.userId)).toContain(alice.userId);
+  });
+});
+
+describe("an invitation limited to folders", () => {
+  it("gives the person that folder access when they accept", async () => {
+    const auth = buildAuth(false);
+    const owner = await signedIn(auth, "owner@example.com", true);
+    const org = await auth.api.createOrganization({ body: { name: "Acme", slug: "acme" }, headers: owner.headers });
+    const folder = await insertFolder(org.id);
+    const invitation = await auth.api.createInvitation({
+      body: { email: "sam@example.com", role: "member", organizationId: org.id, folderIds: folder.id },
+      headers: owner.headers,
+    });
+    const sam = await signedIn(auth, "sam@example.com", true);
+
+    await auth.api.acceptInvitation({ body: { invitationId: invitation.id }, headers: sam.headers });
+
+    const [joined] = await db
+      .select({ restricted: member.folderRestricted })
+      .from(member)
+      .where(eq(member.userId, sam.userId));
+    expect(joined?.restricted).toBe(true);
+    const grants = await db
+      .select({ folderId: memberFolderAccess.folderId })
+      .from(memberFolderAccess)
+      .where(eq(memberFolderAccess.userId, sam.userId));
+    expect(grants).toEqual([{ folderId: folder.id }]);
+  });
+
+  it("is refused for an admin, and for another organization's folder", async () => {
+    const auth = buildAuth(false);
+    const owner = await signedIn(auth, "owner@example.com", true);
+    const other = await auth.api.createOrganization({ body: { name: "Other", slug: "other" }, headers: owner.headers });
+    const org = await auth.api.createOrganization({ body: { name: "Acme", slug: "acme" }, headers: owner.headers });
+    const own = await insertFolder(org.id);
+    const foreign = await insertFolder(other.id);
+    const body = { email: "sam@example.com", organizationId: org.id };
+
+    const admin = await failureOf(
+      auth.api.createInvitation({ body: { ...body, role: "admin", folderIds: own.id }, headers: owner.headers }),
+    );
+    expect(admin).toMatchObject({ statusCode: 400 });
+    const stranger = await failureOf(
+      auth.api.createInvitation({ body: { ...body, role: "member", folderIds: foreign.id }, headers: owner.headers }),
+    );
+    expect(stranger).toMatchObject({ statusCode: 400 });
   });
 });

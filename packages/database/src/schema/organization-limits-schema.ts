@@ -29,6 +29,8 @@ export const organizationLimits = pgTable("organization_limits", {
   maxStorageBytes: bigint("max_storage_bytes", { mode: "number" }),
   /** Minutes of video transcoded per calendar month (UTC), 0 for none. Null: `ENCODING_QUOTA_MINUTES_PER_ORG`. */
   maxEncodedMinutesPerMonth: integer("max_encoded_minutes_per_month"),
+  /** Hours of live streaming per calendar month (UTC), 0 for none. Null: `LIVE_QUOTA_HOURS_PER_ORG`. */
+  maxLiveHoursPerMonth: integer("max_live_hours_per_month"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")

@@ -29,6 +29,13 @@ function limitsObject(description: string) {
   );
 }
 
+const ServerModel = t.Nullable(
+  t.Object({
+    provider: t.Union([t.Literal("anthropic"), t.Literal("openai-compatible")]),
+    model: t.String(),
+  }),
+);
+
 const settingsFields = {
   tagsEnabled: t.Boolean({
     description: "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
@@ -40,6 +47,11 @@ const settingsFields = {
         "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
     }),
   ),
+  keywords: t.Array(t.String({ minLength: 1, maxLength: 60 }), {
+    maxItems: 100,
+    description:
+      "Names and terms the AI should know and spell right, such as products and people. Passed to speech-to-text providers that take a prompt, and to the chapters, summary, tags and translation prompts.",
+  }),
   extractionPrompt: t.Nullable(
     t.String({
       maxLength: MAX_EXTRACTION_PROMPT_CHARS,
@@ -85,6 +97,10 @@ export const AiSettingsResponse = t.Object({
       extraction: t.Boolean({ description: "The server can run an extraction (an LLM is configured)" }),
     },
     { description: "What the server's AI configuration allows" },
+  ),
+  models: t.Object(
+    { transcription: ServerModel, insights: ServerModel, translation: ServerModel, embeddings: ServerModel },
+    { description: "The model behind each job on this server; `null` when that job is not configured" },
   ),
   updatedAt: t.Date(),
 });

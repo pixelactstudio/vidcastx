@@ -22,6 +22,9 @@ function endpoint(overrides: Partial<WebhookEndpoint> = {}): WebhookEndpoint {
     consecutiveFailures: 0,
     failingSince: null,
     disabledReason: null,
+    successRate24h: null,
+    retrying: 0,
+    lastDeliveryAt: null,
     createdAt: new Date("2026-12-01T10:00:00Z"),
     updatedAt: new Date("2026-12-01T10:00:00Z"),
     ...overrides,
@@ -39,6 +42,7 @@ function delivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
     lastResponseBody: null,
     lastError: null,
     nextAttemptAt: null,
+    durationMs: null,
     deliveredAt: new Date("2026-12-08T09:00:00Z"),
     createdAt: new Date("2026-12-08T09:00:00Z"),
     payload: {},
@@ -50,7 +54,7 @@ const CreateBodySchema = z.object({ url: z.string(), events: z.array(z.string())
 
 /** The card of the endpoint with this URL. */
 function cardOf(url: string) {
-  const card = screen.getByText(url).closest<HTMLElement>("[data-slot='card']");
+  const card = screen.getByTitle(url).closest<HTMLElement>("[data-slot='card']");
   if (!card) throw new Error(`No card shows ${url}`);
   return within(card);
 }
@@ -73,7 +77,14 @@ function fakeWebhookServer(initial: WebhookEndpoint[], initialDeliveries: Webhoo
       webhooks.splice(index, 1);
       return reply({ status: "deleted", id });
     })
-    .on("GET", "/api/v1/webhooks/:id/deliveries", () => reply({ deliveries, nextCursor: null }))
+    .on("GET", "/api/v1/webhooks/:id/deliveries", () => reply({ deliveries, nextCursor: null, maxAttempts: 31 }))
+    .on("PATCH", "/api/v1/webhooks/:id", ({ body }, { id }) => {
+      const index = webhooks.findIndex((hook) => hook.id === id);
+      const hook = webhooks[index];
+      if (!hook) return failure(404, "Webhook not found");
+      webhooks[index] = { ...hook, ...z.object({ enabled: z.boolean() }).parse(body) };
+      return reply(webhooks[index]);
+    })
     .on("POST", "/api/v1/webhooks/:id/deliveries/:deliveryId/retry", (_request, { deliveryId }) => {
       const source = deliveries.find((item) => item.id === deliveryId);
       if (!source) return failure(404, "Delivery not found");
@@ -109,14 +120,15 @@ describe("Webhooks page", () => {
     ]);
     await renderInApp(<WebhooksPage />);
 
-    await screen.findByText("https://example.com/hooks/vidcastx");
+    await screen.findByTitle("https://example.com/hooks/vidcastx");
     const card = cardOf("https://example.com/hooks/vidcastx");
     expect(card.getByText("Production")).toBeVisible();
-    expect(card.getByText("Enabled")).toBeVisible();
+    expect(card.getByRole("switch")).toBeChecked();
     expect(card.getByText("All events")).toBeVisible();
 
     const slack = cardOf("https://hooks.example.com/slack");
     expect(slack.getByText("Disabled")).toBeVisible();
+    expect(slack.getByRole("switch")).not.toBeChecked();
     expect(slack.getByText("video.failed")).toBeVisible();
     expect(slack.getByText("video.deleted")).toBeVisible();
     expect(slack.queryByText("All events")).not.toBeInTheDocument();
@@ -130,14 +142,14 @@ describe("Webhooks page", () => {
     await user.click(screen.getByRole("button", { name: "Add webhook" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a webhook" });
     await user.type(within(dialog).getByLabelText("Endpoint URL"), "https://api.example.org/vidcastx");
-    await user.click(within(dialog).getByRole("switch", { name: "Only send selected events" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Only send selected events" }));
     await user.click(within(dialog).getByRole("checkbox", { name: /video\.processing/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /video\.ready/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /video\.deleted/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add webhook" }));
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your signing secret" });
-    expect(within(reveal).getByLabelText("Secret")).toHaveValue(SECRET);
+    expect(within(reveal).getByLabelText("Signing secret")).toHaveValue(SECRET);
     expect(api.requestsTo("POST", "/api/v1/webhooks").map((request) => request.body)).toEqual([
       {
         url: "https://api.example.org/vidcastx",
@@ -152,7 +164,7 @@ describe("Webhooks page", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(document.body).not.toHaveTextContent(SECRET);
-    expect(await screen.findByText("https://api.example.org/vidcastx")).toBeVisible();
+    expect(await screen.findByTitle("https://api.example.org/vidcastx")).toBeVisible();
   });
 
   test("subscribes to every event unless the list is narrowed", async () => {
@@ -194,7 +206,7 @@ describe("Webhooks page", () => {
     await user.click(screen.getByRole("button", { name: "Add webhook" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Endpoint URL"), "https://api.example.org/vidcastx");
-    await user.click(within(dialog).getByRole("switch", { name: "Only send selected events" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Only send selected events" }));
     await user.click(within(dialog).getByRole("button", { name: "Add webhook" }));
 
     expect(await within(dialog).findByText("Pick at least one event, or receive every event")).toBeVisible();
@@ -210,48 +222,49 @@ describe("Webhooks page", () => {
           eventType: "video.failed",
           status: "failed",
           attemptCount: 3,
-          lastResponseCode: 500,
+          lastResponseCode: null,
           lastError: "Connection refused",
         }),
       ],
     );
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
-    const card = cardOf("https://example.com/hooks/vidcastx");
-
-    await user.click(card.getByRole("button", { name: "Deliveries" }));
-    const dialog = await screen.findByRole("dialog", { name: "Deliveries" });
-    const failed = within(await within(dialog).findByRole("row", { name: /video\.failed/ }));
+    const log = within(await screen.findByRole("region", { name: "Deliveries" }));
+    const failed = within(await log.findByRole("row", { name: /video\.failed/ }));
     expect(failed.getByText("Failed")).toBeVisible();
-    expect(failed.getByText("Connection refused")).toBeVisible();
+    expect(log.getByText("Connection refused")).toBeVisible();
 
-    await user.click(within(dialog).getByRole("button", { name: "Send test event" }));
+    await user.click(log.getByRole("button", { name: "Send test event" }));
 
-    const queued = within(await within(dialog).findByRole("row", { name: /video\.ready/ }));
+    const queued = within(await log.findByRole("row", { name: /video\.ready/ }));
     expect(queued.getByText("Pending")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/webhooks/wh_prod/test")).toHaveLength(1);
   });
 
-  test("shows what a delivery sent: its event ID, when it landed and the JSON body", async () => {
+  test("shows what the chosen delivery sent: its event ID, attempts, answer and JSON body", async () => {
     fakeWebhookServer(
       [endpoint()],
-      [delivery({ eventId: "evt_ready", payload: { type: "video.ready", data: { id: "vid_1" } } })],
+      [
+        delivery({ id: "dlv_new", eventId: "evt_new" }),
+        delivery({
+          id: "dlv_ready",
+          eventId: "evt_ready",
+          eventType: "video.created",
+          durationMs: 182,
+          payload: { type: "video.created", data: { id: "vid_1" } },
+        }),
+      ],
     );
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
 
-    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
-    const row = within(await dialog.findByRole("row", { name: /video\.ready/ }));
-    expect(dialog.queryByText("evt_ready")).toBeNull();
-    await user.click(row.getByRole("button", { name: "Show details" }));
+    // The newest delivery is open until another is chosen.
+    const details = await screen.findByRole("region", { name: "Delivery details" });
+    expect(within(details).getByText("evt_new")).toBeVisible();
+    await user.click(screen.getByRole("row", { name: /evt_ready/ }));
 
-    expect(dialog.getByText("evt_ready")).toBeVisible();
-    expect(dialog.getByText(/"id": "vid_1"/)).toBeVisible();
-    expect(dialog.getByRole("button", { name: "Copy payload" })).toBeVisible();
-
-    await user.click(row.getByRole("button", { name: "Hide details" }));
-    expect(dialog.queryByText("evt_ready")).toBeNull();
+    expect(within(details).getByText("evt_ready")).toBeVisible();
+    expect(within(details).getByText("200 OK · 182 ms")).toBeVisible();
+    expect(details).toHaveTextContent('"id": "vid_1"');
+    expect(within(details).getByRole("button", { name: "Copy payload" })).toBeVisible();
   });
 
   test("resends a failed delivery and shows the receiver's response", async () => {
@@ -270,20 +283,57 @@ describe("Webhooks page", () => {
       ],
     );
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
+    const details = within(await screen.findByRole("region", { name: "Delivery details" }));
 
-    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
-    const row = within(await dialog.findByRole("row", { name: /video\.ready/ }));
-    await user.click(row.getByRole("button", { name: "Show details" }));
-
-    expect(dialog.getByText("upstream exploded")).toBeVisible();
-    await user.click(dialog.getByRole("button", { name: "Resend" }));
+    expect(details.getByText("upstream exploded")).toBeVisible();
+    await user.click(details.getByRole("button", { name: "Resend" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/webhooks/wh_prod/deliveries/dlv_failed/retry")).toHaveLength(1);
     });
-    expect(await dialog.findByText("Pending")).toBeVisible();
+    const log = within(screen.getByRole("region", { name: "Deliveries" }));
+    expect(await log.findByRole("row", { name: /Pending/ })).toBeVisible();
+  });
+
+  test("filters the delivery log by event and status", async () => {
+    const { api } = fakeWebhookServer([endpoint()], [delivery()]);
+    const { user } = await renderInApp(<WebhooksPage />);
+    await screen.findByRole("region", { name: "Delivery details" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Event" }), "video.ready");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "failed");
+
+    await waitFor(() => {
+      const query = api.requestsTo("GET", "/api/v1/webhooks/wh_prod/deliveries").at(-1)?.query;
+      expect(query?.get("eventType")).toBe("video.ready");
+      expect(query?.get("status")).toBe("failed");
+    });
+  });
+
+  test("shows how much of the last day was delivered, and what is retrying", async () => {
+    fakeWebhookServer([
+      endpoint({ successRate24h: 0.9945, lastDeliveryAt: new Date() }),
+      endpoint({ id: "wh_slack", url: "https://hooks.example.com/slack", successRate24h: 0.5, retrying: 1 }),
+    ]);
+    await renderInApp(<WebhooksPage />);
+    await screen.findByTitle("https://example.com/hooks/vidcastx");
+
+    expect(cardOf("https://example.com/hooks/vidcastx").getByText("99.4% delivered · last 24 h")).toBeVisible();
+    expect(cardOf("https://hooks.example.com/slack").getByText("1 failing · retrying")).toBeVisible();
+  });
+
+  test("turns an endpoint off from its switch", async () => {
+    const { api } = fakeWebhookServer([endpoint()]);
+    const { user } = await renderInApp(<WebhooksPage />);
+
+    await user.click(
+      await screen.findByRole("switch", { name: "Enabled: https://example.com/hooks/vidcastx" }),
+    );
+
+    expect(await screen.findByText("Disabled")).toBeVisible();
+    expect(api.requestsTo("PATCH", "/api/v1/webhooks/wh_prod").map((request) => request.body)).toEqual([
+      { enabled: false },
+    ]);
   });
 
   test("shows an endpoint that is failing or was turned off", async () => {
@@ -297,21 +347,19 @@ describe("Webhooks page", () => {
       }),
     ]);
     await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
+    await screen.findByTitle("https://example.com/hooks/vidcastx");
 
     expect(cardOf("https://example.com/hooks/vidcastx").getByText(/Failing since/)).toBeVisible();
     expect(cardOf("https://dead.example.com/hook").getByText(/Turned off after 5 days/)).toBeVisible();
   });
 
   test("shows older deliveries on request, up to what the API returns at once", async () => {
-    const page = Array.from({ length: 50 }, (_item, index) => delivery({ id: `dlv_${String(index)}` }));
+    const page = Array.from({ length: 50 }, (_item, index) =>
+      delivery({ id: `dlv_${String(index)}`, eventId: `evt_${String(index)}` }),
+    );
     const { api } = fakeWebhookServer([endpoint()], page);
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
-
-    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
-    await user.click(await dialog.findByRole("button", { name: "Show older deliveries" }));
+    await user.click(await screen.findByRole("button", { name: "Show older deliveries" }));
 
     await waitFor(() => {
       const limits = api
@@ -321,17 +369,13 @@ describe("Webhooks page", () => {
     });
     // The log held only those 50, so there is nothing older to ask for.
     await waitFor(() => {
-      expect(dialog.queryByRole("button", { name: "Show older deliveries" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Show older deliveries" })).toBeNull();
     });
   });
 
   test("tells a new endpoint nothing has been delivered yet", async () => {
     fakeWebhookServer([endpoint()], []);
-    const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
-    const card = cardOf("https://example.com/hooks/vidcastx");
-
-    await user.click(card.getByRole("button", { name: "Deliveries" }));
+    await renderInApp(<WebhooksPage />);
 
     expect(await screen.findByText(/Nothing has been sent to this endpoint yet/)).toBeVisible();
   });
@@ -339,7 +383,7 @@ describe("Webhooks page", () => {
   test("deletes an endpoint after confirmation", async () => {
     const { api } = fakeWebhookServer([endpoint()]);
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
+    await screen.findByTitle("https://example.com/hooks/vidcastx");
 
     await user.click(screen.getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
@@ -353,7 +397,7 @@ describe("Webhooks page", () => {
   test("keeps the endpoint when the delete is cancelled", async () => {
     const { api } = fakeWebhookServer([endpoint()]);
     const { user } = await renderInApp(<WebhooksPage />);
-    await screen.findByText("https://example.com/hooks/vidcastx");
+    await screen.findByTitle("https://example.com/hooks/vidcastx");
 
     await user.click(screen.getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
@@ -363,7 +407,7 @@ describe("Webhooks page", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
-    expect(screen.getByText("https://example.com/hooks/vidcastx")).toBeVisible();
+    expect(screen.getByTitle("https://example.com/hooks/vidcastx")).toBeVisible();
     expect(api.requestsTo("DELETE", "/api/v1/webhooks/wh_prod")).toHaveLength(0);
   });
 

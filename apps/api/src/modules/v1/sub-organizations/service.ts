@@ -1,8 +1,9 @@
 import { refreshOrganizationPlayback } from "@server/modules/v1/playback/organization-offline";
 
-import { and, count, desc, eq, inArray, isNull, ne } from "@vidcastx/database";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, organization } from "@vidcastx/database/schema/auth-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
@@ -57,9 +58,23 @@ async function videoCounts(orgIds: string[]): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [row.orgId, row.total]));
 }
 
+/** Each organization's latest hourly storage measurement. */
+async function storageBytes(orgIds: string[]): Promise<Map<string, number | null>> {
+  if (orgIds.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([organizationUsageDaily.orgId], {
+      orgId: organizationUsageDaily.orgId,
+      bytes: organizationUsageDaily.storageBytes,
+    })
+    .from(organizationUsageDaily)
+    .where(and(inArray(organizationUsageDaily.orgId, orgIds), isNotNull(organizationUsageDaily.storageBytes)))
+    .orderBy(organizationUsageDaily.orgId, desc(organizationUsageDaily.day));
+  return new Map(rows.map((row) => [row.orgId, row.bytes]));
+}
+
 async function presentChildren(rows: ChildRow[]) {
   const ids = rows.map((row) => row.id);
-  const [members, videoTotals] = await Promise.all([memberCounts(ids), videoCounts(ids)]);
+  const [members, videoTotals, storage] = await Promise.all([memberCounts(ids), videoCounts(ids), storageBytes(ids)]);
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -68,6 +83,7 @@ async function presentChildren(rows: ChildRow[]) {
     suspended: row.suspendedAt !== null,
     memberCount: members.get(row.id) ?? 0,
     videoCount: videoTotals.get(row.id) ?? 0,
+    storageBytes: storage.get(row.id) ?? null,
     createdAt: row.createdAt,
   }));
 }

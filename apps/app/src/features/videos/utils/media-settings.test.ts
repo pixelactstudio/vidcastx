@@ -1,31 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { AudioTrackUploadSchema, ClipSchema, MediaSettingsSchema } from "#app/features/videos/validator/media-schema";
+import { AudioTrackUploadSchema, ClipSchema, PosterTimeSchema } from "#app/features/videos/validator/media-schema";
 import { videoDetail } from "#app/test/fixtures";
 
 import { downloadLabel, mediaSettingsPatch, mediaSettingsValues } from "./media-settings";
 
 describe("media settings", () => {
   it("reads a video that follows every default as empty choices", () => {
-    expect(mediaSettingsValues(videoDetail())).toEqual({ mp4Support: "", maxResolution: "", posterTime: "" });
+    expect(mediaSettingsValues(videoDetail())).toEqual({ mp4Support: "", maxResolution: "", encodingPreset: "" });
     expect(mediaSettingsPatch(mediaSettingsValues(videoDetail()))).toEqual({
       mp4Support: null,
       maxResolution: null,
-      posterTime: null,
+      encodingPreset: null,
     });
   });
 
   it("round-trips a video's own choices", () => {
-    const video = videoDetail({ mp4Support: "capped-1080p", maxResolution: 1440, posterTime: 7.5 });
+    const video = videoDetail({ mp4Support: "capped-1080p", maxResolution: 1440, encodingPreset: "high" });
     expect(mediaSettingsValues(video)).toEqual({
       mp4Support: "capped-1080p",
       maxResolution: "1440",
-      posterTime: "7.5",
+      encodingPreset: "high",
     });
     expect(mediaSettingsPatch(mediaSettingsValues(video))).toEqual({
       mp4Support: "capped-1080p",
       maxResolution: 1440,
-      posterTime: 7.5,
+      encodingPreset: "high",
     });
   });
 
@@ -33,11 +33,10 @@ describe("media settings", () => {
     expect(mediaSettingsValues(videoDetail({ maxResolution: 480 })).maxResolution).toBe("");
   });
 
-  it("accepts seconds or nothing as the poster time", () => {
-    const base = { mp4Support: "", maxResolution: "" } as const;
-    expect(MediaSettingsSchema.safeParse({ ...base, posterTime: "12.5" }).success).toBe(true);
-    expect(MediaSettingsSchema.safeParse({ ...base, posterTime: "" }).success).toBe(true);
-    expect(MediaSettingsSchema.safeParse({ ...base, posterTime: "-1" }).success).toBe(false);
+  it("accepts a time or nothing as the poster time", () => {
+    expect(PosterTimeSchema.safeParse({ posterTime: "0:12.5" }).success).toBe(true);
+    expect(PosterTimeSchema.safeParse({ posterTime: "" }).success).toBe(true);
+    expect(PosterTimeSchema.safeParse({ posterTime: "soon" }).success).toBe(false);
   });
 
   it("names the downloads", () => {
@@ -48,9 +47,8 @@ describe("media settings", () => {
 
 describe("clip and audio track forms", () => {
   it("wants a clip of at least a second", () => {
-    expect(ClipSchema.safeParse({ clipStart: "10", clipEnd: "11", clipTitle: "" }).success).toBe(true);
-    expect(ClipSchema.safeParse({ clipStart: "10", clipEnd: "10.5", clipTitle: "" }).success).toBe(false);
-    expect(ClipSchema.safeParse({ clipStart: "", clipEnd: "10", clipTitle: "" }).success).toBe(false);
+    expect(ClipSchema.safeParse({ clipStart: 10, clipEnd: 11, clipTitle: "" }).success).toBe(true);
+    expect(ClipSchema.safeParse({ clipStart: 10, clipEnd: 10.5, clipTitle: "" }).success).toBe(false);
   });
 
   it("takes an empty or well-formed language code", () => {

@@ -4,13 +4,14 @@ import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
+import { countLiveViewers } from "@server/live/viewers";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
 
-import { and, desc, eq, gt, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, inArray, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
@@ -90,6 +91,38 @@ function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): 
   return rows.length > limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 }
 
+/**
+ * The streams in their public shape, each with its latest session, its session count and, while
+ * it is live, who is watching. Two queries for the whole page, not two per stream.
+ */
+export async function withActivity(streams: LiveStream[]) {
+  if (streams.length === 0) return [];
+  const ids = streams.map((stream) => stream.id);
+  const [latest, counts] = await Promise.all([
+    db
+      .selectDistinctOn([liveSessions.liveStreamId])
+      .from(liveSessions)
+      .where(inArray(liveSessions.liveStreamId, ids))
+      .orderBy(liveSessions.liveStreamId, desc(liveSessions.startedAt), desc(liveSessions.id)),
+    db
+      .select({ liveStreamId: liveSessions.liveStreamId, value: sql<number>`count(*)::int` })
+      .from(liveSessions)
+      .where(inArray(liveSessions.liveStreamId, ids))
+      .groupBy(liveSessions.liveStreamId),
+  ]);
+  return Promise.all(
+    streams.map(async (stream) => {
+      const session = latest.find((row) => row.liveStreamId === stream.id);
+      return {
+        ...presentLiveStream(stream),
+        viewers: session && session.endedAt === null ? await countLiveViewers(stream, session) : null,
+        sessionCount: counts.find((row) => row.liveStreamId === stream.id)?.value ?? 0,
+        lastSession: session ? presentLiveSession(session) : null,
+      };
+    }),
+  );
+}
+
 export const LiveStreamService = {
   /**
    * Create a stream and its first stream key; what the request leaves out
@@ -109,6 +142,8 @@ export const LiveStreamService = {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
     }
     const defaults = (await resolveOrgDefaults(orgId)).live;
+    // The organization's default gives way to a requested low latency and to a server without speech-to-text.
+    const liveCaptions = data.liveCaptions ?? (defaults.captions && data.latency !== "low" && liveCaptionsAvailable());
     const id = generateId("ls");
     const { streamKey, hash } = generateStreamKey(id);
 
@@ -133,12 +168,12 @@ export const LiveStreamService = {
           visibility: data.visibility ?? defaults.visibility,
           mode: data.mode ?? "standard",
           // Live captions need standard latency: a low-latency default gives way to them.
-          latency: data.latency ?? (data.liveCaptions ? "standard" : defaults.latency),
+          latency: data.latency ?? (liveCaptions ? "standard" : defaults.latency),
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? defaults.reconnectWindowSeconds,
           dvrWindowSeconds: data.dvrWindowSeconds ?? defaults.dvrWindowSeconds,
           recordingEnabled: data.recordingEnabled ?? defaults.recordingEnabled,
           recordingVisibility: data.recordingVisibility ?? null,
-          liveCaptions: data.liveCaptions ?? false,
+          liveCaptions,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
           webrtcPlayback: data.webrtcPlayback ?? false,
           externalId: data.externalId ?? null,
@@ -201,7 +236,7 @@ export const LiveStreamService = {
     ]);
 
     return {
-      liveStreams: rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => presentLiveStream(stream)),
+      liveStreams: await withActivity(rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => stream)),
       total: totalRow[0]?.count ?? 0,
       nextCursor: nextCursorOf(rows, query.limit),
     };

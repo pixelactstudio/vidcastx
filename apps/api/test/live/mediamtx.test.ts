@@ -55,6 +55,7 @@ describe("MediaMTX control API client", () => {
         readyTime: "2026-12-09T10:00:00Z",
         source: { type: "rtmpConn", id: "a1b2" },
         readers: [],
+        inboundFramesInError: 3,
       }),
     });
 
@@ -63,6 +64,7 @@ describe("MediaMTX control API client", () => {
       online: true,
       onlineSince: new Date("2026-12-09T10:00:00Z"),
       readers: 0,
+      framesInError: 3,
       source: { type: "rtmpConn", id: "a1b2" },
     });
   });
@@ -76,6 +78,7 @@ describe("MediaMTX control API client", () => {
       onlineSince: null,
       source: null,
       readers: 0,
+      framesInError: null,
     });
   });
 

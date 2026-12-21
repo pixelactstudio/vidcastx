@@ -33,6 +33,8 @@ const stored = {
   liveRecordingEnabled: true,
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
+  liveCaptionsEnabled: false,
+  encodingPreset: null,
   brandName: null,
   brandAccentColor: null,
   showViewCount: true,
@@ -84,7 +86,7 @@ describe("Defaults page", () => {
     await user.type(days, "7");
     await user.type(screen.getByLabelText("Keep source files for (days)"), "90");
     await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[3] ?? days);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -98,7 +100,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.click(await screen.findByRole("switch", { name: "Review before publishing" }));
-    await user.click(screen.getAllByRole("button", { name: "Save" })[0] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -112,7 +114,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.click(await screen.findByRole("switch", { name: "Run AI on new videos" }));
-    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -127,15 +129,16 @@ describe("Defaults page", () => {
 
     await user.selectOptions(await screen.findByLabelText("Downloads"), "capped-1080p");
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
-    await user.click(screen.getByRole("switch", { name: "HEVC renditions" }));
+    await user.click(screen.getByRole("switch", { name: "HEVC (H.265)" }));
     await user.click(screen.getByRole("switch", { name: "Encrypt segments (AES-128)" }));
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
         {
           defaultMp4Support: "capped-1080p",
           maxResolution: 2160,
+          encodingPreset: null,
           hevcEnabled: true,
           av1Enabled: false,
           hlsEncryption: true,
@@ -161,7 +164,7 @@ describe("Defaults page", () => {
     expect(screen.getByLabelText("Highest resolution")).toHaveValue("1440");
     await user.selectOptions(downloads, "none");
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -176,7 +179,7 @@ describe("Defaults page", () => {
 
     await user.click(await screen.findByRole("switch", { name: "Public watch page" }));
     await user.type(screen.getByLabelText("Allowed embed domains"), "example.com{Enter}*.acme.io");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -190,7 +193,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     await user.type(await screen.findByLabelText("Allowed embed domains"), "https://example.com/page");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText(/is not a host name/)).toBeVisible();
     expect(api.requestsTo("PATCH", SETTINGS)).toHaveLength(0);
@@ -202,7 +205,7 @@ describe("Defaults page", () => {
 
     await user.type(await screen.findByLabelText("Allowed addresses"), "10.0.0.0/8");
     await user.type(screen.getByLabelText("Blocked addresses"), "10.0.0.7");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[7] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -216,7 +219,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.type(await screen.findByLabelText("Player colour"), "#ff5500");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[5] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -235,7 +238,7 @@ describe("Defaults page", () => {
       "true",
     );
     expect(screen.getByLabelText("Keep trashed videos for (days)")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   test("burns a watermark into new videos (MKT-37)", async () => {
@@ -243,11 +246,11 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     await user.type(await screen.findByLabelText("Watermark text"), "Acme confidential");
-    await user.selectOptions(screen.getByLabelText("Position"), "Top left");
+    await user.click(screen.getByRole("radio", { name: "Top left" }));
     const opacity = screen.getByLabelText("Opacity (%)");
     await user.clear(opacity);
     await user.type(opacity, "40");
-    await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1) ?? opacity);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", WATERMARK).map((request) => request.body)).toEqual([

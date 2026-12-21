@@ -41,6 +41,17 @@ export function useUpdateWebhook(webhookId: string) {
   });
 }
 
+/** Turns an endpoint on or off from its switch. */
+export function useSetWebhookEnabled() {
+  const invalidate = useInvalidateWebhooks();
+  return useMutation({
+    mutationFn: async ({ webhookId, enabled }: { webhookId: string; enabled: boolean }) =>
+      unwrap(await api.api.v1.webhooks({ id: webhookId }).patch({ enabled })),
+    onSuccess: invalidate,
+    onError: reportFailure("Could not save the webhook"),
+  });
+}
+
 export function useDeleteWebhook() {
   const invalidate = useInvalidateWebhooks();
   return useMutation({

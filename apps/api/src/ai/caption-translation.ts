@@ -46,7 +46,11 @@ export async function translateCaptionTrack(
   video: { id: string; orgId: string },
   targetLanguage: string,
   provider: TranslationProvider,
-  { batchSize, checkpoint }: { batchSize?: number; checkpoint?: TranslationCheckpoint } = {},
+  {
+    batchSize,
+    checkpoint,
+    keywords,
+  }: { batchSize?: number; checkpoint?: TranslationCheckpoint; keywords?: readonly string[] } = {},
 ): Promise<{ tokensUsed: number | null }> {
   const [tracks, transcript] = await Promise.all([listCaptionTracks(video.id), findTranscript(video.id)]);
   const transcriptLanguage = transcript?.language ?? null;
@@ -64,7 +68,7 @@ export async function translateCaptionTrack(
 
   const { texts, tokensUsed } = await translateCues(
     provider,
-    { sourceLanguage: source.language, targetLanguage, texts: cues.map((cue) => cue.text) },
+    { sourceLanguage: source.language, targetLanguage, texts: cues.map((cue) => cue.text), keywords },
     batchSize,
     checkpoint,
   );

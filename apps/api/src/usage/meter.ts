@@ -22,6 +22,7 @@ export interface UsageIncrement {
   encodedSeconds?: number;
   deliveredSeconds?: number;
   views?: number;
+  liveSeconds?: number;
 }
 
 /** Adds usage to each organization's day (MKT-20), creating the day's row when it is the first. */
@@ -32,6 +33,7 @@ export async function addUsage(executor: Executor, increments: UsageIncrement[])
     encodedSeconds: increment.encodedSeconds ?? 0,
     deliveredSeconds: increment.deliveredSeconds ?? 0,
     views: increment.views ?? 0,
+    liveSeconds: increment.liveSeconds ?? 0,
   }));
   for (let start = 0; start < values.length; start += ROWS_PER_INSERT) {
     await executor
@@ -43,6 +45,7 @@ export async function addUsage(executor: Executor, increments: UsageIncrement[])
           encodedSeconds: sql`${organizationUsageDaily.encodedSeconds} + excluded.encoded_seconds`,
           deliveredSeconds: sql`${organizationUsageDaily.deliveredSeconds} + excluded.delivered_seconds`,
           views: sql`${organizationUsageDaily.views} + excluded.views`,
+          liveSeconds: sql`${organizationUsageDaily.liveSeconds} + excluded.live_seconds`,
         },
       });
   }
@@ -63,6 +66,12 @@ export async function recordEncoding(videoId: string, reportedSeconds: number | 
   const seconds = Math.max(0, Math.round(reportedSeconds ?? video.duration ?? 0));
   if (seconds === 0) return;
   await addUsage(db, [{ orgId: video.orgId, day: utcDay(now), encodedSeconds: seconds }]);
+}
+
+/** The whole seconds of a live session that fall in the month of `until` (UTC). */
+export function liveSecondsInMonth(startedAt: Date, until: Date): number {
+  const monthStartsAt = Date.UTC(until.getUTCFullYear(), until.getUTCMonth(), 1);
+  return Math.max(0, Math.round((until.getTime() - Math.max(startedAt.getTime(), monthStartsAt)) / 1000));
 }
 
 /**

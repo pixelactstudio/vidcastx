@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { unwrapAuth } from "#app/lib/api-error";
+import { api } from "#app/lib/api";
+import { unwrap, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { queryKeys } from "#app/lib/query-keys";
 
@@ -22,5 +23,13 @@ export function invitationsQueryOptions(orgId: string) {
       const invitations = unwrapAuth(await auth.organization.listInvitations({ query: { organizationId: orgId } }));
       return invitations.filter((invitation) => invitation.status === "pending");
     },
+  });
+}
+
+/** Who has two-factor sign-in on. Owners and admins only; the API refuses anyone else. */
+export function twoFactorStatusQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.members(orgId), "two-factor"] as const,
+    queryFn: async () => unwrap(await api.api.v1.organization["two-factor"].get()).members,
   });
 }

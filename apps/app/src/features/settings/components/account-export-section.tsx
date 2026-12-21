@@ -33,7 +33,7 @@ export function AccountExportSection({ userId }: { userId: string }) {
               }}
             >
               <FileDown />
-              Export my data
+              Request export
             </Button>
           </>
         }

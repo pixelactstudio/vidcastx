@@ -33,7 +33,7 @@ import { useHydrated } from "#app/lib/use-hydrated";
 
 const WEEK_MS = 7 * 86_400_000;
 const MINUTE_MS = 60_000;
-const VIEWS_WINDOW = 30;
+const VIEWS_WINDOW = "28";
 /** Enough for six cards and to find what is still in the pipeline. */
 const RECENT_LIMIT = 12;
 
@@ -92,10 +92,11 @@ function ViewsMetric() {
     enabled: !folderLimited,
     retry: false,
   });
-  const change = analytics.data ? formatChange(analytics.data.totals.views, analytics.data.previousTotals.views) : null;
+  const previous = analytics.data?.previousTotals;
+  const change = analytics.data && previous ? formatChange(analytics.data.totals.views, previous.views) : null;
   return (
     <Metric
-      label={`Views · ${String(VIEWS_WINDOW)} days`}
+      label={`Views · ${VIEWS_WINDOW} days`}
       value={folderLimited || analytics.isError ? null : analytics.data && formatCompact(analytics.data.totals.views)}
       badge={change ? <Badge variant={change.startsWith("-") ? "destructive" : "success"}>{change}</Badge> : null}
     >

@@ -14,11 +14,18 @@ const stored = {
   instructions: null,
   extractionPrompt: null,
   extractionSchema: null,
+  keywords: [],
   monthlyMinutesLimit: null,
   monthlyCostLimitUsd: null,
   serverLimits: { monthlyMinutes: 1000, monthlyCostUsd: null },
   effectiveLimits: { monthlyMinutes: 1000, monthlyCostUsd: null },
   available: { tags: true, extraction: true },
+  models: {
+    transcription: { provider: "openai-compatible", model: "whisper-large-v3" },
+    insights: { provider: "anthropic", model: "claude-test" },
+    translation: { provider: "anthropic", model: "claude-test" },
+    embeddings: null,
+  },
   updatedAt: "2026-12-10T00:00:00.000Z",
 };
 
@@ -51,8 +58,10 @@ describe("AI settings page", () => {
     fakeAiServer();
     await renderInApp(<AiSettingsPage />, { role: "member" });
 
-    expect(await screen.findByText("Usage in December 2026")).toBeInTheDocument();
+    expect(await screen.findByText(/December 2026 · resets Jan 1/)).toBeInTheDocument();
     expect(screen.getByText("Transcript and captions")).toBeInTheDocument();
+    expect(await screen.findByText("whisper-large-v3 · OpenAI-compatible endpoint")).toBeInTheDocument();
+    expect(screen.getByText("Not configured")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Audio transcribed used" })).toBeInTheDocument();
     expect(screen.queryByText("Monthly AI limit reached")).toBeNull();
   });
@@ -70,7 +79,7 @@ describe("AI settings page", () => {
 
     await user.type(await screen.findByLabelText("Audio minutes per month"), "600");
     await user.type(screen.getByLabelText("Estimated cost per month (US dollars)"), "12.50");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[0] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -85,11 +94,12 @@ describe("AI settings page", () => {
 
     await user.click(await screen.findByRole("switch", { name: "AI tags" }));
     await user.type(screen.getByLabelText("Instructions"), "Write for engineers.");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+    await user.type(screen.getByLabelText("Keywords"), "HLS{Enter}");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
-        { tagsEnabled: true, instructions: "Write for engineers." },
+        { tagsEnabled: true, instructions: "Write for engineers.", keywords: ["HLS"] },
       ]);
     });
   });
@@ -98,11 +108,12 @@ describe("AI settings page", () => {
     const api = fakeAiServer();
     const { user } = await renderInApp(<AiSettingsPage />, { role: "owner" });
 
-    await user.type(await screen.findByLabelText("What to extract"), "Who speaks?");
+    await user.click(await screen.findByRole("switch", { name: "Extract fields from every video" }));
+    await user.type(screen.getByLabelText("What to extract"), "Who speaks?");
     const schema = screen.getByLabelText("Result schema (JSON Schema)");
     await user.click(schema);
     await user.paste("[1, 2]");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText("Enter a JSON Schema object, or leave it empty")).toBeInTheDocument();
     expect(api.requestsTo("PATCH", SETTINGS)).toEqual([]);
@@ -113,6 +124,6 @@ describe("AI settings page", () => {
     await renderInApp(<AiSettingsPage />, { role: "member" });
 
     expect(await screen.findByLabelText("Audio minutes per month")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 });

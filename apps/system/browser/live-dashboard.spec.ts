@@ -21,11 +21,11 @@ test("an owner creates a live stream, streams to it with FFmpeg and sees it go l
   await page.goto("/live/streams");
   await expect(page.getByText("No live streams yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Create live stream" }).click();
+  await page.getByRole("button", { name: "New live stream" }).click();
   const dialog = page.getByRole("dialog", { name: "Create a live stream" });
   await dialog.getByLabel("Name").fill("Dashboard launch");
-  await dialog.getByLabel("Visibility and playback").selectOption("public");
-  await dialog.getByLabel("Mode").selectOption("passthrough");
+  await dialog.getByRole("radio", { name: /^Public/ }).click();
+  await dialog.getByRole("radio", { name: /^Passthrough/ }).click();
   await dialog.getByRole("button", { name: "Create live stream" }).click();
 
   // The key, shown once.
@@ -42,7 +42,7 @@ test("an owner creates a live stream, streams to it with FFmpeg and sees it go l
   await expect(page.locator('[data-status="idle"]').first()).toBeVisible();
   await expect(page.getByLabel("Stream key")).not.toHaveValue(/pass=/);
   await expect(page.locator("body")).not.toContainText(streamKey);
-  await expect(page.getByText(/appear here while an encoder is streaming/)).toBeVisible();
+  await expect(page.getByText(/show here while the encoder is connected/)).toBeVisible();
 
   const publisher = await LivePublisher.start(rtmpPublishUrl, "rtmp");
   try {
@@ -50,8 +50,9 @@ test("an owner creates a live stream, streams to it with FFmpeg and sees it go l
 
     // Health from the live worker: the publisher sends 640x360 at 30 fps with 2 s keyframes.
     await expect(page.getByText("640×360")).toBeVisible({ timeout: HEALTH_TIMEOUT_MS });
-    await expect(page.getByText(/^(29|30)(\.\d+)? fps$/)).toBeVisible();
-    await expect(page.getByText(/kbps \(video\)/)).toBeVisible();
+    const cell = (label: string) => page.locator("dl > div").filter({ hasText: label });
+    await expect(cell("Frame rate")).toHaveText(/(29|30)(\.\d+)?fps$/);
+    await expect(cell("Video bitrate")).toContainText("Mb/s");
     await expect(page.getByText(/keyframe interval to 2 s/)).toBeHidden();
 
     // The preview plays it live.
@@ -59,9 +60,11 @@ test("an owner creates a live stream, streams to it with FFmpeg and sees it go l
     await expect(player).toHaveAttribute("data-live-state", "live", { timeout: GO_LIVE_TIMEOUT_MS });
 
     // The open session.
+    await page.getByRole("tab", { name: /Sessions/ }).click();
     await expect(page.getByRole("row", { name: /Live now/ })).toBeVisible();
 
-    await page.getByRole("button", { name: "End now" }).click();
+    await page.getByRole("button", { name: "Stream actions" }).click();
+    await page.getByRole("menuitem", { name: "End now" }).click();
     const confirm = page.getByRole("alertdialog", { name: "End the session now?" });
     await confirm.getByRole("button", { name: "End now" }).click();
     await expect(page.locator('[data-status="idle"]').first()).toBeVisible({ timeout: GO_LIVE_TIMEOUT_MS });
@@ -73,6 +76,6 @@ test("an owner creates a live stream, streams to it with FFmpeg and sees it go l
   }
 
   // Back on the list, the stream is there.
-  await page.getByRole("link", { name: "Back to live streams" }).click();
+  await page.getByRole("link", { name: "Live streams", exact: true }).first().click();
   await expect(page.getByRole("row", { name: /Dashboard launch/ })).toBeVisible();
 });

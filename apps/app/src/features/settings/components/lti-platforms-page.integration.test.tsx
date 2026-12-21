@@ -22,6 +22,7 @@ const CANVAS = {
   authLoginUrl: "https://sso.canvaslms.com/api/lti/authorize_redirect",
   jwksUrl: "https://sso.canvaslms.com/api/lti/security/jwks",
   createdAt: "2026-12-10T09:00:00.000Z",
+  lastLaunchAt: null,
 };
 
 describe("Learning platforms page (MKT-26)", () => {
@@ -42,6 +43,7 @@ describe("Learning platforms page (MKT-26)", () => {
 
     expect(await screen.findByDisplayValue(TOOL.loginUrl)).toBeVisible();
     expect(screen.getByDisplayValue(TOOL.jwksUrl)).toBeVisible();
+    expect(screen.getByText("No launch yet")).toBeVisible();
     expect(within(screen.getByRole("list", { name: "Learning platforms" })).getByText("Canvas")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Register" }));
@@ -67,7 +69,8 @@ describe("Learning platforms page (MKT-26)", () => {
     });
     expect(await screen.findByText("Moodle")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Remove Canvas" }));
+    await user.click(screen.getByRole("button", { name: "Actions for Canvas" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove platform" }));
     await user.click(await screen.findByRole("button", { name: "Remove platform" }));
     await waitFor(() => {
       expect(screen.queryByText("Canvas")).toBeNull();

@@ -79,6 +79,8 @@ export const organizationSettings = pgTable("organization_settings", {
   liveReconnectWindowSeconds: integer("live_reconnect_window_seconds").notNull().default(60),
   /** Visibility of the video a session's recording becomes. Null: the stream's own. */
   liveRecordingVisibility: visibilityEnum("live_recording_visibility"),
+  /** New live streams get live captions when the request does not say, if speech-to-text is configured. */
+  liveCaptionsEnabled: boolean("live_captions_enabled").notNull().default(false),
 
   /**
    * Review before publishing (MKT-19): on, a member's video becomes public (directly or by schedule)

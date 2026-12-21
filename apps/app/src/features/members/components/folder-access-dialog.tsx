@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { FolderLock } from "lucide-react";
 
-import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
@@ -10,7 +9,7 @@ import type { FolderAccessEntry, FolderOption } from "#app/features/members/api/
 import type { FolderAccessValues } from "#app/features/members/validator/member-schema";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { folderTree } from "#app/features/members/utils/folder-tree";
+import { FolderChecklist } from "#app/features/members/components/folder-checklist";
 import { FolderAccessSchema } from "#app/features/members/validator/member-schema";
 
 interface FolderAccessDialogProps {
@@ -45,8 +44,6 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
   useEffect(() => {
     if (entry) form.reset(valuesOf(entry));
   }, [entry, form]);
-
-  const lines = folderTree(folders);
 
   return (
     <Dialog open={entry !== null} onOpenChange={onOpenChange}>
@@ -87,39 +84,9 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
             {(restricted) =>
               restricted ? (
                 <form.Field name="folderIds">
-                  {(field) =>
-                    lines.length === 0 ? (
-                      <p className="text-muted-foreground text-sm">
-                        There are no folders yet. Create one in the library first.
-                      </p>
-                    ) : (
-                      <ul
-                        className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border p-3"
-                        aria-label="Folders"
-                      >
-                        {lines.map((line) => (
-                          <li
-                            key={line.id}
-                            className="flex items-center gap-2"
-                            style={{ paddingLeft: line.depth * 16 }}
-                          >
-                            <Checkbox
-                              aria-label={line.name}
-                              checked={field.state.value.includes(line.id)}
-                              onCheckedChange={(checked) => {
-                                field.handleChange(
-                                  checked
-                                    ? [...field.state.value, line.id]
-                                    : field.state.value.filter((id) => id !== line.id),
-                                );
-                              }}
-                            />
-                            <span className="truncate text-sm">{line.name}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )
-                  }
+                  {(field) => (
+                    <FolderChecklist folders={folders} value={field.state.value} onChange={field.handleChange} />
+                  )}
                 </form.Field>
               ) : null
             }

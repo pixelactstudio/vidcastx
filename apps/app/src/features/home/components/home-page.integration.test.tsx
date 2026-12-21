@@ -171,7 +171,7 @@ describe("Home page", () => {
     fakeHomeServer({ liveOff: true });
     await renderHome();
 
-    expect(await screen.findByText(/^3 of 5 done/)).toBeVisible();
+    expect(await screen.findByText(/^2 of 5 done/)).toBeVisible();
     expect(screen.queryByText("Live now")).not.toBeInTheDocument();
   });
 });

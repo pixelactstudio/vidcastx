@@ -1,17 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { History, MoreHorizontal, Pencil, Plus, RotateCw, Trash2, Webhook } from "lucide-react";
+import { Plus, RotateCw, ShieldCheck, Webhook } from "lucide-react";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent } from "@vidcastx/ui/components/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
@@ -25,93 +16,17 @@ import {
   useCreateWebhook,
   useDeleteWebhook,
   useRotateWebhookSecret,
+  useSetWebhookEnabled,
   useUpdateWebhook,
 } from "#app/features/developers/api/webhook-mutations";
 import { webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
-import { DocsNote } from "#app/features/developers/components/docs-note";
-import { SecretDialog } from "#app/features/developers/components/secret-dialog";
-import { WebhookDeliveriesDialog } from "#app/features/developers/components/webhook-deliveries-dialog";
+import { ApiReferenceButton } from "#app/features/developers/components/docs-note";
+import { EndpointRow } from "#app/features/developers/components/endpoint-row";
+import { SecretDialog, SecretField } from "#app/features/developers/components/secret-dialog";
+import { WebhookDeliveries } from "#app/features/developers/components/webhook-deliveries";
 import { WebhookFormDialog } from "#app/features/developers/components/webhook-form-dialog";
 import { useActiveOrg } from "#app/features/organizations";
 import { canManageDeveloperTools } from "#app/lib/permissions";
-
-function EndpointCard({
-  endpoint,
-  onEdit,
-  onDeliveries,
-  onRotate,
-  onDelete,
-}: {
-  endpoint: WebhookEndpoint;
-  onEdit: () => void;
-  onDeliveries: () => void;
-  onRotate: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-start gap-3">
-        <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center">
-          <Webhook className="size-3.5" aria-hidden />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="truncate font-mono text-sm font-medium" title={endpoint.url}>
-            {endpoint.url}
-          </p>
-          {endpoint.description ? <p className="text-muted-foreground text-sm">{endpoint.description}</p> : null}
-          {endpoint.disabledReason ? <p className="text-destructive text-sm">{endpoint.disabledReason}</p> : null}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={endpoint.enabled ? "default" : "outline"}>
-              {endpoint.enabled ? "Enabled" : "Disabled"}
-            </Badge>
-            {endpoint.enabled && endpoint.failingSince ? (
-              <Badge variant="destructive">
-                Failing since {new Date(endpoint.failingSince).toLocaleDateString("en-US", { dateStyle: "medium" })}
-              </Badge>
-            ) : null}
-            {endpoint.events.length === 0 ? (
-              <Badge variant="secondary">All events</Badge>
-            ) : (
-              endpoint.events.map((event) => (
-                <Badge key={event} variant="secondary" className="font-mono">
-                  {event}
-                </Badge>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onDeliveries}>
-            <History />
-            Deliveries
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="outline" size="icon-sm" aria-label={`Actions for ${endpoint.url}`} />}
-            >
-              <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onClick={onEdit}>
-                <Pencil />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onRotate}>
-                <RotateCw />
-                Rotate secret
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 interface SecretToShow {
   title: string;
@@ -124,12 +39,19 @@ function WebhooksContent() {
   const create = useCreateWebhook();
   const remove = useDeleteWebhook();
   const rotate = useRotateWebhookSecret();
+  const setEnabled = useSetWebhookEnabled();
 
   const [form, setForm] = useState<{ endpoint: WebhookEndpoint | null } | null>(null);
-  const [viewing, setViewing] = useState<WebhookEndpoint | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [rotating, setRotating] = useState<WebhookEndpoint | null>(null);
   const [deleting, setDeleting] = useState<WebhookEndpoint | null>(null);
   const [secret, setSecret] = useState<SecretToShow | null>(null);
+  // One log is always open: the chosen endpoint's, else the newest one's.
+  const viewing = webhooks.data?.find((endpoint) => endpoint.id === viewingId) ?? webhooks.data?.[0];
+
+  function openCreate() {
+    setForm({ endpoint: null });
+  }
 
   return (
     <>
@@ -137,17 +59,15 @@ function WebhooksContent() {
         title="Webhooks"
         description="Get a signed POST to your server when videos are ready, fail or change."
         actions={
-          <Button
-            onClick={() => {
-              setForm({ endpoint: null });
-            }}
-          >
-            <Plus />
-            Add webhook
-          </Button>
+          <>
+            <ApiReferenceButton />
+            <Button onClick={openCreate}>
+              <Plus />
+              Add endpoint
+            </Button>
+          </>
         }
       />
-      <DocsNote />
 
       {webhooks.isPending ? <Skeleton className="h-24 w-full" /> : null}
       {webhooks.isError ? (
@@ -160,22 +80,27 @@ function WebhooksContent() {
         />
       ) : null}
       {webhooks.data?.length === 0 ? (
-        <EmptyState
-          icon={Webhook}
-          title="No webhooks yet"
-          description="Add an endpoint to be told when a video is ready."
-        />
+        <EmptyState icon={Webhook} title="No webhooks yet" description="Add an endpoint to be told when a video is ready.">
+          <Button onClick={openCreate}>
+            <Plus />
+            Add webhook
+          </Button>
+        </EmptyState>
       ) : null}
       <div className="flex flex-col gap-3">
         {webhooks.data?.map((endpoint) => (
-          <EndpointCard
+          <EndpointRow
             key={endpoint.id}
             endpoint={endpoint}
+            selected={endpoint.id === viewing?.id}
+            onEnabledChange={(enabled) => {
+              setEnabled.mutate({ webhookId: endpoint.id, enabled });
+            }}
             onEdit={() => {
               setForm({ endpoint });
             }}
             onDeliveries={() => {
-              setViewing(endpoint);
+              setViewingId(endpoint.id);
             }}
             onRotate={() => {
               setRotating(endpoint);
@@ -186,6 +111,7 @@ function WebhooksContent() {
           />
         ))}
       </div>
+      {viewing ? <WebhookDeliveries key={viewing.id} endpoint={viewing} /> : null}
 
       <WebhookFormHost
         form={form}
@@ -197,25 +123,24 @@ function WebhooksContent() {
           setSecret({ title: "Your signing secret", value: created.secret });
         }}
       />
-      <WebhookDeliveriesDialog
-        endpoint={viewing}
-        onClose={() => {
-          setViewing(null);
-        }}
-      />
       <SecretDialog
-        secret={secret?.value ?? null}
+        open={secret !== null}
+        icon={ShieldCheck}
         title={secret?.title ?? ""}
         description="Verify the signature of every delivery with this secret."
+        warning="Copy it now. It is not shown again; rotate it if it is lost."
         onClose={() => {
           setSecret(null);
         }}
-      />
+      >
+        <SecretField label="Signing secret" value={secret?.value ?? ""} />
+      </SecretDialog>
       <ConfirmDialog
         open={rotating !== null}
         onOpenChange={(open) => {
           if (!open) setRotating(null);
         }}
+        icon={RotateCw}
         title="Rotate the signing secret?"
         description="The current secret stops verifying right away. Update your server with the new one."
         confirmLabel="Rotate secret"

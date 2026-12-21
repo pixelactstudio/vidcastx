@@ -6,6 +6,7 @@ import { organizationsOnlyOwnedBy } from "@vidcastx/auth";
 import { alias, and, count, desc, eq, ilike, inArray, isNull, or, sql, sum } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
+import { organizationDomains } from "@vidcastx/database/schema/access-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 export interface AdminPage {
@@ -64,6 +65,64 @@ async function orgTotals(orgIds: string[]) {
 }
 
 export const AdminService = {
+  /** The server's totals. */
+  async stats() {
+    const [[accounts], [organizations], [videoTotal], [bytes]] = await Promise.all([
+      db.select({ total: count() }).from(user),
+      db.select({ total: count() }).from(organization).where(isNull(organization.deletedAt)),
+      db.select({ total: count() }).from(videos).where(isNull(videos.deletedAt)),
+      db
+        .select({ total: sum(assets.byteSize).mapWith(Number) })
+        .from(assets)
+        .where(isNull(assets.deletedAt)),
+    ]);
+    return {
+      accounts: accounts?.total ?? 0,
+      organizations: organizations?.total ?? 0,
+      videos: videoTotal?.total ?? 0,
+      storageBytes: bytes?.total ?? 0,
+    };
+  },
+
+  /** Every organization's email domains, newest first; `search` matches the domain or the organization. */
+  async listDomains(page: AdminPage) {
+    const where = page.search
+      ? or(ilike(organizationDomains.domain, pattern(page.search)), ilike(organization.name, pattern(page.search)))
+      : undefined;
+    const [rows, [totalRow]] = await Promise.all([
+      db
+        .select({
+          id: organizationDomains.id,
+          domain: organizationDomains.domain,
+          verifiedAt: organizationDomains.verifiedAt,
+          createdAt: organizationDomains.createdAt,
+          organizationId: organization.id,
+          organizationName: organization.name,
+        })
+        .from(organizationDomains)
+        .innerJoin(organization, eq(organization.id, organizationDomains.orgId))
+        .where(where)
+        .orderBy(desc(organizationDomains.createdAt), desc(organizationDomains.id))
+        .limit(page.limit ?? 50)
+        .offset(page.offset ?? 0),
+      db
+        .select({ total: count() })
+        .from(organizationDomains)
+        .innerJoin(organization, eq(organization.id, organizationDomains.orgId))
+        .where(where),
+    ]);
+    return {
+      domains: rows.map((row) => ({
+        id: row.id,
+        domain: row.domain,
+        verified: row.verifiedAt !== null,
+        createdAt: row.createdAt,
+        organization: { id: row.organizationId, name: row.organizationName },
+      })),
+      total: totalRow?.total ?? 0,
+    };
+  },
+
   /** Every account on the server, newest first, with how many organizations each belongs to (DATA-20). */
   async listUsers(page: AdminPage) {
     const where = page.search

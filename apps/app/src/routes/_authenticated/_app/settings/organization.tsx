@@ -12,7 +12,7 @@ function OrganizationSettingsRoute() {
   const { session } = Route.useRouteContext();
   return (
     <SettingsLayout>
-      <OrganizationSettingsPage twoFactorEnabled={session.user.twoFactorEnabled === true} />
+      <OrganizationSettingsPage user={session.user} twoFactorEnabled={session.user.twoFactorEnabled === true} />
     </SettingsLayout>
   );
 }

@@ -382,6 +382,8 @@ async function* accountDocument(userId: string) {
       videoReady: notificationPreferences.videoReady,
       recordingReady: notificationPreferences.recordingReady,
       memberJoined: notificationPreferences.memberJoined,
+      reviewRequests: notificationPreferences.reviewRequests,
+      weeklySummary: notificationPreferences.weeklySummary,
     })
     .from(notificationPreferences)
     .where(eq(notificationPreferences.userId, userId))

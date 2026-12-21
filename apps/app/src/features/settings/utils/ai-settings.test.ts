@@ -23,19 +23,23 @@ describe("AI settings patches", () => {
   });
 
   it("drops blank instructions", () => {
-    expect(outputsPatch({ tagsEnabled: true, instructions: "  " })).toEqual({ tagsEnabled: true, instructions: null });
+    expect(outputsPatch({ tagsEnabled: true, instructions: "  ", keywords: ["HLS"] })).toEqual({
+      tagsEnabled: true,
+      instructions: null,
+      keywords: ["HLS"],
+    });
   });
 
   it("parses the extraction schema text", () => {
-    expect(extractionPatch({ extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' })).toEqual({
+    expect(extractionPatch({ extract: true, extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' })).toEqual({
       extractionPrompt: "Who speaks?",
       extractionSchema: { type: "object" },
     });
-    expect(extractionPatch({ extractionPrompt: "", extractionSchema: "" })).toEqual({
+    expect(extractionPatch({ extract: false, extractionPrompt: "Who?", extractionSchema: "" })).toEqual({
       extractionPrompt: null,
       extractionSchema: null,
     });
-    expect(() => extractionPatch({ extractionPrompt: "x", extractionSchema: "[1]" })).toThrow(TypeError);
+    expect(() => extractionPatch({ extract: true, extractionPrompt: "x", extractionSchema: "[1]" })).toThrow(TypeError);
   });
 });
 

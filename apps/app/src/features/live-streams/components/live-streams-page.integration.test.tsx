@@ -23,6 +23,10 @@ function fakeLiveServer(initial: LiveStream[], dvrMaxSeconds = 14_400) {
   const api = installFakeApi()
     .on("GET", "/api/v1/live-streams", () => reply(list(streams)))
     .on("GET", "/api/v1/live-streams/limits", () => reply({ dvrMaxSeconds }))
+    .on("GET", "/api/v1/organization/settings", () => reply({ liveCaptionsEnabled: false }))
+    .on("GET", "/api/v1/live-streams/:id/health", () =>
+      reply({ status: "active", health: null, framesInError: null, bitrateHistory: [] }),
+    )
     .on("GET", "/api/v1/folders/browse", ({ query }) =>
       reply(
         query.get("parentId") === "fld_marketing"
@@ -40,9 +44,16 @@ function fakeLiveServer(initial: LiveStream[], dvrMaxSeconds = 14_400) {
 }
 
 describe("Live streams page", () => {
-  test("lists each stream with its status, mode and visibility, linking to its page", async () => {
+  test("lists each stream with its status, delivery and viewers, linking to its page", async () => {
     fakeLiveServer([
-      liveStream({ id: "ls_a", name: "Town hall", status: "active", mode: "passthrough", visibility: "public" }),
+      liveStream({
+        id: "ls_a",
+        name: "Town hall",
+        status: "active",
+        mode: "passthrough",
+        visibility: "public",
+        viewers: 1032,
+      }),
       liveStream({ id: "ls_b", name: "Office hours", status: "disabled" }),
     ]);
     await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
@@ -50,11 +61,17 @@ describe("Live streams page", () => {
     const townHall = within(await screen.findByRole("row", { name: /Town hall/ }));
     expect(townHall.getByText("Live")).toBeVisible();
     expect(townHall.getByText("Passthrough")).toBeVisible();
-    expect(townHall.getByText("Public")).toBeVisible();
+    expect(townHall.getByText(/Public/)).toBeVisible();
+    expect(townHall.getByText("1,032")).toBeVisible();
     expect(townHall.getByRole("link", { name: "Town hall" })).toHaveAttribute("href", "/live/ls_a");
     const officeHours = within(screen.getByRole("row", { name: /Office hours/ }));
     expect(officeHours.getByText("Disabled")).toBeVisible();
     expect(officeHours.getByText("Standard")).toBeVisible();
+    expect(officeHours.getByText("Never")).toBeVisible();
+
+    const now = within(screen.getByRole("list", { name: "Live now" }));
+    expect(now.getByText("1,032 watching")).toBeVisible();
+    expect(now.getByRole("link", { name: "Open Town hall" })).toHaveAttribute("href", "/live/ls_a");
   });
 
   test("filters the list by status and by name", async () => {
@@ -64,18 +81,20 @@ describe("Live streams page", () => {
     ]);
     const { user } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
     await screen.findByRole("row", { name: /Town hall/ });
-    expect(within(screen.getByRole("row", { name: /Town hall/ })).getByText("LL-HLS")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Town hall/ })).getByText("Low-Latency HLS")).toBeVisible();
     expect(within(screen.getByRole("row", { name: /Office hours/ })).getByText("CC")).toBeVisible();
 
-    await user.click(screen.getByRole("radio", { name: "Live now" }));
+    await user.click(screen.getByRole("radio", { name: "Live · 1" }));
     expect(screen.queryByRole("row", { name: /Office hours/ })).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Town hall/ })).toBeVisible();
 
-    await user.click(screen.getByRole("radio", { name: "All" }));
+    await user.click(screen.getByRole("radio", { name: "All · 2" }));
     await user.type(screen.getByLabelText("Filter by name"), "office");
     expect(screen.queryByRole("row", { name: /Town hall/ })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Filter by name"), "zzz");
     expect(screen.getByText("No streams match")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("row", { name: /Town hall/ })).toBeVisible();
   });
 
   test("invites the first stream when there are none", async () => {
@@ -90,7 +109,7 @@ describe("Live streams page", () => {
     await renderInApp(<LiveStreamsPage />);
 
     expect(await screen.findByText("Live streaming is off")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Create live stream" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New live stream" })).not.toBeInTheDocument();
   });
 
   test("says why the streams could not be loaded", async () => {
@@ -106,13 +125,14 @@ describe("Live streams page", () => {
     const { user, router } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog", { name: "Create a live stream" });
     await user.type(within(dialog).getByLabelText("Name"), "  Launch day  ");
     await user.click(await within(dialog).findByRole("button", { name: "Marketing" }));
     await within(dialog).findByRole("button", { name: "Marketing" });
-    await user.selectOptions(within(dialog).getByLabelText("Visibility and playback"), "public");
-    await user.selectOptions(within(dialog).getByLabelText("Mode"), "passthrough");
+    await user.click(within(dialog).getByRole("radio", { name: /^Public/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Passthrough/ }));
+    await user.click(within(dialog).getByRole("button", { name: "More settings" }));
     const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
     await user.clear(reconnect);
     await user.type(reconnect, "120");
@@ -160,23 +180,23 @@ describe("Live streams page", () => {
     const { user } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog", { name: "Create a live stream" });
     await user.type(within(dialog).getByLabelText("Name"), "Panel");
 
-    await user.selectOptions(within(dialog).getByLabelText("Latency"), "low");
+    await user.click(within(dialog).getByRole("radio", { name: /^Low-Latency HLS/ }));
     // Base UI renders the switch as a span, so it is disabled through aria-disabled, not the disabled attribute.
     expect(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    await user.selectOptions(within(dialog).getByLabelText("Latency"), "standard");
+    await user.click(within(dialog).getByRole("radio", { name: /Works everywhere/ }));
 
     await user.click(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" }));
-    expect(within(dialog).getByRole("option", { name: /Low-Latency HLS/ })).toBeDisabled();
+    expect(within(dialog).getByRole("radio", { name: /^Low-Latency HLS/ })).toHaveAttribute("aria-disabled", "true");
     await user.selectOptions(within(dialog).getByLabelText("Spoken language"), "es");
+    await user.click(within(dialog).getByRole("button", { name: "More settings" }));
     await user.click(within(dialog).getByRole("switch", { name: "Sub-second playback over WebRTC" }));
-    await user.click(within(dialog).getByRole("button", { name: "Developer fields" }));
     await user.type(within(dialog).getByLabelText("External ID"), "event_9");
     await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
 
@@ -198,8 +218,9 @@ describe("Live streams page", () => {
     const { user } = await renderInApp(<LiveStreamsPage />);
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "More settings" }));
     const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
     await user.clear(reconnect);
     await user.type(reconnect, "4000");
@@ -215,7 +236,7 @@ describe("Live streams page", () => {
     const { user } = await renderInApp(<LiveStreamsPage />);
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/this server allows up to 60 minutes/)).toBeVisible();
     await user.type(within(dialog).getByLabelText("Name"), "Long one");
@@ -241,7 +262,7 @@ describe("Live streams page", () => {
     const { user } = await renderInApp(<LiveStreamsPage />);
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => {
       expect(within(dialog).queryByLabelText("DVR window (minutes)")).not.toBeInTheDocument();
@@ -265,7 +286,7 @@ describe("Live streams page", () => {
     const { user } = await renderInApp(<LiveStreamsPage />);
     await screen.findByText("No live streams yet");
 
-    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    await user.click(screen.getByRole("button", { name: "New live stream" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Name"), "One too many");
     await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));

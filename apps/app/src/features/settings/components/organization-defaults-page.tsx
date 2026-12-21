@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 
+import { Button } from "@vidcastx/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -14,11 +16,14 @@ import type {
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
+import { RadioCards } from "#app/components/radio-cards";
 import { FolderPicker } from "#app/features/library";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { useUpdateOrganizationSettings } from "#app/features/settings/api/organization-defaults";
-import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import { SaveRegistration } from "#app/features/settings/components/save-registration";
+import { SettingsSection } from "#app/features/settings/components/settings-section";
 import { WatermarkSection } from "#app/features/settings/components/watermark-section";
+import { SaveAllContext, useSaveAll } from "#app/features/settings/hooks/use-save-all";
 import {
   aiPatch,
   aiValues,
@@ -101,15 +106,10 @@ function SwitchRow({
   );
 }
 
-/** The footer of an editable section: a hint and the save button, or why it is read-only. */
-function Footer({ canEdit, hint, children }: { canEdit: boolean; hint: string; children: ReactNode }) {
-  return (
-    <>
-      <SectionHint>{canEdit ? hint : "Only owners and admins can change these."}</SectionHint>
-      {canEdit ? children : null}
-    </>
-  );
-}
+const VISIBILITY_OPTIONS = [
+  { value: "public", label: "Public", hint: "Anyone with the link" },
+  { value: "private", label: "Private", hint: "Signed playback only" },
+] as const;
 
 function VideoSection({ settings, canEdit }: SectionProps) {
   const save = useSave();
@@ -125,48 +125,13 @@ function VideoSection({ settings, canEdit }: SectionProps) {
 
   return (
     <SettingsSection
-      title="New videos and live streams"
+      title="New videos"
       description="Where new uploads, imports and live streams go, and who can play them, when the request does not say."
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to what is created from now on.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
-        <form.Field name="defaultVisibility">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="default-visibility">Default visibility</FieldLabel>
-              <NativeSelect
-                id="default-visibility"
-                className="w-full"
-                value={field.state.value}
-                onChange={(event) => {
-                  field.handleChange(event.target.value === "public" ? "public" : "private");
-                }}
-              >
-                <NativeSelectOption value="private">Private (signed playback)</NativeSelectOption>
-                <NativeSelectOption value="public">Public (public playback)</NativeSelectOption>
-              </NativeSelect>
-              <FieldDescription>
-                Private videos and streams need a signed playback token; public ones play for anyone with the playback
-                ID.
-              </FieldDescription>
-            </Field>
-          )}
-        </form.Field>
         <form.Field name="defaultFolderId">
           {(field) => (
             <Field>
@@ -174,6 +139,20 @@ function VideoSection({ settings, canEdit }: SectionProps) {
               <FolderPicker value={field.state.value} onChange={field.handleChange} />
               <FieldDescription>The library root when no folder is chosen.</FieldDescription>
             </Field>
+          )}
+        </form.Field>
+        <form.Field name="defaultVisibility">
+          {(field) => (
+            <RadioCards
+              id="default-visibility"
+              label="Default visibility"
+              hideLabel
+              className="sm:grid-cols-2"
+              value={field.state.value}
+              disabled={!canEdit}
+              onChange={field.handleChange}
+              options={VISIBILITY_OPTIONS}
+            />
           )}
         </form.Field>
         <form.Field name="requireReview">
@@ -188,12 +167,23 @@ function VideoSection({ settings, canEdit }: SectionProps) {
           )}
         </form.Field>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
 
 const MP4_SUPPORT_OPTIONS = ["none", "capped-1080p", "audio-only"] as const;
 const MAX_RESOLUTION_OPTIONS = ["", "720", "1080", "1440", "2160"] as const;
+const PRESET_OPTIONS = ["economy", "standard", "high"] as const;
 
 function MediaSection({ settings, canEdit }: SectionProps) {
   const save = useSave();
@@ -209,26 +199,14 @@ function MediaSection({ settings, canEdit }: SectionProps) {
 
   return (
     <SettingsSection
-      title="Media"
+      title="Encoding"
       description="What the transcoder makes of new uploads: downloads, the tallest rendition, extra codecs and encryption."
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to the next transcode of each video. A video can still set its own.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
         <form.Field name="defaultMp4Support">
           {(field) => (
             <Field>
@@ -275,12 +253,33 @@ function MediaSection({ settings, canEdit }: SectionProps) {
             </Field>
           )}
         </form.Field>
+          <form.Field name="encodingPreset">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="encoding-preset">Quality</FieldLabel>
+                <NativeSelect
+                  id="encoding-preset"
+                  className="w-full"
+                  value={field.state.value}
+                  onChange={(event) => {
+                    field.handleChange(PRESET_OPTIONS.find((option) => option === event.target.value) ?? "standard");
+                  }}
+                >
+                  <NativeSelectOption value="economy">Economy</NativeSelectOption>
+                  <NativeSelectOption value="standard">Standard</NativeSelectOption>
+                  <NativeSelectOption value="high">High</NativeSelectOption>
+                </NativeSelect>
+                <FieldDescription>Economy makes smaller files; high spends about 40% more bits on detail.</FieldDescription>
+              </Field>
+            )}
+          </form.Field>
+        </div>
         <form.Field name="hevcEnabled">
           {(field) => (
             <SwitchRow
               id="hevc-enabled"
               disabled={!canEdit}
-              label="HEVC renditions"
+              label="HEVC (H.265)"
               description="Smaller files for players that support HEVC, next to H.264. HDR sources keep HDR in them."
               checked={field.state.value}
               onChange={field.handleChange}
@@ -292,7 +291,7 @@ function MediaSection({ settings, canEdit }: SectionProps) {
             <SwitchRow
               id="av1-enabled"
               disabled={!canEdit}
-              label="AV1 renditions"
+              label="AV1"
               description="Smaller still, but slow to encode. Skipped when this server's FFmpeg has no AV1 encoder."
               checked={field.state.value}
               onChange={field.handleChange}
@@ -312,6 +311,16 @@ function MediaSection({ settings, canEdit }: SectionProps) {
           )}
         </form.Field>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -336,19 +345,6 @@ function AiSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to the next AI run of each video.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.Field name="aiEnabled">
@@ -370,7 +366,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                 {(field) => (
                   <SwitchRow
                     id="ai-captions"
-                    label="Transcript and captions"
+                    label="Transcripts"
                     description="Every other stage reads the transcript, so turning this off stops the whole run."
                     checked={field.state.value}
                     disabled={!canEdit || !enabled}
@@ -395,7 +391,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                   <SwitchRow
                     id="ai-summary"
                     label="Summary"
-                    description="With chapters and summary both off, the LLM step is skipped."
+                    description="A short and a longer summary, with the key points."
                     checked={field.state.value}
                     disabled={!canEdit || !enabled}
                     onChange={field.handleChange}
@@ -406,7 +402,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
                 {(field) => (
                   <SwitchRow
                     id="ai-translation"
-                    label="Translate captions"
+                    label="Translated captions"
                     description="Adds a caption track in each language below."
                     checked={field.state.value}
                     disabled={!canEdit || !enabled}
@@ -439,7 +435,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
               <form.AppField name="captionLanguages">
                 {(field) => (
                   <field.TextField
-                    label="Caption languages"
+                    label="Translate into"
                     placeholder="es, fr, pt-BR"
                     description="Language tags separated by commas. Leave empty to translate into none."
                   />
@@ -448,7 +444,21 @@ function AiSection({ settings, canEdit }: SectionProps) {
             ) : null
           }
         </form.Subscribe>
+        <p className="bg-secondary text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+          <Info aria-hidden className="size-4 shrink-0" />
+          With chapters and summary both off, the LLM step is skipped.
+        </p>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -470,23 +480,10 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
   return (
     <SettingsSection
       title="Retention and playback tokens"
-      description="Leave a field empty to use the server's default."
+      description="Leave a field empty to use the server's default. Retention applies at the next purge, which runs hourly."
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs hourly.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.AppField name="trashRetentionDays">
@@ -517,6 +514,16 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
           )}
         </form.AppField>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -541,19 +548,6 @@ function LiveSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to streams created from now on.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.Field name="liveLatency">
@@ -571,7 +565,6 @@ function LiveSection({ settings, canEdit }: SectionProps) {
                 <NativeSelectOption value="standard">Standard (viewers about 6–10 s behind)</NativeSelectOption>
                 <NativeSelectOption value="low">Low (Low-Latency HLS, about 2–4 s behind)</NativeSelectOption>
               </NativeSelect>
-              <FieldDescription>A stream created with live captions always gets standard latency.</FieldDescription>
             </Field>
           )}
         </form.Field>
@@ -651,6 +644,18 @@ function LiveSection({ settings, canEdit }: SectionProps) {
             />
           )}
         </form.Field>
+        <form.Field name="liveCaptionsEnabled">
+          {(field) => (
+            <SwitchRow
+              id="live-captions"
+              disabled={!canEdit}
+              label="Live captions"
+              description="A stream created with live captions always gets standard latency."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
         <form.Field name="liveRecordingVisibility">
           {(field) => (
             <Field>
@@ -672,6 +677,16 @@ function LiveSection({ settings, canEdit }: SectionProps) {
           )}
         </form.Field>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -695,19 +710,6 @@ function BrandingSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Leave a field empty to clear it.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.AppField name="brandName">
@@ -735,6 +737,16 @@ function BrandingSection({ settings, canEdit }: SectionProps) {
           {(field) => <field.TextField label="Logo URL" placeholder="https://example.com/logo.svg" />}
         </form.AppField>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -758,19 +770,6 @@ function ViewerPagesSection({ settings, canEdit }: SectionProps) {
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Viewers see the change within a minute.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.Field name="watchPageEnabled">
@@ -790,7 +789,7 @@ function ViewerPagesSection({ settings, canEdit }: SectionProps) {
             <SwitchRow
               id="embed-enabled"
               disabled={!canEdit}
-              label="Embed"
+              label="Embeds"
               description="Off: the /embed/ link answers “not found”, so no site can frame it."
               checked={field.state.value}
               onChange={field.handleChange}
@@ -808,6 +807,16 @@ function ViewerPagesSection({ settings, canEdit }: SectionProps) {
           )}
         </form.AppField>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
@@ -826,24 +835,11 @@ function RestrictionsSection({ settings, canEdit }: SectionProps) {
 
   return (
     <SettingsSection
-      title="Playback restrictions"
+      title="Networks"
       description="Networks that may play this organization's videos. Each video can override these."
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <Footer canEdit={canEdit} hint="Applies to playlists, captions and thumbnails within a minute.">
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </Footer>
-      }
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <form.AppField name="ipAllowList">
@@ -867,45 +863,66 @@ function RestrictionsSection({ settings, canEdit }: SectionProps) {
           )}
         </form.AppField>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
   );
 }
 
-/** The organization's defaults for what it creates, its AI, trash, tokens, viewer pages and branding. */
+/** The organization's defaults for what it creates, its AI, viewer pages, trash, tokens and branding. */
 export function OrganizationDefaultsPage() {
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanManage();
   const settings = useQuery(organizationSettingsQueryOptions(orgId));
+  const { register, saveAll, dirty } = useSaveAll();
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader
-        title="Defaults"
-        description="What this organization's new videos and live streams start with. API requests can still set each value."
-      />
-      {settings.isPending ? <Skeleton className="h-48 w-full" /> : null}
-      {settings.isError ? (
-        <ErrorState
-          title="Could not load the settings"
-          error={settings.error}
-          onRetry={() => {
-            void settings.refetch();
-          }}
+    <SaveAllContext value={register}>
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+        <PageHeader
+          title="Defaults"
+          description="What this organization's new videos and live streams start with. API requests can still set each value."
+          actions={
+            canEdit ? (
+              <Button disabled={!dirty} onClick={saveAll}>
+                Save changes
+              </Button>
+            ) : undefined
+          }
         />
-      ) : null}
-      {settings.data ? (
-        <div className="flex flex-col gap-6">
-          <VideoSection settings={settings.data} canEdit={canEdit} />
-          <MediaSection settings={settings.data} canEdit={canEdit} />
-          <AiSection settings={settings.data} canEdit={canEdit} />
-          <RetentionSection settings={settings.data} canEdit={canEdit} />
-          <LiveSection settings={settings.data} canEdit={canEdit} />
-          <BrandingSection settings={settings.data} canEdit={canEdit} />
-          <ViewerPagesSection settings={settings.data} canEdit={canEdit} />
-          <RestrictionsSection settings={settings.data} canEdit={canEdit} />
-          <WatermarkSection orgId={orgId} canEdit={canEdit} />
-        </div>
-      ) : null}
-    </div>
+        {canEdit ? null : <p className="text-muted-foreground text-sm">Only owners and admins can change these.</p>}
+        {settings.isPending ? <Skeleton className="h-48 w-full" /> : null}
+        {settings.isError ? (
+          <ErrorState
+            title="Could not load the settings"
+            error={settings.error}
+            onRetry={() => {
+              void settings.refetch();
+            }}
+          />
+        ) : null}
+        {settings.data ? (
+          <div className="flex flex-col gap-8">
+            <VideoSection settings={settings.data} canEdit={canEdit} />
+            <MediaSection settings={settings.data} canEdit={canEdit} />
+            <WatermarkSection orgId={orgId} canEdit={canEdit} />
+            <ViewerPagesSection settings={settings.data} canEdit={canEdit} />
+            <RestrictionsSection settings={settings.data} canEdit={canEdit} />
+            <AiSection settings={settings.data} canEdit={canEdit} />
+            <LiveSection settings={settings.data} canEdit={canEdit} />
+            <RetentionSection settings={settings.data} canEdit={canEdit} />
+            <BrandingSection settings={settings.data} canEdit={canEdit} />
+          </div>
+        ) : null}
+      </div>
+    </SaveAllContext>
   );
 }

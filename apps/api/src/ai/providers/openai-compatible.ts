@@ -157,6 +157,7 @@ export function createOpenAiTranscription(
         form.append("response_format", "json");
       }
       if (options.language) form.append("language", sttLanguageHint(options.language));
+      if (options.keywords?.length) form.append("prompt", options.keywords.join(", "));
 
       const response = await fetch(`${config.baseUrl}/audio/transcriptions`, {
         method: "POST",

@@ -180,6 +180,8 @@ export const liveSessions = pgTable(
      * it can save it. Null for sessions opened before servers were noted.
      */
     ingestServerId: text("ingest_server_id"),
+    /** The most viewers counted at once during the session; null when none was ever counted. */
+    peakViewers: integer("peak_viewers"),
     /** The video the session's recording became (L7). */
     recordingVideoId: text("recording_video_id").references(() => videos.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),

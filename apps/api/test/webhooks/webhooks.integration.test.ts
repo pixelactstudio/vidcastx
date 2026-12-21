@@ -486,3 +486,45 @@ describe("upload events", () => {
     expect(deliveries[0]?.payload).toMatchObject({ data: { id: created.id, status: "timed_out" } });
   });
 });
+
+describe("endpoint delivery health", () => {
+  const HOUR_MS = 60 * 60 * 1000;
+
+  async function record(
+    endpointId: string,
+    status: "pending" | "succeeded" | "failed",
+    { attemptCount = 1, hoursAgo = 1 } = {},
+  ) {
+    await db.insert(webhookDeliveries).values({
+      endpointId,
+      eventId: `evt_${String(Math.random())}`,
+      eventType: "video.ready",
+      payload: {},
+      status,
+      attemptCount,
+      createdAt: new Date(Date.now() - hoursAgo * HOUR_MS),
+    });
+  }
+
+  it("lists the last 24 hours' success rate, what is retrying and the newest delivery", async () => {
+    const owner = await createSession();
+    const busy = await createEndpoint(owner.headers);
+    const quiet = await createEndpoint(owner.headers);
+    await record(busy.id, "succeeded", { hoursAgo: 3 });
+    await record(busy.id, "succeeded", { hoursAgo: 2 });
+    await record(busy.id, "succeeded", { hoursAgo: 2 });
+    await record(busy.id, "failed", { hoursAgo: 2 });
+    // Older than the window: not part of the rate.
+    await record(busy.id, "failed", { hoursAgo: 30 });
+    // Waiting for another attempt, and not yet tried at all.
+    await record(busy.id, "pending", { attemptCount: 2, hoursAgo: 1 });
+    await record(busy.id, "pending", { attemptCount: 0, hoursAgo: 4 });
+
+    const { data } = await api.v1.webhooks.get({ headers: owner.headers });
+    const byId = new Map(data?.webhooks.map((endpoint) => [endpoint.id, endpoint]));
+    expect(byId.get(busy.id)).toMatchObject({ successRate24h: 0.75, retrying: 1 });
+    const last = byId.get(busy.id)?.lastDeliveryAt;
+    expect(Date.now() - new Date(last ?? 0).getTime()).toBeLessThan(1.5 * HOUR_MS);
+    expect(byId.get(quiet.id)).toMatchObject({ successRate24h: null, retrying: 0, lastDeliveryAt: null });
+  });
+});

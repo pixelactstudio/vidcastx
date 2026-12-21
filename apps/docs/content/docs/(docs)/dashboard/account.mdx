@@ -5,6 +5,8 @@ description: Change your name, email address and password, turn on two-factor au
 
 **Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
 
+Under **Profile** you can upload a photo (PNG, JPG or WebP, up to 5 MB). It shows in the menu under your name and in member lists. **Remove** takes it away.
+
 ![The account settings page with the profile and password sections](/images/dashboard/account.webp)
 
 ## Profile
@@ -31,12 +33,14 @@ Each switch saves at once and applies in every organization you belong to:
 | A video I uploaded is ready              | off     | A video you uploaded finishes processing.                  |
 | The recording of my live stream is ready | on      | The recording of a stream you created is ready, or failed. |
 | Someone joined my organization           | on      | Someone joins an organization you own or administer.       |
+| Review requests                          | on      | Someone asks for a review of a video in an organization you own or administer. |
+| Weekly summary                           | off     | Once a week, with the last week's views, watch time, top videos and new videos of each organization you belong to. Weeks run Monday to Sunday (UTC). Not sent to members limited to some folders, or for a week with nothing to report. |
 
 Security notices, such as a changed password, are always sent. Nothing is sent when the server has no email set up ([Email](/docs/self-hosting/email)).
 
 ## Export your data
 
-**Export my data** writes a JSON file with your profile, sign-in methods, sessions (with their IP addresses and browsers), memberships, notification settings and a list of the videos you uploaded. The videos themselves belong to their organizations: an owner or admin exports them from [Data](/docs/dashboard/data). You get an email when the file is ready; **Download** it within 7 days.
+**Request export** writes a JSON file with your profile, sign-in methods, sessions (with their IP addresses and browsers), memberships, notification settings and a list of the videos you uploaded. The videos themselves belong to their organizations: an owner or admin exports them from [Data](/docs/dashboard/data). You get an email when the file is ready; **Download** it within 7 days.
 
 ## Sign-in methods
 
@@ -66,7 +70,7 @@ When an organization [requires two-factor sign-in](/docs/organizations#require-t
 
 ## Sessions
 
-Every device signed in to your account has a row, yours first with **This device**. Each shows the browser and system (such as "Chrome on Linux"), the IP address when known, and when it signed in. **Sign out** signs one device out; **Sign out other devices** signs out all but this one. Sign out any device you do not recognize.
+Every device signed in to your account has a row, yours first with **This device**. Each shows the browser and system (such as "Chrome on Linux"), the country and IP address when known, and when it signed in. The country appears only when the server sets `CLIENT_COUNTRY_HEADER` and your proxy sends it. **Sign out** signs one device out; **Sign out other devices** signs out all but this one. Sign out any device you do not recognize.
 
 ## Forgot your password
 

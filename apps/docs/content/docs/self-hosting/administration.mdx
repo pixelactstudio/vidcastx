@@ -42,6 +42,8 @@ The same actions are under `/api/v1/admin`, for a signed-in administrator's sess
 
 | Request                                                           | Does                                                       |
 | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/v1/admin/stats`                                         | Count accounts, organizations, videos and storage.         |
+| `GET /api/v1/admin/domains?search=&limit=&offset=`                | List every organization's email domains.                   |
 | `GET /api/v1/admin/users?search=&limit=&offset=`                  | List accounts.                                             |
 | `POST /api/v1/admin/users/{id}/ban`, `/unban`                     | Suspend or restore an account.                             |
 | `DELETE /api/v1/admin/users/{id}`                                 | Delete an account.                                         |

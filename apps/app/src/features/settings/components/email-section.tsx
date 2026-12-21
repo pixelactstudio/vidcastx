@@ -1,3 +1,7 @@
+import { Mail } from "lucide-react";
+
+import { Badge } from "@vidcastx/ui/components/badge";
+
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useChangeEmail } from "#app/features/settings/api/account-mutations";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
@@ -23,7 +27,7 @@ export function EmailSection({ email, emailVerified }: { email: string; emailVer
   return (
     <SettingsSection
       title="Email address"
-      description={`You sign in and receive invitations at ${email}.`}
+      description="The address you sign in with and receive invitations at."
       onSubmit={() => {
         void form.handleSubmit();
       }}
@@ -40,6 +44,11 @@ export function EmailSection({ email, emailVerified }: { email: string; emailVer
         </>
       }
     >
+      <div className="flex items-center gap-2 text-sm">
+        <Mail aria-hidden className="text-muted-foreground size-4" />
+        <span className="min-w-0 flex-1 truncate font-medium">{email}</span>
+        <Badge variant={emailVerified ? "success" : "outline"}>{emailVerified ? "Verified" : "Not verified"}</Badge>
+      </div>
       <form.AppField name="newEmail">
         {(field) => <field.TextField label="New email address" type="email" autoComplete="email" />}
       </form.AppField>

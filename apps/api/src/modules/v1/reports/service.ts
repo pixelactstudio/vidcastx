@@ -4,11 +4,12 @@ import type { AbuseReason, AbuseReportStatus } from "@vidcastx/database/schema/a
 import { env } from "@server/env";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitAbuseReported, emitVideoEvent } from "@server/modules/v1/videos/events";
+import { stillUrl } from "@server/modules/v1/videos/presenter";
 
 import { and, count, desc, eq, gt, isNotNull, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { abuseReports } from "@vidcastx/database/schema/abuse-report-schema";
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 /** Reports one listing returns at most. */
 const MAX_LISTED = 200;
@@ -27,11 +28,13 @@ interface ReportVideo {
   title: string;
   playbackId: string;
   visibility: "public" | "private";
+  playbackPolicy: "public" | "signed";
   takenDownAt: Date | null;
+  assets: { storageKey: string }[];
 }
 
 /** What owners and admins see of a report: never the reporter's hash. */
-function presentReport(row: ReportRow, video: ReportVideo) {
+async function presentReport(row: ReportRow, video: ReportVideo) {
   return {
     id: row.id,
     reason: row.reason,
@@ -48,16 +51,19 @@ function presentReport(row: ReportRow, video: ReportVideo) {
       playbackId: video.playbackId,
       visibility: video.visibility,
       takenDown: video.takenDownAt !== null,
+      thumbnailUrl: await stillUrl(video, video.assets[0], "thumbnail"),
     },
   };
 }
 
-const REPORT_VIDEO_COLUMNS = {
-  id: true,
-  title: true,
-  playbackId: true,
-  visibility: true,
-  takenDownAt: true,
+const REPORT_VIDEO = {
+  columns: { id: true, title: true, playbackId: true, visibility: true, playbackPolicy: true, takenDownAt: true },
+  with: {
+    assets: {
+      columns: { storageKey: true },
+      where: and(eq(assets.type, "thumbnail"), isNull(assets.deletedAt)),
+    },
+  },
 } as const;
 
 export const ReportService = {
@@ -116,9 +122,9 @@ export const ReportService = {
       where: and(eq(abuseReports.orgId, orgId), status ? eq(abuseReports.status, status) : undefined),
       orderBy: [desc(abuseReports.createdAt)],
       limit: MAX_LISTED,
-      with: { video: { columns: REPORT_VIDEO_COLUMNS } },
+      with: { video: REPORT_VIDEO },
     });
-    return rows.map(({ video, ...row }) => presentReport(row, video));
+    return Promise.all(rows.map(async ({ video, ...row }) => presentReport(row, video)));
   },
 
   async openCount(orgId: string): Promise<number> {
@@ -132,7 +138,7 @@ export const ReportService = {
   async inOrg(id: string, orgId: string) {
     return db.query.abuseReports.findFirst({
       where: and(eq(abuseReports.id, id), eq(abuseReports.orgId, orgId)),
-      with: { video: { columns: REPORT_VIDEO_COLUMNS } },
+      with: { video: REPORT_VIDEO },
     });
   },
 

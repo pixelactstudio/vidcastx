@@ -94,6 +94,9 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
     passthrough: null,
     createdAt: new Date("2026-12-08T10:00:00Z"),
     updatedAt: new Date("2026-12-08T10:00:00Z"),
+    viewers: null,
+    sessionCount: 0,
+    lastSession: null,
     ...overrides,
   };
 }
@@ -139,6 +142,7 @@ export function systemStatus(overrides: Partial<SystemStatus> = {}): SystemStatu
     },
     issues: [],
     checkedAt: new Date("2026-12-11T10:00:00Z"),
+    details: null,
     ...overrides,
   };
 }

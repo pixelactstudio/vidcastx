@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   canCancelDirectUpload,
+  directUploadBadge,
   directUploadLabel,
   isDirectUploadStatus,
-  pageCount,
 } from "#app/features/developers/utils/direct-upload";
 
 describe("direct uploads (CFGO-14)", () => {
@@ -22,9 +22,8 @@ describe("direct uploads (CFGO-14)", () => {
     expect(isDirectUploadStatus("all")).toBe(false);
   });
 
-  it("counts pages", () => {
-    expect(pageCount(0, 20)).toBe(1);
-    expect(pageCount(20, 20)).toBe(1);
-    expect(pageCount(21, 20)).toBe(2);
+  it("badges each status", () => {
+    expect(directUploadBadge("waiting")).toEqual({ label: "Waiting for file", variant: "warning" });
+    expect(directUploadBadge("completed")).toEqual({ label: "Asset created", variant: "success" });
   });
 });

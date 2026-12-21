@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Radio, RotateCw, Trash2 } from "lucide-react";
+import { Ellipsis, Pencil, Plus, Radio, RotateCw, Trash2 } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -20,8 +27,16 @@ import {
 import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import { SimulcastTargetDialog } from "#app/features/live-streams/components/simulcast-target-dialog";
 import { toSimulcastBody, toSimulcastPatch } from "#app/features/live-streams/utils/simulcast-form";
-import { SIMULCAST_STATUS_LABELS, simulcastBadgeVariant } from "#app/features/live-streams/utils/simulcast-status";
+import { SIMULCAST_STATUS_LABELS } from "#app/features/live-streams/utils/simulcast-status";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
+
+const STATUS_DOTS = {
+  idle: "bg-muted-foreground/60",
+  starting: "bg-status-active",
+  live: "bg-status-ready",
+  retrying: "bg-status-active",
+  failed: "bg-status-failed",
+} as const satisfies Record<SimulcastTarget["status"], string>;
 
 function TargetRow({
   target,
@@ -36,34 +51,51 @@ function TargetRow({
   onDelete: () => void;
   onReconnect: () => void;
 }) {
+  const failing = target.lastError && (target.status === "retrying" || target.status === "failed");
   return (
-    <li className="flex items-start justify-between gap-3 border-b py-3 last:border-b-0" data-testid="simulcast-target">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium">{target.name}</p>
-          <Badge variant={simulcastBadgeVariant(target.status)}>{SIMULCAST_STATUS_LABELS[target.status]}</Badge>
+    <li className="flex items-start gap-3 border-b py-3 last:border-b-0" data-testid="simulcast-target">
+      <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", STATUS_DOTS[target.status])} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          {target.name}
+          <span className="text-muted-foreground text-xs font-normal">{SIMULCAST_STATUS_LABELS[target.status]}</span>
           {target.enabled ? null : <Badge variant="outline">Disabled</Badge>}
-        </div>
-        <p className="text-muted-foreground truncate font-mono text-sm" title={target.url}>
+        </p>
+        <p className="text-muted-foreground truncate font-mono text-xs" title={target.url}>
           {target.url} · key {target.streamKeyHint}
         </p>
-        {target.lastError && (target.status === "retrying" || target.status === "failed") ? (
-          <p className="text-destructive text-sm">{target.lastError}</p>
-        ) : null}
+        {failing ? <p className="text-destructive text-xs">{target.lastError}</p> : null}
       </div>
       {canManage ? (
         <div className="flex shrink-0 items-center gap-1">
           {target.status === "failed" ? (
-            <Button variant="outline" size="icon-sm" aria-label={`Reconnect ${target.name}`} onClick={onReconnect}>
-              <RotateCw />
+            <Button variant="outline" size="sm" aria-label={`Fix ${target.name}`} onClick={onEdit}>
+              Fix
             </Button>
           ) : null}
-          <Button variant="outline" size="icon-sm" aria-label={`Edit ${target.name}`} onClick={onEdit}>
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label={`Remove ${target.name}`} onClick={onDelete}>
-            <Trash2 />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${target.name}`} />}
+            >
+              <Ellipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {target.status === "failed" ? (
+                <DropdownMenuItem onClick={onReconnect}>
+                  <RotateCw />
+                  Reconnect
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onClick={onEdit}>
+                <Pencil />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                <Trash2 />
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ) : null}
     </li>
@@ -89,24 +121,25 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
   const editing = form?.target ?? null;
 
   return (
-    <Card className="max-w-3xl">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Simulcast</CardTitle>
-          <CardDescription>
-            Forward this stream, without re-encoding, to YouTube, Twitch or any RTMP server while it is live.
-          </CardDescription>
-        </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Simulcast</CardTitle>
+        <CardDescription>
+          Forward this stream, without re-encoding, to YouTube, Twitch or any RTMP server while it is live.
+        </CardDescription>
         {canManage ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              setForm({ target: null });
-            }}
-          >
-            <Plus />
-            Add target
-          </Button>
+          <CardAction>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setForm({ target: null });
+              }}
+            >
+              <Plus />
+              Add target
+            </Button>
+          </CardAction>
         ) : null}
       </CardHeader>
       <CardContent>
@@ -122,6 +155,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         ) : null}
         {targets.data?.length === 0 ? (
           <EmptyState
+            bare
             icon={Radio}
             title="No simulcast targets"
             description="This stream plays only through Vidcastx."

@@ -250,3 +250,22 @@ describe("discovery (MKT-18)", () => {
     expect(document.videos.map((video) => video.id).toSorted()).toEqual([byTranscript, byTitle].toSorted());
   });
 });
+
+describe("who holds a video and why", () => {
+  it("is stored with the hold and cleared when it is lifted", async () => {
+    const owner = await createSession();
+    const id = await insertVideo(owner.orgId);
+    const holds = api.v1.organization["legal-holds"];
+
+    await holds.post({ videoIds: [id], reason: " Case 2026-114 " }, { headers: owner.headers });
+    const held = await holds.get({ headers: owner.headers });
+    expect(held.data?.data).toMatchObject([{ id, heldBy: "Test User", reason: "Case 2026-114", thumbnailUrl: null }]);
+
+    await holds.release.post({ videoIds: [id] }, { headers: owner.headers });
+    const [row] = await db
+      .select({ by: videos.legalHoldBy, reason: videos.legalHoldReason })
+      .from(videos)
+      .where(eq(videos.id, id));
+    expect(row).toEqual({ by: null, reason: null });
+  });
+});

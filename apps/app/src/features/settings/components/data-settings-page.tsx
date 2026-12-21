@@ -16,7 +16,7 @@ export function DataSettingsPage() {
   const isOwner = role === "owner";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
       <PageHeader
         title="Data"
         description="Export what the organization holds, decide how long videos are kept, and hold what must not be deleted."
@@ -25,8 +25,8 @@ export function DataSettingsPage() {
         <>
           <OrganizationExportSection orgId={orgId} />
           <RetentionSection orgId={orgId} isOwner={isOwner} />
-          <DiscoverySection orgId={orgId} />
           <LegalHoldsSection orgId={orgId} isOwner={isOwner} />
+          <DiscoverySection orgId={orgId} />
         </>
       ) : (
         <RestrictedState what="the organization's data" />

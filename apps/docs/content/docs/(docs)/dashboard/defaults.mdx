@@ -3,11 +3,15 @@ title: Defaults
 description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime, its branding, its watch pages and embeds, the networks that may play, and the watermark.
 ---
 
-**Defaults** (sidebar, **Settings**) holds the organization's settings. Owners and admins change them; members see them without the **Save** buttons. Each card saves on its own and applies to what is created from then on. The API has the same settings: see [Settings and defaults](/docs/organizations#settings-and-defaults).
+**Defaults** (sidebar, **Settings**) holds the organization's settings. Owners and admins change them; members see them read-only. **Save changes** saves every card you edited; the settings apply to what is created from then on. The API has the same settings: see [Settings and defaults](/docs/organizations#settings-and-defaults).
 
-## New videos and live streams
+## New videos
 
 **Default visibility** is what a new upload, import or live stream gets when nobody chose one: **Private** needs a signed playback token, **Public** plays for anyone with the playback ID. **Default folder** is where they land; the library root unless you pick one. An upload, an API request or a live stream form that chooses a visibility or folder keeps its choice.
+
+## Encoding
+
+**Downloads**, **Highest resolution**, **Quality** (**Economy** makes smaller files, **High** spends more bits on detail), **HEVC (H.265)**, **AV1** and **Encrypt segments (AES-128)** decide what the transcoder makes of new uploads.
 
 ## Review before publishing
 
@@ -18,10 +22,10 @@ description: Set what an organization's new videos and live streams start with, 
 These apply only when the server has AI set up ([AI providers](/docs/self-hosting/ai)).
 
 - **Run AI on new videos** off: no transcript, captions, chapters, summary or search index for this organization's videos. **Re-run AI** on a video is refused too.
-- **Transcript and captions** off stops the whole run, since every other stage reads the transcript.
+- **Transcripts** off stops the whole run, since every other stage reads the transcript.
 - **Chapters** and **Summary** come from one call to the language model; with both off, it is skipped.
-- **Translate captions** adds a caption track in each language below.
-- **Choose this organization's languages**: off, captions are translated into the server's languages (listed under the switch). On, type your own, such as `es, fr, pt-BR`; leave the field empty to translate into none.
+- **Translated captions** adds a caption track in each language below.
+- **Choose this organization's languages**: off, captions are translated into the server's languages (listed under the switch). On, type your own under **Translate into**, such as `es, fr, pt-BR`; leave the field empty to translate into none.
 
 ## Retention and playback tokens
 
@@ -33,7 +37,7 @@ These apply only when the server has AI set up ([AI providers](/docs/self-hostin
 
 ## Live streams
 
-**Latency**, **DVR window**, **Reconnect window** and **Record each session as a video** are what a new live stream starts with; each stream can still change them on its own page. A stream created with live captions always gets standard latency. The DVR field shows only when the server allows DVR, and is capped by the server's limit. **Visibility of recordings** gives the videos that recordings become their own visibility, or the stream's.
+**Latency**, **DVR window**, **Reconnect window**, **Record each session as a video** and **Live captions** are what a new live stream starts with; each stream can still change them on its own page. A stream created with live captions always gets standard latency. **Live captions** needs a speech-to-text provider, and an API request that sets `liveCaptions` keeps its choice. The DVR field shows only when the server allows DVR, and is capped by the server's limit. **Visibility of recordings** gives the videos that recordings become their own visibility, or the stream's.
 
 ## Branding
 
@@ -53,10 +57,10 @@ These apply to every video of the organization that does not set its own ([Viewe
 | Field                     | What it does                                                                                                                                                           |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Public watch page**     | Off: `/v/` links and oEmbed answer "not found". Playback through the API and your own player keeps working.                                                            |
-| **Embed**                 | Off: `/embed/` links answer "not found".                                                                                                                               |
+| **Embeds**                | Off: `/embed/` links answer "not found".                                                                                                                               |
 | **Allowed embed domains** | One host name per line, such as `course.example.com`, or `*.example.com` for its subdomains. Only these sites can frame the embed or play the videos. Empty: any site. |
 
-## Playback restrictions
+## Networks
 
 | Field                 | What it does                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |

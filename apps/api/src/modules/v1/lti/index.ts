@@ -15,6 +15,7 @@ const Platform = t.Object({
   authLoginUrl: t.String({ description: "The platform's OIDC authentication request URL." }),
   jwksUrl: t.String({ description: "The platform's public keys." }),
   createdAt: t.Date(),
+  lastLaunchAt: t.Nullable(t.Date({ description: "The last verified launch, to a few minutes; null: none yet." })),
 });
 
 const ToolUrls = t.Object(

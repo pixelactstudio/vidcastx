@@ -7,7 +7,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { ErrorState } from "#app/components/error-state";
 import { organizationExportsQueryOptions, useRequestExport } from "#app/features/settings/api/data-exports";
 import { ExportsList } from "#app/features/settings/components/exports-list";
-import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import { SettingsSection } from "#app/features/settings/components/settings-section";
 
 /** Everything the organization holds, as one JSON file with links to the original videos (DATA-08). */
 export function OrganizationExportSection({ orgId }: { orgId: string }) {
@@ -19,25 +19,24 @@ export function OrganizationExportSection({ orgId }: { orgId: string }) {
   return (
     <div id="exports">
       <SettingsSection
-        title="Export the organization"
-        description="Members, folders, videos with their transcripts, captions, chapters and summaries, live streams, webhook endpoints and API keys. Secrets are left out; original files are links."
-        footer={
-          <>
-            <SectionHint>We email you when it is ready. The file and its links last a week at most.</SectionHint>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={open || request.isPending}
-              onClick={() => {
-                request.mutate();
-              }}
-            >
-              <FileDown />
-              Export everything
-            </Button>
-          </>
-        }
+        title="Export"
+        description="Everything this organization holds: members, folders, videos with their transcripts, captions, chapters and summaries, live streams, webhook endpoints and API keys. Secrets are left out; original files are links."
       >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground min-w-0 flex-1 text-sm">
+            We email a download link when it&apos;s ready. Links expire after 7 days.
+          </p>
+          <Button
+            size="sm"
+            disabled={open || request.isPending}
+            onClick={() => {
+              request.mutate();
+            }}
+          >
+            <FileDown />
+            Request export
+          </Button>
+        </div>
         {exports.isPending ? <Skeleton className="h-12 w-full" /> : null}
         {exports.isError ? (
           <ErrorState

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { MessageSquareText } from "lucide-react";
 
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
+import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { TranscriptList } from "#app/components/transcript-list";
 import { useActiveOrg } from "#app/features/organizations";
@@ -19,7 +21,16 @@ export function TranscriptPanel({ videoId, available, currentTime, onSeek }: Tra
   const { id: orgId } = useActiveOrg();
   const transcript = useQuery(transcriptQueryOptions(orgId, videoId, available));
 
-  if (!available) return <p className="text-muted-foreground text-sm">No transcript yet.</p>;
+  if (!available) {
+    return (
+      <EmptyState
+        bare
+        icon={MessageSquareText}
+        title="No transcript yet."
+        description="It appears after AI processing, or when you upload captions."
+      />
+    );
+  }
   if (transcript.isPending) return <Skeleton className="h-40 w-full" />;
   if (transcript.isError) {
     return (

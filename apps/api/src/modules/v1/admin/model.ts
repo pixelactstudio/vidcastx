@@ -55,3 +55,23 @@ export const ReasonBody = t.Object({ reason: t.Optional(t.String({ maxLength: 50
 export const AdminActionResponse = t.Object({ status: t.String(), id: t.String() });
 
 export const ErrorResponse = t.Object({ error: t.String() });
+
+export const AdminStats = t.Object({
+  accounts: t.Number(),
+  organizations: t.Number({ description: "Not counting the ones scheduled for deletion" }),
+  videos: t.Number({ description: "Outside the trash" }),
+  storageBytes: t.Number({ description: "Bytes of every video's files" }),
+});
+
+export const AdminDomainListResponse = t.Object({
+  domains: t.Array(
+    t.Object({
+      id: t.String(),
+      domain: t.String(),
+      verified: t.Boolean(),
+      createdAt: t.Date(),
+      organization: t.Object({ id: t.String(), name: t.String() }),
+    }),
+  ),
+  total: t.Number(),
+});

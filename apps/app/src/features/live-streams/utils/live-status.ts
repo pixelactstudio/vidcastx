@@ -18,6 +18,9 @@ export const LIVE_STATUS_DESCRIPTIONS = {
   disabled: "Encoders are refused until the stream is enabled.",
 } as const satisfies Record<LiveStreamStatus, string>;
 
+/** What asks for confirmation before it is done. */
+export type ConfirmableAction = "complete" | "disable" | "delete";
+
 export type LiveStatusTone = "neutral" | "progress" | "live" | "danger";
 
 export function liveStatusTone(status: LiveStreamStatus): LiveStatusTone {
@@ -47,7 +50,7 @@ export type LiveFilter = (typeof LIVE_FILTERS)[number];
 
 export const LIVE_FILTER_LABELS = {
   all: "All",
-  live: "Live now",
+  live: "Live",
   idle: "Idle",
   disabled: "Disabled",
 } as const satisfies Record<LiveFilter, string>;

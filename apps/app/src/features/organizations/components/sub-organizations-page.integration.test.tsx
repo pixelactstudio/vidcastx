@@ -17,6 +17,7 @@ const europe = {
   suspended: false,
   memberCount: 3,
   videoCount: 12,
+  storageBytes: 2048,
   createdAt: "2026-12-09T10:00:00.000Z",
 };
 
@@ -32,8 +33,9 @@ describe("Child organizations page", () => {
 
     const row = within(await screen.findByRole("row", { name: /Acme Europe/ }));
     expect(row.getByText("12")).toBeVisible();
+    expect(row.getByText("2.0 KB")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "New organization" }));
+    await user.click(screen.getByRole("button", { name: "Create child organization" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.type(dialog.getByLabelText("Name"), "Acme Asia");
     await user.click(dialog.getByRole("button", { name: "Create organization" }));
@@ -53,7 +55,7 @@ describe("Child organizations page", () => {
     const { user, router } = await renderInApp(<SubOrganizationsPage />, { role: "admin", paths: ["/home"] });
 
     await user.click(
-      within(await screen.findByRole("row", { name: /Acme Europe/ })).getByRole("button", { name: "Open" }),
+      within(await screen.findByRole("row", { name: /Acme Europe/ })).getByRole("button", { name: "Switch" }),
     );
 
     await waitFor(() => {

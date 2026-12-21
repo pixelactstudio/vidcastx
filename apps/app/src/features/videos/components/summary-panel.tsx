@@ -51,7 +51,7 @@ export function SummaryPanel({ summary, aiTags, extraction }: SummaryPanelProps)
   if (!summary && !hasExtras) return <p className="text-muted-foreground text-sm">No summary yet.</p>;
 
   return (
-    <div className="flex flex-col gap-4 text-xs/relaxed">
+    <div className="flex flex-col gap-4 text-sm">
       {summary ? (
         <>
           <p className="font-medium">{summary.short}</p>

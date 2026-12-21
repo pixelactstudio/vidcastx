@@ -87,6 +87,9 @@ function fakeDataServer({
           status: "ready",
           deletedAt: null,
           legalHoldSince: "2026-12-10T08:00:00.000Z",
+          heldBy: "Maya Chen",
+          reason: "Case 2026-114",
+          thumbnailUrl: null,
         })),
       }),
     )
@@ -113,14 +116,14 @@ describe("Data page (DATA-08, MKT-18)", () => {
     expect(list.getByText("2.0 KB · 3 videos · until Dec 8, 2026")).toBeVisible();
     expect(list.getByRole("button", { name: "Download" })).toBeEnabled();
 
-    await user.click(screen.getByRole("button", { name: "Export everything" }));
+    await user.click(screen.getByRole("button", { name: "Request export" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/organization/exports")).toHaveLength(1);
     });
     expect(await screen.findByText("Queued")).toBeVisible();
     // One export at a time: the button waits for the queued one.
-    expect(screen.getByRole("button", { name: "Export everything" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Request export" })).toBeDisabled();
   });
 
   test("saves a video retention", async () => {
@@ -161,18 +164,22 @@ describe("Data page (DATA-08, MKT-18)", () => {
     const { user } = await renderInApp(<DataSettingsPage />);
 
     expect(await screen.findByText("No video is on hold.")).toBeVisible();
-    await user.type(screen.getByLabelText("Search for"), "falcon");
-    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.type(screen.getByLabelText("Words or names"), "falcon");
+    await user.click(screen.getByRole("button", { name: "Find videos" }));
 
     const matches = within(await screen.findByRole("list", { name: "Matches" }));
     expect(matches.getByText("Falcon kickoff")).toBeVisible();
     expect(matches.getByText("In the trash")).toBeVisible();
     await user.click(matches.getByRole("button", { name: "Hold Falcon kickoff" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Place a legal hold" }));
+    await user.type(dialog.getByLabelText("Reason"), "Case 2026-114");
+    await user.click(dialog.getByRole("button", { name: "Place hold" }));
 
     const held = within(await screen.findByRole("list", { name: "Videos on hold" }));
     expect(api.requestsTo("POST", "/api/v1/organization/legal-holds").map((request) => request.body)).toEqual([
-      { videoIds: ["vid_falcon"] },
+      { videoIds: ["vid_falcon"], reason: "Case 2026-114" },
     ]);
+    expect(held.getByText("Held by Maya Chen · Dec 10, 2026 · “Case 2026-114”")).toBeVisible();
     await user.click(held.getByRole("button", { name: "Lift the hold on Falcon kickoff" }));
     expect(await screen.findByText("No video is on hold.")).toBeVisible();
   });

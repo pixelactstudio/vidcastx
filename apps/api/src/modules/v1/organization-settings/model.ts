@@ -108,6 +108,10 @@ const fields = {
   liveRecordingVisibility: t.Union([t.Literal("private"), t.Literal("public"), t.Null()], {
     description: "Visibility of the video a session's recording becomes. `null`: the stream's own.",
   }),
+  liveCaptionsEnabled: t.Boolean({
+    description:
+      "Whether new live streams created without `liveCaptions` get them. Refused (400) without a speech-to-text provider; a stream created with `latency: low` gets none. Default off.",
+  }),
   requireReview: t.Boolean({
     description:
       "On: a member's video becomes public (directly or by schedule) only after an owner or admin approved it. Owners, admins and API keys publish without review. Default off.",
@@ -195,6 +199,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "liveRecordingEnabled",
     "liveReconnectWindowSeconds",
     "liveRecordingVisibility",
+    "liveCaptionsEnabled",
     "requireReview",
     "requireTwoFactor",
     "watchPageEnabled",
@@ -209,6 +214,7 @@ export const OrganizationSettingsResponse = t.Composite([
   t.Object({
     captionLanguages: t.Nullable(t.Array(t.String())),
     maxResolution: t.Nullable(t.Integer({ description: "720, 1080, 1440 or 2160; `null`: the transcoder's own." })),
+    encodingPreset: t.Nullable(t.String({ description: "`economy`, `standard` or `high`; `null`: `standard`." })),
     embedDomains: t.Nullable(t.Array(t.String())),
     ipAllowList: t.Nullable(t.Array(t.String())),
     ipDenyList: t.Nullable(t.Array(t.String())),

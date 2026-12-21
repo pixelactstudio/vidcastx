@@ -15,6 +15,8 @@ export interface WhipTarget {
   whipUrl: string;
   token: string;
   iceServers: RTCIceServer[];
+  /** The most the video may use, in bits per second; the browser's own limit when absent. */
+  maxVideoBitrate?: number;
 }
 
 export interface WhipSession {
@@ -97,10 +99,19 @@ function iceGatheringComplete(peerConnection: RTCPeerConnection): Promise<void> 
  * live ladder (worked out from the first seconds) would be cut for a
  * thumbnail-sized input that changes size under the encoder.
  */
-function addTracks(peerConnection: RTCPeerConnection, stream: MediaStream, videoCodecs: RTCRtpCodec[]): void {
+function addTracks(
+  peerConnection: RTCPeerConnection,
+  stream: MediaStream,
+  videoCodecs: RTCRtpCodec[],
+  maxVideoBitrate: number | undefined,
+): void {
   for (const track of stream.getTracks()) {
     if (track.kind === "video") track.contentHint = "detail";
-    const transceiver = peerConnection.addTransceiver(track, { direction: "sendonly", streams: [stream] });
+    const transceiver = peerConnection.addTransceiver(track, {
+      direction: "sendonly",
+      streams: [stream],
+      ...(track.kind === "video" && maxVideoBitrate ? { sendEncodings: [{ maxBitrate: maxVideoBitrate }] } : {}),
+    });
     if (track.kind === "video" && videoCodecs.length > 0) transceiver.setCodecPreferences(preferH264(videoCodecs));
   }
 }
@@ -136,7 +147,7 @@ export async function publishWhip(
 ): Promise<WhipSession> {
   const peerConnection = deps.createPeerConnection({ iceServers: target.iceServers });
   try {
-    addTracks(peerConnection, stream, deps.videoCodecs());
+    addTracks(peerConnection, stream, deps.videoCodecs(), target.maxVideoBitrate);
     await peerConnection.setLocalDescription(await peerConnection.createOffer());
     await iceGatheringComplete(peerConnection);
     const offer = peerConnection.localDescription?.sdp ?? "";

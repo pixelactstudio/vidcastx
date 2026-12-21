@@ -1,12 +1,74 @@
-import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
+import { useRef } from "react";
+import { Upload } from "lucide-react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
+import { Button } from "@vidcastx/ui/components/button";
 
 import { useAppForm } from "#app/components/form/use-app-form";
-import { useUpdateProfile } from "#app/features/settings/api/account-mutations";
+import { useRemovePhoto, useUpdateProfile, useUploadPhoto } from "#app/features/settings/api/account-mutations";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import { ProfileSchema } from "#app/features/settings/validator/settings-schema";
+import { initialsOf } from "#app/lib/initials";
 
-export function ProfileSection({ name, email }: { name: string; email: string }) {
+function PhotoRow({ name, image }: { name: string; image: string | null }) {
+  const input = useRef<HTMLInputElement>(null);
+  const upload = useUploadPhoto();
+  const remove = useRemovePhoto();
+  const busy = upload.isPending || remove.isPending;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Avatar className="size-13">
+        {image ? <AvatarImage src={image} alt="" /> : null}
+        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium">Photo</p>
+        <p className="text-muted-foreground text-xs">PNG, JPG or WebP, square looks best, up to 5 MB.</p>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        aria-label="Photo file"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) upload.mutate(file);
+          // Picking the same file again must fire once more.
+          event.target.value = "";
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        onClick={() => {
+          input.current?.click();
+        }}
+      >
+        <Upload />
+        Upload
+      </Button>
+      {image ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            remove.mutate();
+          }}
+        >
+          Remove
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProfileSection({ name, image }: { name: string; image: string | null }) {
   const update = useUpdateProfile();
   const form = useAppForm({
     defaultValues: { name },
@@ -44,12 +106,8 @@ export function ProfileSection({ name, email }: { name: string; email: string })
         </>
       }
     >
+      <PhotoRow name={name} image={image} />
       <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
-      <Field>
-        <FieldLabel htmlFor="account-email">Email</FieldLabel>
-        <Input id="account-email" value={email} readOnly disabled />
-        <FieldDescription>The address you sign in with and receive invitations at. Change it below.</FieldDescription>
-      </Field>
     </SettingsSection>
   );
 }
