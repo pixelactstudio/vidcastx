@@ -177,6 +177,7 @@ function listOrNull(value: string): string[] | null {
 export function viewerPagesValues(settings: OrganizationSettings): ViewerPagesValues {
   return {
     watchPageEnabled: settings.watchPageEnabled,
+    showViewCount: settings.showViewCount,
     embedEnabled: settings.embedEnabled,
     embedDomains: formatList(settings.embedDomains),
   };
@@ -185,6 +186,7 @@ export function viewerPagesValues(settings: OrganizationSettings): ViewerPagesVa
 export function viewerPagesPatch(values: ViewerPagesValues): OrganizationSettingsPatch {
   return {
     watchPageEnabled: values.watchPageEnabled,
+    showViewCount: values.showViewCount,
     embedEnabled: values.embedEnabled,
     embedDomains: listOrNull(values.embedDomains),
   };
