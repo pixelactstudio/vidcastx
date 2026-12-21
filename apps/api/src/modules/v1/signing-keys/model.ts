@@ -6,14 +6,16 @@ import { playbackSigningKeys } from "@vidcastx/database/schema/playback-schema";
 const _signingKeySelect = createSelectSchema(playbackSigningKeys);
 
 /** Public shape: allowlist. The organization and the creator's user ID stay internal. */
-export const SigningKeyResponse = t.Pick(_signingKeySelect, [
-  "id",
-  "name",
-  "algorithm",
-  "publicKey",
-  "lastUsedAt",
-  "revokedAt",
-  "createdAt",
+export const SigningKeyResponse = t.Composite([
+  t.Pick(_signingKeySelect, ["id", "name", "algorithm", "publicKey", "lastUsedAt", "revokedAt", "createdAt"]),
+  t.Object({
+    createdBy: t.Nullable(
+      t.Object(
+        { name: t.String() },
+        { description: "Who created the key; null for an API key's, or once that account is deleted" },
+      ),
+    ),
+  }),
 ]);
 
 /** Returned once, on creation: the only time the private key is visible. */

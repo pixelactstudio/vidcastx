@@ -10,6 +10,7 @@ const INSTANCE = {
   maxUploadBytes: 1000,
   maxStorageBytes: 0,
   maxEncodedMinutesPerMonth: 600,
+  maxLiveHoursPerMonth: 100,
 };
 
 describe("effectiveLimits", () => {

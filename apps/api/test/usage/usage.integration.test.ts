@@ -2,7 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { utcDay } from "@server/analytics/collect";
 import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
-import { measureStorage, organizationOfKey, recordEncoding, videoOfKey } from "@server/usage/meter";
+import { liveSecondsInMonth, measureStorage, organizationOfKey, recordEncoding, videoOfKey } from "@server/usage/meter";
 import { organizationsOverEncodingQuota, storageQuotaRefusal } from "@server/usage/quota";
 import { monthStart, usagePeriod } from "@server/usage/report";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organizationLimits } from "@vidcastx/database/schema/organization-limits-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
@@ -25,6 +26,14 @@ function asRead(day: string): Date {
 
 /** The address the test environment names in INSTANCE_ADMIN_EMAILS. */
 const OPERATOR = "operator@test.vidcastx.dev";
+
+describe("liveSecondsInMonth", () => {
+  it("counts only the part of a session inside the month it ends in", () => {
+    const end = new Date("2026-03-01T00:10:00Z");
+    expect(liveSecondsInMonth(new Date("2026-02-28T23:50:00Z"), end)).toBe(600);
+    expect(liveSecondsInMonth(new Date("2026-03-01T00:09:00Z"), end)).toBe(60);
+  });
+});
 
 describe("usage periods", () => {
   const now = new Date("2026-12-11T15:00:00Z");
@@ -91,7 +100,13 @@ describe("organization usage (MKT-20)", () => {
       from: asRead(today),
       to: asRead(today),
       storage: { bytes: 2000, measuredOn: asRead(today) },
-      quotas: { storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 185 },
+      quotas: {
+        storageBytes: null,
+        encodedMinutesPerMonth: null,
+        encodedSecondsThisMonth: 185,
+        liveHoursPerMonth: null,
+        liveSecondsThisMonth: 0,
+      },
       totals: { encodedSeconds: 185, deliveredSeconds: 0, views: 0, storageByteDays: 2000, peakStorageBytes: 2000 },
       daily: [{ day: asRead(today), storageBytes: 2000, encodedSeconds: 185, deliveredSeconds: 0, views: 0 }],
     });
@@ -225,6 +240,17 @@ describe("quotas (MKT-20)", () => {
       storageBytes: null,
       encodedMinutesPerMonth: null,
       encodedSecondsThisMonth: 60,
+      liveHoursPerMonth: null,
+      liveSecondsThisMonth: 0,
     });
+  });
+
+  it("counts ended and running live sessions of this month, past a deleted stream", async () => {
+    const owner = await createSession();
+    await db.insert(organizationLimits).values({ orgId: owner.orgId, maxLiveHoursPerMonth: 100 });
+    await db.insert(organizationUsageDaily).values({ orgId: owner.orgId, day: utcDay(new Date()), liveSeconds: 7200 });
+
+    const report = await api.v1.organization.usage.get({ query: {}, headers: owner.headers });
+    expect(report.data?.quotas).toMatchObject({ liveHoursPerMonth: 100, liveSecondsThisMonth: 7200 });
   });
 });

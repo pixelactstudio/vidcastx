@@ -1,5 +1,5 @@
+import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Switch } from "@vidcastx/ui/components/switch";
 import { PasswordField } from "@vidcastx/ui/sdk/password-field";
 
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -51,6 +51,7 @@ export function PasswordSection({ userId }: { userId: string }) {
         </>
       }
     >
+      <div className="grid items-start gap-4 sm:grid-cols-2">
       {PASSWORD_FIELDS.map((entry) => (
         <form.Field key={entry.name} name={entry.name}>
           {(field) => {
@@ -73,10 +74,11 @@ export function PasswordSection({ userId }: { userId: string }) {
           }}
         </form.Field>
       ))}
+      </div>
       <form.Field name="revokeOtherSessions">
         {(field) => (
           <Field orientation="horizontal">
-            <Switch
+            <Checkbox
               id="revoke-other-sessions"
               checked={field.state.value}
               onCheckedChange={(checked) => {

@@ -64,7 +64,14 @@ function fakeAccountServer({ providers = ["credential"] }: { providers?: string[
   const sessions = [CURRENT, LAPTOP];
   const accounts = [...providers];
   const exports: unknown[] = [];
-  const notifications = { videoFailed: true, videoReady: false, recordingReady: true, memberJoined: true };
+  const notifications = {
+    videoFailed: true,
+    videoReady: false,
+    recordingReady: true,
+    memberJoined: true,
+    reviewRequests: true,
+    weeklySummary: false,
+  };
   return installFakeApi()
     .on("GET", "/api/v1/me/notifications", () => reply(notifications))
     .on("GET", "/api/v1/me/exports", () => reply({ data: exports }))
@@ -128,7 +135,8 @@ describe("Account settings page", () => {
 
     const save = screen.getByRole("button", { name: "Save profile" });
     expect(save).toBeDisabled();
-    expect(screen.getByLabelText("Email")).toHaveValue("maya@acme.test");
+    expect(screen.getByText("maya@acme.test")).toBeVisible();
+    expect(screen.getByText("Verified")).toBeVisible();
 
     const name = screen.getByLabelText("Name");
     await user.clear(name);
@@ -158,7 +166,7 @@ describe("Account settings page", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("New email address")).toHaveValue("");
     });
-    expect(screen.getByLabelText("Email")).toHaveValue("maya@acme.test");
+    expect(screen.getByText("maya@acme.test")).toBeVisible();
   });
 
   test("refuses an invalid new address before asking the API", async () => {
@@ -244,6 +252,17 @@ describe("Account settings page", () => {
     ]);
   });
 
+  test("uploads a profile photo", async () => {
+    const api = fakeAccountServer().on("POST", "/api/v1/me/photo", reply({ image: "http://api.test/me.png" }));
+    const { user } = await renderPage();
+
+    await user.upload(screen.getByLabelText("Photo file"), new File(["png"], "me.png", { type: "image/png" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/me/photo")).toHaveLength(1);
+    });
+  });
+
   test("lists the sessions, this device first, and signs one out", async () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
@@ -282,6 +301,8 @@ describe("Account settings page", () => {
     const ready = await screen.findByRole("switch", { name: "A video I uploaded is ready" });
     expect(ready).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "A video I uploaded failed" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Someone asks me to review a video" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Weekly summary of views" })).not.toBeChecked();
     await user.click(ready);
 
     await waitFor(() => {
@@ -296,13 +317,13 @@ describe("Account settings page", () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Export my data" }));
+    await user.click(await screen.findByRole("button", { name: "Request export" }));
 
     const list = within(await screen.findByRole("list", { name: "Your exports" }));
     expect(list.getByText("Your data")).toBeVisible();
     expect(list.getByText("Queued")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/me/exports")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Export my data" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Request export" })).toBeDisabled();
   });
 
   test("asks for the phrase and the password before deleting the account", async () => {

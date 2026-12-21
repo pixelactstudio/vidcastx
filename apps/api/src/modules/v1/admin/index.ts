@@ -12,8 +12,10 @@ import { Elysia } from "elysia";
 
 import {
   AdminActionResponse,
+  AdminDomainListResponse,
   AdminListQuery,
   AdminOrganizationListResponse,
+  AdminStats,
   AdminUserListResponse,
   DomainParams,
   ErrorResponse,
@@ -81,6 +83,32 @@ const NOT_YOURSELF = "Instance administrators cannot do this to their own accoun
 export const adminController = new Elysia({ prefix: "/admin", name: "admin-controller" })
   .use(sessionAccess)
   .guard({ instanceAdmin: true })
+
+  .get(
+    "/stats",
+    async function getAdminStats() {
+      return AdminService.stats();
+    },
+    {
+      detail: operation("Admin", "Get the server's totals", { auth: "session" }),
+      response: { 200: AdminStats, 401: ErrorResponse, 403: ErrorResponse },
+    },
+  )
+
+  .get(
+    "/domains",
+    async function listDomains({ query }) {
+      return AdminService.listDomains(query);
+    },
+    {
+      detail: operation("Admin", "List every email domain", {
+        auth: "session",
+        description: "Newest first; `search` matches a domain or an organization's name.",
+      }),
+      query: AdminListQuery,
+      response: { 200: AdminDomainListResponse, 401: ErrorResponse, 403: ErrorResponse },
+    },
+  )
 
   .get(
     "/users",

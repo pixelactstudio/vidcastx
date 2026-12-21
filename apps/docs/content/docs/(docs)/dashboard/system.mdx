@@ -3,7 +3,7 @@ title: System
 description: See whether the server's database, Redis, storage, workers and optional services work, and what to fix.
 ---
 
-**System** (sidebar, **Settings**) shows how the server is doing. Only an owner of the organization can open it. The API has the same data at `GET /v1/system/status`.
+**System** (sidebar, **Settings**) shows how the server is doing. Only an owner of the organization can open it. An instance administrator (`INSTANCE_ADMIN_EMAILS`) who is an owner also sees how long the server has been up, the versions, latency and hosts of its dependencies, and where the workers connect from. No password or key is ever shown. The API has the same data at `GET /v1/system/status`.
 
 ## Issues
 

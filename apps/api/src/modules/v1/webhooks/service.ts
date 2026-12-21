@@ -7,10 +7,11 @@ import { webhookSettings } from "@server/webhooks/settings";
 import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { z } from "zod";
 
-import { and, count, desc, eq, gte, lt, notExists, or, sql } from "@vidcastx/database";
+import { and, count, desc, eq, gt, gte, inArray, lt, max, notExists, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
+import { WEBHOOK_MAX_ATTEMPTS } from "@vidcastx/queue/webhooks";
 
 const publicColumns = {
   id: webhooks.id,
@@ -37,6 +38,7 @@ const deliveryColumns = {
   nextAttemptAt: webhookDeliveries.nextAttemptAt,
   deliveredAt: webhookDeliveries.deliveredAt,
   createdAt: webhookDeliveries.createdAt,
+  durationMs: webhookDeliveries.durationMs,
   payload: webhookDeliveries.payload,
 };
 
@@ -99,6 +101,42 @@ export interface DeliveryFilter {
   cursor?: string;
 }
 
+/** The window of an endpoint's success rate. */
+const HEALTH_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** What an endpoint with no deliveries shows. */
+const NO_DELIVERIES = { successRate24h: null, retrying: 0, lastDeliveryAt: null };
+
+/** Delivery health of several endpoints, from one grouped query over their delivery logs. */
+async function deliveryStats(endpointIds: string[]) {
+  const recent = gte(webhookDeliveries.createdAt, new Date(Date.now() - HEALTH_WINDOW_MS));
+  const succeeded = and(eq(webhookDeliveries.status, "succeeded"), recent);
+  const settled = and(inArray(webhookDeliveries.status, ["succeeded", "failed"]), recent);
+  // Pending with an attempt behind it: it failed and is waiting to be sent again.
+  const retrying = and(eq(webhookDeliveries.status, "pending"), gt(webhookDeliveries.attemptCount, 0));
+  const rows = await db
+    .select({
+      endpointId: webhookDeliveries.endpointId,
+      succeeded: sql<number>`count(*) filter (where ${succeeded})`.mapWith(Number),
+      settled: sql<number>`count(*) filter (where ${settled})`.mapWith(Number),
+      retrying: sql<number>`count(*) filter (where ${retrying})`.mapWith(Number),
+      lastDeliveryAt: max(webhookDeliveries.createdAt),
+    })
+    .from(webhookDeliveries)
+    .where(inArray(webhookDeliveries.endpointId, endpointIds))
+    .groupBy(webhookDeliveries.endpointId);
+  return new Map(
+    rows.map((row) => [
+      row.endpointId,
+      {
+        successRate24h: row.settled === 0 ? null : row.succeeded / row.settled,
+        retrying: row.retrying,
+        lastDeliveryAt: row.lastDeliveryAt,
+      },
+    ]),
+  );
+}
+
 /** Most failed deliveries one `retry-failed` call resends. */
 const MAX_BULK_RETRY = 1000;
 
@@ -136,7 +174,13 @@ export const WebhookService = {
   },
 
   async list(orgId: string) {
-    return db.select(publicColumns).from(webhooks).where(eq(webhooks.orgId, orgId)).orderBy(desc(webhooks.createdAt));
+    const endpoints = await db
+      .select(publicColumns)
+      .from(webhooks)
+      .where(eq(webhooks.orgId, orgId))
+      .orderBy(desc(webhooks.createdAt));
+    const stats = await deliveryStats(endpoints.map((endpoint) => endpoint.id));
+    return endpoints.map((endpoint) => ({ ...endpoint, ...(stats.get(endpoint.id) ?? NO_DELIVERIES) }));
   },
 
   async get(orgId: string, id: string) {
@@ -206,7 +250,11 @@ export const WebhookService = {
       .limit(filter.limit + 1);
     const page = rows.slice(0, filter.limit);
     const last = page.at(-1);
-    return { deliveries: page, nextCursor: rows.length > filter.limit && last ? encodeDeliveryCursor(last) : null };
+    return {
+      deliveries: page,
+      nextCursor: rows.length > filter.limit && last ? encodeDeliveryCursor(last) : null,
+      maxAttempts: WEBHOOK_MAX_ATTEMPTS,
+    };
   },
 
   async getDelivery(endpointId: string, deliveryId: string) {

@@ -54,7 +54,12 @@ export function LiveNowCard({ streams, pending }: LiveNowCardProps) {
                   >
                     {stream.name}
                   </Link>
-                  <LiveStatusBadge status={stream.status} />
+                  <span className="flex items-center gap-2">
+                    <LiveStatusBadge status={stream.status} />
+                    <span className="text-muted-foreground text-xs">
+                      {stream.viewers === null ? "—" : stream.viewers.toLocaleString("en-US")} watching
+                    </span>
+                  </span>
                 </div>
               </li>
             ))}

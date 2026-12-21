@@ -1,9 +1,11 @@
 import type { CaptionStatus } from "@server/modules/v1/videos/accessibility";
 import { captionStatusSql } from "@server/modules/v1/videos/accessibility-sql";
+import { stillUrl } from "@server/modules/v1/videos/presenter";
 
-import { and, asc, eq, isNull, sql } from "@vidcastx/database";
+import { and, asc, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 /** Most rows the CSV export holds. */
 export const MAX_REPORT_ROWS = 50_000;
@@ -61,7 +63,64 @@ export function countRows(
   return counts;
 }
 
+/** Videos one page of the list holds. */
+export const ACCESSIBILITY_PAGE_SIZE = 25;
+
+export const ACCESSIBILITY_FILTERS = ["attention", "unreviewed", "no-captions", "all"] as const;
+export type AccessibilityFilter = (typeof ACCESSIBILITY_FILTERS)[number];
+
+const FILTERS: Record<AccessibilityFilter, (row: AccessibilityRow) => boolean> = {
+  attention: (row) => !row.complete,
+  unreviewed: (row) => row.captions === "auto",
+  "no-captions": (row) => row.captions === "none",
+  all: () => true,
+};
+
+/** The poster and the number of caption languages of each video of one page. */
+async function detailsOf(ids: string[]) {
+  if (ids.length === 0) return new Map<string, { thumbnailUrl: string | null; languages: number }>();
+  const found = await db.query.videos.findMany({
+    where: inArray(videos.id, ids),
+    columns: { id: true, playbackId: true, playbackPolicy: true },
+    with: {
+      assets: { columns: { storageKey: true }, where: and(eq(assets.type, "thumbnail"), isNull(assets.deletedAt)) },
+      captionTracks: { columns: { language: true }, where: eq(captionTracks.forced, false) },
+    },
+  });
+  const entries = await Promise.all(
+    found.map(async (video) => {
+      const details = {
+        thumbnailUrl: await stillUrl(video, video.assets[0], "thumbnail"),
+        languages: new Set(video.captionTracks.map((track) => track.language)).size,
+      };
+      return [video.id, details] as const;
+    }),
+  );
+  return new Map(entries);
+}
+
 export const AccessibilityService = {
+  /** One page of the ready videos a filter keeps, newest first. */
+  async list(orgId: string, filter: AccessibilityFilter, page: number) {
+    const matching = (await AccessibilityService.rows(orgId)).filter((row) => FILTERS[filter](row)).toReversed();
+    const shown = matching.slice((page - 1) * ACCESSIBILITY_PAGE_SIZE, page * ACCESSIBILITY_PAGE_SIZE);
+    const details = await detailsOf(shown.map((row) => row.id));
+    return {
+      total: matching.length,
+      pageSize: ACCESSIBILITY_PAGE_SIZE,
+      videos: shown.map((row) => ({
+        id: row.id,
+        title: row.title,
+        captions: row.captions,
+        transcript: row.transcript,
+        audioDescription: row.audioDescription,
+        complete: row.complete,
+        thumbnailUrl: details.get(row.id)?.thumbnailUrl ?? null,
+        languages: details.get(row.id)?.languages ?? 0,
+      })),
+    };
+  },
+
   /** Every ready video's accessibility, oldest first, at most `MAX_REPORT_ROWS`. */
   async rows(orgId: string): Promise<AccessibilityRow[]> {
     const rows = await db

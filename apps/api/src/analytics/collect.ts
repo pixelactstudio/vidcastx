@@ -153,7 +153,8 @@ const CONTIGUOUS_SECONDS = 2;
  */
 export function playedStretch(position: number, seconds: number, lastPosition: number | null): PlayedStretch {
   const from = Math.max(0, position - seconds);
-  const goesOn = lastPosition !== null && Math.abs(from - lastPosition) <= CONTIGUOUS_SECONDS && lastPosition < position;
+  const goesOn =
+    lastPosition !== null && Math.abs(from - lastPosition) <= CONTIGUOUS_SECONDS && lastPosition < position;
   return { from: goesOn ? lastPosition : from, to: position };
 }
 
@@ -184,10 +185,7 @@ async function recordRetention(
   const seen = await Promise.all(buckets.map(async (bucket) => redis.setbit(`${base}:seen`, bucket, 1)));
   const again = buckets.filter((_, index) => seen[index] === 1);
   const seenAgain = await Promise.all(again.map(async (bucket) => redis.setbit(`${base}:again`, bucket, 1)));
-  const pipeline = redis
-    .multi()
-    .expire(`${base}:seen`, WATCHING_SECONDS)
-    .expire(`${base}:again`, WATCHING_SECONDS);
+  const pipeline = redis.multi().expire(`${base}:seen`, WATCHING_SECONDS).expire(`${base}:again`, WATCHING_SECONDS);
   const count = (kind: "retention" | "rewatch", bucket: number) =>
     pipeline.hincrby(PENDING_KEY, pendingDetail({ kind, playbackId, day, value: String(bucket) }), 1);
   for (const [index, bucket] of buckets.entries()) if (seen[index] === 0) count("retention", bucket);

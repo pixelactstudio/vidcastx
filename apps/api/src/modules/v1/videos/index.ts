@@ -22,8 +22,8 @@ import { isUnderHold } from "../retention/service";
 import { trackAccessibility } from "./accessibility-events";
 import { videoAnalyticsController } from "./analytics";
 import { captionsController } from "./captions";
-import { emitVideoEvent } from "./events";
 import { videoEditingController } from "./editing";
+import { emitVideoEvent } from "./events";
 import { parseMetadataFilter, parseTagFilter } from "./labels";
 import { decodeListCursor } from "./list-cursor";
 import { audioTrackItemController, videoMediaController } from "./media-routes";
@@ -56,8 +56,8 @@ import {
   VideoTagsResponse,
 } from "./model";
 import { moderationController } from "./moderation";
-import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { peopleOf } from "./people";
+import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
 import { mustStartPrivate, publishRefusal, REVIEW_REQUIRED } from "./publishing";
 import { reviewController } from "./review";

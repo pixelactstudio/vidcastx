@@ -12,6 +12,8 @@ export type AuditEvent = Treaty.Data<(typeof api.api.v1)["audit-events"]["get"]>
 /** The filters the page offers; empty strings mean no filter. */
 export interface AuditFilters {
   targetType: string;
+  /** A member's user ID. */
+  actorUserId: string;
   action: string;
   /** A day, `YYYY-MM-DD`, in the viewer's time zone. */
   since: string;
@@ -24,6 +26,7 @@ export function auditQuery(filters: AuditFilters) {
   const action = filters.action.trim();
   return {
     ...(filters.targetType === "" ? {} : { targetType: filters.targetType }),
+    ...(filters.actorUserId === "" ? {} : { actorUserId: filters.actorUserId }),
     ...(action === "" ? {} : { action }),
     ...(filters.since === "" ? {} : { since: new Date(`${filters.since}T00:00:00`).toISOString() }),
   };

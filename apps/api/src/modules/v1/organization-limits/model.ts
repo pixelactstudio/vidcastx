@@ -36,6 +36,12 @@ const limitFields = {
     description:
       "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
   }),
+  maxLiveHoursPerMonth: t.Integer({
+    minimum: 0,
+    maximum: 1_000_000,
+    description:
+      "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
+  }),
 };
 
 const Limits = t.Object({
@@ -46,6 +52,7 @@ const Limits = t.Object({
   maxUploadBytes: t.Integer(),
   maxStorageBytes: t.Integer(),
   maxEncodedMinutesPerMonth: t.Integer(),
+  maxLiveHoursPerMonth: t.Integer(),
 });
 
 const Overrides = t.Object({
@@ -56,6 +63,7 @@ const Overrides = t.Object({
   maxUploadBytes: t.Nullable(t.Integer()),
   maxStorageBytes: t.Nullable(t.Integer()),
   maxEncodedMinutesPerMonth: t.Nullable(t.Integer()),
+  maxLiveHoursPerMonth: t.Nullable(t.Integer()),
 });
 
 /** What `PATCH /v1/admin/organizations/:id/limits` takes: any subset; null returns a limit to the instance's. */
@@ -68,6 +76,7 @@ export const UpdateOrganizationLimitsBody = t.Partial(
     maxUploadBytes: t.Nullable(limitFields.maxUploadBytes),
     maxStorageBytes: t.Nullable(limitFields.maxStorageBytes),
     maxEncodedMinutesPerMonth: t.Nullable(limitFields.maxEncodedMinutesPerMonth),
+    maxLiveHoursPerMonth: t.Nullable(limitFields.maxLiveHoursPerMonth),
   }),
 );
 

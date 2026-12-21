@@ -4,7 +4,6 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 
-import type { NotificationPreferences } from "#app/features/settings/api/notification-preferences";
 import { ErrorState } from "#app/components/error-state";
 import {
   notificationPreferencesQueryOptions,
@@ -12,7 +11,7 @@ import {
 } from "#app/features/settings/api/notification-preferences";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 
-const EMAILS: { key: keyof NotificationPreferences; label: string; description: string }[] = [
+const EMAILS: { key: string; label: string; description: string }[] = [
   {
     key: "videoFailed",
     label: "A video I uploaded failed",
@@ -29,12 +28,16 @@ const EMAILS: { key: keyof NotificationPreferences; label: string; description: 
     label: "Someone joined my organization",
     description: "Only for organizations you own or administer.",
   },
+  { key: "reviewRequests", label: "Someone asks me to review a video", description: "With a link to the video." },
+  { key: "weeklySummary", label: "Weekly summary of views", description: "What was watched in the past week." },
 ];
 
 /** The product emails the signed-in person gets (CFGO-11). Each switch saves at once. */
 export function NotificationsSection({ userId, email }: { userId: string; email: string }) {
   const preferences = useQuery(notificationPreferencesQueryOptions(userId));
   const update = useUpdateNotificationPreferences(userId);
+  // Only the emails this server's API offers get a switch.
+  const values: Partial<Record<string, boolean>> | undefined = preferences.data;
 
   return (
     <div id="notifications">
@@ -53,12 +56,12 @@ export function NotificationsSection({ userId, email }: { userId: string; email:
             }}
           />
         ) : null}
-        {preferences.data
-          ? EMAILS.map(({ key, label, description }) => (
+        {values
+          ? EMAILS.filter(({ key }) => values[key] !== undefined).map(({ key, label, description }) => (
               <Field key={key} orientation="horizontal">
                 <Switch
                   id={`notify-${key}`}
-                  checked={preferences.data[key]}
+                  checked={values[key] === true}
                   disabled={update.isPending}
                   onCheckedChange={(checked) => {
                     update.mutate({ [key]: checked });

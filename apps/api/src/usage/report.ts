@@ -1,11 +1,13 @@
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 
-import { and, asc, desc, eq, gte, isNotNull, lte, sum } from "@vidcastx/database";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte, sum } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
+import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 
 import { utcDay } from "../analytics/collect";
+import { liveSecondsInMonth } from "./meter";
 
 /** The longest period one usage report covers, in days. */
 export const MAX_USAGE_DAYS = 366;
@@ -99,13 +101,34 @@ export async function encodedSecondsThisMonth(orgId: string, now = new Date()): 
   return row?.seconds ?? 0;
 }
 
+/** Seconds an organization streamed live this calendar month (UTC): ended sessions and the ones still live. */
+export async function liveSecondsThisMonth(orgId: string, now = new Date()): Promise<number> {
+  const [[ended], open] = await Promise.all([
+    db
+      .select({ seconds: sum(organizationUsageDaily.liveSeconds).mapWith(Number) })
+      .from(organizationUsageDaily)
+      .where(and(eq(organizationUsageDaily.orgId, orgId), gte(organizationUsageDaily.day, monthStart(now)))),
+    db
+      .select({ startedAt: liveSessions.startedAt })
+      .from(liveSessions)
+      .where(and(eq(liveSessions.orgId, orgId), isNull(liveSessions.endedAt))),
+  ]);
+  return open.reduce((total, session) => total + liveSecondsInMonth(session.startedAt, now), ended?.seconds ?? 0);
+}
+
 /** The organization's quotas (null: none) and this month's transcoded time, which the encoding quota counts. */
 async function quotasOf(orgId: string) {
-  const [limits, encodedThisMonth] = await Promise.all([resolveOrgLimits(orgId), encodedSecondsThisMonth(orgId)]);
+  const [limits, encodedThisMonth, liveThisMonth] = await Promise.all([
+    resolveOrgLimits(orgId),
+    encodedSecondsThisMonth(orgId),
+    liveSecondsThisMonth(orgId),
+  ]);
   return {
     storageBytes: limits.maxStorageBytes > 0 ? limits.maxStorageBytes : null,
     encodedMinutesPerMonth: limits.maxEncodedMinutesPerMonth > 0 ? limits.maxEncodedMinutesPerMonth : null,
     encodedSecondsThisMonth: encodedThisMonth,
+    liveHoursPerMonth: limits.maxLiveHoursPerMonth > 0 ? limits.maxLiveHoursPerMonth : null,
+    liveSecondsThisMonth: liveThisMonth,
   };
 }
 

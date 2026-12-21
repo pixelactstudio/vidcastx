@@ -123,6 +123,7 @@ describe("registering a learning platform (MKT-26)", () => {
       jwksUrl: `${LTI}/jwks`,
     });
     expect(list.data?.data).toHaveLength(1);
+    expect(list.data?.data[0]?.lastLaunchAt).toBeNull();
 
     const keys = Jwks.parse(await (await app.handle(new Request(`${LTI}/jwks`))).json());
     expect(keys.keys).toEqual([expect.objectContaining({ kid: platform?.id, kty: "RSA", alg: "RS256" })]);
@@ -150,6 +151,9 @@ describe("launching a course link (MKT-26)", () => {
     expect(location.pathname).toBe(`/embed/${video.playbackId}`);
     // A private video gets a playback token.
     expect(location.searchParams.get("token")).toBeTruthy();
+
+    const list = await api.v1.organization.lti.platforms.get({ headers: owner.headers });
+    expect(list.data?.data[0]?.lastLaunchAt).toBeInstanceOf(Date);
 
     const replayed = await postForm("/launch", { id_token: token, state });
     expect(replayed.status).toBe(400);

@@ -105,6 +105,8 @@ export interface InitAuthOptions {
   /** Google OAuth client credentials (Google Cloud console → APIs & Services → Credentials). The provider is on only when both are set. */
   googleClientId?: string | undefined;
   googleClientSecret?: string | undefined;
+  /** The header naming the client's ISO country, written by the server itself; kept on each new session. */
+  clientCountryHeader?: string | undefined;
   /**
    * The request header that carries the client's address, written by the
    * consumer from the socket or its trusted proxy. Better Auth keys sign-in
@@ -501,7 +503,10 @@ export function initAuth(options: InitAuthOptions) {
            *   4. If they're in zero orgs, let the session through WITHOUT an
            *      active org so the frontend can redirect to onboarding.
            */
-          before: async (session) => {
+          before: async (session, context) => {
+            const countryHeader = options.clientCountryHeader;
+            const country = countryHeader ? (context?.headers?.get(countryHeader) ?? null) : null;
+
             const [userData] = await db.select().from(userTable).where(eq(userTable.id, session.userId)).limit(1);
 
             if (!userData) {
@@ -555,6 +560,7 @@ export function initAuth(options: InitAuthOptions) {
                 return {
                   data: {
                     ...session,
+                    country,
                   },
                 };
               }
@@ -565,6 +571,7 @@ export function initAuth(options: InitAuthOptions) {
             return {
               data: {
                 ...session,
+                country,
                 activeOrganizationId,
               },
             };
@@ -679,6 +686,7 @@ export function initAuth(options: InitAuthOptions) {
     // marked. Useful for audit logs and "sign out of all devices" UIs.
     session: {
       storeSessionInDatabase: true,
+      additionalFields: { country: { type: "string", required: false, input: false } },
       preserveSessionInDatabase: true,
       ...(options.sessionMaxAgeSeconds === undefined ? {} : { expiresIn: options.sessionMaxAgeSeconds }),
       ...(options.sessionUpdateAgeSeconds === undefined ? {} : { updateAge: options.sessionUpdateAgeSeconds }),

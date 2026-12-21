@@ -1,5 +1,5 @@
 import type { Treaty } from "@elysiajs/eden";
-import { queryOptions, useMutation } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
@@ -15,6 +15,35 @@ export function accessibilityReportQueryOptions(orgId: string) {
     // Under the library key, so caption reviews and video changes refresh it.
     queryKey: [...queryKeys.library(orgId), "accessibility-report"] as const,
     queryFn: async () => unwrap(await accessibility.report.get()),
+  });
+}
+
+export type AccessibilityVideoList = Treaty.Data<(typeof accessibility.videos)["get"]>;
+export type AccessibilityVideo = AccessibilityVideoList["videos"][number];
+export type AccessibilityFilter = "attention" | "unreviewed" | "no-captions" | "all";
+
+/** One page of the ready videos a filter keeps. */
+export function accessibilityVideosQueryOptions(orgId: string, filter: AccessibilityFilter, page: number) {
+  return queryOptions({
+    queryKey: [...queryKeys.library(orgId), "accessibility-videos", filter, page] as const,
+    queryFn: async () => unwrap(await accessibility.videos.get({ query: { filter, page } })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Asks the AI to run again for one video, which makes its captions. */
+export function useGenerateCaptions(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (videoId: string) => unwrap(await api.api.v1.videos({ id: videoId }).ai.rerun.post()),
+    onSuccess: async () => {
+      toast.success("Captions are being generated");
+      await queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
+    },
+    onError: (error: unknown) => {
+      console.error("could not generate captions", error);
+      toast.error(errorMessage(error, "Could not generate captions"));
+    },
   });
 }
 

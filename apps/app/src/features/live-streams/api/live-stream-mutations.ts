@@ -25,8 +25,11 @@ function reportFailure(message: string) {
 function useStoreStream() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
-  return async (stream: LiveStream) => {
-    queryClient.setQueryData(liveStreamQueryOptions(orgId, stream.id).queryKey, stream);
+  // A change answers with the stream's settings and status, not its activity: keep the cached one.
+  return async (stream: Omit<LiveStream, "viewers" | "sessionCount" | "lastSession">) => {
+    queryClient.setQueryData(liveStreamQueryOptions(orgId, stream.id).queryKey, (cached) =>
+      cached ? { ...cached, ...stream } : cached,
+    );
     await queryClient.invalidateQueries({ queryKey: queryKeys.liveStreams(orgId) });
   };
 }

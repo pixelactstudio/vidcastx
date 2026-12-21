@@ -3,6 +3,7 @@ import { exportPKCS8, exportSPKI, generateKeyPair, importSPKI } from "jose";
 
 import { and, desc, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { user } from "@vidcastx/database/schema/auth-schema";
 import { playbackSigningKeys } from "@vidcastx/database/schema/playback-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
@@ -15,6 +16,22 @@ const publicColumns = {
   revokedAt: playbackSigningKeys.revokedAt,
   createdAt: playbackSigningKeys.createdAt,
 };
+
+/** Keys as the API shows them, with the creator's name in place of their user ID. */
+async function findKeys(orgId: string, id?: string) {
+  const rows = await db
+    .select({ ...publicColumns, creatorName: user.name })
+    .from(playbackSigningKeys)
+    .leftJoin(user, eq(user.id, playbackSigningKeys.createdBy))
+    .where(
+      and(eq(playbackSigningKeys.orgId, orgId), id === undefined ? undefined : eq(playbackSigningKeys.id, id)),
+    )
+    .orderBy(desc(playbackSigningKeys.createdAt));
+  return rows.map(({ creatorName, ...key }) => ({
+    ...key,
+    createdBy: creatorName === null ? null : { name: creatorName },
+  }));
+}
 
 /** A key ID as `generateId("skey")` makes them; anything else is never looked up. */
 const KEY_ID = /^skey_[0-9A-Za-z]{21}$/;
@@ -54,17 +71,14 @@ export const SigningKeyService = {
     const [created] = await db
       .insert(playbackSigningKeys)
       .values({ id: generateId("skey"), orgId, name, algorithm: "RS256", publicKey, createdBy })
-      .returning(publicColumns);
-    if (!created) throw new Error("Insert of playback signing key returned no row");
-    return { ...created, privateKey };
+      .returning({ id: playbackSigningKeys.id });
+    const [key] = created ? await findKeys(orgId, created.id) : [];
+    if (!key) throw new Error("Insert of playback signing key returned no row");
+    return { ...key, privateKey };
   },
 
   async list(orgId: string) {
-    return db
-      .select(publicColumns)
-      .from(playbackSigningKeys)
-      .where(eq(playbackSigningKeys.orgId, orgId))
-      .orderBy(desc(playbackSigningKeys.createdAt));
+    return findKeys(orgId);
   },
 
   /** Revoke a key of the org: tokens it signed stop playing. Idempotent; false when the org has no such key. */

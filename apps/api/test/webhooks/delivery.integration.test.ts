@@ -98,6 +98,7 @@ describe("attemptDelivery", () => {
     expect(Object.keys(body).toSorted()).toEqual(["createdAt", "data", "id", "type"]);
 
     const row = await deliveryRow(deliveryId);
+    expect(row.durationMs).toEqual(expect.any(Number));
     expect(row.status).toBe("succeeded");
     expect(row.attemptCount).toBe(1);
     expect(row.lastResponseCode).toBe(200);

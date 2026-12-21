@@ -8,7 +8,7 @@ import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { errors as joseErrors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
-import { and, desc, eq, ilike, isNull } from "@vidcastx/database";
+import { and, desc, eq, ilike, isNull, lt, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { ltiPlatforms } from "@vidcastx/database/schema/lti-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -55,6 +55,7 @@ export function presentPlatform(row: LtiPlatformRow) {
     authLoginUrl: row.authLoginUrl,
     jwksUrl: row.jwksUrl,
     createdAt: row.createdAt,
+    lastLaunchAt: row.lastLaunchAt,
   };
 }
 
@@ -268,6 +269,22 @@ const PickerSession = z.object({
   data: z.string().optional(),
 });
 
+/** Every launch in a course would write otherwise: a few minutes' precision is enough. */
+const LAUNCH_WRITE_MS = 5 * 60 * 1000;
+
+async function noteLaunch(platformId: string, now = new Date()): Promise<void> {
+  await db
+    .update(ltiPlatforms)
+    // A launch is not an edit: `updated_at` keeps its value.
+    .set({ lastLaunchAt: now, updatedAt: sql`${ltiPlatforms.updatedAt}` })
+    .where(
+      and(
+        eq(ltiPlatforms.id, platformId),
+        or(isNull(ltiPlatforms.lastLaunchAt), lt(ltiPlatforms.lastLaunchAt, new Date(now.getTime() - LAUNCH_WRITE_MS))),
+      ),
+    );
+}
+
 /**
  * The platform's launch (`id_token` posted with the login's `state`): a
  * resource link plays its video; a Deep Linking request opens the picker.
@@ -287,6 +304,7 @@ export async function completeLaunch(idToken: string, state: string): Promise<La
   if (platform.deploymentId && deploymentId !== platform.deploymentId) {
     return { kind: "error", error: "This deployment is not registered with Vidcastx" };
   }
+  await noteLaunch(platform.id);
 
   if (claims[CLAIM.messageType] === "LtiDeepLinkingRequest") {
     const settings = claims[CLAIM.deepLinkingSettings];

@@ -24,7 +24,7 @@ export class FakeMediaMtx implements MediaMtxClient {
   publish(liveStreamId: string, since: Date = new Date(0), type = "rtmpConn"): IngestSource {
     const source = { type, id: `conn-${liveStreamId}` };
     const name = livePath(liveStreamId);
-    this.paths.set(name, { name, online: true, onlineSince: since, source, readers: 0 });
+    this.paths.set(name, { name, online: true, onlineSince: since, source, readers: 0, framesInError: 0 });
     return source;
   }
 

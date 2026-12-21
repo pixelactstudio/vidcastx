@@ -6,7 +6,9 @@ export function formatWatchTime(seconds: number): string {
   const minutes = Math.floor(total / 60);
   if (minutes < 60) return `${String(minutes)} min`;
   const hours = Math.floor(minutes / 60);
-  return `${hours.toLocaleString("en-US")} h ${String(minutes % 60).padStart(2, "0")} min`;
+  // Past a hundred hours the minutes are noise.
+  if (hours >= 100) return `${hours.toLocaleString("en-US")} h`;
+  return `${String(hours)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
 /** `42%` from a 0 to 1 rate. */
@@ -21,9 +23,26 @@ export function formatChange(current: number, previous: number): string | null {
   return `${change > 0 ? "+" : ""}${change.toLocaleString("en-US")}%`;
 }
 
+/** `+2 pts` between two 0 to 1 rates; null when they round to the same. */
+export function formatRateChange(current: number, previous: number): string | null {
+  const points = Math.round(current * 100) - Math.round(previous * 100);
+  if (points === 0) return null;
+  return `${points > 0 ? "+" : ""}${String(points)} pts`;
+}
+
 /** `1,234`. */
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
+}
+
+/** A country's English name; the code itself when the browser does not know it. */
+export function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch (error) {
+    if (error instanceof RangeError) return code;
+    throw error;
+  }
 }
 
 const DEVICE_LABELS = {
@@ -38,11 +57,29 @@ export function deviceLabel(device: keyof typeof DEVICE_LABELS): string {
   return DEVICE_LABELS[device];
 }
 
+/** The API sends `YYYY-MM-DD`; Eden may hand it over as a Date at UTC midnight. */
+function dayOf(day: string | Date): Date {
+  return typeof day === "string" ? new Date(`${day}T00:00:00Z`) : day;
+}
+
+/** `2026-12-15`, whichever way the day came. */
+export function dayKey(day: string | Date): string {
+  return dayOf(day).toISOString().slice(0, 10);
+}
+
+/** `Mon, Dec 15`: a day in a chart's tooltip. */
+export function formatWeekday(day: string | Date): string {
+  return dayOf(day).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 /** `Dec 9` for a `YYYY-MM-DD` day, read as UTC like the API counts it. */
 export function formatDay(day: string | Date): string {
-  // The API sends `YYYY-MM-DD`; Eden hands it over as a Date at UTC midnight.
-  const date = typeof day === "string" ? new Date(`${day}T00:00:00Z`) : day;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return dayOf(day).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /** `12.34 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */

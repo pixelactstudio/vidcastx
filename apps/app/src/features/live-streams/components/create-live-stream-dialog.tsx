@@ -1,13 +1,26 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Radio } from "lucide-react";
+import { ChevronDown, Radio } from "lucide-react";
 
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
-import { LiveStreamFields } from "#app/features/live-streams/components/live-stream-fields";
+import {
+  CaptionFields,
+  DvrField,
+  ExternalFields,
+  FolderField,
+  LatencyField,
+  ModeField,
+  NameField,
+  ReconnectField,
+  RecordingField,
+  VisibilityField,
+  WebrtcField,
+} from "#app/features/live-streams/components/live-stream-fields";
 import { useLiveStreamForm } from "#app/features/live-streams/hooks/use-live-stream-form";
 import {
   DEFAULT_LIVE_STREAM_FORM,
@@ -15,6 +28,8 @@ import {
   toCreateBody,
 } from "#app/features/live-streams/validator/live-stream-schema";
 import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
+
+const ID_PREFIX = "live-create";
 
 interface CreateLiveStreamDialogProps {
   open: boolean;
@@ -56,7 +71,7 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
         <DialogIconHeader icon={Radio}>
           <DialogTitle>Create a live stream</DialogTitle>
           <DialogDescription>
-            A live stream is a lasting place to stream to. Its key is shown once, right after it is created.
+            You get a server URL and a stream key for your encoder. The key is shown once, right after it is created.
           </DialogDescription>
         </DialogIconHeader>
         <form
@@ -67,7 +82,25 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
             void form.handleSubmit();
           }}
         >
-          <LiveStreamFields form={form} dvrMaxMinutes={dvrMaxMinutes} idPrefix="live-create" />
+          <NameField form={form} idPrefix={ID_PREFIX} />
+          <LatencyField form={form} idPrefix={ID_PREFIX} />
+          <ModeField form={form} idPrefix={ID_PREFIX} />
+          <VisibilityField form={form} idPrefix={ID_PREFIX} />
+          <CaptionFields form={form} idPrefix={ID_PREFIX} />
+          <FolderField form={form} idPrefix={ID_PREFIX} />
+          <DvrField form={form} idPrefix={ID_PREFIX} maxMinutes={dvrMaxMinutes} />
+          <Collapsible>
+            <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-sm font-medium">
+              <ChevronDown className="size-3.5 transition-transform group-data-panel-open/more:rotate-180" />
+              More settings
+            </CollapsibleTrigger>
+            <CollapsibleContent className="flex flex-col gap-4 pt-4">
+              <ReconnectField form={form} idPrefix={ID_PREFIX} />
+              <RecordingField form={form} idPrefix={ID_PREFIX} />
+              <WebrtcField form={form} idPrefix={ID_PREFIX} />
+              <ExternalFields form={form} idPrefix={ID_PREFIX} />
+            </CollapsibleContent>
+          </Collapsible>
 
           <DialogFooter>
             <DialogCancel />

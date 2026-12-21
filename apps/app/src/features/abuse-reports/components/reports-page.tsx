@@ -1,27 +1,19 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Flag, MoreHorizontal, ShieldAlert } from "lucide-react";
+import { ArrowUpRight, Check, Flag, MessageSquare, ShieldAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { AbuseReport, ReportFilter } from "#app/features/abuse-reports/api/report-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
+import { RelativeDate } from "#app/components/relative-date";
 import { RestrictedState } from "#app/components/restricted-state";
 import {
   REPORT_FILTER_LABELS,
@@ -32,80 +24,67 @@ import {
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ABUSE_REASON_LABELS } from "#app/lib/abuse-reasons";
 
-const FILTER_OPTIONS = REPORT_FILTERS.map((value) => ({ value, label: REPORT_FILTER_LABELS[value] }));
-
-const STATUS_VARIANT = { open: "default", actioned: "secondary", dismissed: "outline" } as const;
+const STATUS_VARIANT = { open: "warning", actioned: "success", dismissed: "outline" } as const;
 
 function ReportActions({ report }: { report: AbuseReport }) {
   const resolve = useResolveReport();
   const [confirmingTakedown, setConfirmingTakedown] = useState(false);
-  const run = (body: Parameters<typeof resolve.mutate>[0]["body"]) => {
-    resolve.mutate({ reportId: report.id, body });
+  const run = (status: "dismissed" | "actioned" | "open") => {
+    resolve.mutate({ reportId: report.id, body: { status } });
   };
 
+  if (report.status !== "open") {
+    return (
+      <Button
+        variant="outline"
+        disabled={resolve.isPending}
+        onClick={() => {
+          run("open");
+        }}
+      >
+        Reopen
+      </Button>
+    );
+  }
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Actions for the report on ${report.video.title}`}
-              disabled={resolve.isPending}
-            />
-          }
+      <Button
+        variant="outline"
+        disabled={resolve.isPending}
+        onClick={() => {
+          run("dismissed");
+        }}
+      >
+        Dismiss
+      </Button>
+      <Button
+        variant="outline"
+        disabled={resolve.isPending}
+        onClick={() => {
+          run("actioned");
+        }}
+      >
+        <Check />
+        Mark dealt with
+      </Button>
+      {report.video.takenDown ? null : (
+        <Button
+          variant="destructive"
+          disabled={resolve.isPending}
+          onClick={() => {
+            setConfirmingTakedown(true);
+          }}
         >
-          <MoreHorizontal />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          {report.status === "open" ? (
-            <>
-              <DropdownMenuItem
-                onClick={() => {
-                  run({ status: "dismissed" });
-                }}
-              >
-                Dismiss
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  run({ status: "actioned" });
-                }}
-              >
-                Mark as actioned
-              </DropdownMenuItem>
-              {report.video.takenDown ? null : (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => {
-                      setConfirmingTakedown(true);
-                    }}
-                  >
-                    Take the video down
-                  </DropdownMenuItem>
-                </>
-              )}
-            </>
-          ) : (
-            <DropdownMenuItem
-              onClick={() => {
-                run({ status: "open" });
-              }}
-            >
-              Reopen
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <Flag />
+          Take down
+        </Button>
+      )}
       <ConfirmDialog
         open={confirmingTakedown}
         onOpenChange={setConfirmingTakedown}
         icon={ShieldAlert}
         title={`Take ${report.video.title} down?`}
-        description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked actioned. You can reinstate it from its page."
+        description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked dealt with. You can reinstate it from its page."
         confirmLabel="Take down"
         destructive
         pending={resolve.isPending}
@@ -127,62 +106,48 @@ function ReportActions({ report }: { report: AbuseReport }) {
   );
 }
 
-function ReportsTable({ reports }: { reports: AbuseReport[] }) {
+function ReportCard({ report }: { report: AbuseReport }) {
   return (
-    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Video</TableHead>
-            <TableHead>Reason</TableHead>
-            <TableHead>Details</TableHead>
-            <TableHead>Received</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-10">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {reports.map((report) => (
-            <TableRow key={report.id}>
-              <TableCell className="max-w-56">
-                <div className="flex flex-col gap-1">
-                  <Link
-                    to="/videos/$videoId"
-                    params={{ videoId: report.video.id }}
-                    className="truncate font-medium underline-offset-4 hover:underline"
-                  >
-                    {report.video.title}
-                  </Link>
-                  {report.video.takenDown ? (
-                    <Badge variant="destructive" className="self-start">
-                      Taken down
-                    </Badge>
-                  ) : null}
-                </div>
-              </TableCell>
-              <TableCell>{ABUSE_REASON_LABELS[report.reason]}</TableCell>
-              <TableCell className="max-w-72 text-sm whitespace-normal">
-                {report.details ?? <span className="text-muted-foreground">No details</span>}
-                {report.reporterEmail ? (
-                  <span className="text-muted-foreground block">From {report.reporterEmail}</span>
-                ) : null}
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                <LocalDate value={report.createdAt} />
-              </TableCell>
-              <TableCell>
-                <Badge variant={STATUS_VARIANT[report.status]}>{REPORT_FILTER_LABELS[report.status]}</Badge>
-              </TableCell>
-              <TableCell>
-                <ReportActions report={report} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <li aria-label={report.video.title} className="bg-card flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row">
+      <div className="bg-media-placeholder aspect-video w-full shrink-0 self-start overflow-hidden rounded-lg sm:w-48">
+        {report.video.thumbnailUrl ? (
+          <img src={report.video.thumbnailUrl} alt="" className="size-full object-cover" />
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="truncate font-semibold">{report.video.title}</h2>
+          <div className="flex shrink-0 gap-2">
+            {report.video.takenDown ? <Badge variant="destructive">Taken down</Badge> : null}
+            <Badge variant={STATUS_VARIANT[report.status]}>{REPORT_FILTER_LABELS[report.status]}</Badge>
+          </div>
+        </div>
+        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+          <Badge variant="outline">{ABUSE_REASON_LABELS[report.reason]}</Badge>
+          <span>
+            Received <RelativeDate value={report.createdAt} />
+          </span>
+          {report.reporterEmail ? <span>· from {report.reporterEmail}</span> : null}
+        </p>
+        <p className="bg-secondary flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm break-words">
+          <MessageSquare aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          {report.details ?? <span className="text-muted-foreground">No details</span>}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/videos/$videoId"
+            params={{ videoId: report.video.id }}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            Open video
+            <ArrowUpRight className="size-4" />
+          </Link>
+          <div className="flex flex-wrap gap-2">
+            <ReportActions report={report} />
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -190,12 +155,20 @@ function ReportsQueue() {
   const { id: orgId } = useActiveOrg();
   const [filter, setFilter] = useState<ReportFilter>("open");
   const reports = useQuery(reportsQueryOptions(orgId, filter));
+  const open = reports.data?.open;
+  const options = REPORT_FILTERS.map((value) => ({
+    value,
+    label:
+      value === "open" && open !== undefined
+        ? `${REPORT_FILTER_LABELS[value]} · ${String(open)}`
+        : REPORT_FILTER_LABELS[value],
+  }));
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={FILTER_OPTIONS} />
-        {reports.data ? <span className="text-muted-foreground text-sm">{reports.data.open} open</span> : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={options} />
+        <span className="text-muted-foreground text-sm">Viewers report videos from the watch page and the embed.</span>
       </div>
       {reports.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {reports.isError ? (
@@ -211,10 +184,16 @@ function ReportsQueue() {
         <EmptyState
           icon={Flag}
           title={filter === "open" ? "No open reports" : "No reports here"}
-          description="Viewers report videos from the watch page and the embed."
+          description="Reports filed by viewers show up here."
         />
       ) : null}
-      {reports.data && reports.data.reports.length > 0 ? <ReportsTable reports={reports.data.reports} /> : null}
+      {reports.data && reports.data.reports.length > 0 ? (
+        <ul aria-label="Reports" className="flex flex-col gap-6">
+          {reports.data.reports.map((report) => (
+            <ReportCard key={report.id} report={report} />
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }

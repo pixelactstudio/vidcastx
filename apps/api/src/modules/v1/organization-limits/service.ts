@@ -25,6 +25,8 @@ export interface OrgLimits {
   maxStorageBytes: number;
   /** Minutes transcoded per calendar month (UTC); 0: none. */
   maxEncodedMinutesPerMonth: number;
+  /** Hours of live streaming per calendar month (UTC); 0: none. */
+  maxLiveHoursPerMonth: number;
 }
 
 /** An organization's overrides: null uses the instance's value. */
@@ -38,6 +40,7 @@ export const NO_OVERRIDES: LimitOverrides = {
   maxUploadBytes: null,
   maxStorageBytes: null,
   maxEncodedMinutesPerMonth: null,
+  maxLiveHoursPerMonth: null,
 };
 
 /**
@@ -48,6 +51,7 @@ export const instanceLimitSettings = {
   maxConcurrentTranscodes: env.MAX_TRANSCODES_PER_ORG,
   maxStorageBytes: env.STORAGE_QUOTA_BYTES_PER_ORG,
   maxEncodedMinutesPerMonth: env.ENCODING_QUOTA_MINUTES_PER_ORG,
+  maxLiveHoursPerMonth: env.LIVE_QUOTA_HOURS_PER_ORG,
 };
 
 /** The install-wide limits (env vars), which an organization's null overrides fall back to. */
@@ -60,6 +64,7 @@ export function instanceLimits(): OrgLimits {
     maxUploadBytes: uploadSettings.maxBytes,
     maxStorageBytes: instanceLimitSettings.maxStorageBytes,
     maxEncodedMinutesPerMonth: instanceLimitSettings.maxEncodedMinutesPerMonth,
+    maxLiveHoursPerMonth: instanceLimitSettings.maxLiveHoursPerMonth,
   };
 }
 
@@ -74,6 +79,7 @@ export function overridesOf(row: OrganizationLimitsRow | undefined): LimitOverri
     maxUploadBytes: row.maxUploadBytes,
     maxStorageBytes: row.maxStorageBytes,
     maxEncodedMinutesPerMonth: row.maxEncodedMinutesPerMonth,
+    maxLiveHoursPerMonth: row.maxLiveHoursPerMonth,
   };
 }
 
@@ -87,6 +93,7 @@ export function effectiveLimits(overrides: LimitOverrides, instance: OrgLimits =
     maxUploadBytes: overrides.maxUploadBytes ?? instance.maxUploadBytes,
     maxStorageBytes: overrides.maxStorageBytes ?? instance.maxStorageBytes,
     maxEncodedMinutesPerMonth: overrides.maxEncodedMinutesPerMonth ?? instance.maxEncodedMinutesPerMonth,
+    maxLiveHoursPerMonth: overrides.maxLiveHoursPerMonth ?? instance.maxLiveHoursPerMonth,
   };
 }
 

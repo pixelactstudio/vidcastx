@@ -10,10 +10,12 @@ import { isReadOnly } from "../../lib/maintenance";
 import { runExclusive } from "../../lib/redis-lock";
 import { emitLiveStreamEvent } from "../../live/events";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
+import { sampleLiveSessions } from "../../live/session-stats";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
+import { sendWeeklySummaries } from "../../notifications/weekly-summary";
 import { measureStorage } from "../../usage/meter";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
@@ -188,6 +190,12 @@ async function measureStorageOnce(): Promise<void> {
   });
 }
 
+/** Peak viewers and bitrate history of the open sessions, guarded by a Redis lock. Does nothing with live off. */
+export async function sampleLiveOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-stats:lock", 30, sampleLiveSessions);
+}
+
 /**
  * Queue webhook deliveries recorded but never queued (AI-09), encrypt
  * signing secrets stored before DATA_ENCRYPTION_KEY was set (DATA-11), and
@@ -202,6 +210,15 @@ async function maintainOnce(): Promise<void> {
     if (sealed > 0) console.warn(`[webhooks] Encrypted ${String(sealed)} signing secret(s)`);
     const index = await maintainSearchIndex();
     if (index.backfilled + index.reindexQueued > 0) console.warn("[ai] Search index maintenance", index);
+  });
+}
+
+/** Email last week's summary to the people who asked for it, guarded by a Redis lock. */
+async function sendWeeklySummariesOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("weekly-summary:lock", 600, async () => {
+    const sent = await sendWeeklySummaries(new Date());
+    if (sent > 0) console.warn(`[notifications] Queued ${String(sent)} weekly summary email(s)`);
   });
 }
 
@@ -263,6 +280,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-stats",
+      pattern: "*/10 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(sampleLiveOnce());
+        if (err) console.error("[CRON ERROR] Failed to sample the live sessions:", err);
       },
     }),
   )
@@ -353,6 +380,17 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(timeOutUploadsOnce());
         if (err) console.error("[CRON ERROR] Failed to time out direct uploads:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "weekly-summary",
+      // Hourly: the first pass of a week sends it, and a later one catches up after downtime.
+      pattern: "0 27 * * * *",
+      async run() {
+        const [, err] = await tryCatch(sendWeeklySummariesOnce());
+        if (err) console.error("[CRON ERROR] Failed to send the weekly summaries:", err);
       },
     }),
   );

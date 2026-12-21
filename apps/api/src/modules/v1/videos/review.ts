@@ -1,5 +1,6 @@
 import { accessControl } from "@server/auth";
 import { canEditVideo, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
+import { notifyReviewRequested } from "@server/notifications/notify";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
@@ -66,6 +67,7 @@ export const reviewController = new Elysia({ prefix: "/:id/review", name: "video
       }
       const result = await recordReview(principal, video, body.action, body.comment);
       if (!result.ok) return status(result.code, { error: result.error });
+      if (body.action === "request") await notifyReviewRequested(video.id, principal.userId, body.comment);
       return { status: result.status, events: await reviewHistory(video.id) };
     },
     {

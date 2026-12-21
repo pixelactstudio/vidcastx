@@ -43,9 +43,17 @@ else console.log(`${health.width}x${health.height} at ${health.frameRate} fps, $
     "frameRate": 30,
     "videoBitrateKbps": 5870,
     "keyframeIntervalSeconds": 2
-  }
+  },
+  "framesInError": 0,
+  "bitrateHistory": [{ "at": "2026-12-09T14:10:32.000Z", "kbps": 5870 }]
 }
 ```
+
+`framesInError` counts the frames of the encoder's stream the ingest server could not read since the encoder connected. It is not a count of frames the encoder dropped before sending them; OBS shows that itself. `bitrateHistory` holds the last 10 minutes of the session, sampled about every 10 seconds, and the dashboard draws it with the dips marked.
+
+## Viewers
+
+[Get a live stream](/docs/api-reference/live-streams/get-a-live-stream) and the list report `viewers`: the distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. The dashboard preview counts while it plays. It is `null` when the stream is not live or the count cannot be read. Each session keeps its highest count in `peakViewers`. Put a CDN in front of the segments only: playlists served from another cache would leave viewers uncounted.
 
 | Field                     | Meaning                                                                                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -23,6 +23,8 @@ export const organizationUsageDaily = pgTable(
     encodedSeconds: bigint("encoded_seconds", { mode: "number" }).notNull().default(0),
     /** Seconds of video played to viewers, as their players reported it. */
     deliveredSeconds: bigint("delivered_seconds", { mode: "number" }).notNull().default(0),
+    /** Seconds of live sessions that ended that day, the part inside the day's month. */
+    liveSeconds: bigint("live_seconds", { mode: "number" }).notNull().default(0),
     /** Views counted that day. */
     views: integer("views").notNull().default(0),
   },

@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { instanceAdminSettings } from "@server/auth/instance-admin";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { user } from "@vidcastx/database/schema/auth-schema";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
@@ -19,6 +24,24 @@ describe("GET /v1/system/status (WEB-32)", () => {
     expect(typeof data?.services.email.provider).toBe("string");
     expect(typeof data?.services.email.delivering).toBe("boolean");
     expect(data?.issues.every((issue) => issue.docsPath.startsWith("/docs/"))).toBe(true);
+  });
+
+  it("gives versions and hosts, without credentials, to an instance administrator only", async () => {
+    const owner = await createSession({ role: "owner" });
+    const before = await api.v1.system.status.get({ headers: owner.headers });
+    expect(before.data?.details).toBeNull();
+
+    const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, owner.userId));
+    instanceAdminSettings.emails = new Set([row?.email ?? ""]);
+    onTestFinished(() => {
+      instanceAdminSettings.emails = new Set();
+    });
+    const { data } = await api.v1.system.status.get({ headers: owner.headers });
+
+    expect(data?.details?.postgres.version).toMatch(/^\d+/);
+    expect(data?.details?.redis.version).toMatch(/^\d+/);
+    expect(data?.details?.postgres.host).not.toContain("@");
+    expect(data?.details?.storage.host).not.toContain("@");
   });
 
   it("refuses admins and members", async () => {

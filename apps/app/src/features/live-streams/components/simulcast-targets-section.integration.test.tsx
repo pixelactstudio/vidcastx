@@ -138,7 +138,8 @@ describe("Simulcast targets", () => {
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("YouTube");
 
-    await user.click(screen.getByRole("button", { name: "Edit YouTube" }));
+    await user.click(screen.getByRole("button", { name: "Actions for YouTube" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit simulcast target" });
     expect(within(dialog).getByLabelText("Stream key")).toHaveValue("");
     await user.clear(within(dialog).getByLabelText("Name"));
@@ -163,7 +164,8 @@ describe("Simulcast targets", () => {
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("YouTube");
 
-    await user.click(screen.getByRole("button", { name: "Remove YouTube" }));
+    await user.click(screen.getByRole("button", { name: "Actions for YouTube" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove this simulcast target?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove target" }));
 
@@ -179,14 +181,16 @@ describe("Simulcast targets", () => {
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("Twitch");
 
-    expect(screen.queryByRole("button", { name: "Reconnect YouTube" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reconnect Twitch" }));
+    expect(screen.queryByRole("button", { name: "Fix YouTube" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fix Twitch" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Actions for Twitch" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Reconnect" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${BASE}/simulcast-targets/sct_twitch/reconnect`)).toHaveLength(1);
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Reconnect Twitch" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Fix Twitch" })).not.toBeInTheDocument();
     });
   });
 
@@ -196,7 +200,6 @@ describe("Simulcast targets", () => {
     await screen.findByText("YouTube");
 
     expect(screen.queryByRole("button", { name: "Add target" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit YouTube" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove YouTube" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for YouTube" })).not.toBeInTheDocument();
   });
 });

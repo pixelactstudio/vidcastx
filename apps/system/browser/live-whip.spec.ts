@@ -77,9 +77,9 @@ test("an owner goes live from the browser with the fake camera, and the stream p
 
   await signInAs(page, tenant);
   await page.goto(`/live/${stream.id}`);
-  await page.getByRole("link", { name: "Go live from the browser" }).click();
+  await page.getByRole("link", { name: "Broadcast from browser" }).click();
   await expect(page).toHaveURL(new RegExp(`/live/${stream.id}/broadcast$`));
-  await expect(page.getByRole("heading", { name: "Broadcast · Browser broadcast" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Go live from this browser" })).toBeVisible();
   await expect(page.locator('[data-status="idle"]').first()).toBeVisible();
 
   // A viewer waits on the dashboard before the broadcast starts: the player starts by itself when the
@@ -90,7 +90,7 @@ test("an owner goes live from the browser with the fake camera, and the stream p
   await expect(player).toHaveAttribute("data-live-state", "waiting", { timeout: END_TIMEOUT_MS });
   await page.bringToFront();
 
-  await page.getByRole("button", { name: "Use camera" }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
   await expect(page.locator("[data-broadcast-phase]")).toHaveAttribute("data-broadcast-phase", "ready");
   await page.getByRole("button", { name: "Go live" }).click();
   await expect(page.locator("[data-broadcast-phase]")).toHaveAttribute("data-broadcast-phase", "live", {
@@ -114,7 +114,7 @@ test("an owner goes live from the browser with the fake camera, and the stream p
   await viewer.bringToFront();
   await expect(player).toHaveAttribute("data-live-state", "live", { timeout: GO_LIVE_TIMEOUT_MS });
   await expect.poll(() => isAdvancing(player), { timeout: GO_LIVE_TIMEOUT_MS }).toBe(true);
-  await expect(viewer.getByRole("row", { name: /Live now/ })).toBeVisible();
+  await expect(viewer.getByRole("list", { name: "Recent sessions" })).toContainText("Still live");
 
   // Stop: the session ends and the stream is idle again.
   await page.getByRole("button", { name: "Stop broadcasting" }).click();

@@ -20,6 +20,7 @@ function signingKey(overrides: Partial<SigningKeyItem> = {}): SigningKeyItem {
     publicKey: "-----BEGIN PUBLIC KEY-----\nMIIBIjAN\n-----END PUBLIC KEY-----\n",
     lastUsedAt: null,
     revokedAt: null,
+    createdBy: { name: "Ada Admin" },
     createdAt: new Date("2026-12-01T10:00:00Z"),
     ...overrides,
   };
@@ -56,7 +57,8 @@ describe("signing keys page", () => {
     const web = within(await screen.findByRole("row", { name: /Web server/ }));
     expect(web.getByText("skey_web")).toBeVisible();
     expect(web.getByText("Never")).toBeVisible();
-    expect(within(screen.getByRole("row", { name: /Old/ })).getByText("Dec 5, 2026")).toBeVisible();
+    expect(web.getByText("Ada Admin")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Old/ })).getByText(/ago|yesterday|just now/)).toBeVisible();
   });
 
   test("invites the first key when there are none", async () => {
@@ -71,13 +73,13 @@ describe("signing keys page", () => {
     const { user } = await renderInApp(<SigningKeysPage />);
     await screen.findByText("No signing keys yet");
 
-    await user.click(screen.getByRole("button", { name: "Create key" }));
+    await user.click(screen.getByRole("button", { name: "Create a signing key" }));
     const dialog = await screen.findByRole("dialog", { name: "Create a signing key" });
     await user.type(within(dialog).getByLabelText("Name"), "  Edge worker  ");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new private key" });
-    expect(within(reveal).getByLabelText("Secret")).toHaveValue(PRIVATE_KEY);
+    expect(within(reveal).getByLabelText("Private key").textContent).toBe(PRIVATE_KEY);
     expect(api.requestsTo("POST", "/api/v1/signing-keys").map((request) => request.body)).toEqual([
       { name: "Edge worker" },
     ]);
@@ -95,7 +97,7 @@ describe("signing keys page", () => {
     const { user } = await renderInApp(<SigningKeysPage />);
     await screen.findByText("No signing keys yet");
 
-    await user.click(screen.getByRole("button", { name: "Create key" }));
+    await user.click(screen.getByRole("button", { name: "Create a signing key" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 

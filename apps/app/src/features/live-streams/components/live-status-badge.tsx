@@ -8,7 +8,7 @@ import { LIVE_STATUS_LABELS, liveStatusTone } from "#app/features/live-streams/u
 const STYLES = {
   neutral: "bg-background",
   progress: "bg-background",
-  live: "border-transparent bg-red-600 text-white",
+  live: "border-transparent bg-status-live text-media-fg uppercase",
   danger: "",
 } as const satisfies Record<LiveStatusTone, string>;
 
@@ -24,8 +24,8 @@ export function LiveStatusBadge({ status, className }: { status: LiveStreamStatu
       {tone === "progress" ? <Spinner className="size-3" /> : null}
       {tone === "live" ? (
         <span aria-hidden className="relative flex size-1.5">
-          <span className="absolute inline-flex size-full rounded-full bg-white/80 motion-safe:animate-ping" />
-          <span className="relative inline-flex size-1.5 rounded-full bg-white" />
+          <span className="bg-media-fg/80 absolute inline-flex size-full rounded-full motion-safe:animate-ping" />
+          <span className="bg-media-fg relative inline-flex size-1.5 rounded-full" />
         </span>
       ) : null}
       {tone === "neutral" ? <span aria-hidden className="bg-muted-foreground/60 size-1.5 rounded-full" /> : null}

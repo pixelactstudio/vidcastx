@@ -1,11 +1,12 @@
 import type { ApiKeyScope } from "@server/auth/scopes";
 import { generateApiKey } from "@server/auth/api-key";
+import { parseOrgRole } from "@server/auth/principal";
 import { FULL_ACCESS, parseScopes } from "@server/auth/scopes";
 
 import { and, desc, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
-import { user } from "@vidcastx/database/schema/auth-schema";
+import { member, user } from "@vidcastx/database/schema/auth-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 const publicColumns = {
@@ -19,16 +20,27 @@ const publicColumns = {
   createdAt: apiKeys.createdAt,
 };
 
+/**
+ * `owner` while the key's creator is an owner of the organization; `service` for every other key
+ * (made by an admin, or by someone who has since left or changed role). A label only: what a key
+ * may do is set by its scopes.
+ */
+function keyType(creatorRole: string | null): "owner" | "service" {
+  return creatorRole !== null && parseOrgRole(creatorRole) === "owner" ? "owner" : "service";
+}
+
 /** A key as the API shows it, with its creator's name and email in place of their user ID. */
 async function findKeys(orgId: string, id?: string) {
   const rows = await db
-    .select({ ...publicColumns, creatorName: user.name, creatorEmail: user.email })
+    .select({ ...publicColumns, creatorName: user.name, creatorEmail: user.email, creatorRole: member.role })
     .from(apiKeys)
     .leftJoin(user, eq(user.id, apiKeys.createdBy))
+    .leftJoin(member, and(eq(member.userId, apiKeys.createdBy), eq(member.organizationId, apiKeys.orgId)))
     .where(id === undefined ? eq(apiKeys.orgId, orgId) : and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id)))
     .orderBy(desc(apiKeys.createdAt));
-  return rows.map(({ creatorName, creatorEmail, scopes, ...key }) => ({
+  return rows.map(({ creatorName, creatorEmail, creatorRole, scopes, ...key }) => ({
     ...key,
+    type: keyType(creatorRole),
     scopes: parseScopes(scopes),
     createdBy: creatorName !== null && creatorEmail !== null ? { name: creatorName, email: creatorEmail } : null,
   }));

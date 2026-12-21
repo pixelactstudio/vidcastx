@@ -1,5 +1,6 @@
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import type { LiveJobData } from "@vidcastx/queue/types";
+import { utcDay } from "@server/analytics/collect";
 import { ONLINE_GRACE_MS, reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { MEDIAMTX_API_USER, setMediaMtxClient } from "@server/live/mediamtx";
@@ -18,6 +19,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTes
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { organizationLimits } from "@vidcastx/database/schema/organization-limits-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { liveQueue, Worker } from "@vidcastx/queue";
 import { LIVE_ENDED_CHANNEL, liveCapacityKey, liveEndedKey, liveJobId, QUEUES } from "@vidcastx/queue/types";
@@ -189,6 +192,20 @@ describe("POST /internal/live/auth: publish", () => {
     const { status } = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
 
     expect(status).toBe(200);
+  });
+
+  it("refuses a new session once the organization used its live hours, but takes a reconnect back", async () => {
+    const orgId = await createOrganization();
+    await db.insert(organizationLimits).values({ orgId, maxLiveHoursPerMonth: 1 });
+    await db.insert(organizationUsageDaily).values({ orgId, day: utcDay(new Date()), liveSeconds: 3600 });
+    const idle = await streamWithKey(orgId);
+    const dropped = await streamWithKey(orgId, { status: "disconnected" });
+
+    const refused = await auth({ action: "publish", path: `live/${idle.stream.id}`, password: idle.streamKey });
+    expect(refused.status).toBe(403);
+    expect(JSON.stringify(refused.error?.value)).toMatch(/live hours/);
+    const back = await auth({ action: "publish", path: `live/${dropped.stream.id}`, password: dropped.streamKey });
+    expect(back.status).toBe(200);
   });
 
   it("refuses every encoder while live streaming is off", async () => {

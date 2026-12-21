@@ -11,7 +11,7 @@ If the page says **Live streaming is off**, the server does not run live streami
 
 ![The live streams list with three idle streams and their modes](/images/dashboard/live-streams.webp)
 
-The list shows each stream's **Name**, **Status**, **Mode**, **Visibility** and **Created** date. Badges next to the mode show **LL-HLS** for low latency, **CC** for live captions and **WebRTC** for sub-second playback. **Filter by name** and the status filter (**All**, **Live now**, **Idle**, **Disabled**) narrow the list. It refreshes every 10 seconds.
+Streams that are live show first, as cards with their viewers, how long they have been live, their health and an **Open** button. The table below lists every **Stream** (name, ID and visibility), its **Status**, **Delivery** (Standard, Low-Latency HLS or Passthrough, with **CC** and **WebRTC** badges), **Viewers** and **Last session**. **Filter by name** and the status filter (**All**, **Live**, **Idle**, **Disabled**, each with its count) narrow the list. It refreshes every 10 seconds.
 
 | Status           | Meaning                                                                       |
 | ---------------- | ----------------------------------------------------------------------------- |
@@ -21,28 +21,25 @@ The list shows each stream's **Name**, **Status**, **Mode**, **Visibility** and 
 | **Reconnecting** | The encoder dropped. The session stays open for the reconnect window.         |
 | **Disabled**     | Encoders are refused until the stream is enabled.                             |
 
-**Live now** in the filter covers **Connecting**, **Live** and **Reconnecting**.
+**Live** in the filter covers **Connecting**, **Live** and **Reconnecting**.
 
 ## Creating a stream
 
 ![The Create a live stream dialog with the Basics, Delivery and Sessions sections](/images/dashboard/live-stream-create.webp)
 
-Choose **Create live stream** (or **New**, **New live stream** anywhere in the dashboard). The dialog groups the settings:
+Choose **New live stream** (or **New**, **New live stream** anywhere in the dashboard). The dialog asks for:
 
-| Section       | Field                                | Default    | Meaning                                                                                                                                                                                                                    |
-| ------------- | ------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Basics        | **Name**                             | (required) | Up to 200 characters.                                                                                                                                                                                                      |
-| Basics        | **Folder for recordings**            | Library    | Each session's recording is saved here as a video.                                                                                                                                                                         |
-| Basics        | **Visibility and playback**          | Private    | **Private (signed playback)** needs a signed playback token; **Public (public playback)** plays for anyone with the playback ID.                                                                                           |
-| Delivery      | **Mode**                             | Standard   | **Standard (quality ladder)** re-encodes into several qualities. **Passthrough** sends the encoder's stream as is: it costs least but plays in one quality only.                                                           |
-| Delivery      | **Latency**                          | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low** uses Low-Latency HLS, about 2 to 4 seconds behind, and suits Q&A and auctions. See [Low latency](/docs/live/low-latency).                                      |
-| Delivery      | **Sub-second playback over WebRTC**  | Off        | Adds WebRTC playback next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set up on the server.                                                                            |
-| Sessions      | **Reconnect window (seconds)**       | 60         | 0 to 1,800. How long the encoder may be gone before the session ends. Coming back in time continues the same session and recording.                                                                                        |
-| Sessions      | **DVR window (minutes)**             | 0 (off)    | How far back viewers can seek while the stream is live, up to the server's limit. Hidden when the server allows no DVR.                                                                                                    |
-| Sessions      | **Record each session as a video**   | On         | See [Recordings](#recordings).                                                                                                                                                                                             |
-| Live captions | **Caption the stream as it happens** | Off        | Speech to text, a few seconds behind live, in the **Spoken language** you pick. Needs standard latency and a speech-to-text provider on the server, which bills per minute. See [Live captions](/docs/live/live-captions). |
+| Field                                | Default    | Meaning                                                                                                                                                                                          |
+| ------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Name**                             | (required) | Up to 200 characters.                                                                                                                                                                            |
+| **Latency**                          | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low-Latency HLS** puts them about 2 to 4 seconds behind. See [Low latency](/docs/live/low-latency).                                       |
+| **Quality**                          | Standard   | **Standard** re-encodes into the same quality ladder as videos. **Passthrough** sends the encoder's stream as is.                                                                                |
+| **Visibility and playback**          | Private    | **Private** needs a signed playback token; **Public** plays for anyone with the playback ID.                                                                                                     |
+| **Caption the stream as it happens** | Off        | Speech to text, a few seconds behind live. Needs standard latency and a speech-to-text provider, which bills per minute. See [Live captions](/docs/live/live-captions).                          |
+| **Folder for recordings**            | Library    | Each session's recording is saved here as a video.                                                                                                                                               |
+| **DVR window (minutes)**             | 0 (off)    | How far back viewers can seek while live, up to the server's limit. Hidden when the server allows no DVR.                                                                                        |
 
-**Developer fields** at the bottom holds **External ID** and **Passthrough**, your own data returned untouched in the API and webhooks. The server may limit how many streams an organization can have; creating one past the limit fails with a message.
+**More settings** holds **Reconnect window (seconds)** (0 to 1,800, default 60), **Record each session as a video** (on), **Sub-second playback over WebRTC** (off, for small audiences), **External ID** and **Passthrough**. The server may limit how many streams an organization can have; creating one past the limit fails with a message.
 
 Choose **Create live stream**. A dialog titled **Your new live stream** shows, once, everything an encoder needs:
 
@@ -60,18 +57,17 @@ Choose **Create live stream**. A dialog titled **Your new live stream** shows, o
 
 ![A stream's page with the preview, sessions, simulcast, status, encoder connection details and settings](/images/dashboard/live-stream.webp)
 
-The header shows the status, **Public** or **Private**, and, for owners and admins, the actions:
+The header shows the status, the stream ID, what the stream is doing (how long it has been live and how many are watching, or when it last ran) and how it is delivered. It has **Watch page** and, for owners and admins, **Broadcast from browser** (standard-mode streams that are not disabled) and a menu:
 
-| Action                       | What it does                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Go live from the browser** | Opens the [browser broadcast](#going-live-from-the-browser) page. Standard-mode streams that are not disabled only.            |
-| **End now**                  | While live. Ends the session at once and finishes its recording. The encoder is cut off; streaming again starts a new session. |
-| **Disable** / **Enable**     | Disabling refuses encoders and ends a live session at once; viewers see the stream as unavailable.                             |
-| **Delete**                   | Deletes the stream, its key and its session history. Recordings stay in the library as videos. Ends a live session at once.    |
+| Action                   | What it does                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| **End now**              | While live. Ends the session at once and finishes its recording. The encoder is cut off; streaming again starts a new session. |
+| **Disable** / **Enable** | Disabling refuses encoders and ends a live session at once; viewers see the stream as unavailable.                             |
+| **Delete**               | Deletes the stream, its key and its session history. Recordings stay in the library as videos. Ends a live session at once.    |
 
 **End now**, **Disable** and **Delete** ask you to confirm first.
 
-The player at the top left is what viewers see. It waits for the stream to start and begins playing on its own when it does.
+The page has four tabs: **Overview**, **Sessions**, **Simulcast** and **Settings**. On **Overview**, the player at the top is what viewers see; while no encoder is connected, the panel says what the stream is waiting for.
 
 ### Connecting an encoder
 
@@ -79,7 +75,7 @@ The **Connect your encoder** card has the addresses to stream to: **Server (RTMP
 
 Owners and admins can choose **Reset key**. The current key stops working for new connections at once; an encoder already streaming is not cut off but needs the new key to reconnect. The new key appears once, in **Your new stream key**, the same dialog as after creating the stream. Members see **Ask an owner or admin to reset it if it is lost.**
 
-The card ends with **OBS settings**, which **Copy OBS settings** copies as text:
+**Every OBS setting** lists what **Copy OBS settings** copies as text:
 
 | OBS setting       | Value                                                             |
 | ----------------- | ----------------------------------------------------------------- |
@@ -94,22 +90,23 @@ The card ends with **OBS settings**, which **Copy OBS settings** copies as text:
 
 See [Going live](/docs/live/going-live) for OBS, FFmpeg and SRT in detail.
 
-### Status and health
+### Stream health
 
-The **Status** card explains the current status. While an encoder is streaming, it shows what the server measures from the incoming stream and when it last measured it:
+While an encoder is streaming, **Stream health** shows what the server measures from the incoming stream:
 
-| Measure               | Shown as                  |
-| --------------------- | ------------------------- |
-| **Bitrate**           | Video bitrate in kbps     |
-| **Frame rate**        | Frames per second         |
-| **Resolution**        | Width × height            |
-| **Keyframe interval** | Seconds between keyframes |
+| Measure             | Shown as                                                                 |
+| ------------------- | ------------------------------------------------------------------------ |
+| **Video bitrate**   | Mb/s                                                                     |
+| **Frame rate**      | Frames per second                                                        |
+| **Resolution**      | Width × height                                                           |
+| **Keyframes**       | Seconds between keyframes                                                |
+| **Frames in error** | Frames the ingest server could not read since the encoder connected      |
 
-It warns when the keyframe interval is not 2 seconds (segments are cut on keyframes, so other intervals add delay and stalls) and when the bitrate is under 500 kbps. **Measuring the encoder's stream…** shows for the first seconds of a session. See [Stream health](/docs/live/health).
+Below the numbers, a chart shows the bitrate over the last 10 minutes, with dips marked. It warns when the keyframe interval is not 2 seconds (segments are cut on keyframes, so other intervals add delay and stalls) and when the bitrate is under 500 kbps. See [Stream health](/docs/live/health).
 
 ### Sessions
 
-Each time the stream went live gets a row, newest first, with **Started**, **Length**, **Ended** and **Recording**. Times are in UTC. **Ended** says why a session ended:
+**Overview** lists the latest sessions beside the player. The **Sessions** tab gives each time the stream went live a row, newest first, with **Started**, **Length**, **Peak viewers**, **Ended** and **Recording**. Times are in UTC. **Ended** says why a session ended:
 
 | Ended                               | Why                                                                    |
 | ----------------------------------- | ---------------------------------------------------------------------- |
@@ -120,13 +117,11 @@ Each time the stream went live gets a row, newest first, with **Started**, **Len
 | **Stream deleted**                  | The stream was deleted.                                                |
 | **Failed**                          | The session failed.                                                    |
 
-The card shows 20 sessions; **Show older sessions** shows up to 100.
+The tab shows 20 sessions; **Show older sessions** shows up to 100.
 
 ### Settings
 
-The card lists the stream's mode, latency, playback policy, **Playback ID**, WebRTC playback, reconnect window, DVR window, recording, live captions and external ID. Owners and admins choose **Edit** to open **Live stream settings**, with the same fields as the create dialog.
-
-![The Live stream settings dialog with the latency, reconnect window, DVR window, recording and live captions settings](/images/dashboard/live-stream-settings.webp)
+Owners and admins edit the stream on the **Settings** tab, with the same fields as the create dialog, and disable or delete it under **Danger zone**. Members see the values. The **Live captions** card on **Overview** turns captions on or off and picks the language.
 
 The name and visibility change at once. Mode, latency, DVR, recording and captions apply from the next session. Choose **Save settings** to keep the changes.
 
@@ -145,18 +140,18 @@ The **Simulcast** card forwards the stream, without re-encoding, to YouTube, Twi
 | **Stream key**         | The platform's stream key. Stored encrypted and never shown again; when editing, leave it empty to keep it. |
 | **Forward while live** | On by default. Off keeps the target but stops forwarding to it.                                             |
 
-Copy the server and stream key from the platform's own live dashboard. Each target shows its server, the last four characters of its key, and its state: **Idle**, **Starting**, **Live**, **Retrying** or **Failed**, with the last error when it is retrying or failed, and **Disabled** when forwarding is off. The pencil edits a target and the trash icon removes it, which also deletes its stored key. See [Simulcast](/docs/live/simulcast).
+Copy the server and stream key from the platform's own live dashboard. Each target shows its server, the last four characters of its key, and its state: **Idle**, **Starting**, **Live**, **Retrying** or **Failed**, with the last error when it is retrying or failed, and **Disabled** when forwarding is off. The menu on each target edits or removes it, which also deletes its stored key; a failed target also has **Fix**, and **Reconnect** in its menu. See [Simulcast](/docs/live/simulcast).
 
 ## Going live from the browser
 
-**Go live from the browser** opens **Broadcast** for the stream: it sends your camera and microphone, or a screen, from this browser over WebRTC. Viewers watch through the usual playback address, a few seconds behind.
+**Broadcast from browser** opens **Go live from this browser**: it sends your camera, your screen, or both (the camera in a corner of the screen) from this browser over WebRTC. Viewers watch through the usual playback address, a few seconds behind.
 
-1. Choose **Use camera** or **Share screen**. The browser asks for permission. Sharing a screen also asks for the microphone; if you refuse, the screen goes out without sound.
-2. Check the preview. Nothing is sent until you go live.
-3. Choose **Go live**. The line under the buttons goes from **Connecting to the live server…** to **You are broadcasting.**
-4. Choose **Stop broadcasting** to end.
+1. Choose **Camera**, **Screen** or **Both**. The browser asks for permission. Sharing a screen also asks for the microphone; if you refuse, the screen goes out without sound.
+2. Pick the camera, microphone and quality (1080p at 4.5 Mb/s, 720p at 2.5 Mb/s or 480p at 1.2 Mb/s).
+3. Check **Ready to go live**: the permissions, the microphone level, your upload speed to the server and whether the session is recorded. The upload speed is timed with a 1 MB upload, so treat it as an estimate.
+4. Choose **Go live**, and **Stop broadcasting** to end.
 
-You can switch between camera and screen while live. Keep the page open the whole time: closing it stops the broadcast.
+You can switch sources while live. Keep the page open the whole time: closing it stops the broadcast.
 
 The page is for owners and admins, and works only for standard-mode streams that are not disabled. A passthrough stream cannot take a browser's audio (browsers send Opus, which passthrough cannot copy into HLS), so the page asks you to switch the stream to standard mode or use an encoder. The server also needs WebRTC set up. When something fails, **Could not broadcast** says why, for example that the browser was not allowed to use the camera or that the live server could not be reached. See [Going live from the browser](/docs/live/going-live-from-the-browser).
 

@@ -18,3 +18,14 @@ export function detailsText(details: Record<string, DetailValue>): string {
     .map(([key, value]) => `${key.replaceAll("_", " ")}: ${valueText(value)}`)
     .join(" · ");
 }
+
+/** The name of an actor label such as `Maya Chen <maya@acme.test>`. */
+export function actorName(label: string): string {
+  const at = label.indexOf(" <");
+  return at > 0 ? label.slice(0, at) : label;
+}
+
+/** The day `days` before `now`, `YYYY-MM-DD`. */
+export function daysAgoDate(days: number, now = Date.now()): string {
+  return new Date(now - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
