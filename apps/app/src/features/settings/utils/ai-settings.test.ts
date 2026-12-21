@@ -31,7 +31,9 @@ describe("AI settings patches", () => {
   });
 
   it("parses the extraction schema text", () => {
-    expect(extractionPatch({ extract: true, extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' })).toEqual({
+    expect(
+      extractionPatch({ extract: true, extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' }),
+    ).toEqual({
       extractionPrompt: "Who speaks?",
       extractionSchema: { type: "object" },
     });

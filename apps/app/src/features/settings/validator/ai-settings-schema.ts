@@ -37,13 +37,13 @@ export type AiOutputsValues = z.infer<typeof AiOutputsSchema>;
 
 export const AiExtractionSchema = z
   .object({
-  /** Off: nothing is extracted, whatever the prompt holds. */
-  extract: z.boolean(),
-  extractionPrompt: z.string().max(4000, "Use at most 4,000 characters"),
-  extractionSchema: z
-    .string()
-    .max(20_000, "Use at most 20,000 characters")
-    .refine(isJsonObjectText, "Enter a JSON Schema object, or leave it empty"),
+    /** Off: nothing is extracted, whatever the prompt holds. */
+    extract: z.boolean(),
+    extractionPrompt: z.string().max(4000, "Use at most 4,000 characters"),
+    extractionSchema: z
+      .string()
+      .max(20_000, "Use at most 20,000 characters")
+      .refine(isJsonObjectText, "Enter a JSON Schema object, or leave it empty"),
   })
   .refine((values) => !values.extract || values.extractionPrompt.trim() !== "", {
     path: ["extractionPrompt"],

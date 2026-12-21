@@ -92,7 +92,9 @@ function fakeOrganizationServer(initialMembers: MemberFixture[], initialInvitati
       }),
     )
     .on("GET", "/api/v1/organization/two-factor", () =>
-      reply({ members: members.map((member) => ({ userId: member.userId, twoFactorEnabled: member.role === "owner" })) }),
+      reply({
+        members: members.map((member) => ({ userId: member.userId, twoFactorEnabled: member.role === "owner" })),
+      }),
     )
     .on("GET", `${AUTH}/list-members`, () =>
       reply({ members: members.map((member) => memberRow(member)), total: members.length }),

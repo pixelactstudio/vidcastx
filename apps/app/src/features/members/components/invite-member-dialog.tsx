@@ -200,7 +200,11 @@ export function InviteMemberDialog({
                         <form.Field name="folderIds">
                           {(field) => (
                             <Field data-invalid={!field.state.meta.isValid}>
-                              <FolderChecklist folders={folders} value={field.state.value} onChange={field.handleChange} />
+                              <FolderChecklist
+                                folders={folders}
+                                value={field.state.value}
+                                onChange={field.handleChange}
+                              />
                               {field.state.meta.isValid ? null : <FieldError errors={field.state.meta.errors} />}
                             </Field>
                           )}
