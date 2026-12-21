@@ -75,6 +75,16 @@ describe("signing keys", () => {
     expect(data?.signingKeys[0]?.publicKey).toBe(key.publicKey);
   });
 
+  it("names who created each key, never their user ID", async () => {
+    const owner = await createSession();
+    const key = await createSigningKey(owner.headers);
+    expect(key.createdBy).toEqual({ name: "Test User" });
+
+    const { data } = await api.v1["signing-keys"].get({ headers: owner.headers });
+    expect(data?.signingKeys[0]?.createdBy).toEqual({ name: "Test User" });
+    expect(JSON.stringify(data)).not.toContain(owner.userId);
+  });
+
   it("plays a signed video with a token signed by the organization's key", async () => {
     const owner = await createSession();
     const video = await seedVideo(storage(), owner.orgId);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HealthSample } from "#app/features/live-streams/utils/health";
-import { healthRows, healthWarnings, measuredAgo } from "#app/features/live-streams/utils/health";
+import { healthCells, healthWarnings, measuredAgo } from "#app/features/live-streams/utils/health";
 
 function sample(overrides: Partial<HealthSample> = {}): HealthSample {
   return {
@@ -16,21 +16,23 @@ function sample(overrides: Partial<HealthSample> = {}): HealthSample {
   };
 }
 
-describe("healthRows", () => {
-  it("shows bitrate, frame rate, resolution and keyframe interval", () => {
-    expect(healthRows(sample())).toEqual([
-      { label: "Bitrate", value: "5,980 kbps (video)" },
-      { label: "Frame rate", value: "30 fps" },
-      { label: "Resolution", value: "1920×1080" },
-      { label: "Keyframe interval", value: "2.00 s" },
+describe("healthCells", () => {
+  it("shows bitrate, frame rate, resolution, keyframe interval and frames in error", () => {
+    expect(healthCells(sample(), 3).map((cell) => [cell.label, cell.value, cell.unit])).toEqual([
+      ["Video bitrate", "6.0", "Mb/s"],
+      ["Frame rate", "30", "fps"],
+      ["Resolution", "1920×1080", ""],
+      ["Keyframes", "2.0", "s"],
+      ["Frames in error", "3", ""],
     ]);
   });
 
   it("shows fractional frame rates and what could not be measured", () => {
-    const rows = healthRows(
+    const cells = healthCells(
       sample({ frameRate: 29.97, width: null, videoBitrateKbps: null, keyframeIntervalSeconds: null }),
+      null,
     );
-    expect(rows.map((row) => row.value)).toEqual(["—", "29.97 fps", "—", "Over 3 s"]);
+    expect(cells.map((cell) => cell.value)).toEqual(["—", "29.97", "—", "Over 3", "—"]);
   });
 });
 

@@ -3,6 +3,7 @@ import { KeyRound } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
+import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Switch } from "@vidcastx/ui/components/switch";
 
@@ -11,18 +12,23 @@ import type { ApiKeyInput } from "#app/features/developers/utils/api-key-access"
 import type { ApiKeyForm } from "#app/features/developers/validator/developers-schema";
 import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { RadioCards } from "#app/components/radio-cards";
+import { AccessSegments, AccessTable } from "#app/features/developers/components/key-access-fields";
 import {
-  ACCESS_LEVELS,
-  API_KEY_RESOURCES,
   accessFromScopes,
   expiryFrom,
-  isAccessLevel,
   isKeyLifetime,
   KEY_LIFETIMES,
   noAccess,
   scopesFromAccess,
 } from "#app/features/developers/utils/api-key-access";
 import { ApiKeyFormSchema } from "#app/features/developers/validator/developers-schema";
+import { formatDate } from "#app/lib/format";
+
+const ACCESS_CHOICES = [
+  { value: "full", label: "Full access", hint: "Acts as an admin of the organization, except for managing keys." },
+  { value: "limited", label: "Only what this key needs" },
+] as const;
 
 interface CreateApiKeyDialogProps {
   open: boolean;
@@ -36,6 +42,12 @@ interface CreateApiKeyDialogProps {
 function initialValues(editing: ApiKeyItem | null | undefined): ApiKeyForm {
   if (!editing) return { name: "", fullAccess: true, access: noAccess(), lifetime: "never" };
   return { name: editing.name, ...accessFromScopes(editing.scopes), lifetime: "never" };
+}
+
+/** "In 90 days · Mar 21, 2027": a lifetime with the day it ends. */
+function lifetimeLabel(option: (typeof KEY_LIFETIMES)[number]): string {
+  const expiresAt = expiryFrom(option.value);
+  return expiresAt ? `${option.label} · ${formatDate(expiresAt, undefined)}` : option.label;
 }
 
 export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: CreateApiKeyDialogProps) {
@@ -62,7 +74,7 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogIconHeader icon={KeyRound}>
           <DialogTitle>{isEditing ? "Edit the API key" : "Create an API key"}</DialogTitle>
           <DialogDescription>
@@ -84,21 +96,33 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
           </form.AppField>
 
           <form.Field name="fullAccess">
-            {(field) => (
-              <Field orientation="horizontal">
-                <Switch
-                  id="key-full-access"
-                  checked={field.state.value}
-                  onCheckedChange={(checked) => {
-                    field.handleChange(checked);
+            {(field) =>
+              isEditing ? (
+                <RadioCards
+                  id="key-access"
+                  label="Access"
+                  value={field.state.value ? "full" : "limited"}
+                  options={ACCESS_CHOICES}
+                  onChange={(choice) => {
+                    field.handleChange(choice === "full");
                   }}
                 />
-                <div className="flex flex-col gap-0.5">
-                  <FieldLabel htmlFor="key-full-access">Full access</FieldLabel>
-                  <FieldDescription>Acts as an admin of the organization, except for managing keys.</FieldDescription>
-                </div>
-              </Field>
-            )}
+              ) : (
+                <Field orientation="horizontal">
+                  <Switch
+                    id="key-full-access"
+                    checked={field.state.value}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(checked);
+                    }}
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <FieldLabel htmlFor="key-full-access">Full access</FieldLabel>
+                    <FieldDescription>Everything an admin can do, except managing keys.</FieldDescription>
+                  </div>
+                </Field>
+              )
+            }
           </form.Field>
 
           <form.Subscribe selector={(state) => state.values.fullAccess}>
@@ -106,43 +130,42 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
               fullAccess ? null : (
                 <form.Field name="access">
                   {(field) => (
-                    <fieldset className="flex flex-col gap-2">
-                      <legend className="mb-1 text-sm font-medium">Access</legend>
-                      {API_KEY_RESOURCES.map((resource) => (
-                        <div key={resource.id} className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 flex-col">
-                            <label htmlFor={`scope-${resource.id}`} className="text-sm">
-                              {resource.label}
-                            </label>
-                            <span className="text-muted-foreground truncate text-sm">{resource.description}</span>
-                          </div>
-                          <NativeSelect
-                            id={`scope-${resource.id}`}
-                            className="w-36"
-                            value={field.state.value[resource.id]}
-                            onChange={(event) => {
-                              const level = event.target.value;
-                              if (isAccessLevel(level))
-                                field.handleChange({ ...field.state.value, [resource.id]: level });
-                            }}
-                          >
-                            {ACCESS_LEVELS.map((option) => (
-                              <NativeSelectOption key={option.value} value={option.value}>
-                                {option.label}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        </div>
-                      ))}
+                    <div className="flex flex-col gap-2">
+                      {isEditing ? (
+                        <AccessTable
+                          value={field.state.value}
+                          onChange={(access) => {
+                            field.handleChange(access);
+                          }}
+                        />
+                      ) : (
+                        <AccessSegments
+                          value={field.state.value}
+                          onChange={(access) => {
+                            field.handleChange(access);
+                          }}
+                        />
+                      )}
                       {field.state.meta.errors.length > 0 ? <FieldError errors={field.state.meta.errors} /> : null}
-                    </fieldset>
+                    </div>
                   )}
                 </form.Field>
               )
             }
           </form.Subscribe>
 
-          {isEditing ? null : (
+          {isEditing ? (
+            <Field>
+              <FieldLabel htmlFor="key-expiry">Expires</FieldLabel>
+              <Input
+                id="key-expiry"
+                readOnly
+                disabled
+                value={editing.expiresAt ? formatDate(editing.expiresAt, undefined) : "Never"}
+              />
+              <FieldDescription>An expired key stops working; create a new one to replace it.</FieldDescription>
+            </Field>
+          ) : (
             <form.Field name="lifetime">
               {(field) => (
                 <Field>
@@ -158,7 +181,7 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
                   >
                     {KEY_LIFETIMES.map((option) => (
                       <NativeSelectOption key={option.value} value={option.value}>
-                        {option.label}
+                        {lifetimeLabel(option)}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>

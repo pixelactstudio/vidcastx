@@ -11,6 +11,8 @@ export interface AreaPoint {
   text: string;
   /** A last line, such as a note on that day. */
   note?: string | null;
+  /** Keeps a dot on the line, for a point worth finding again. */
+  marked?: boolean;
 }
 
 interface AreaChartProps {
@@ -38,7 +40,7 @@ export function AreaChart({ label, points, ticks, formatTick, axis, markers = []
   const yOf = (value: number) => 1 - Math.min(1, value / top);
   const line = points.map((point, index) => `${String(xOf(index) * 100)},${String(yOf(point.value) * 100)}`).join(" ");
   const hovered = active === null ? undefined : points[active];
-  const noted = points.flatMap((point, index) => (point.note ? [{ point, index }] : []));
+  const marked = points.flatMap((point, index) => (point.marked ? [{ point, index }] : []));
 
   return (
     <figure className={cn("flex flex-col gap-2", className)}>
@@ -86,7 +88,7 @@ export function AreaChart({ label, points, ticks, formatTick, axis, markers = []
               className="stroke-chart-1"
             />
           </svg>
-          {noted.map(({ point, index }) => (
+          {marked.map(({ point, index }) => (
             <span
               key={point.key}
               className="bg-chart-1 ring-card absolute size-2.5 -translate-1/2 rounded-full ring-2"

@@ -83,11 +83,12 @@ describe("Audio tracks card", () => {
 
     const list = within(await screen.findByRole("list", { name: "Audio tracks" }));
     const [main, description, dub] = list.getAllByRole("listitem");
-    expect(main).toHaveTextContent(/English.*Default.*Main · en · In the file/);
-    expect(description).toHaveTextContent(/Audio description.*Audio description · en · In the file/);
-    expect(dub).toHaveTextContent(/Español.*Dub · es · Uploaded/);
-    expect(list.queryByRole("button", { name: "Delete English" })).not.toBeInTheDocument();
-    expect(list.getByRole("button", { name: "Delete Español" })).toBeVisible();
+    expect(main).toHaveTextContent(/English.*Default.*Main · en · in the file/);
+    expect(description).toHaveTextContent(/Audio description.*Audio description · en · in the file/);
+    expect(dub).toHaveTextContent(/Español.*Dub · es · uploaded Dec 1, 2026/);
+    // The file's own default track has nothing to change.
+    expect(list.queryByRole("button", { name: "Settings of the English audio" })).not.toBeInTheDocument();
+    expect(list.getByRole("button", { name: "Settings of the Español audio" })).toBeVisible();
   });
 
   test("uploads a dub: creates the track, sends the file to storage and completes it", async () => {
@@ -95,11 +96,12 @@ describe("Audio tracks card", () => {
     const { user } = await renderInApp(<AudioTracksCard videoId="vid_weekly" canManage canAddTracks />);
     await screen.findByRole("list", { name: "Audio tracks" });
 
-    await user.type(screen.getByLabelText("Name (optional)"), "Español");
+    await user.click(screen.getByRole("button", { name: "Add audio track" }));
+    await user.type(await screen.findByLabelText("Name (optional)"), "Español");
     await user.type(screen.getByLabelText("Language (optional)"), "es");
     await user.selectOptions(screen.getByLabelText("Kind"), "dub");
     await chooseAudio(new File(["audio"], "spanish.m4a", { type: "audio/mp4" }));
-    await user.click(screen.getByRole("button", { name: "Add audio track" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${TRACKS}/:trackId/complete`)).toHaveLength(1);
@@ -117,10 +119,11 @@ describe("Audio tracks card", () => {
     await screen.findByRole("list", { name: "Audio tracks" });
 
     await user.click(screen.getByRole("button", { name: "Add audio track" }));
+    await user.click(await screen.findByRole("button", { name: "Upload" }));
     expect(await screen.findByText("Choose an audio file")).toBeVisible();
 
     await user.type(screen.getByLabelText("Language (optional)"), "Spanish");
-    await user.click(screen.getByRole("button", { name: "Add audio track" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
     expect(await screen.findByText("Use a language code such as es or pt-BR")).toBeVisible();
     expect(api.requestsTo("POST", TRACKS)).toHaveLength(0);
   });
@@ -130,8 +133,10 @@ describe("Audio tracks card", () => {
     const { user } = await renderInApp(<AudioTracksCard videoId="vid_weekly" canManage canAddTracks />);
     await screen.findByRole("list", { name: "Audio tracks" });
 
-    await chooseAudio(new File(["audio"], "dub.mp3", { type: "audio/mpeg" }));
     await user.click(screen.getByRole("button", { name: "Add audio track" }));
+    await screen.findByRole("dialog");
+    await chooseAudio(new File(["audio"], "dub.mp3", { type: "audio/mpeg" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
 
     expect(await screen.findAllByText("An encrypted video takes no uploaded audio tracks")).not.toHaveLength(0);
   });
@@ -143,12 +148,14 @@ describe("Audio tracks card", () => {
     ]);
     const { user } = await renderInApp(<AudioTracksCard videoId="vid_weekly" canManage canAddTracks />);
 
-    await user.click(await screen.findByRole("button", { name: "Make Español the default" }));
+    await user.click(await screen.findByRole("button", { name: "Settings of the Español audio" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Play by default" }));
     await waitFor(() => {
       expect(api.requestsTo("PATCH", `${TRACKS}/atr_es`).map((request) => request.body)).toEqual([{ isDefault: true }]);
     });
 
-    await user.click(screen.getByRole("button", { name: "Delete Español" }));
+    await user.click(await screen.findByRole("button", { name: "Settings of the Español audio" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete track" }));
     await user.click(await screen.findByRole("button", { name: "Delete track" }));
     await waitFor(() => {
       expect(api.requestsTo("DELETE", `${TRACKS}/atr_es`)).toHaveLength(1);
@@ -164,7 +171,7 @@ describe("Audio tracks card", () => {
 
     await screen.findByRole("list", { name: "Audio tracks" });
     expect(screen.queryByRole("button", { name: "Add audio track" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete Español" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Settings of the Español audio" })).not.toBeInTheDocument();
   });
 
   test("says when the file has only its own audio", async () => {

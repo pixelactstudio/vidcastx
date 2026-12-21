@@ -203,3 +203,9 @@ export const liveAuthCallerRateLimiter: Limiter = new RedisRateLimiter("live-aut
  * stream and asks MediaMTX's control API; MediaMTX sends two per session (online, offline).
  */
 export const liveEventsRateLimiter: Limiter = new RedisRateLimiter("live-events", { limit: 600, windowMs: 60_000 });
+
+/** `POST /v1/live-streams/:id/upload-test`: a few upload speed tests per minute per organization member. */
+export const liveUploadTestRateLimiter: Limiter = new RedisRateLimiter("live-upload-test", {
+  limit: 12,
+  windowMs: 60_000,
+});

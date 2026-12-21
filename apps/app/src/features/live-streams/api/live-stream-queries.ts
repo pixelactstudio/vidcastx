@@ -14,7 +14,7 @@ import { queryKeys } from "#app/lib/query-keys";
 const liveStreams = api.api.v1["live-streams"];
 type LiveStreamItem = ReturnType<typeof liveStreams>;
 
-/** A live stream as the API returns it: never its key. */
+/** A live stream as the list and the detail return it, with its viewers and latest session: never its key. */
 export type LiveStream = Treaty.Data<LiveStreamItem["get"]>;
 /** A new stream, or one whose key was just reset: the only times the key is visible. */
 export type LiveStreamWithKey = Treaty.Data<(typeof liveStreams)["post"]>;
@@ -71,6 +71,25 @@ export function liveHealthQueryOptions(orgId: string, liveStreamId: string, enab
     queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).health.get()),
     enabled,
     refetchInterval: HEALTH_POLL_MS,
+  });
+}
+
+/** The bytes of the upload speed test: 1 MB, enough to get past TCP's slow start on a usable connection. */
+const SPEED_TEST_BYTES = 1024 * 1024;
+
+/** The browser's upload speed to the API in bits per second, timed over one small file. */
+export function uploadSpeedQueryOptions(orgId: string, liveStreamId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "upload-speed"] as const,
+    queryFn: async () => {
+      const file = new File([new Uint8Array(SPEED_TEST_BYTES)], "speed-test.bin");
+      const startedAt = performance.now();
+      unwrap(await liveStreams({ id: liveStreamId })["upload-test"].post({ file }));
+      return (SPEED_TEST_BYTES * 8 * 1000) / Math.max(1, performance.now() - startedAt);
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
   });
 }
 

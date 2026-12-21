@@ -34,7 +34,22 @@ export const WebhookResponse = t.Composite([
 
 export const CreatedWebhookResponse = t.Composite([WebhookResponse, t.Object({ secret: t.String() })]);
 
-export const WebhookListResponse = t.Object({ webhooks: t.Array(WebhookResponse) });
+/** A listed endpoint also says how its deliveries are going. */
+const WebhookListItem = t.Composite([
+  WebhookResponse,
+  t.Object({
+    successRate24h: t.Nullable(
+      t.Number({
+        description:
+          "Share (0 to 1) of the deliveries created in the last 24 hours that succeeded, among those that succeeded or gave up. Null when there were none.",
+      }),
+    ),
+    retrying: t.Integer({ description: "Deliveries that failed and are waiting for another attempt" }),
+    lastDeliveryAt: t.Nullable(t.Date({ description: "When the newest delivery was created" })),
+  }),
+]);
+
+export const WebhookListResponse = t.Object({ webhooks: t.Array(WebhookListItem) });
 
 export const CreateWebhookBody = t.Object({
   url: t.String({ minLength: 1, maxLength: 2048 }),
@@ -109,6 +124,7 @@ export const DeliveryResponse = t.Composite([
     "nextAttemptAt",
     "deliveredAt",
     "createdAt",
+    "durationMs",
   ]),
   // The envelope that was (or will be) POSTed; already the public shape.
   t.Object({ payload: t.Unknown() }),
@@ -118,6 +134,7 @@ export const DeliveryListResponse = t.Object({
   deliveries: t.Array(DeliveryResponse),
   /** Pass as `cursor` for the next page; null on the last one. */
   nextCursor: t.Nullable(t.String()),
+  maxAttempts: t.Integer({ description: "How many attempts a delivery gets before it gives up" }),
 });
 
 export const ErrorResponse = t.Object({ error: t.String() });

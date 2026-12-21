@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import type { VideoDetail } from "#app/features/videos/types";
 import { videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
+import { VideoPublishingForm } from "#app/features/videos/components/video-publishing-form";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp, TEST_ORG } from "#app/test/render";
@@ -29,11 +30,10 @@ function LoadedVideoDetailsForm({ videoId }: { videoId: string }) {
 
 describe("Video details form", () => {
   test("starts with the video's own details and nothing to save", async () => {
-    await renderInApp(<VideoDetailsForm video={videoDetail({ description: null, visibility: "public" })} />);
+    await renderInApp(<VideoDetailsForm video={videoDetail({ description: null })} />);
 
     expect(screen.getByLabelText("Title")).toHaveValue("Weekly sync");
     expect(screen.getByLabelText("Description")).toHaveValue("");
-    expect(screen.getByLabelText("Visibility")).toHaveValue("public");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
@@ -54,18 +54,17 @@ describe("Video details form", () => {
     });
   });
 
-  test("makes a video public and clears its description", async () => {
+  test("clears the description", async () => {
     const video = videoDetail();
     const api = fakeVideoServer(video);
     const { user } = await renderInApp(<VideoDetailsForm video={video} />);
 
     await user.clear(screen.getByLabelText("Description"));
-    await user.selectOptions(screen.getByLabelText("Visibility"), "Public (anyone with the link)");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
-        { description: null, visibility: "public" },
+        { description: null },
       ]);
     });
   });
@@ -124,51 +123,64 @@ describe("Video details form", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
-  test("sets the developer fields and clears them again", async () => {
-    const video = videoDetail({ passthrough: "old" });
+  test("adds and removes tags, stored the way the API writes them", async () => {
+    const video = videoDetail({ tags: ["weekly", "old"] });
     const api = fakeVideoServer(video);
     const { user } = await renderInApp(<VideoDetailsForm video={video} />);
 
-    // Open because the video already carries a passthrough.
-    expect(screen.getByLabelText("Passthrough")).toHaveValue("old");
+    await user.click(screen.getByRole("button", { name: "Remove old" }));
+    await user.type(screen.getByLabelText("Tags"), "Team  Sync{Enter}");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
+        { tags: ["weekly", "team sync"] },
+      ]);
+    });
+  });
+});
+
+describe("Video publishing form", () => {
+  test("makes a video public, and offers a publishing time only while it is private", async () => {
+    const video = videoDetail();
+    const api = fakeVideoServer(video);
+    const { user } = await renderInApp(<VideoPublishingForm video={video} />);
+
+    expect(screen.getByLabelText("Publish on")).toBeVisible();
+    await user.click(screen.getByRole("radio", { name: "Public (anyone with the link)" }));
+    expect(screen.queryByLabelText("Publish on")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save publishing" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
+        { visibility: "public" },
+      ]);
+    });
+  });
+
+  test("sets the app's own data and clears it again", async () => {
+    const video = videoDetail({ passthrough: "old", metadata: { tier: "gold" } });
+    const api = fakeVideoServer(video);
+    const { user } = await renderInApp(<VideoPublishingForm video={video} />);
+
     await user.type(screen.getByLabelText("External ID"), " post_9 ");
     await user.clear(screen.getByLabelText("Passthrough"));
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
-
-    await waitFor(() => {
-      expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
-        { externalId: "post_9", passthrough: null },
-      ]);
-    });
-  });
-
-  test("keeps the developer fields folded away until asked", async () => {
-    const { user } = await renderInApp(<VideoDetailsForm video={videoDetail()} />);
-
-    expect(screen.queryByLabelText("External ID")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Developer fields" }));
-    expect(screen.getByLabelText("External ID")).toHaveValue("");
-  });
-
-  test("saves tags and the audio description", async () => {
-    const video = videoDetail({ tags: ["weekly"] });
-    const api = fakeVideoServer(video);
-    const { user } = await renderInApp(<VideoDetailsForm video={video} />);
-
-    expect(screen.getByLabelText("Tags")).toHaveValue("weekly");
-    await user.type(screen.getByLabelText("Tags"), ", Team Sync");
+    await user.click(screen.getByRole("button", { name: "Remove field 1" }));
+    await user.click(screen.getByRole("button", { name: "Add a field" }));
+    await user.type(screen.getByLabelText("Name of field 1"), "customer_id");
+    await user.type(screen.getByLabelText("Value of field 1"), "cus_42");
     await user.selectOptions(screen.getByLabelText("Audio description"), "Not needed (nothing visual to describe)");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("button", { name: "Save publishing" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
-        { tags: ["weekly", "team sync"], audioDescription: "not_needed" },
+        {
+          externalId: "post_9",
+          passthrough: null,
+          metadata: { customer_id: "cus_42" },
+          audioDescription: "not_needed",
+        },
       ]);
     });
-  });
-
-  test("offers a publishing time only for private videos", async () => {
-    await renderInApp(<VideoDetailsForm video={videoDetail({ visibility: "public" })} />);
-    expect(screen.queryByLabelText("Publish on")).not.toBeInTheDocument();
   });
 });

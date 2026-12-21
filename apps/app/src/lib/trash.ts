@@ -11,10 +11,14 @@ export function trashRetentionDays(
   return settings.trashRetentionDays ?? settings.instanceDefaults.trashRetentionDays;
 }
 
+/** When the purge job deletes a video trashed at `deletedAt`. */
+export function purgeDate(deletedAt: Date | string, retentionDays = TRASH_RETENTION_DAYS): Date {
+  return new Date(new Date(deletedAt).getTime() + retentionDays * DAY_MS);
+}
+
 /** Whole days left before the purge job deletes a video trashed at `deletedAt`, never below zero. */
 export function daysUntilPurge(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): number {
-  const purgeAt = new Date(deletedAt).getTime() + retentionDays * DAY_MS;
-  return Math.max(0, Math.ceil((purgeAt - now) / DAY_MS));
+  return Math.max(0, Math.ceil((purgeDate(deletedAt, retentionDays).getTime() - now) / DAY_MS));
 }
 
 /** `in 12 days`, `Tomorrow`, or `Today` once the purge is due: the "Deleted for good" column. */

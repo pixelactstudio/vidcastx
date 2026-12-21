@@ -1,4 +1,5 @@
 import { moveLiveStream } from "@server/live/lifecycle";
+import { setMediaMtxClient } from "@server/live/mediamtx";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { redis } from "@vidcastx/redis";
@@ -6,6 +7,7 @@ import { redis } from "@vidcastx/redis";
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
 import { FakeLiveWorker } from "./fake-live-worker";
+import { FakeMediaMtx } from "./fake-mediamtx";
 import { insertLiveStream, useLiveEnabled } from "./helpers";
 
 useTestApp();
@@ -14,7 +16,9 @@ useLiveEnabled();
 const liveApi = api.v1["live-streams"];
 
 const worker = new FakeLiveWorker();
+const mediaMtx = new FakeMediaMtx();
 beforeAll(async () => {
+  setMediaMtxClient(mediaMtx);
   await worker.start();
 });
 afterAll(async () => {
@@ -53,7 +57,7 @@ describe("GET /api/v1/live-streams/:id/health", () => {
     const { data, status } = await liveApi({ id: stream.id }).health.get({ headers: session.headers });
 
     expect(status).toBe(200);
-    expect(data).toEqual({ status: "active", health: RECEIVED });
+    expect(data).toEqual({ status: "active", health: RECEIVED, framesInError: null, bitrateHistory: [] });
     expect(worker.requests).toContain(`GET /stats/${stream.id}`);
   });
 
@@ -78,7 +82,7 @@ describe("GET /api/v1/live-streams/:id/health", () => {
 
     const { data } = await liveApi({ id: stream.id }).health.get({ headers: session.headers });
 
-    expect(data).toEqual({ status: "active", health: null });
+    expect(data).toMatchObject({ status: "active", health: null });
   });
 
   it("asks no worker about a stream that is not live", async () => {
@@ -89,7 +93,7 @@ describe("GET /api/v1/live-streams/:id/health", () => {
 
     const { data } = await liveApi({ id: stream.id }).health.get({ headers: session.headers });
 
-    expect(data).toEqual({ status: "idle", health: null });
+    expect(data).toEqual({ status: "idle", health: null, framesInError: null, bitrateHistory: [] });
     expect(worker.requests).not.toContain(`GET /stats/${stream.id}`);
   });
 
@@ -103,8 +107,8 @@ describe("GET /api/v1/live-streams/:id/health", () => {
     const first = await liveApi({ id: unowned.id }).health.get({ headers: session.headers });
     const second = await liveApi({ id: gone.id }).health.get({ headers: session.headers });
 
-    expect(first.data).toEqual({ status: "active", health: null });
-    expect(second.data).toEqual({ status: "active", health: null });
+    expect(first.data).toMatchObject({ status: "active", health: null });
+    expect(second.data).toMatchObject({ status: "active", health: null });
   });
 
   it("logs and leaves out health the worker cannot give", async () => {

@@ -3,7 +3,7 @@ title: Going live from the browser
 description: Stream a camera or a screen from a web page over WebRTC (WHIP), with a short-lived publish token in place of the stream key.
 ---
 
-A live stream can take its picture from a browser tab instead of an encoder. The dashboard does this on a stream's **Go live from the browser** page, and your own app can do it with a few dozen lines of the browser's WebRTC API, or with any [WHIP](https://www.rfc-editor.org/rfc/rfc9725) client. Viewers watch through the usual playback URL, like any other stream.
+A live stream can take its picture from a browser tab instead of an encoder. The dashboard does this on a stream's **Broadcast from browser** page, and your own app can do it with a few dozen lines of the browser's WebRTC API, or with any [WHIP](https://www.rfc-editor.org/rfc/rfc9725) client. Viewers watch through the usual playback URL, like any other stream.
 
 The browser never sees the stream key. Your server asks Vidcastx for a publish token, a signed token that lets one browser start a broadcast on one stream, over WebRTC only, for a few minutes. RTMP and SRT encoders keep using the [stream key](/docs/live/going-live).
 
@@ -200,7 +200,7 @@ Other WHIP clients work the same way: give them `whipUrl` as the WHIP server and
 
 ## In the dashboard
 
-Owners and admins see **Go live from the browser** on a stream's page, at `/live/{id}/broadcast`. The page previews the camera (**Use camera**, 720p at 30 fps with echo cancellation and noise suppression) or a screen (**Share screen**, with the microphone if the browser allows it). Nothing is sent until you click **Go live**, which gets a fresh publish token and connects. Keep the page open while you are live; **Stop broadcasting** ends the broadcast.
+Owners and admins see **Broadcast from browser** on a stream's page, at `/live/{id}/broadcast`. The page previews the camera, a screen, or both (the camera drawn in a corner of the screen), with a choice of camera, microphone and quality (the capture size and the video's bitrate cap), and checks the permissions, microphone level and upload speed. Nothing is sent until you click **Go live**, which gets a fresh publish token and connects. Keep the page open while you are live; **Stop broadcasting** ends the broadcast.
 
 The button is hidden on a `passthrough` stream and on a disabled one. Opened directly, the broadcast page says why it is not available.
 

@@ -1,6 +1,6 @@
 import type { SQL, SQLWrapper } from "@vidcastx/database";
 
-import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "@vidcastx/database";
+import { and, asc, desc, eq, gte, isNull, lt, lte, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import {
   analyticsAnnotations,
@@ -136,7 +136,12 @@ async function retentionOf(videoId: string, from: string) {
 
 async function analyticsFor(scope: SQL, range: AnalyticsRange, now: Date) {
   const days = range === "all" ? await daysSinceFirst(scope, now) : range;
-  const where = and(scope, gte(videoAnalyticsDaily.day, firstDay(days, now)));
+  // Bounded at both ends: a report "as of" an earlier day leaves out what came after it.
+  const where = and(
+    scope,
+    gte(videoAnalyticsDaily.day, firstDay(days, now)),
+    lte(videoAnalyticsDaily.day, utcDay(now)),
+  );
   const [overall] = await db.select(totals).from(videoAnalyticsDaily).where(where);
   const [before] = await db
     .select(totals)
@@ -204,7 +209,13 @@ export async function organizationAnalytics(orgId: string, range: AnalyticsRange
     .select({ videoId: videoAnalyticsDaily.videoId, title: videos.title, ...totals })
     .from(videoAnalyticsDaily)
     .innerJoin(videos, eq(videos.id, videoAnalyticsDaily.videoId))
-    .where(and(eq(videoAnalyticsDaily.orgId, orgId), gte(videoAnalyticsDaily.day, report.from)))
+    .where(
+      and(
+        eq(videoAnalyticsDaily.orgId, orgId),
+        gte(videoAnalyticsDaily.day, report.from),
+        lte(videoAnalyticsDaily.day, utcDay(now)),
+      ),
+    )
     .groupBy(videoAnalyticsDaily.videoId, videos.title)
     .orderBy(desc(sql`sum(${videoAnalyticsDaily.views})`))
     .limit(TOP_VIDEOS);

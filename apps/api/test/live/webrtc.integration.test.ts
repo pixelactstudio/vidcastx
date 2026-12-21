@@ -508,7 +508,7 @@ describe("WebRTC viewer limits (LIVE-16)", () => {
     const { stream } = await playingStream();
     const name = webrtcPath(stream.id);
     const max = liveSettings.webrtcMaxViewers;
-    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max });
+    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max, framesInError: 0 });
 
     const response = await offer(stream.playbackId);
 
@@ -518,7 +518,7 @@ describe("WebRTC viewer limits (LIVE-16)", () => {
     });
     expect(mediaMtx.requests).toHaveLength(0);
 
-    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max - 1 });
+    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max - 1, framesInError: 0 });
     expect((await offer(stream.playbackId)).status).toBe(201);
   });
 

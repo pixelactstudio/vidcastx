@@ -1,4 +1,5 @@
 import type { ObjectInfo } from "@vidcastx/storage";
+import { recordLiveViewer } from "@server/live/viewers";
 import { WHEP_SESSION_ID } from "@server/live/whep";
 import { requestClientIp, requestCountry } from "@server/modules/internal/client-ip";
 import {
@@ -967,6 +968,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           return status(503, { error: live.error });
         }
         if (!live.ok) return status(404, { error: live.error });
+        await recordLiveViewer(access.playable.sessionId, playbackClient({ request, server }));
         set.headers["content-type"] = HLS_CONTENT_TYPE;
         set.headers["cache-control"] = liveCacheControl(access.playable);
         return live.value;
@@ -1333,6 +1335,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       }
       if (!live.ok && live.code === 400) return status(400, { error: live.error });
       if (!live.ok) return status(404, { error: live.error });
+      await recordLiveViewer(access.playable.sessionId, playbackClient({ request, server }));
       set.headers["content-type"] = HLS_CONTENT_TYPE;
       set.headers["cache-control"] = lowLatencyCacheControl(access.playable, live.value.blocking);
       return live.value.body;

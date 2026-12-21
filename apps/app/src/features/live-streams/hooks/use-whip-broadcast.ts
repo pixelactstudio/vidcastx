@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { Composer } from "#app/features/live-streams/lib/compose";
 import type { WhipSession, WhipTarget } from "#app/features/live-streams/lib/whip";
+import type { BroadcastQuality } from "#app/features/live-streams/utils/broadcast-quality";
+import { composeScreenAndCamera } from "#app/features/live-streams/lib/compose";
 import { publishWhip, WhipError } from "#app/features/live-streams/lib/whip";
 
-/** Where the picture comes from. */
-export type BroadcastSource = "camera" | "screen";
+/** Where the picture comes from: `both` is the screen with the camera in a corner. */
+export type BroadcastSource = "camera" | "screen" | "both";
 
 /**
  * - `off`: no camera or screen yet
@@ -15,28 +18,104 @@ export type BroadcastSource = "camera" | "screen";
  */
 export type BroadcastPhase = "off" | "ready" | "connecting" | "live" | "failed";
 
-/** The capture the live worker's ladder handles best: 720p30 (it scales down, never up). */
-const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-  audio: { echoCancellation: true, noiseSuppression: true },
-};
+export interface CaptureSettings {
+  /** Empty: the browser's default device. */
+  cameraId: string;
+  microphoneId: string;
+  quality: BroadcastQuality;
+}
+
+/** What is captured right now, in the browser's own names for it. */
+export interface Captured {
+  /** The stream that is previewed and sent. */
+  media: MediaStream;
+  source: BroadcastSource;
+  camera: string | null;
+  microphone: string | null;
+  screen: string | null;
+  size: { width: number; height: number; frameRate: number | null } | null;
+}
+
+interface Devices {
+  user: MediaStream | null;
+  screen: MediaStream | null;
+  composer: Composer | null;
+}
+
+const NO_DEVICES: Devices = { user: null, screen: null, composer: null };
 
 function stopTracks(stream: MediaStream | null): void {
   for (const track of stream?.getTracks() ?? []) track.stop();
 }
 
-/** The screen, with the microphone added when the user allows it (a screen share alone is often silent). */
-async function captureScreen(): Promise<MediaStream> {
-  const screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: false });
+/** Release what `next` does not reuse. */
+function release(previous: Devices, next: Devices): void {
+  previous.composer?.stop();
+  if (previous.user !== next.user) stopTracks(previous.user);
+  if (previous.screen !== next.screen) stopTracks(previous.screen);
+}
+
+function audioConstraints(microphoneId: string): MediaTrackConstraints {
+  return {
+    echoCancellation: true,
+    noiseSuppression: true,
+    ...(microphoneId ? { deviceId: { exact: microphoneId } } : {}),
+  };
+}
+
+function videoConstraints({ cameraId, quality }: CaptureSettings): MediaTrackConstraints {
+  return {
+    width: { ideal: quality.width },
+    height: { ideal: quality.height },
+    frameRate: { ideal: 30 },
+    ...(cameraId ? { deviceId: { exact: cameraId } } : {}),
+  };
+}
+
+/** The screen's microphone, when the user allows one (a screen share alone is often silent). */
+async function captureMicrophone(microphoneId: string): Promise<MediaStream | null> {
   try {
-    const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
-    return new MediaStream([...screen.getVideoTracks(), ...microphone.getAudioTracks()]);
+    return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(microphoneId) });
   } catch (error) {
     // No microphone, or the user said no: share the screen without sound.
     if (!(error instanceof DOMException)) throw error;
     console.warn("[broadcast] Sharing the screen without a microphone", error);
-    return screen;
+    return null;
   }
+}
+
+function captureScreen(quality: BroadcastQuality): Promise<MediaStream> {
+  return navigator.mediaDevices.getDisplayMedia({
+    video: { width: { max: quality.width }, height: { max: quality.height }, frameRate: { ideal: 30 } },
+    audio: false,
+  });
+}
+
+function sizeOf(track: MediaStreamTrack | undefined): Captured["size"] {
+  const settings = track?.getSettings();
+  if (!settings?.width || !settings.height) return null;
+  return { width: settings.width, height: settings.height, frameRate: settings.frameRate ?? null };
+}
+
+/** Put the captured devices together into the one stream that is sent. */
+function outgoing(source: BroadcastSource, devices: Devices): MediaStream {
+  const { user, screen, composer } = devices;
+  if (source === "camera" && user) return user;
+  const video = composer ? [composer.track] : (screen?.getVideoTracks() ?? []);
+  return new MediaStream([...video, ...(user?.getAudioTracks() ?? [])]);
+}
+
+function summarize(source: BroadcastSource, devices: Devices): Captured {
+  const media = outgoing(source, devices);
+  const camera = source === "screen" ? undefined : devices.user?.getVideoTracks()[0];
+  return {
+    media,
+    source,
+    camera: camera?.label ?? null,
+    microphone: devices.user?.getAudioTracks()[0]?.label ?? null,
+    screen: devices.screen?.getVideoTracks()[0]?.label ?? null,
+    size: sizeOf(media.getVideoTracks()[0]),
+  };
 }
 
 /** A message for the user from a capture or WHIP failure. */
@@ -56,14 +135,17 @@ export function broadcastErrorMessage(error: unknown): string {
 }
 
 /**
- * Capture a camera or screen in the browser and publish it over WHIP.
+ * Capture a camera, a screen or both in the browser and publish it over WHIP.
  * `requestTarget` gets a fresh publish token each time the user goes live.
  * Everything is released when the component unmounts.
  */
 export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
-  const [media, setMedia] = useState<MediaStream | null>(null);
+  const [captured, setCaptured] = useState<Captured | null>(null);
   const [phase, setPhase] = useState<BroadcastPhase>("off");
   const [error, setError] = useState<string | null>(null);
+  const [microphoneOn, setMicrophoneOn] = useState(true);
+  const [cameraOn, setCameraOn] = useState(true);
+  const devicesRef = useRef<Devices>(NO_DEVICES);
   const mediaRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<WhipSession | null>(null);
 
@@ -79,64 +161,120 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
     await session?.stop();
   }, []);
 
+  const releaseAll = useCallback(() => {
+    release(devicesRef.current, NO_DEVICES);
+    devicesRef.current = NO_DEVICES;
+    mediaRef.current = null;
+  }, []);
+
+  /** The browser's own "Stop sharing" button ends the share under the page's feet. */
+  const watchScreen = useCallback(
+    (screen: MediaStream) => {
+      screen.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (devicesRef.current.screen !== screen) return;
+        void endSession();
+        releaseAll();
+        setCaptured(null);
+        setError("Screen sharing stopped.");
+        setPhase("off");
+      });
+    },
+    [endSession, releaseAll],
+  );
+
   const capture = useCallback(
-    async (source: BroadcastSource) => {
+    async (source: BroadcastSource, settings: CaptureSettings) => {
       setError(null);
+      const previous = devicesRef.current;
+      const next: Devices = { ...NO_DEVICES };
       try {
-        const stream =
-          source === "camera" ? await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS) : await captureScreen();
-        stopTracks(mediaRef.current);
-        mediaRef.current = stream;
-        setMedia(stream);
+        if (source !== "camera") {
+          // Keep the screen already shared: asking again would reopen the browser's picker.
+          next.screen = previous.screen ?? (await captureScreen(settings.quality));
+          if (next.screen !== previous.screen) watchScreen(next.screen);
+        }
+        next.user =
+          source === "screen"
+            ? await captureMicrophone(settings.microphoneId)
+            : await navigator.mediaDevices.getUserMedia({
+                video: videoConstraints(settings),
+                audio: audioConstraints(settings.microphoneId),
+              });
+        const screenTrack = next.screen?.getVideoTracks()[0];
+        const cameraTrack = next.user?.getVideoTracks()[0];
+        if (source === "both" && screenTrack && cameraTrack) {
+          next.composer = composeScreenAndCamera(screenTrack, cameraTrack, settings.quality);
+        }
+        const result = summarize(source, next);
+        release(previous, next);
+        devicesRef.current = next;
+        mediaRef.current = result.media;
+        setCaptured(result);
+        setMicrophoneOn(true);
+        setCameraOn(true);
         setPhase(sessionRef.current === null ? "ready" : "live");
         // Replace what is being sent without reconnecting.
-        await replaceSentTracks(sessionRef.current, stream);
+        await replaceSentTracks(sessionRef.current, result.media);
+      } catch (error_) {
+        // Drop what was just opened, keep what was already there.
+        release(next, previous);
+        fail(error_);
+      }
+    },
+    [fail, watchScreen],
+  );
+
+  const goLive = useCallback(
+    async (maxVideoBitrate: number) => {
+      const stream = mediaRef.current;
+      if (stream === null) return;
+      setError(null);
+      setPhase("connecting");
+      try {
+        const session = await publishWhip(stream, { ...(await requestTarget()), maxVideoBitrate });
+        sessionRef.current = session;
+        session.peerConnection.addEventListener("connectionstatechange", () => {
+          if (sessionRef.current !== session) return;
+          const state = session.peerConnection.connectionState;
+          if (state === "connected") setPhase("live");
+          if (state === "failed") {
+            void endSession();
+            fail(new Error("The connection to the live server was lost."));
+          }
+        });
+        if (session.peerConnection.connectionState === "connected") setPhase("live");
       } catch (error_) {
         fail(error_);
       }
     },
-    [fail],
+    [requestTarget, endSession, fail],
   );
-
-  const goLive = useCallback(async () => {
-    const stream = mediaRef.current;
-    if (stream === null) return;
-    setError(null);
-    setPhase("connecting");
-    try {
-      const session = await publishWhip(stream, await requestTarget());
-      sessionRef.current = session;
-      session.peerConnection.addEventListener("connectionstatechange", () => {
-        if (sessionRef.current !== session) return;
-        const state = session.peerConnection.connectionState;
-        if (state === "connected") setPhase("live");
-        if (state === "failed") {
-          void endSession();
-          fail(new Error("The connection to the live server was lost."));
-        }
-      });
-      if (session.peerConnection.connectionState === "connected") setPhase("live");
-    } catch (error_) {
-      fail(error_);
-    }
-  }, [requestTarget, endSession, fail]);
 
   const stop = useCallback(async () => {
     await endSession();
     setPhase(mediaRef.current === null ? "off" : "ready");
   }, [endSession]);
 
+  const toggleMicrophone = useCallback(() => {
+    for (const track of devicesRef.current.user?.getAudioTracks() ?? []) track.enabled = !microphoneOn;
+    setMicrophoneOn(!microphoneOn);
+  }, [microphoneOn]);
+
+  const toggleCamera = useCallback(() => {
+    for (const track of devicesRef.current.user?.getVideoTracks() ?? []) track.enabled = !cameraOn;
+    setCameraOn(!cameraOn);
+  }, [cameraOn]);
+
   useEffect(
     () => () => {
       void sessionRef.current?.stop();
       sessionRef.current = null;
-      stopTracks(mediaRef.current);
-      mediaRef.current = null;
+      releaseAll();
     },
-    [],
+    [releaseAll],
   );
 
-  return { media, phase, error, capture, goLive, stop };
+  return { captured, phase, error, microphoneOn, cameraOn, capture, goLive, stop, toggleMicrophone, toggleCamera };
 }
 
 /** Swap the camera for the screen (or back) on a running session: same senders, new tracks. */

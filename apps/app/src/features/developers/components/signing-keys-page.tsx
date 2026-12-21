@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileKey, Plus, Ban } from "lucide-react";
+import { FileKey, Plus, RefreshCw } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -16,12 +17,15 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { LocalDate } from "#app/components/local-date";
+import { RelativeDate } from "#app/components/relative-date";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { useCreateSigningKey, useRevokeSigningKey } from "#app/features/developers/api/signing-key-mutations";
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
 import { DocsNote } from "#app/features/developers/components/docs-note";
-import { SecretDialog } from "#app/features/developers/components/secret-dialog";
+import { PlaybackTokenCard, PrivateKeyNotes } from "#app/features/developers/components/signing-key-help";
+import { PrivateKeyBlock, SecretDialog } from "#app/features/developers/components/secret-dialog";
+import { SIGNED_PLAYBACK_PATH } from "#app/features/developers/utils/docs-url";
 import { SigningKeyNameSchema } from "#app/features/developers/validator/developers-schema";
 import { useActiveOrg } from "#app/features/organizations";
 import { canManageDeveloperTools } from "#app/lib/permissions";
@@ -58,7 +62,8 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
         <DialogIconHeader icon={FileKey}>
           <DialogTitle>Create a signing key</DialogTitle>
           <DialogDescription>
-            Vidcastx makes an RS256 key pair and shows the private key once. Name it after the server that will hold it.
+            Create a key to sign playback tokens on your own servers. To rotate, create a new key, move to it, then
+            revoke the old one.
           </DialogDescription>
         </DialogIconHeader>
         <form
@@ -90,10 +95,11 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
-            <TableHead>Name</TableHead>
             <TableHead>Key ID (kid)</TableHead>
-            <TableHead className="hidden sm:table-cell">Created</TableHead>
-            <TableHead className="hidden sm:table-cell">Last used</TableHead>
+            <TableHead>Created</TableHead>
+            <TableHead>Created by</TableHead>
+            <TableHead>Last used</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -101,26 +107,26 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
         </TableHeader>
         <TableBody>
           {keys.map((key) => (
-            <TableRow key={key.id}>
-              <TableCell>
-                <span className="truncate font-medium">{key.name}</span>
-              </TableCell>
-              <TableCell>
+            <TableRow key={key.id} className={cn(key.revokedAt && "text-muted-foreground")}>
+              <TableCell className="py-3">
                 <div className="flex items-center gap-1">
-                  <code className="bg-muted rounded-md px-1.5 py-0.5 font-mono text-sm">{key.id}</code>
-                  <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} />
+                  <code className="font-mono text-sm font-medium">{key.id}</code>
+                  <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} iconOnly />
                 </div>
+                <span className="text-muted-foreground block truncate text-xs">{key.name}</span>
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">
+              <TableCell className="text-muted-foreground">
                 <LocalDate value={key.createdAt} />
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">
-                {key.lastUsedAt ? <LocalDate value={key.lastUsedAt} /> : "Never"}
+              <TableCell className="text-muted-foreground">{key.createdBy?.name ?? "—"}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {key.lastUsedAt ? <RelativeDate value={key.lastUsedAt} /> : "Never"}
+              </TableCell>
+              <TableCell>
+                {key.revokedAt ? <Badge variant="secondary">Revoked</Badge> : <Badge variant="success">Active</Badge>}
               </TableCell>
               <TableCell className="text-right">
-                {key.revokedAt ? (
-                  <Badge variant="outline">Revoked</Badge>
-                ) : (
+                {key.revokedAt ? null : (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -141,32 +147,44 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
   );
 }
 
+function CreateSigningKeyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button onClick={onClick}>
+      <Plus />
+      Create a signing key
+    </Button>
+  );
+}
+
 function SigningKeysContent() {
   const { id: orgId } = useActiveOrg();
   const keys = useQuery(signingKeysQueryOptions(orgId));
   const create = useCreateSigningKey();
   const revoke = useRevokeSigningKey();
   const [creating, setCreating] = useState(false);
-  const [privateKey, setPrivateKey] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ id: string; privateKey: string } | null>(null);
   const [revoking, setRevoking] = useState<SigningKeyItem | null>(null);
+
+  function openCreate() {
+    setCreating(true);
+  }
 
   return (
     <>
       <PageHeader
         title="Signing keys"
-        description="Your servers sign playback tokens for private videos with these keys, without calling the API. Put the key ID in the token's kid header."
+        description="Your servers sign playback tokens for private videos with these keys, without calling the API."
         actions={
-          <Button
-            onClick={() => {
-              setCreating(true);
-            }}
-          >
-            <Plus />
-            Create key
-          </Button>
+          // With no keys yet, the empty state carries the button.
+          keys.data?.length === 0 ? null : <CreateSigningKeyButton onClick={openCreate} />
         }
       />
-      <DocsNote />
+      <DocsNote
+        icon={RefreshCw}
+        text="To rotate, create a new key, move your servers to it, then revoke the old one. Put the key ID in the token's kid header."
+        linkLabel="Signed playback guide"
+        path={SIGNED_PLAYBACK_PATH}
+      />
 
       {keys.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {keys.isError ? (
@@ -182,36 +200,46 @@ function SigningKeysContent() {
         <EmptyState
           icon={FileKey}
           title="No signing keys yet"
-          description="Create a key to sign playback tokens on your own servers. To rotate, create a new key, move to it, then revoke the old one."
-        />
+          description="Sign playback tokens on your own servers, without calling the API."
+        >
+          <CreateSigningKeyButton onClick={openCreate} />
+        </EmptyState>
       ) : null}
       {keys.data && keys.data.length > 0 ? <SigningKeysTable keys={keys.data} onRevoke={setRevoking} /> : null}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <PlaybackTokenCard keyId={keys.data?.find((key) => key.revokedAt === null)?.id} />
+        <PrivateKeyNotes />
+      </div>
 
       <CreateSigningKeyDialog
         open={creating}
         onOpenChange={setCreating}
         onCreate={async (name) => {
-          const created = await create.mutateAsync(name);
-          setPrivateKey(created.privateKey);
+          const key = await create.mutateAsync(name);
+          setCreated({ id: key.id, privateKey: key.privateKey });
         }}
       />
       <SecretDialog
-        secret={privateKey}
-        multiline
+        open={created !== null}
+        icon={FileKey}
         title="Your new private key"
         description="Sign playback tokens with it (RS256). Anyone with this key can play every private video of this organization."
+        warning="This is the only time the private key is shown. Store it in your server's secret manager now; if it leaks, revoke it."
         onClose={() => {
-          setPrivateKey(null);
+          setCreated(null);
         }}
-      />
+      >
+        {created ? <PrivateKeyBlock keyId={created.id} privateKey={created.privateKey} /> : null}
+      </SecretDialog>
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        icon={Ban}
+        icon={FileKey}
         title="Revoke this signing key?"
-        description={`Tokens signed with "${revoking?.name ?? ""}" stop playing within 30 seconds. This cannot be undone.`}
+        description={`Tokens signed with "${revoking?.name ?? ""}" stop working within 30 seconds, so private videos stop playing where it is used.`}
         confirmLabel="Revoke key"
         destructive
         pending={revoke.isPending}

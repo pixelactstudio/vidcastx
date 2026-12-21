@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, Send } from "lucide-react";
 
+import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -11,6 +13,7 @@ import { LocalDate } from "#app/components/local-date";
 import { useReviewStep } from "#app/features/videos/api/video-mutations";
 import { reviewQueryOptions } from "#app/features/videos/api/video-queries";
 import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
+import { initialsOf } from "#app/lib/initials";
 
 const ACTION_LABELS = {
   requested: "asked for review",
@@ -51,26 +54,29 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
         <CardTitle className="flex items-center gap-2">
           Review
           {status ? (
-            <Badge variant={status === "approved" ? "default" : "outline"}>{REVIEW_STATUS_LABELS[status]}</Badge>
+            <Badge variant={status === "approved" ? "success" : "outline"}>{REVIEW_STATUS_LABELS[status]}</Badge>
           ) : null}
         </CardTitle>
         <CardDescription>Ask a teammate to check the video before it goes public.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {review.data && review.data.events.length > 0 ? (
-          <ol className="flex flex-col gap-2 text-sm">
+          <ol aria-label="Review history" className="flex flex-col gap-3 text-sm">
             {review.data.events.map((event) => (
-              <li key={event.id} className="flex flex-col gap-0.5">
-                <span>
-                  <span className="font-medium">{event.actorName ?? "Someone"}</span> {ACTION_LABELS[event.action]}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · <LocalDate value={event.createdAt} />
+              <li key={event.id} className="flex flex-col gap-2">
+                <div className="bg-secondary flex items-center gap-2.5 rounded-lg border px-3 py-2">
+                  <Avatar size="sm">
+                    <AvatarFallback>{initialsOf(event.actorName ?? "?")}</AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium">{event.actorName ?? "Someone"}</span> {ACTION_LABELS[event.action]} ·{" "}
+                    <LocalDate value={event.createdAt} />
                   </span>
-                </span>
-                {event.comment ? (
-                  <span className="text-muted-foreground whitespace-pre-wrap">{event.comment}</span>
-                ) : null}
+                  {event.action === "approved" ? (
+                    <CircleCheck aria-hidden className="text-success size-4 shrink-0" />
+                  ) : null}
+                </div>
+                {event.comment ? <p className="text-muted-foreground whitespace-pre-wrap">{event.comment}</p> : null}
               </li>
             ))}
           </ol>
@@ -96,7 +102,8 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
                 send("request");
               }}
             >
-              Ask for review
+              <Send />
+              {status ? "Request another review" : "Ask for review"}
             </Button>
           ) : null}
           {canDecide ? (

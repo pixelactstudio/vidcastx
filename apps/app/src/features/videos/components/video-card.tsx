@@ -24,6 +24,8 @@ export interface VideoCardData {
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
   createdAt: Date | string;
+  /** Percent of the running transcode, where the listing knows it. */
+  progress?: number | null;
 }
 
 interface VideoCardProps {
@@ -32,6 +34,12 @@ interface VideoCardProps {
   actions?: ReactNode;
   /** Shows a checkbox in the poster's corner; `selecting` keeps it visible on every card. */
   selection?: { selected: boolean; selecting: boolean; onSelectedChange: (selected: boolean) => void };
+}
+
+/** `Processing · 64%`, or the status alone while no percentage is known. */
+function progressLabel(video: VideoCardData): string {
+  const label = STATUS_LABELS[video.status];
+  return typeof video.progress === "number" ? `${label} · ${String(video.progress)}%` : label;
 }
 
 function Poster({ video, previewing }: { video: VideoCardData; previewing: boolean }) {
@@ -71,7 +79,7 @@ function Poster({ video, previewing }: { video: VideoCardData; previewing: boole
       {tone === "progress" ? (
         <div className="bg-media-scrim text-media-fg absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs font-medium">
           <ProgressRing className="size-6 border-2" />
-          {STATUS_LABELS[video.status]}
+          {progressLabel(video)}
         </div>
       ) : null}
       {video.status === "ready" ? (
@@ -86,7 +94,7 @@ function Poster({ video, previewing }: { video: VideoCardData; previewing: boole
 /** The line under the title: views and age once it plays, else what is going on. */
 function Meta({ video }: { video: VideoCardData }) {
   if (statusTone(video.status) === "danger") return <>Processing failed</>;
-  if (video.status !== "ready") return <>{STATUS_LABELS[video.status]}</>;
+  if (video.status !== "ready") return <>{progressLabel(video)}</>;
   return (
     <>
       {formatViewsShort(video.views)} · <RelativeDate value={video.createdAt} />

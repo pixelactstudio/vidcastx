@@ -4,13 +4,14 @@ import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
+import { countLiveViewers } from "@server/live/viewers";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
 
-import { and, desc, eq, gt, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, inArray, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
@@ -88,6 +89,38 @@ export function dvrWindowError(
 function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): string | null {
   const last = rows.slice(0, limit).at(-1);
   return rows.length > limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
+}
+
+/**
+ * The streams in their public shape, each with its latest session, its session count and, while
+ * it is live, who is watching. Two queries for the whole page, not two per stream.
+ */
+export async function withActivity(streams: LiveStream[]) {
+  if (streams.length === 0) return [];
+  const ids = streams.map((stream) => stream.id);
+  const [latest, counts] = await Promise.all([
+    db
+      .selectDistinctOn([liveSessions.liveStreamId])
+      .from(liveSessions)
+      .where(inArray(liveSessions.liveStreamId, ids))
+      .orderBy(liveSessions.liveStreamId, desc(liveSessions.startedAt), desc(liveSessions.id)),
+    db
+      .select({ liveStreamId: liveSessions.liveStreamId, value: sql<number>`count(*)::int` })
+      .from(liveSessions)
+      .where(inArray(liveSessions.liveStreamId, ids))
+      .groupBy(liveSessions.liveStreamId),
+  ]);
+  return Promise.all(
+    streams.map(async (stream) => {
+      const session = latest.find((row) => row.liveStreamId === stream.id);
+      return {
+        ...presentLiveStream(stream),
+        viewers: session && session.endedAt === null ? await countLiveViewers(stream, session) : null,
+        sessionCount: counts.find((row) => row.liveStreamId === stream.id)?.value ?? 0,
+        lastSession: session ? presentLiveSession(session) : null,
+      };
+    }),
+  );
 }
 
 export const LiveStreamService = {
@@ -201,7 +234,7 @@ export const LiveStreamService = {
     ]);
 
     return {
-      liveStreams: rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => presentLiveStream(stream)),
+      liveStreams: await withActivity(rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => stream)),
       total: totalRow[0]?.count ?? 0,
       nextCursor: nextCursorOf(rows, query.limit),
     };
