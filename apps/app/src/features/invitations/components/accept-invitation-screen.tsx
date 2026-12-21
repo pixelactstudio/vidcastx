@@ -150,17 +150,17 @@ function InvitationDetails({ invitationId, email }: { invitationId: string; emai
         </div>
       </dl>
       <div className="grid grid-cols-2 gap-3">
-      <Button variant="outline" disabled={busy} onClick={declineInvitation}>
-        {decline.isPending ? "Declining..." : "Decline"}
-      </Button>
-      <Button
-        disabled={busy}
-        onClick={() => {
-          acceptInvitation(organizationName);
-        }}
-      >
-        {accept.isPending ? "Joining..." : "Accept invitation"}
-      </Button>
+        <Button variant="outline" disabled={busy} onClick={declineInvitation}>
+          {decline.isPending ? "Declining..." : "Decline"}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            acceptInvitation(organizationName);
+          }}
+        >
+          {accept.isPending ? "Joining..." : "Accept invitation"}
+        </Button>
       </div>
     </AuthLayout>
   );

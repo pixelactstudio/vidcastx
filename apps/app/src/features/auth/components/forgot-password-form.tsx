@@ -9,9 +9,9 @@ import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { requestPasswordReset } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { ForgotPasswordSchema } from "#app/features/auth/validator/auth-schema";
 
@@ -97,7 +97,9 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
         {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
         <FormError message={submitError} />
         <form.AppForm>
-          <form.SubmitButton size="lg" pendingLabel="Sending...">Send reset link</form.SubmitButton>
+          <form.SubmitButton size="lg" pendingLabel="Sending...">
+            Send reset link
+          </form.SubmitButton>
         </form.AppForm>
       </form>
     </AuthLayout>

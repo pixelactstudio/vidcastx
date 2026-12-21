@@ -22,7 +22,10 @@ async function run(
 
 /** Creates an organization and makes it the active one. */
 export function createOrganization({ name, slug }: CreateOrganizationValues): Promise<OrganizationResult> {
-  return run(() => auth.organization.create({ name, slug: slug || uniqueSlug(name) }), "Could not create the organization");
+  return run(
+    () => auth.organization.create({ name, slug: slug || uniqueSlug(name) }),
+    "Could not create the organization",
+  );
 }
 
 /**

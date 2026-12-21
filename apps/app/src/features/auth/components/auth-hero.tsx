@@ -35,7 +35,10 @@ export function AuthHero() {
           );
         })}
       </div>
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-[#090b0c] via-[#090b0c]/70 to-[#090b0c]/30" />
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-linear-to-t from-[#090b0c] via-[#090b0c]/70 to-[#090b0c]/30"
+      />
       <div className="flex max-w-xl flex-col gap-4 p-12">
         <p className="text-4xl font-semibold tracking-[-0.02em] text-white">Video infrastructure you own.</p>
         <p className="text-lg text-white/75">

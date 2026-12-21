@@ -56,7 +56,9 @@ export function CreateOrganizationForm() {
       </form.Subscribe>
       <FormError message={submitError} />
       <form.AppForm>
-        <form.SubmitButton size="lg" pendingLabel="Creating...">Create organization</form.SubmitButton>
+        <form.SubmitButton size="lg" pendingLabel="Creating...">
+          Create organization
+        </form.SubmitButton>
       </form.AppForm>
     </form>
   );

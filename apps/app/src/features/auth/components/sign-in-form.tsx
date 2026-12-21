@@ -11,12 +11,12 @@ import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signInWithEmail } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
@@ -108,20 +108,20 @@ export function SignInForm({
             {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
           </form.AppField>
           <div className="flex items-center justify-between gap-3">
-          <form.Field name="rememberMe">
-            {(field) => (
-              <Field orientation="horizontal">
-                <Checkbox
-                  id="remember-me"
-                  checked={field.state.value}
-                  onCheckedChange={(checked) => {
-                    field.handleChange(checked);
-                  }}
-                />
-                <FieldLabel htmlFor="remember-me">Keep me signed in</FieldLabel>
-              </Field>
-            )}
-          </form.Field>
+            <form.Field name="rememberMe">
+              {(field) => (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="remember-me"
+                    checked={field.state.value}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(checked);
+                    }}
+                  />
+                  <FieldLabel htmlFor="remember-me">Keep me signed in</FieldLabel>
+                </Field>
+              )}
+            </form.Field>
             <Link to="/forgot-password" className={cn(AUTH_LINK, "shrink-0 text-sm")}>
               Forgot password?
             </Link>
@@ -129,7 +129,9 @@ export function SignInForm({
           {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
           <FormError message={submitError} />
           <form.AppForm>
-            <form.SubmitButton size="lg" pendingLabel="Signing in...">Sign in</form.SubmitButton>
+            <form.SubmitButton size="lg" pendingLabel="Signing in...">
+              Sign in
+            </form.SubmitButton>
           </form.AppForm>
         </form>
       ) : null}

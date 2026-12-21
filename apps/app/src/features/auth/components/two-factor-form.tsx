@@ -90,21 +90,23 @@ export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
             </form.Field>
             <FormError message={submitError} />
             <form.AppForm>
-              <form.SubmitButton size="lg" pendingLabel="Checking...">Verify</form.SubmitButton>
+              <form.SubmitButton size="lg" pendingLabel="Checking...">
+                Verify
+              </form.SubmitButton>
             </form.AppForm>
             <p className="text-muted-foreground text-center text-sm">
               {method === "totp" ? "Lost your phone? " : "Have your phone? "}
-            <button
-              type="button"
-              className={AUTH_LINK}
-              onClick={() => {
-                form.setFieldValue("method", method === "totp" ? "backup" : "totp");
-                form.setFieldValue("code", "");
-                setSubmitError(null);
-              }}
-            >
-              {method === "totp" ? "Use a backup code" : "Use the authenticator app"}
-            </button>
+              <button
+                type="button"
+                className={AUTH_LINK}
+                onClick={() => {
+                  form.setFieldValue("method", method === "totp" ? "backup" : "totp");
+                  form.setFieldValue("code", "");
+                  setSubmitError(null);
+                }}
+              >
+                {method === "totp" ? "Use a backup code" : "Use the authenticator app"}
+              </button>
             </p>
           </form>
         </AuthLayout>

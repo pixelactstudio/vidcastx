@@ -1,10 +1,5 @@
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSeparator,
-  InputOTPSlot,
-} from "@vidcastx/ui/components/input-otp";
 import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@vidcastx/ui/components/input-otp";
 
 import { useFieldContext } from "#app/components/form/form-context";
 

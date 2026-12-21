@@ -95,7 +95,8 @@ function NewPasswordForm({ token }: { token: string }) {
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton size="lg" pendingLabel="Saving...">
-            Reset password</form.SubmitButton>
+            Reset password
+          </form.SubmitButton>
         </form.AppForm>
       </form>
     </AuthLayout>
