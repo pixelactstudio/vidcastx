@@ -309,6 +309,13 @@
       "when": 1797891630662,
       "tag": "0043_redesign_settings_org",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797891825257,
+      "tag": "0044_redesign_public",
+      "breakpoints": true
     }
   ]
 }
