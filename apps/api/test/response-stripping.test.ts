@@ -90,7 +90,7 @@ describe("response schemas strip undeclared fields", () => {
           language: null,
         },
       ],
-      transcript: { language: "en" },
+      transcript: { language: "en", confidence: 98 },
       summary: { short: "s", text: "t", keyPoints: ["k"], topics: ["p"] },
       chapters: [{ start: 0, end: null, title: "Intro" }],
       aiTags: ["cameras"],
