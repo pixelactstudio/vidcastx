@@ -115,18 +115,18 @@ describe("GET /api/v1/playback/:playbackId", () => {
   });
 });
 
+async function seedDetailed() {
+  const orgId = await createOrganization();
+  const video = await insertVideo(orgId, { status: "ready", visibility: "public", views: 12, tags: ["pricing"] });
+  await db.insert(videoSummaries).values({ videoId: video.id, mediumSummary: "Why we self-host." });
+  return video;
+}
+
 describe("watch page details", () => {
   interface Details {
     views?: number;
     tags?: string[];
     summary?: string | null;
-  }
-
-  async function seedDetailed() {
-    const orgId = await createOrganization();
-    const video = await insertVideo(orgId, { status: "ready", visibility: "public", views: 12, tags: ["pricing"] });
-    await db.insert(videoSummaries).values({ videoId: video.id, mediumSummary: "Why we self-host." });
-    return video;
   }
 
   async function detailsOf(playbackId: string) {

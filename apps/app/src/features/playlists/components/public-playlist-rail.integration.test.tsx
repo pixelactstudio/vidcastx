@@ -40,7 +40,7 @@ describe("public playlist rail", () => {
   test("remembers that autoplay was turned off", async () => {
     const { user } = await renderPlaylist();
 
-    await user.click(screen.getByRole("switch", { name: "Autoplay" }));
+    await user.click(await screen.findByRole("switch", { name: "Autoplay" }));
 
     expect(localStorage.getItem("vidcastx:playlist:autoplay")).toBe("0");
   });

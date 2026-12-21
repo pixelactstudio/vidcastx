@@ -21,7 +21,14 @@ import type { LivePlayable } from "./live";
 import type { AudioRendition } from "./playlist";
 import type { SegmentAccess } from "./urls";
 import { hlsKeyBytes } from "../media/hls-key";
-import { cachedLivePlayable, cachedPlayable, cachedPlaybackAlias, cachedPlaylist, peekLivePlayable } from "./cache";
+import {
+  cachedLivePlayable,
+  cachedPlayable,
+  cachedPlaybackAlias,
+  cachedPlaylist,
+  cachedWatchPageDetails,
+  peekLivePlayable,
+} from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
 import { inLiveOrganization } from "./live-organization";
@@ -561,22 +568,24 @@ export const PlaybackService = {
   lookup: findPlayable,
 
   /**
-   * What only the watch page shows of a video: its view count, tags and AI summary. Read fresh, by
+   * What only the watch page shows of a video: its view count, tags and AI summary. Looked up by
    * the video's own playback ID; the caller checks that the viewer may play it and that the page is on.
    */
   async watchPageDetails(videoPlaybackId: string) {
-    const [row] = await db
-      .select({
-        views: videos.views,
-        tags: videos.tags,
-        medium: videoSummaries.mediumSummary,
-        short: videoSummaries.shortSummary,
-      })
-      .from(videos)
-      .leftJoin(videoSummaries, eq(videoSummaries.videoId, videos.id))
-      .where(eq(videos.playbackId, videoPlaybackId))
-      .limit(1);
-    return { views: row?.views ?? 0, tags: row?.tags ?? [], summary: row?.medium ?? row?.short ?? null };
+    return cachedWatchPageDetails(videoPlaybackId, async () => {
+      const [row] = await db
+        .select({
+          views: videos.views,
+          tags: videos.tags,
+          medium: videoSummaries.mediumSummary,
+          short: videoSummaries.shortSummary,
+        })
+        .from(videos)
+        .leftJoin(videoSummaries, eq(videoSummaries.videoId, videos.id))
+        .where(eq(videos.playbackId, videoPlaybackId))
+        .limit(1);
+      return { views: row?.views ?? 0, tags: row?.tags ?? [], summary: row?.medium ?? row?.short ?? null };
+    });
   },
 
   /**

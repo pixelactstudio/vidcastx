@@ -44,7 +44,9 @@ function viewerPage(token?: string): ViewerPage {
 }
 
 async function renderWatch(token?: string) {
-  installFakeApi().on("GET", "/api/v1/playback/pb_talk/transcript", failure(404, "No transcript"));
+  installFakeApi()
+    .on("GET", "/api/v1/playback/pb_talk/transcript", failure(404, "No transcript"))
+    .on("GET", "/api/v1/playback/pb_talk/progress", failure(404, "No progress"));
   return renderInApp(<WatchPage page={viewerPage(token)} startAt={undefined} onUnlock={vi.fn()} />);
 }
 
