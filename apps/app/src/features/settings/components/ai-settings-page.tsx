@@ -414,7 +414,11 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
                 id="ai-extract"
                 checked={field.state.value}
                 disabled={!canEdit || !settings.available.extraction}
-                onCheckedChange={field.handleChange}
+                onCheckedChange={(checked) => {
+                  field.handleChange(checked);
+                  // Revalidates the prompt: an error on the hidden field must not block saving.
+                  form.setFieldValue("extractionPrompt", form.getFieldValue("extractionPrompt"));
+                }}
               />
               <FieldContent>
                 <FieldLabel htmlFor="ai-extract">Extract fields from every video</FieldLabel>

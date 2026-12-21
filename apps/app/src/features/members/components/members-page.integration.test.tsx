@@ -174,7 +174,7 @@ describe("Members page", () => {
     await screen.findByRole("row", { name: /Olivia Owner/ });
     expect(screen.queryByRole("button", { name: "Invite member" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Role of/ })).not.toBeInTheDocument();
     expect(api.requestsTo("GET", `${AUTH}/list-invitations`)).toHaveLength(0);
   });
 

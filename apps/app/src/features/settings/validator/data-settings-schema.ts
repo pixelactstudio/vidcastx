@@ -19,4 +19,3 @@ export type DiscoveryValues = z.infer<typeof DiscoverySchema>;
 export const HoldReasonSchema = z.object({
   reason: z.string().trim().min(1, "Say why, such as a case number").max(500, "Use at most 500 characters"),
 });
-export type HoldReasonValues = z.infer<typeof HoldReasonSchema>;

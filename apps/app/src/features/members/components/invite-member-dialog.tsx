@@ -149,7 +149,10 @@ export function InviteMemberDialog({
                       value={field.state.value}
                       onChange={(event) => {
                         const chosen = roles.find((role) => role === event.target.value);
-                        if (chosen) field.handleChange(chosen);
+                        if (!chosen) return;
+                        field.handleChange(chosen);
+                        // Clears a folder error the new role hides, so it cannot block sending.
+                        form.setFieldValue("folderIds", []);
                       }}
                     >
                       {roles.map((role) => (
@@ -178,7 +181,14 @@ export function InviteMemberDialog({
                       <form.Field name="limited">
                         {(field) => (
                           <Field orientation="horizontal">
-                            <Switch id="invite-limited" checked={field.state.value} onCheckedChange={field.handleChange} />
+                            <Switch
+                              id="invite-limited"
+                              checked={field.state.value}
+                              onCheckedChange={(checked) => {
+                                field.handleChange(checked);
+                                form.setFieldValue("folderIds", []);
+                              }}
+                            />
                             <FieldContent>
                               <FieldLabel htmlFor="invite-limited">Limit to chosen folders</FieldLabel>
                               <FieldDescription>Off: they see the whole library.</FieldDescription>
