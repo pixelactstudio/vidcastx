@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPlayerSnippet, buildShareLinks, cssRatio, PLAYER_SCRIPT_URL, withToken } from "./share-links";
+import { buildEmbedCode, buildPlayerSnippet, buildShareLinks, cssRatio, PLAYER_SCRIPT_URL, withToken } from "./share-links";
 
 describe("buildShareLinks", () => {
   it("builds the watch link, embed link and iframe", () => {
@@ -57,5 +57,31 @@ describe("buildPlayerSnippet", () => {
 describe("withToken", () => {
   it("adds the token as a query parameter, encoded", () => {
     expect(withToken("https://app.example.test/v/pb_1", "a.b+c")).toBe("https://app.example.test/v/pb_1?token=a.b%2Bc");
+  });
+});
+
+describe("buildEmbedCode", () => {
+  const input = {
+    appUrl: "https://video.example.com/",
+    apiUrl: "https://api.example.com/",
+    playbackId: "pb_1",
+    video: { title: "Launch", aspectRatio: "9:16" },
+  };
+
+  it("leaves the options out when none is on", () => {
+    const [html, react, iframe, oembed] = buildEmbedCode({ ...input, options: { muted: false } });
+    expect(html.code).toContain('<vidcastx-player\n  playback-id="pb_1"\n  api-url="https://api.example.com"\n>');
+    expect(react.code).toContain('apiUrl="https://api.example.com"\n/>');
+    expect(iframe.code).toContain('src="https://video.example.com/embed/pb_1" title="Launch"');
+    expect(oembed.code).toBe(
+      "https://video.example.com/oembed?url=https%3A%2F%2Fvideo.example.com%2Fv%2Fpb_1&format=json",
+    );
+  });
+
+  it("puts autoplay, muted, loop and the start time in every form", () => {
+    const [html, react, iframe] = buildEmbedCode({ ...input, options: { muted: true, loop: true, startAt: 320 } });
+    expect(html.code).toContain('  start-time="320"\n  muted\n  loop\n>');
+    expect(react.code).toContain("  startTime={320}\n  muted\n  loop\n/>");
+    expect(iframe.code).toContain("/embed/pb_1?muted=1&amp;loop=1&amp;t=320");
   });
 });

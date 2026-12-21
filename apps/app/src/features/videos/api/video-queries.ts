@@ -1,10 +1,12 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
-import { pollWhileProcessing } from "#app/features/videos/utils/video-status";
+import { pollWhileProcessing, STATUS_POLL_INTERVAL_MS } from "#app/features/videos/utils/video-status";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
+import { publicApi } from "#app/lib/public-api";
 import { queryKeys } from "#app/lib/query-keys";
+import { parseStoryboard } from "#app/lib/storyboard";
 
 /** How long to ask a playback token to live: long enough for a viewing session. */
 const PLAYBACK_TOKEN_TTL_SECONDS = 4 * 60 * 60;
@@ -60,6 +62,38 @@ export function playbackTokenQueryOptions(orgId: string, videoId: string, enable
     refetchInterval: (PLAYBACK_TOKEN_TTL_SECONDS * 1000) / 2,
     refetchOnWindowFocus: false,
     gcTime: 0,
+  });
+}
+
+/** How long preview frames are reused: well inside the lifetime of their presigned addresses. */
+const STORYBOARD_STALE_MS = 10 * 60 * 1000;
+
+/** The preview frames of a ready video; a signed one needs a playback token. */
+export function storyboardQueryOptions(
+  orgId: string,
+  video: { id: string; playbackId: string },
+  token: string | undefined,
+  enabled: boolean,
+) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), video.id, "storyboard"] as const,
+    queryFn: async () => {
+      const playback = publicApi.api.v1.playback({ playbackId: video.playbackId });
+      return parseStoryboard(unwrap(await playback["storyboard.vtt"].get({ query: token ? { token } : {} })));
+    },
+    enabled,
+    retry: false,
+    staleTime: STORYBOARD_STALE_MS,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** What the transcoder said about the video's last run, newest last; refreshed while it runs. */
+export function transcodeLogQueryOptions(orgId: string, videoId: string, running: boolean) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "transcode-log"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["transcode-log"].get()).lines,
+    refetchInterval: running ? STATUS_POLL_INTERVAL_MS : false,
   });
 }
 
@@ -127,7 +161,6 @@ export function trashQueryOptions(orgId: string, page: number, limit: number) {
   });
 }
 
-/** `poll` refreshes the list while translations are running, so each new track shows up. */
 /** Who may watch the video and where, and its calls to action. */
 export function viewerSettingsQueryOptions(orgId: string, videoId: string) {
   return queryOptions({
@@ -136,6 +169,7 @@ export function viewerSettingsQueryOptions(orgId: string, videoId: string) {
   });
 }
 
+/** `poll` refreshes the list while translations are running, so each new track shows up. */
 export function captionsQueryOptions(orgId: string, videoId: string, poll = false) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "captions"] as const,

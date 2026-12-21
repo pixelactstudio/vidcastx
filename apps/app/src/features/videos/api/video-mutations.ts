@@ -39,7 +39,7 @@ export interface ImportVideoBody {
 }
 
 /** Refresh everything that shows videos: the library, the trash and single-video reads. */
-function useInvalidateVideos() {
+export function useInvalidateVideos() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return async () => {
@@ -76,7 +76,7 @@ function useOptimisticListing() {
 type BrowseData = Treaty.Data<typeof api.api.v1.folders.browse.get>;
 type ListingSnapshot = [QueryKey, BrowseData | undefined][];
 
-function reportFailure(message: string) {
+export function reportFailure(message: string) {
   return (error: unknown) => {
     console.error(message, error);
     toast.error(errorMessage(error, message));
@@ -335,8 +335,8 @@ export function useRevokeShareLinks(videoId: string) {
 export function useCreatePlaybackId(videoId: string) {
   const invalidate = useInvalidateVideoPart(videoId, "playback-ids");
   return useMutation({
-    mutationFn: async (policy: "public" | "signed") =>
-      unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].post({ policy })),
+    mutationFn: async (input: { policy: "public" | "signed"; label?: string }) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].post(input)),
     onSuccess: async () => {
       toast.success("Playback ID added");
       await invalidate();
@@ -372,6 +372,7 @@ export function useGenerateStoryboard(videoId: string) {
 /** The media settings `PATCH /v1/videos/:id` takes; each applies to the next transcode or replacement. */
 export interface MediaSettingsPatch {
   mp4Support?: "none" | "capped-1080p" | "audio-only" | null;
+  encodingPreset?: "economy" | "standard" | "high" | null;
   maxResolution?: 720 | 1080 | 1440 | 2160 | null;
   posterTime?: number | null;
 }

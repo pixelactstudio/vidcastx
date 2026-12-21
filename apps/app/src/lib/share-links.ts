@@ -70,6 +70,75 @@ export function buildPlayerSnippet(apiUrl: string, playbackId: string): string {
   ].join("\n");
 }
 
+/** How an embedded player starts. */
+export interface EmbedOptions {
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  /** Seconds. */
+  startAt?: number;
+}
+
+/** A watch or embed URL that asks the player for these options. */
+export function withOptions(url: string, options: EmbedOptions): string {
+  const query = new URLSearchParams();
+  if (options.autoplay) query.set("autoplay", "1");
+  if (options.muted) query.set("muted", "1");
+  if (options.loop) query.set("loop", "1");
+  if (options.startAt) query.set("t", String(options.startAt));
+  const text = query.toString();
+  return text === "" ? url : `${url}${url.includes("?") ? "&" : "?"}${text}`;
+}
+
+interface EmbedCodeInput {
+  appUrl: string;
+  apiUrl: string;
+  playbackId: string;
+  video: ShareVideo;
+  options: EmbedOptions;
+}
+
+/** Every way to embed a video, in the order the code block lists them. */
+export function buildEmbedCode({ appUrl, apiUrl, playbackId, video, options }: EmbedCodeInput) {
+  const api = trimTrailingSlashes(apiUrl);
+  const id = encodeURIComponent(playbackId);
+  const { watchUrl, embedUrl } = buildShareLinks(appUrl, playbackId);
+  const flags = (["autoplay", "muted", "loop"] as const).filter((name) => options[name]);
+  const start = options.startAt ? String(options.startAt) : null;
+  const html = [
+    `<script src="${PLAYER_SCRIPT_URL}"></script>`,
+    "",
+    "<vidcastx-player",
+    `  playback-id="${id}"`,
+    `  api-url="${api}"`,
+    ...(start ? [`  start-time="${start}"`] : []),
+    ...flags.map((name) => `  ${name}`),
+    "></vidcastx-player>",
+  ].join("\n");
+  const react = [
+    'import { VidcastxPlayer } from "@vidcastx/player/react";',
+    "",
+    "<VidcastxPlayer",
+    `  playbackId="${id}"`,
+    `  apiUrl="${api}"`,
+    ...(start ? [`  startTime={${start}}`] : []),
+    ...flags.map((name) => `  ${name}`),
+    "/>",
+  ].join("\n");
+  const iframe = iframeHtml(
+    withOptions(embedUrl, options).replaceAll("&", "&amp;"),
+    video.title,
+    `style="border:0;width:100%;height:auto;aspect-ratio:${cssRatio(video.aspectRatio)}"`,
+  );
+  const oembed = `${trimTrailingSlashes(appUrl)}/oembed?url=${encodeURIComponent(withOptions(watchUrl, options))}&format=json`;
+  return [
+    { name: "HTML", code: html },
+    { name: "React", code: react },
+    { name: "iframe", code: iframe },
+    { name: "oEmbed", code: oembed },
+  ] as const;
+}
+
 /** A watch or embed URL that carries a playback token, for a private video. */
 export function withToken(url: string, token: string): string {
   return `${url}?token=${encodeURIComponent(token)}`;
