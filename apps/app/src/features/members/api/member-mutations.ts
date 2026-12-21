@@ -22,12 +22,24 @@ function useRefreshMembers() {
   };
 }
 
+interface InviteInput {
+  email: string;
+  role: OrgRole;
+  /** Folders a member or viewer is limited to on accepting; absent: the whole library. */
+  folderIds?: string[];
+}
+
+/** The invitation as the API stores it: the folder IDs comma separated. */
+function inviteBody({ email, role, folderIds }: InviteInput) {
+  return { email, role, ...(folderIds ? { folderIds: folderIds.join(",") } : {}) };
+}
+
 export function useInviteMember() {
   const refresh = useRefreshMembers();
   const { id: orgId } = useActiveOrg();
   return useMutation({
-    mutationFn: async (input: { email: string; role: OrgRole }) =>
-      unwrapAuth(await auth.organization.inviteMember({ ...input, organizationId: orgId })),
+    mutationFn: async (input: InviteInput) =>
+      unwrapAuth(await auth.organization.inviteMember({ ...inviteBody(input), organizationId: orgId })),
     onSuccess: async () => {
       await refresh();
     },
@@ -43,8 +55,8 @@ export function useResendInvitation() {
   const refresh = useRefreshMembers();
   const { id: orgId } = useActiveOrg();
   return useMutation({
-    mutationFn: async (input: { email: string; role: OrgRole }) =>
-      unwrapAuth(await auth.organization.inviteMember({ ...input, organizationId: orgId, resend: true })),
+    mutationFn: async (input: InviteInput) =>
+      unwrapAuth(await auth.organization.inviteMember({ ...inviteBody(input), organizationId: orgId, resend: true })),
     onSuccess: async (_invitation, input) => {
       toast.success(`Invitation sent again to ${input.email}`);
       await refresh();
