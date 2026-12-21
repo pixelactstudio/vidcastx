@@ -3,6 +3,8 @@ import { z } from "zod";
 export const SignInSchema = z.object({
   email: z.email("Enter a valid email address"),
   password: z.string().min(1, "Enter your password"),
+  /** Off: the session ends with the browser instead of lasting. */
+  rememberMe: z.boolean(),
 });
 export type SignInValues = z.infer<typeof SignInSchema>;
 

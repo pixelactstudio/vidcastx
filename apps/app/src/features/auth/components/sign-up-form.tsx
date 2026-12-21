@@ -8,6 +8,7 @@ import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
@@ -69,23 +70,23 @@ export function SignUpForm({
   return (
     <AuthLayout
       title="Create your account"
-      description="Host your own video infrastructure."
+      description="Upload, transcode and share video from your own server."
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/sign-in" search={{ redirect: redirectTo }} className="underline underline-offset-4">
+          <Link to="/sign-in" search={{ redirect: redirectTo }} className={AUTH_LINK}>
             Sign in
           </Link>
         </>
       }
     >
       {signUpMode === "invite-only" && (
-        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+        <p className="bg-secondary text-muted-foreground rounded-lg border p-3 text-sm">
           This server only takes new accounts by invitation. Sign up with the email address your invitation was sent to.
         </p>
       )}
       {allowedDomains.length > 0 && (
-        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+        <p className="bg-secondary text-muted-foreground rounded-lg border p-3 text-sm">
           New accounts need an address at {allowedDomains.join(", ")}, unless you were invited.
         </p>
       )}
@@ -116,14 +117,14 @@ export function SignUpForm({
                 label="Password"
                 type="password"
                 autoComplete="new-password"
-                description="8 to 128 characters."
+                description="Use 8 to 128 characters."
               />
             )}
           </form.AppField>
           {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
           <FormError message={submitError} />
           <form.AppForm>
-            <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
+            <form.SubmitButton size="lg" pendingLabel="Creating account...">Create account</form.SubmitButton>
           </form.AppForm>
         </form>
       ) : null}

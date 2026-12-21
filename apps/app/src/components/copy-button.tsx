@@ -13,11 +13,13 @@ export function CopyButton({
   value,
   label = "Copy",
   iconOnly = false,
+  size = "sm",
 }: {
   value: string;
   label?: string;
   /** A bare icon button, for inside a copy field. */
   iconOnly?: boolean;
+  size?: "sm" | "default";
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -55,7 +57,7 @@ export function CopyButton({
     <Button
       type="button"
       variant="outline"
-      size="sm"
+      size={size}
       onClick={() => {
         void copy();
       }}

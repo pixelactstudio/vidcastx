@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Download } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
-import { Button } from "@vidcastx/ui/components/button";
+import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 
 import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
 import { CopyButton } from "#app/components/copy-button";
@@ -24,18 +25,28 @@ interface TwoFactorSectionProps {
 }
 
 /** The one-time backup codes, shown once: each signs in once when the phone is not at hand. */
-function BackupCodes({ codes }: { codes: string[] }) {
+export function BackupCodes({ codes }: { codes: string[] }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium">Backup codes</p>
-        <CopyButton value={codes.join("\n")} />
-      </div>
-      <ul className="bg-muted/40 grid grid-cols-2 gap-1 border p-3 font-mono text-xs" aria-label="Backup codes">
+    <div className="flex flex-col gap-3">
+      <ul
+        className="bg-secondary text-foreground grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border p-5 text-center font-mono text-sm font-medium"
+        aria-label="Backup codes"
+      >
         {codes.map((code) => (
           <li key={code}>{code}</li>
         ))}
       </ul>
+      <div className="flex gap-3 *:flex-1">
+        <a
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${codes.join("\n")}\n`)}`}
+          download="vidcastx-backup-codes.txt"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <Download />
+          Download
+        </a>
+        <CopyButton value={codes.join("\n")} size="default" />
+      </div>
       <p className="text-muted-foreground text-xs">
         Keep them somewhere safe. Each works once, and they are not shown again.
       </p>
@@ -44,7 +55,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
 }
 
 /** Asks for the password (when the account has one), then runs `onConfirm` with it. */
-function PasswordForm({
+export function PasswordForm({
   hasPassword,
   label,
   pendingLabel,
@@ -112,7 +123,7 @@ function VerifySetup({ setup, onDone }: { setup: TwoFactorSetup; onDone: () => v
   });
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs">
+      <p className="text-sm">
         Add this key to an authenticator app (1Password, Google Authenticator, Authy…), or{" "}
         <a href={setup.totpURI} className="underline underline-offset-4">
           open it in the app on this device

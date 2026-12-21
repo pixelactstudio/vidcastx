@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { AUTH_LINK, AuthLayout } from "#app/features/auth";
 import { CreateOrganizationForm } from "#app/features/organizations/components/create-organization-form";
 import { OrganizationPicker } from "#app/features/organizations/components/organization-picker";
 
@@ -20,14 +20,16 @@ export function CreateOrganizationScreen({ organizations, canGoBack }: CreateOrg
       description={
         hasOrganizations
           ? "Pick the organization to work in, or create a new one."
-          : "Videos, API keys and members live in an organization."
+          : "Videos, members, API keys and webhooks all belong to an organization. You can create more later."
       }
       footer={
         canGoBack ? (
-          <Link to="/library" className="underline underline-offset-4">
+          <Link to="/library" className={AUTH_LINK}>
             Back to the library
           </Link>
-        ) : null
+        ) : (
+          "Joining a team instead? Open the invitation in your email, or ask an admin to add you."
+        )
       }
     >
       {hasOrganizations ? <OrganizationPicker organizations={organizations} /> : null}

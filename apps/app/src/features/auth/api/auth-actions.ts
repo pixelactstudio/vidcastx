@@ -38,6 +38,7 @@ export async function signInWithEmail(
     const { data, error } = await auth.signIn.email({
       email: values.email,
       password: values.password,
+      rememberMe: values.rememberMe,
       callbackURL: callbackUrl(redirectTo),
       fetchOptions: captchaFetchOptions(captchaToken),
     });

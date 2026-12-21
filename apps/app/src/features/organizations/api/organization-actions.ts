@@ -1,3 +1,4 @@
+import type { CreateOrganizationValues } from "#app/features/organizations/validator/organization-schema";
 import { uniqueSlug } from "#app/features/organizations/utils/slug";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
@@ -20,8 +21,8 @@ async function run(
 }
 
 /** Creates an organization and makes it the active one. */
-export function createOrganization(name: string): Promise<OrganizationResult> {
-  return run(() => auth.organization.create({ name, slug: uniqueSlug(name) }), "Could not create the organization");
+export function createOrganization({ name, slug }: CreateOrganizationValues): Promise<OrganizationResult> {
+  return run(() => auth.organization.create({ name, slug: slug || uniqueSlug(name) }), "Could not create the organization");
 }
 
 /**

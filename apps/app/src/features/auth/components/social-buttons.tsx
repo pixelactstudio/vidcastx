@@ -5,6 +5,7 @@ import { Button } from "@vidcastx/ui/components/button";
 
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { signInWithProvider } from "#app/features/auth/api/auth-actions";
+import { ProviderIcon } from "#app/features/auth/components/provider-icon";
 
 const LABELS: Record<SocialProvider, string> = {
   google: "Continue with Google",
@@ -26,17 +27,19 @@ export function SocialButtons({ providers, redirectTo }: { providers: SocialProv
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {providers.map((provider) => (
         <Button
           key={provider}
           type="button"
           variant="outline"
+          size="lg"
           disabled={pending !== null}
           onClick={() => {
             void start(provider);
           }}
         >
+          <ProviderIcon provider={provider} />
           {LABELS[provider]}
         </Button>
       ))}

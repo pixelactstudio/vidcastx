@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { buttonVariants, Button } from "@vidcastx/ui/components/button";
@@ -11,16 +11,16 @@ import { OrganizationPicker } from "#app/features/organizations/components/organ
 
 export type BlockReason = "two_factor_required" | "org_suspended";
 
-const COPY: Record<BlockReason, { title: string; description: string }> = {
+const COPY: Record<BlockReason, { title: (name: string) => string; description: string }> = {
   two_factor_required: {
-    title: "Two-factor authentication required",
+    title: (name) => `${name} asks for two-factor sign-in`,
     description:
-      "This organization asks everyone to sign in with a second step. Turn on two-factor authentication for your account to continue.",
+      "Everyone in this organization confirms their sign-in with a code from an authenticator app. Turn it on for your account to continue.",
   },
   org_suspended: {
-    title: "Organization suspended",
+    title: (name) => `${name} is suspended`,
     description:
-      "The server's administrator suspended this organization: nobody can use it and its videos do not play. Contact them to lift it.",
+      "The administrator of this server suspended this organization. Its videos don’t play and nothing can be changed until it’s restored. Contact them to lift it.",
   },
 };
 
@@ -51,8 +51,9 @@ export function BlockedOrganizationScreen({ reason, organizationName, others }: 
 
   return (
     <AuthLayout
-      title={copy.title}
-      description={`${organizationName}: ${copy.description}`}
+      icon={reason === "two_factor_required" ? ShieldCheck : TriangleAlert}
+      title={copy.title(organizationName)}
+      description={copy.description}
       footer={
         <Button
           variant="ghost"
@@ -68,18 +69,18 @@ export function BlockedOrganizationScreen({ reason, organizationName, others }: 
       }
     >
       {reason === "two_factor_required" ? (
-        <Link to="/two-factor-setup" className={buttonVariants()}>
+        <Link to="/two-factor-setup" className={buttonVariants({ size: "lg" })}>
           <ShieldCheck />
           Set up two-factor authentication
         </Link>
       ) : null}
       {others.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-xs">Or open another organization:</p>
+        <div className="flex flex-col gap-1 rounded-xl border p-3">
+          <p className="text-quaternary px-2 text-xs font-medium">Switch to another organization</p>
           <OrganizationPicker organizations={others} />
         </div>
       ) : (
-        <Link to="/create-organization" className={buttonVariants({ variant: "outline" })}>
+        <Link to="/create-organization" className={buttonVariants({ variant: "outline", size: "lg" })}>
           Create an organization
         </Link>
       )}

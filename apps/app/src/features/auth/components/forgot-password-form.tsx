@@ -1,18 +1,22 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { KeyRound, Mail } from "lucide-react";
+
+import { buttonVariants } from "@vidcastx/ui/components/button";
 
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { requestPasswordReset } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { ForgotPasswordSchema } from "#app/features/auth/validator/auth-schema";
 
 const BACK_TO_SIGN_IN = (
-  <Link to="/sign-in" className="underline underline-offset-4">
+  <Link to="/sign-in" className={AUTH_LINK}>
     Back to sign in
   </Link>
 );
@@ -41,21 +45,40 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
   if (sentTo) {
     return (
       <AuthLayout
+        icon={Mail}
         title="Check your email"
-        description={`If ${sentTo} has an account, we sent a link to choose a new password. It works for one hour.`}
-        footer={BACK_TO_SIGN_IN}
+        description={`If an account uses ${sentTo}, a reset link is on its way. It works for one hour.`}
+        footer={
+          <span className="flex flex-col gap-3">
+            <span>
+              Didn’t get it? Check your spam folder, or{" "}
+              <button
+                type="button"
+                className={AUTH_LINK}
+                onClick={() => {
+                  setSentTo(null);
+                }}
+              >
+                send again
+              </button>
+            </span>
+            {BACK_TO_SIGN_IN}
+          </span>
+        }
       >
-        <p className="text-muted-foreground text-sm">
-          Nothing arrived? Check your spam folder, or ask whoever runs this server whether email is set up.
-        </p>
+        {/* A bare mailto: opens the person's mail app without knowing which one it is. */}
+        <a href="mailto:" className={buttonVariants({ size: "lg" })}>
+          Open email app
+        </a>
       </AuthLayout>
     );
   }
 
   return (
     <AuthLayout
+      icon={KeyRound}
       title="Forgot your password?"
-      description="Enter your email and we will send you a link to choose a new one."
+      description="Enter the email you sign in with and we’ll send you a reset link."
       footer={BACK_TO_SIGN_IN}
     >
       <form
@@ -74,7 +97,7 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
         {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
         <FormError message={submitError} />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Sending...">Send reset link</form.SubmitButton>
+          <form.SubmitButton size="lg" pendingLabel="Sending...">Send reset link</form.SubmitButton>
         </form.AppForm>
       </form>
     </AuthLayout>
