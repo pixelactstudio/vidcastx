@@ -19,7 +19,7 @@ export const loadPublicPlaylist = createServerFn({ method: "GET" })
   .validator(PlaylistInputSchema)
   .handler(async ({ data }): Promise<PublicPlaylistLoad> => {
     try {
-      const response = await serverPublicApi.api.v1.playback.playlists({ playbackId: data.playbackId }).get();
+      const response = await serverPublicApi().api.v1.playback.playlists({ playbackId: data.playbackId }).get();
       if (response.data) return { ok: true, playlist: response.data };
       const status: unknown = response.error.status;
       if (status !== 404) console.error(`playlist ${data.playbackId} answered ${String(status)}`);
