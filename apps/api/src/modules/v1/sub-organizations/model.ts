@@ -10,6 +10,7 @@ export const ChildOrganizationResponse = t.Object({
     description: "People who belong to the child itself; the parent's owners and admins come on top",
   }),
   videoCount: t.Number(),
+  storageBytes: t.Nullable(t.Number({ description: "The latest hourly storage measurement; null before the first" })),
   createdAt: t.Date(),
 });
 
