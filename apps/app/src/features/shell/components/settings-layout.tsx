@@ -18,7 +18,10 @@ function SettingsNav() {
   const { instanceAdmin } = useActiveOrg();
 
   return (
-    <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:w-50 lg:shrink-0 lg:flex-col lg:gap-5 lg:overflow-visible">
+    <nav
+      aria-label="Settings"
+      className="flex gap-1 overflow-x-auto lg:w-50 lg:shrink-0 lg:flex-col lg:gap-5 lg:overflow-visible"
+    >
       {settingsGroupsFor(canManage).map((group) => (
         <div key={group.label} className="flex gap-1 lg:flex-col">
           <p className="text-quaternary hidden px-2.5 text-xs font-medium lg:block">{group.label}</p>

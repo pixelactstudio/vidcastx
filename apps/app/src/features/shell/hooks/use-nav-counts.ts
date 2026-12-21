@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { reportsQueryOptions } from "#app/features/abuse-reports";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { trashQueryOptions } from "#app/features/videos";
-import { reportsQueryOptions } from "#app/features/abuse-reports";
 
 /** The small counts beside sidebar entries: videos in the trash and open abuse reports, by the entry's path. */
 export function useNavCounts(): Partial<Record<string, number>> {

@@ -4,7 +4,10 @@ import { breadcrumbsFor } from "#app/features/shell/utils/breadcrumbs";
 
 describe("breadcrumbsFor", () => {
   test("puts settings pages under Settings", () => {
-    expect(breadcrumbsFor("/settings/organization", "Acme").map((crumb) => crumb.label)).toEqual(["Settings", "General"]);
+    expect(breadcrumbsFor("/settings/organization", "Acme").map((crumb) => crumb.label)).toEqual([
+      "Settings",
+      "General",
+    ]);
     expect(breadcrumbsFor("/members", "Acme").map((crumb) => crumb.label)).toEqual(["Settings", "Members"]);
   });
 
@@ -13,7 +16,10 @@ describe("breadcrumbsFor", () => {
   });
 
   test("puts other pages under their sidebar section, including their sub-pages", () => {
-    expect(breadcrumbsFor("/developers/api-keys", "Acme").map((crumb) => crumb.label)).toEqual(["Developers", "API keys"]);
+    expect(breadcrumbsFor("/developers/api-keys", "Acme").map((crumb) => crumb.label)).toEqual([
+      "Developers",
+      "API keys",
+    ]);
     expect(breadcrumbsFor("/live/ls_1", "Acme").map((crumb) => crumb.label)).toEqual(["Media", "Live streams"]);
   });
 

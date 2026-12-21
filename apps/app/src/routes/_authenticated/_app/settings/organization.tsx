@@ -10,5 +10,9 @@ export const Route = createFileRoute("/_authenticated/_app/settings/organization
 
 function OrganizationSettingsRoute() {
   const { session } = Route.useRouteContext();
-  return <SettingsLayout><OrganizationSettingsPage twoFactorEnabled={session.user.twoFactorEnabled === true} /></SettingsLayout>;
+  return (
+    <SettingsLayout>
+      <OrganizationSettingsPage twoFactorEnabled={session.user.twoFactorEnabled === true} />
+    </SettingsLayout>
+  );
 }

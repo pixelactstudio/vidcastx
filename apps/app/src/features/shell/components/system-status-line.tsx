@@ -15,7 +15,11 @@ export function SystemStatusLine() {
   const { checks, issues, version } = status.data;
   const down = Object.values(checks).some((check) => check === "down");
   const errors = issues.filter((issue) => issue.severity === "error").length;
-  const label = down ? "A service is down" : errors > 0 ? `${errors} issue${errors === 1 ? "" : "s"} to fix` : "All systems normal";
+  const label = down
+    ? "A service is down"
+    : errors > 0
+      ? `${errors} issue${errors === 1 ? "" : "s"} to fix`
+      : "All systems normal";
 
   return (
     <Link

@@ -17,10 +17,14 @@ export const Route = createFileRoute("/_authenticated/_app/settings/usage")({
 function UsageRoute() {
   const { period } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <SettingsLayout><UsagePage
-      period={period ?? "this-month"}
-      onPeriodChange={(next) => {
-        void navigate({ search: { period: next }, replace: true });
-      }}
-    /></SettingsLayout>;
+  return (
+    <SettingsLayout>
+      <UsagePage
+        period={period ?? "this-month"}
+        onPeriodChange={(next) => {
+          void navigate({ search: { period: next }, replace: true });
+        }}
+      />
+    </SettingsLayout>
+  );
 }

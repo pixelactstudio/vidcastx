@@ -31,7 +31,10 @@ function Breadcrumbs() {
                 {crumb.label}
               </Link>
             ) : (
-              <span className={cn("truncate", last ? "text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>
+              <span
+                className={cn("truncate", last ? "text-foreground" : "text-muted-foreground")}
+                aria-current={last ? "page" : undefined}
+              >
                 {crumb.label}
               </span>
             )}

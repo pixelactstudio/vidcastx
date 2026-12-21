@@ -119,7 +119,12 @@ export const SETTINGS_GROUPS: NavGroup[] = [
 ];
 
 /** The one sidebar entry that opens the settings area. */
-export const SETTINGS_ENTRY: NavItem = { label: "Settings", icon: Settings, to: "/settings/organization", matches: ["/settings"] };
+export const SETTINGS_ENTRY: NavItem = {
+  label: "Settings",
+  icon: Settings,
+  to: "/settings/organization",
+  matches: ["/settings"],
+};
 
 function forRole(groups: NavGroup[], canManage: boolean): NavGroup[] {
   return groups
