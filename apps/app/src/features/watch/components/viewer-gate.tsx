@@ -66,14 +66,7 @@ function PasswordForm({ playbackId, onUnlock }: Pick<ViewerGateProps, "playbackI
 }
 
 /** What a protected video shows instead of the player: its password form, or a way to sign in. */
-export function ViewerGate({
-  failure,
-  playbackId,
-  organization,
-  returnTo,
-  onUnlock,
-  framed = false,
-}: ViewerGateProps) {
+export function ViewerGate({ failure, playbackId, organization, returnTo, onUnlock, framed = false }: ViewerGateProps) {
   const { title } = FAILURE_COPY[failure];
   const password = failure === "password";
   const Icon = password ? LockKeyhole : Users;

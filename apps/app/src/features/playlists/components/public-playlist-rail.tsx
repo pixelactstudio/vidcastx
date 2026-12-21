@@ -25,16 +25,18 @@ interface PlaylistRailProps {
 function Thumbnail({ video, share, className }: { video: PublicVideo; share: number; className: string }) {
   return (
     <span className={cn("bg-media-placeholder relative aspect-video shrink-0 overflow-hidden rounded-md", className)}>
-      {video.posterUrl ? (
-        <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
-      ) : null}
+      {video.posterUrl ? <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" /> : null}
       {video.duration === null ? null : (
         <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-sm px-1 font-mono text-xs tabular-nums">
           {formatDuration(video.duration)}
         </span>
       )}
       {share > 0 ? (
-        <span aria-hidden className="bg-player-progress absolute bottom-0 left-0 h-0.5" style={{ width: `${String(share * 100)}%` }} />
+        <span
+          aria-hidden
+          className="bg-player-progress absolute bottom-0 left-0 h-0.5"
+          style={{ width: `${String(share * 100)}%` }}
+        />
       ) : null}
     </span>
   );

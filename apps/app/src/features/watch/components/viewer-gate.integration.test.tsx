@@ -17,7 +17,13 @@ describe("Viewer gate", () => {
     );
     const onUnlock = vi.fn();
     const { user } = await renderInApp(
-      <ViewerGate failure="password" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
+      <ViewerGate
+        failure="password"
+        playbackId="pb_abc"
+        organization="Acme"
+        returnTo="/v/pb_abc"
+        onUnlock={onUnlock}
+      />,
     );
 
     expect(screen.getByRole("heading", { name: "This video is password protected" })).toBeVisible();
@@ -34,7 +40,13 @@ describe("Viewer gate", () => {
     installFakeApi().on("POST", UNLOCK, failure(403, "Wrong password"));
     const onUnlock = vi.fn();
     const { user } = await renderInApp(
-      <ViewerGate failure="password" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={onUnlock} />,
+      <ViewerGate
+        failure="password"
+        playbackId="pb_abc"
+        organization="Acme"
+        returnTo="/v/pb_abc"
+        onUnlock={onUnlock}
+      />,
     );
 
     await user.type(screen.getByLabelText("Password"), "guess");
@@ -58,9 +70,12 @@ describe("Viewer gate", () => {
 
   test("sends a viewer of a members-only video to sign in and back", async () => {
     installFakeApi();
-    await renderInApp(<ViewerGate failure="sign-in" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} />, {
-      paths: ["/sign-in"],
-    });
+    await renderInApp(
+      <ViewerGate failure="sign-in" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} />,
+      {
+        paths: ["/sign-in"],
+      },
+    );
 
     const link = screen.getByRole("link", { name: "Sign in" });
     expect(link).toHaveAttribute("href", "/sign-in?redirect=%2Fv%2Fpb_abc");
@@ -70,7 +85,14 @@ describe("Viewer gate", () => {
   test("opens sign-in in a new tab from an embed", async () => {
     installFakeApi();
     await renderInApp(
-      <ViewerGate failure="sign-in" playbackId="pb_abc" organization="Acme" returnTo="/v/pb_abc" onUnlock={vi.fn()} framed />,
+      <ViewerGate
+        failure="sign-in"
+        playbackId="pb_abc"
+        organization="Acme"
+        returnTo="/v/pb_abc"
+        onUnlock={vi.fn()}
+        framed
+      />,
       { paths: ["/sign-in"] },
     );
 

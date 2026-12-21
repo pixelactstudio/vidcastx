@@ -183,7 +183,12 @@ describe("Defaults page", () => {
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
-        { watchPageEnabled: false, showViewCount: true, embedEnabled: true, embedDomains: ["example.com", "*.acme.io"] },
+        {
+          watchPageEnabled: false,
+          showViewCount: true,
+          embedEnabled: true,
+          embedDomains: ["example.com", "*.acme.io"],
+        },
       ]);
     });
   });

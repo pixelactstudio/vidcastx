@@ -1,3 +1,4 @@
+import type { ViewerSettings } from "@server/modules/v1/viewer-access/settings";
 import type { ObjectInfo } from "@vidcastx/storage";
 import { recordLiveViewer } from "@server/live/viewers";
 import { WHEP_SESSION_ID } from "@server/live/whep";
@@ -10,7 +11,6 @@ import {
 } from "@server/modules/v1/viewer-access/model";
 import { playbackRefusal, requestSite } from "@server/modules/v1/viewer-access/rules";
 import { ViewerAccessService } from "@server/modules/v1/viewer-access/service";
-import type { ViewerSettings } from "@server/modules/v1/viewer-access/settings";
 import { OWN_HOSTS, viewerSettings } from "@server/modules/v1/viewer-access/settings";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
@@ -177,8 +177,7 @@ const PlaybackMetadataResponse = t.Object({
   summary: t.Optional(
     t.Nullable(
       t.String({
-        description:
-          "The AI summary; null when there is none. Absent for a live stream or when the watch page is off.",
+        description: "The AI summary; null when there is none. Absent for a live stream or when the watch page is off.",
       }),
     ),
   ),
