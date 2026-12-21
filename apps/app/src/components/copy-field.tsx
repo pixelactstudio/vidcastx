@@ -23,7 +23,7 @@ export function CopyField({ id, label, value }: CopyFieldProps) {
             event.currentTarget.select();
           }}
         />
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} iconOnly />
+        <CopyButton value={value} iconOnly />
       </div>
     </div>
   );
