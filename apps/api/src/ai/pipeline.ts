@@ -214,11 +214,7 @@ function videoDuration(video: Video, transcript: StoredTranscript): number {
 export async function transcribeInChunks(
   provider: TranscriptionProvider,
   bytes: Uint8Array,
-  {
-    chunkSeconds,
-    language,
-    keywords,
-  }: { chunkSeconds: number; language: string | null; keywords?: readonly string[] },
+  { chunkSeconds, language, keywords }: { chunkSeconds: number; language: string | null; keywords?: readonly string[] },
 ): Promise<TranscriptionResult> {
   const chunks = splitMp3(bytes, chunkSeconds);
   if (chunks.length === 1) return provider.transcribe(bytes, "audio.mp3", { language, keywords });

@@ -207,52 +207,52 @@ function MediaSection({ settings, canEdit }: SectionProps) {
     >
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-        <form.Field name="defaultMp4Support">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="default-mp4-support">Downloads</FieldLabel>
-              <NativeSelect
-                id="default-mp4-support"
-                className="w-full"
-                value={field.state.value}
-                onChange={(event) => {
-                  field.handleChange(MP4_SUPPORT_OPTIONS.find((option) => option === event.target.value) ?? "none");
-                }}
-              >
-                <NativeSelectOption value="none">None</NativeSelectOption>
-                <NativeSelectOption value="capped-1080p">MP4 (up to 1080p) and M4A audio</NativeSelectOption>
-                <NativeSelectOption value="audio-only">M4A audio only</NativeSelectOption>
-              </NativeSelect>
-              <FieldDescription>
-                Files viewers can save, served through the playback API under the video&apos;s playback rules.
-              </FieldDescription>
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="maxResolution">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="max-resolution">Highest resolution</FieldLabel>
-              <NativeSelect
-                id="max-resolution"
-                className="w-full"
-                value={field.state.value}
-                onChange={(event) => {
-                  field.handleChange(MAX_RESOLUTION_OPTIONS.find((option) => option === event.target.value) ?? "");
-                }}
-              >
-                <NativeSelectOption value="">This server&apos;s default</NativeSelectOption>
-                <NativeSelectOption value="720">720p</NativeSelectOption>
-                <NativeSelectOption value="1080">1080p</NativeSelectOption>
-                <NativeSelectOption value="1440">1440p</NativeSelectOption>
-                <NativeSelectOption value="2160">2160p (4K)</NativeSelectOption>
-              </NativeSelect>
-              <FieldDescription>
-                Never above the source. 1440p and 4K take far longer to encode and use more storage.
-              </FieldDescription>
-            </Field>
-          )}
-        </form.Field>
+          <form.Field name="defaultMp4Support">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="default-mp4-support">Downloads</FieldLabel>
+                <NativeSelect
+                  id="default-mp4-support"
+                  className="w-full"
+                  value={field.state.value}
+                  onChange={(event) => {
+                    field.handleChange(MP4_SUPPORT_OPTIONS.find((option) => option === event.target.value) ?? "none");
+                  }}
+                >
+                  <NativeSelectOption value="none">None</NativeSelectOption>
+                  <NativeSelectOption value="capped-1080p">MP4 (up to 1080p) and M4A audio</NativeSelectOption>
+                  <NativeSelectOption value="audio-only">M4A audio only</NativeSelectOption>
+                </NativeSelect>
+                <FieldDescription>
+                  Files viewers can save, served through the playback API under the video&apos;s playback rules.
+                </FieldDescription>
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="maxResolution">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="max-resolution">Highest resolution</FieldLabel>
+                <NativeSelect
+                  id="max-resolution"
+                  className="w-full"
+                  value={field.state.value}
+                  onChange={(event) => {
+                    field.handleChange(MAX_RESOLUTION_OPTIONS.find((option) => option === event.target.value) ?? "");
+                  }}
+                >
+                  <NativeSelectOption value="">This server&apos;s default</NativeSelectOption>
+                  <NativeSelectOption value="720">720p</NativeSelectOption>
+                  <NativeSelectOption value="1080">1080p</NativeSelectOption>
+                  <NativeSelectOption value="1440">1440p</NativeSelectOption>
+                  <NativeSelectOption value="2160">2160p (4K)</NativeSelectOption>
+                </NativeSelect>
+                <FieldDescription>
+                  Never above the source. 1440p and 4K take far longer to encode and use more storage.
+                </FieldDescription>
+              </Field>
+            )}
+          </form.Field>
           <form.Field name="encodingPreset">
             {(field) => (
               <Field>
@@ -269,7 +269,9 @@ function MediaSection({ settings, canEdit }: SectionProps) {
                   <NativeSelectOption value="standard">Standard</NativeSelectOption>
                   <NativeSelectOption value="high">High</NativeSelectOption>
                 </NativeSelect>
-                <FieldDescription>Economy makes smaller files; high spends about 40% more bits on detail.</FieldDescription>
+                <FieldDescription>
+                  Economy makes smaller files; high spends about 40% more bits on detail.
+                </FieldDescription>
               </Field>
             )}
           </form.Field>

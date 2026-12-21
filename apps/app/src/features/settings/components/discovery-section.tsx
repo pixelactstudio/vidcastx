@@ -156,7 +156,9 @@ export function DiscoverySection({ orgId }: { orgId: string }) {
           </form.AppForm>
         </div>
         <SectionHint>
-          {'Searches every title, description and transcript, the trash included. Words as in a web search: "exact phrase", -leave-out, or.'}
+          {
+            'Searches every title, description and transcript, the trash included. Words as in a web search: "exact phrase", -leave-out, or.'
+          }
         </SectionHint>
         {query === "" ? null : <Results orgId={orgId} query={query} />}
       </SettingsSection>

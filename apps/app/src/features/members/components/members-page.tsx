@@ -180,7 +180,9 @@ function MembersTable({
                   {editable ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${member.user.name}`} />}
+                        render={
+                          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${member.user.name}`} />
+                        }
                       >
                         <MoreHorizontal />
                       </DropdownMenuTrigger>
@@ -305,19 +307,19 @@ export function MembersPage({
             </NativeSelect>
           </div>
           {shown?.length === 0 ? <p className="text-muted-foreground text-sm">No member matches.</p> : null}
-        <MembersTable
-          members={shown ?? []}
-          actorRole={role}
-          currentUserId={currentUserId}
-          onRemove={setRemoving}
-          folderAccess={accessByUser}
-          twoFactor={
-            twoFactor.data
-              ? new Map(twoFactor.data.map((entry) => [entry.userId, entry.twoFactorEnabled]))
-              : undefined
-          }
-          onEditFolders={setEditingFolders}
-        />
+          <MembersTable
+            members={shown ?? []}
+            actorRole={role}
+            currentUserId={currentUserId}
+            onRemove={setRemoving}
+            folderAccess={accessByUser}
+            twoFactor={
+              twoFactor.data
+                ? new Map(twoFactor.data.map((entry) => [entry.userId, entry.twoFactorEnabled]))
+                : undefined
+            }
+            onEditFolders={setEditingFolders}
+          />
         </div>
       ) : null}
       {canManage && emailDelivery === "log" ? (

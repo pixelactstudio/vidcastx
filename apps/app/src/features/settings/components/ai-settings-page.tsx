@@ -433,41 +433,41 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
           {(extract) =>
             extract ? (
               <>
-        <form.AppField name="extractionPrompt">
-          {(field) => (
-            <field.TextField
-              label="What to extract"
-              multiline
-              placeholder="List the people who speak and the overall sentiment."
-            />
-          )}
-        </form.AppField>
-        <form.Field name="extractionSchema">
-          {(field) => {
-            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
-            return (
-              <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="extraction-schema">Result schema (JSON Schema)</FieldLabel>
-                <Textarea
-                  id="extraction-schema"
-                  className="bg-code text-code-foreground min-h-40 font-mono text-sm"
-                  placeholder={SCHEMA_EXAMPLE}
-                  value={field.state.value}
-                  aria-invalid={invalid}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => {
-                    field.handleChange(event.target.value);
+                <form.AppField name="extractionPrompt">
+                  {(field) => (
+                    <field.TextField
+                      label="What to extract"
+                      multiline
+                      placeholder="List the people who speak and the overall sentiment."
+                    />
+                  )}
+                </form.AppField>
+                <form.Field name="extractionSchema">
+                  {(field) => {
+                    const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                    return (
+                      <Field data-invalid={invalid}>
+                        <FieldLabel htmlFor="extraction-schema">Result schema (JSON Schema)</FieldLabel>
+                        <Textarea
+                          id="extraction-schema"
+                          className="bg-code text-code-foreground min-h-40 font-mono text-sm"
+                          placeholder={SCHEMA_EXAMPLE}
+                          value={field.state.value}
+                          aria-invalid={invalid}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => {
+                            field.handleChange(event.target.value);
+                          }}
+                        />
+                        <FieldDescription>
+                          Objects, arrays, strings (with an optional enum), numbers, integers and booleans. Every
+                          property is always present. Empty: one free-text <code>answer</code>.
+                        </FieldDescription>
+                        {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                      </Field>
+                    );
                   }}
-                />
-                <FieldDescription>
-                  Objects, arrays, strings (with an optional enum), numbers, integers and booleans. Every property is
-                  always present. Empty: one free-text <code>answer</code>.
-                </FieldDescription>
-                {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
-              </Field>
-            );
-          }}
-        </form.Field>
+                </form.Field>
               </>
             ) : null
           }

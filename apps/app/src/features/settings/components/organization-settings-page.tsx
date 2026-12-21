@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/ava
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 
+import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyField } from "#app/components/copy-field";
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -13,7 +14,6 @@ import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { membersQueryOptions } from "#app/features/members";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
-import type { OrgRole } from "#app/lib/permissions";
 import {
   useDeleteOrganization,
   useLeaveOrganization,

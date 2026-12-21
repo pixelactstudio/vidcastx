@@ -130,7 +130,11 @@ export interface HoldNote {
  * Put a hold (`note`) on the organization's listed videos, or lift it (`null`). A video already
  * held keeps who placed it. Returns how many changed.
  */
-export async function setVideoHolds(orgId: string, videoIds: readonly string[], note: HoldNote | null): Promise<number> {
+export async function setVideoHolds(
+  orgId: string,
+  videoIds: readonly string[],
+  note: HoldNote | null,
+): Promise<number> {
   if (videoIds.length === 0) return 0;
   const changed = await db
     .update(videos)

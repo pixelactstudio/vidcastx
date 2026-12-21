@@ -5,9 +5,9 @@ import { joinOrganizationsByDomain } from "@vidcastx/auth";
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organizationDomains } from "@vidcastx/database/schema/access-schema";
-import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";

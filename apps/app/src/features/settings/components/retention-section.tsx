@@ -103,7 +103,9 @@ function LegalHoldSwitch({ orgId, retention, isOwner }: { orgId: string; retenti
         />
         <FieldContent>
           <FieldLabel htmlFor="legal-hold">Hold everything in this organization</FieldLabel>
-          <FieldDescription>Videos can still be moved to the trash and restored, but never deleted for good.</FieldDescription>
+          <FieldDescription>
+            Videos can still be moved to the trash and restored, but never deleted for good.
+          </FieldDescription>
         </FieldContent>
       </Field>
     </SettingsSection>
