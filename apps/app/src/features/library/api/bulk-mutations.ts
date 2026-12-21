@@ -111,18 +111,13 @@ function useBulkMutation<TInput>(
       const verb = DONE[kind(input)];
       const reverse = undoOf?.(input) ?? null;
       if (done > 0) {
-        toast.success(`${countLabel(done, "video")} ${verb}`, {
-          ...(reverse
-            ? {
-                action: {
-                  label: "Undo",
-                  onClick: () => {
-                    void undo(reverse);
-                  },
-                },
-              }
-            : {}),
-        });
+        const action = reverse && {
+          label: "Undo",
+          onClick: () => {
+            void undo(reverse);
+          },
+        };
+        toast.success(`${countLabel(done, "video")} ${verb}`, action ? { action } : {});
       }
       if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${verb}`);
     },

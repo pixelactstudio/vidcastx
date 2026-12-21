@@ -50,6 +50,11 @@ async function reportWatch(playbackId: string, userAgent: string, body: Record<s
   return counted;
 }
 
+/** The UTC day `ago` days back. */
+function day(ago: number): string {
+  return new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+}
+
 describe("deviceOf", () => {
   it("puts user agents under a kind of device", () => {
     expect(deviceOf(PHONE)).toBe("mobile");
@@ -145,7 +150,6 @@ describe("viewer analytics (MKT-01)", () => {
   it("totals the days before the window too, to compare with", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "ready" });
-    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
     const counts = { orgId: session.orgId, videoId: video.id, device: "desktop" as const, uniqueViewers: 1 };
     await db.insert(videoAnalyticsDaily).values([
       { ...counts, day: day(1), views: 5, watchSeconds: 50 },
