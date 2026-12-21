@@ -17,9 +17,17 @@ import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 import type { ReportedAudioTrack, ReportedStaticRendition } from "./api";
 import type { RunLimits } from "./ffmpeg/limits";
 import type { MediaContext } from "./media-outputs";
+import type { JobProgress } from "./progress";
 import type { TranscoderSettings } from "./settings";
-import { notifyApiAudioTrack, notifyApiStaticRenditions, notifyApiStatus, notifyApiStoryboard, notifyApiTranscode } from "./api";
+import {
+  notifyApiAudioTrack,
+  notifyApiStaticRenditions,
+  notifyApiStatus,
+  notifyApiStoryboard,
+  notifyApiTranscode,
+} from "./api";
 import { renderCodecLadders } from "./codec-ladders";
+import { mergeMasters, planPasses, weighPasses } from "./early-playback";
 import { createHlsKey } from "./encryption";
 import { classifyFailure, errorForQueue, reportFailure } from "./failure";
 import {
@@ -40,6 +48,7 @@ import { planRenditions } from "./ffmpeg/transcode";
 import { prepareWatermark } from "./ffmpeg/watermark";
 import { checkSource, checkSourceSize } from "./guardrails";
 import { ladderContentType, playlistDurationSeconds } from "./hls";
+import { note } from "./job-log";
 import { Liveness } from "./liveness";
 import { logger } from "./log";
 import {
@@ -49,9 +58,6 @@ import {
   renderStaticRenditions,
   runAudioLadder,
 } from "./media-outputs";
-import { mergeMasters, planPasses, weighPasses } from "./early-playback";
-import { note } from "./job-log";
-import type { JobProgress } from "./progress";
 import { downloadProgress, encodeProgress, uploadProgress } from "./progress";
 import { assertScratchSpace } from "./scratch";
 import { settingsFromEnv, withPreset } from "./settings";
@@ -540,7 +546,9 @@ async function reportSource(job: Job<TranscodeJobData>, probe: ProbeResult, inpu
     ...(version === null ? {} : { ffmpegVersion: version }),
     source: { codec: probe.codec, width: probe.width, height: probe.height, fps: probe.fps, bytes: size },
   });
-  const picture = probe.hasVideo ? ` ${String(probe.width)}x${String(probe.height)} at ${probe.fps.toFixed(2)} fps` : "";
+  const picture = probe.hasVideo
+    ? ` ${String(probe.width)}x${String(probe.height)} at ${probe.fps.toFixed(2)} fps`
+    : "";
   await note(job, `Source: ${probe.codec ?? "unknown codec"}${picture}, ${String(Math.round(probe.duration))} s`);
 }
 

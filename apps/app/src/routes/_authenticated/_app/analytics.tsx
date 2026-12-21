@@ -5,12 +5,7 @@ import { ANALYTICS_RANGES, AnalyticsPage } from "#app/features/analytics";
 
 const AnalyticsSearchSchema = z.object({
   // The router reads `?range=28` as a number.
-  range: z
-    .union([z.string(), z.number()])
-    .transform(String)
-    .pipe(z.enum(ANALYTICS_RANGES))
-    .optional()
-    .catch(undefined),
+  range: z.union([z.string(), z.number()]).transform(String).pipe(z.enum(ANALYTICS_RANGES)).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/_app/analytics")({

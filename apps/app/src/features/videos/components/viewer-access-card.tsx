@@ -355,9 +355,7 @@ export function ViewerAccessCard({ orgId, video, canManage }: ViewerAccessCardPr
             }}
           />
         ) : null}
-        {settings.data ? (
-          <ViewerAccessForm video={video} settings={settings.data} canManage={canManage} />
-        ) : null}
+        {settings.data ? <ViewerAccessForm video={video} settings={settings.data} canManage={canManage} /> : null}
       </CardContent>
     </Card>
   );

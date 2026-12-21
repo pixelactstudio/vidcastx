@@ -49,7 +49,9 @@ export function ClipCard({ video }: { video: VideoDetail }) {
     <Card>
       <CardHeader>
         <CardTitle>Make a clip</CardTitle>
-        <CardDescription>A new video cut from this one. No re-upload, it is transcoded from the source.</CardDescription>
+        <CardDescription>
+          A new video cut from this one. No re-upload, it is transcoded from the source.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form

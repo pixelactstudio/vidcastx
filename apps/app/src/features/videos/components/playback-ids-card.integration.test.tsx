@@ -46,7 +46,10 @@ function fakeIdServer(initial: PlaybackIdItem[]): FakeApi {
 
 describe("Playback IDs card", () => {
   test("lists the default ID with its policy", async () => {
-    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
+    fakeIdServer([
+      DEFAULT_ID,
+      { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false },
+    ]);
     await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage />);
 
     const list = within(await screen.findByRole("list", { name: "Playback IDs" }));
@@ -71,7 +74,10 @@ describe("Playback IDs card", () => {
   });
 
   test("revokes an extra ID after confirmation", async () => {
-    const api = fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
+    const api = fakeIdServer([
+      DEFAULT_ID,
+      { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false },
+    ]);
     const { user } = await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage />);
 
     await user.click(await screen.findByRole("button", { name: "Actions for pb_site" }));
@@ -88,7 +94,10 @@ describe("Playback IDs card", () => {
   });
 
   test("lets members see the IDs but not change them", async () => {
-    fakeIdServer([DEFAULT_ID, { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false }]);
+    fakeIdServer([
+      DEFAULT_ID,
+      { id: "pb_site", policy: "public", label: "Site", createdAt: new Date(), default: false },
+    ]);
     const { user } = await renderInApp(<PlaybackIdsCard videoId="vid_weekly" canManage={false} />);
 
     expect(await screen.findByText("pb_site")).toBeVisible();

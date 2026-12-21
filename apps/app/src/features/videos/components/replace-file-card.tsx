@@ -76,9 +76,7 @@ export function ReplaceFileCard({ video }: { video: VideoDetail }) {
     <Card>
       <CardHeader>
         <CardTitle>Replace file</CardTitle>
-        <CardDescription>
-          Swap the source and keep the playback IDs, links, captions and stats.
-        </CardDescription>
+        <CardDescription>Swap the source and keep the playback IDs, links, captions and stats.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {video.replacement ? <PendingReplacement video={video} replacement={video.replacement} /> : null}

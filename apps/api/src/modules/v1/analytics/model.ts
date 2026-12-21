@@ -12,9 +12,7 @@ export const AnalyticsQuery = t.Object({
       description: "How many days back, today (UTC) included. 30 by default.",
     }),
   ),
-  range: t.Optional(
-    t.Literal("all", { description: "Everything since the first counted view, instead of `days`." }),
-  ),
+  range: t.Optional(t.Literal("all", { description: "Everything since the first counted view, instead of `days`." })),
 });
 
 const Counts = {

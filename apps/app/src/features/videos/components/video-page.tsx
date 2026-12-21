@@ -221,8 +221,7 @@ function LoadedVideoPage({
   const translating = isTranslating(insights.data);
   const captions = useQuery(captionsQueryOptions(orgId, video.id, translating));
   const tracks = captions.data?.captions ?? [];
-  const language =
-    captionLanguage ?? tracks.find((track) => track.default)?.language ?? tracks[0]?.language ?? null;
+  const language = captionLanguage ?? tracks.find((track) => track.default)?.language ?? tracks[0]?.language ?? null;
 
   const tabs = videoTabs(canEdit);
   const tab = tabs.includes(wanted) ? wanted : "overview";

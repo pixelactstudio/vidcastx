@@ -164,7 +164,9 @@ export function InsightsCard({ ready, insights, ...props }: InsightsCardProps) {
   if (!ready) {
     return (
       <Card className="px-5">
-        <p className="text-muted-foreground text-sm">Chapters, transcript and summary appear once the video is ready.</p>
+        <p className="text-muted-foreground text-sm">
+          Chapters, transcript and summary appear once the video is ready.
+        </p>
       </Card>
     );
   }

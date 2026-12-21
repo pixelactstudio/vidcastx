@@ -3,14 +3,7 @@ import { Clock, Download } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { buttonVariants } from "@vidcastx/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@vidcastx/ui/components/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 

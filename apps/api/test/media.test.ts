@@ -46,7 +46,12 @@ describe("transcodeOutputFor", () => {
       staticRenditions: ["audio.m4a"],
       encrypt: true,
     });
-    expect(transcodeOutputFor({ mp4Support: "none", maxResolution: 720, encodingPreset: "standard", posterTime: 4.5 }, media)).toEqual({
+    expect(
+      transcodeOutputFor(
+        { mp4Support: "none", maxResolution: 720, encodingPreset: "standard", posterTime: 4.5 },
+        media,
+      ),
+    ).toEqual({
       maxHeight: 720,
       codecs: ["hevc"],
       encrypt: true,

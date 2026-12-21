@@ -3,11 +3,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { VideoDetail } from "#app/features/videos/types";
-import {
-  JobLogButton,
-  ReadySoonCard,
-  RenditionProgress,
-} from "#app/features/videos/components/processing-details";
+import { JobLogButton, ReadySoonCard, RenditionProgress } from "#app/features/videos/components/processing-details";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";

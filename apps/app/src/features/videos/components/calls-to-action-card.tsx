@@ -3,14 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MousePointerClick, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@vidcastx/ui/components/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -58,9 +51,7 @@ function CallToActionForm({ videoId, existing, editing, onDone }: CallToActionFo
     validators: { onSubmit: CallToActionSchema },
     onSubmit: async ({ value }) => {
       const next = newCallToAction(value);
-      const kept = existing.map((cta) =>
-        cta.id === editing?.id ? { ...next, id: cta.id } : callToActionInput(cta),
-      );
+      const kept = existing.map((cta) => (cta.id === editing?.id ? { ...next, id: cta.id } : callToActionInput(cta)));
       try {
         await update.mutateAsync({ callsToAction: editing ? kept : [...kept, next] });
         onDone();

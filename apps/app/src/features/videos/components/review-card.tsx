@@ -76,9 +76,7 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
                     <CircleCheck aria-hidden className="text-success size-4 shrink-0" />
                   ) : null}
                 </div>
-                {event.comment ? (
-                  <p className="text-muted-foreground whitespace-pre-wrap">{event.comment}</p>
-                ) : null}
+                {event.comment ? <p className="text-muted-foreground whitespace-pre-wrap">{event.comment}</p> : null}
               </li>
             ))}
           </ol>

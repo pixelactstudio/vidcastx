@@ -25,11 +25,7 @@ function Change({ change }: { change: string | null }) {
 }
 
 /** The four numbers at the top of a report, each against the period before when there was one. */
-export function AnalyticsSummary({
-  report,
-}: {
-  report: Pick<AnalyticsReport, "days" | "totals" | "previousTotals">;
-}) {
+export function AnalyticsSummary({ report }: { report: Pick<AnalyticsReport, "days" | "totals" | "previousTotals"> }) {
   const { totals, previousTotals: previous, days } = report;
   const compared = previous ? `vs. previous ${String(days)} days` : "Since the first view";
   const tiles = [
