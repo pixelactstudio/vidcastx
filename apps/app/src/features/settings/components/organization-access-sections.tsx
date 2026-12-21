@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Globe, Plus, RotateCw, Trash2, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -14,6 +16,7 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyField } from "#app/components/copy-field";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { twoFactorStatusQueryOptions } from "#app/features/members";
 import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
 import { useUpdateOrganizationSettings } from "#app/features/settings/api/organization-defaults";
 import {
@@ -30,6 +33,25 @@ const JOIN_ROLE_LABELS: Record<AutoJoinRole, string> = { member: "Member", viewe
 
 function isJoinRole(value: string): value is AutoJoinRole {
   return value === "member" || value === "viewer";
+}
+
+/** How many members still have to set two-factor sign-in up, with a way to see who. */
+function MissingTwoFactor() {
+  const { id: orgId } = useActiveOrg();
+  const status = useQuery(twoFactorStatusQueryOptions(orgId));
+  const missing = status.data?.filter((member) => !member.twoFactorEnabled).length ?? 0;
+  if (!status.data || missing === 0) return null;
+  return (
+    <div className="bg-secondary flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+      <TriangleAlert aria-hidden className="text-warning size-4 shrink-0" />
+      <p className="text-muted-foreground min-w-0 flex-1">
+        {missing} of {status.data.length} members haven&apos;t set up two-factor sign-in yet.
+      </p>
+      <Link to="/members" className="text-brand-secondary font-semibold">
+        See members
+      </Link>
+    </div>
+  );
 }
 
 /** The switch that makes everyone in the organization turn on two-factor sign-in (DATA-09). */
@@ -67,11 +89,12 @@ export function RequireTwoFactorSection({ twoFactorEnabled }: { twoFactorEnabled
           <FieldContent>
             <FieldLabel htmlFor="require-two-factor">Require two-factor sign-in for every member</FieldLabel>
             <FieldDescription>
-              Applies to sign-in with a password. Provider sign-in follows the provider.
+              Members without it are asked to set it up at their next sign-in. Provider sign-in follows the provider.
             </FieldDescription>
           </FieldContent>
         </Field>
       ) : null}
+      <MissingTwoFactor />
     </SettingsSection>
   );
 }
@@ -110,7 +133,7 @@ function AddDomainForm() {
       </div>
       <form.Field name="autoJoinRole">
         {(field) => (
-          <Field className="sm:w-40">
+          <Field className="sm:w-44">
             <FieldLabel htmlFor="domain-join-role">Joins as</FieldLabel>
             <NativeSelect
               id="domain-join-role"
@@ -126,7 +149,10 @@ function AddDomainForm() {
         )}
       </form.Field>
       <form.AppForm>
-        <form.SubmitButton pendingLabel="Adding...">Add domain</form.SubmitButton>
+        <form.SubmitButton pendingLabel="Adding...">
+          <Plus />
+          Add domain
+        </form.SubmitButton>
       </form.AppForm>
     </form>
   );
@@ -137,50 +163,52 @@ function DomainRow({ domain, onRemove }: { domain: OrganizationDomain; onRemove:
   const update = useUpdateOrganizationDomain();
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-medium">{domain.domain}</span>
-          {domain.verified ? <Badge>Verified</Badge> : <Badge variant="outline">Not verified</Badge>}
+    <li className="flex flex-col gap-3 py-3 first:pt-0">
+      <div className="flex flex-wrap items-center gap-3">
+        <Globe aria-hidden className="text-quaternary size-4" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-mono text-sm font-medium">{domain.domain}</p>
+          {domain.verified ? null : <p className="text-muted-foreground text-xs">Waiting for the TXT record</p>}
         </div>
-        <div className="flex items-center gap-2">
-          <NativeSelect
-            size="sm"
-            aria-label={`Role for ${domain.domain}`}
-            value={domain.autoJoinRole}
-            disabled={update.isPending}
-            onChange={(event) => {
-              if (isJoinRole(event.target.value)) update.mutate({ id: domain.id, autoJoinRole: event.target.value });
-            }}
-          >
-            {Object.entries(JOIN_ROLE_LABELS).map(([value, label]) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {domain.verified ? null : (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={verify.isPending}
-              onClick={() => {
-                verify.mutate(domain.id);
-              }}
-            >
-              Verify
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={onRemove}>
-            Remove
-          </Button>
-        </div>
+        {domain.verified ? <Badge variant="success">Verified</Badge> : <Badge variant="warning">Not verified</Badge>}
+        <NativeSelect
+          size="sm"
+          aria-label={`Role for ${domain.domain}`}
+          value={domain.autoJoinRole}
+          disabled={update.isPending}
+          onChange={(event) => {
+            if (isJoinRole(event.target.value)) update.mutate({ id: domain.id, autoJoinRole: event.target.value });
+          }}
+        >
+          {Object.entries(JOIN_ROLE_LABELS).map(([value, label]) => (
+            <NativeSelectOption key={value} value={value}>
+              Joins as {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <Button size="icon-sm" variant="ghost" aria-label={`Remove ${domain.domain}`} onClick={onRemove}>
+          <Trash2 />
+        </Button>
       </div>
       {domain.verified ? null : (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <CopyField id={`${domain.id}-name`} label="TXT record name" value={domain.verificationRecord.name} />
-          <CopyField id={`${domain.id}-value`} label="TXT record value" value={domain.verificationRecord.value} />
-        </div>
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <CopyField id={`${domain.id}-name`} label="TXT record name" value={domain.verificationRecord.name} />
+            <CopyField id={`${domain.id}-value`} label="TXT record value" value={domain.verificationRecord.value} />
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={verify.isPending}
+            onClick={() => {
+              verify.mutate(domain.id);
+            }}
+          >
+            <RotateCw />
+            Check now
+          </Button>
+        </>
       )}
     </li>
   );
@@ -200,11 +228,10 @@ export function EmailDomainsSection() {
         description="People who sign up with a verified address at one of these domains join this organization."
         footer={
           <SectionHint>
-            Add the TXT record at your DNS provider, then press Verify. A domain belongs to one organization.
+            Add the TXT record at your DNS provider, then press Check now. A domain belongs to one organization.
           </SectionHint>
         }
       >
-        <AddDomainForm />
         {domains.isPending ? <Skeleton className="h-16 w-full" /> : null}
         {domains.isError ? (
           <ErrorState
@@ -216,7 +243,7 @@ export function EmailDomainsSection() {
           />
         ) : null}
         {domains.data && domains.data.length > 0 ? (
-          <ul className="flex flex-col gap-2" aria-label="Email domains">
+          <ul className="divide-y border-b" aria-label="Email domains">
             {domains.data.map((domain) => (
               <DomainRow
                 key={domain.id}
@@ -228,6 +255,7 @@ export function EmailDomainsSection() {
             ))}
           </ul>
         ) : null}
+        <AddDomainForm />
       </SettingsSection>
       <ConfirmDialog
         open={removing !== null}
