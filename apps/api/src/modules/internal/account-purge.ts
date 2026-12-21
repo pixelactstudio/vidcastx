@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { avatarPrefix } from "@server/modules/v1/profile-photo/service";
 
 import { softDeletePurgeCutoff } from "@vidcastx/auth";
 import { and, asc, eq, isNotNull, lt, notExists } from "@vidcastx/database";
@@ -37,6 +38,8 @@ async function eraseOrganization(orgId: string): Promise<void> {
  * too. The email address can then sign up again.
  */
 async function eraseUser(userId: string): Promise<void> {
+  // Storage first, as for organizations: a failure leaves the row for the next run.
+  await objectStorage().deletePrefix(avatarPrefix(userId));
   await db.transaction(async (tx) => {
     await tx.delete(verification).where(eq(verification.value, userId));
     await tx.delete(user).where(eq(user.id, userId));
