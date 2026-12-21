@@ -117,7 +117,7 @@ export function PublicPlaylistRail({
             </p>
           </div>
           <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
-            <Switch aria-label="Autoplay" checked={autoplay} onCheckedChange={onAutoplayChange} />
+            <Switch checked={autoplay} onCheckedChange={onAutoplayChange} />
             Autoplay
           </label>
         </div>
