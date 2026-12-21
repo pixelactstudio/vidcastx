@@ -96,6 +96,8 @@ export const organizationSettings = pgTable("organization_settings", {
   watchPageEnabled: boolean("watch_page_enabled").notNull().default(true),
   /** Whether videos get an embed (`/embed/:playbackId`), unless a video says otherwise. */
   embedEnabled: boolean("embed_enabled").notNull().default(true),
+  /** Whether the public watch and playlist pages show how often a video was viewed. */
+  showViewCount: boolean("show_view_count").notNull().default(true),
   /** Host names that may embed and play this organization's videos and streams (`*.example.com`). Null or empty: any site. */
   embedDomains: text("embed_domains").array(),
   /** Addresses and CIDR ranges that may play. Null or empty: any address. */

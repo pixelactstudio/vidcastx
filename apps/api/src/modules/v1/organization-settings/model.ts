@@ -123,6 +123,9 @@ const fields = {
   embedEnabled: t.Boolean({
     description: "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
   }),
+  showViewCount: t.Boolean({
+    description: "Whether the public watch page shows each video's view count. Default on.",
+  }),
   embedDomains: t.Nullable(
     t.Array(t.String({ pattern: DOMAIN_PATTERN, maxLength: 253 }), {
       maxItems: MAX_EMBED_DOMAINS,
@@ -196,6 +199,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "requireTwoFactor",
     "watchPageEnabled",
     "embedEnabled",
+    "showViewCount",
     "brandName",
     "brandAccentColor",
     "brandLogoUrl",

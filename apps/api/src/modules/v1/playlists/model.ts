@@ -97,6 +97,15 @@ export const PublicPlaylistResponse = t.Object({
   title: t.String(),
   description: t.Nullable(t.String()),
   videos: t.Array(PublicPlaylistVideo, { description: "Its public, ready videos in order" }),
+  branding: t.Object(
+    {
+      name: t.Nullable(t.String()),
+      logoUrl: t.Nullable(t.String()),
+      accentColor: t.Nullable(t.String()),
+      playerColor: t.Nullable(t.String()),
+    },
+    { description: "The organization's look, as on its watch pages" },
+  ),
 });
 
 export const PublicPlaylistParams = t.Object({ playbackId: t.String({ pattern: "^plb_[A-Za-z0-9]+$" }) });

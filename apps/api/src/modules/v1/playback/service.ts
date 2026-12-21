@@ -11,6 +11,7 @@ import { liveSettings } from "@server/live/settings";
 import { and, asc, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
+import { videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
@@ -558,6 +559,25 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
 export const PlaybackService = {
   /** The video or live stream behind `playbackId` (cached), with no access check. */
   lookup: findPlayable,
+
+  /**
+   * What only the watch page shows of a video: its view count, tags and AI summary. Read fresh, by
+   * the video's own playback ID; the caller checks that the viewer may play it and that the page is on.
+   */
+  async watchPageDetails(videoPlaybackId: string) {
+    const [row] = await db
+      .select({
+        views: videos.views,
+        tags: videos.tags,
+        medium: videoSummaries.mediumSummary,
+        short: videoSummaries.shortSummary,
+      })
+      .from(videos)
+      .leftJoin(videoSummaries, eq(videoSummaries.videoId, videos.id))
+      .where(eq(videos.playbackId, videoPlaybackId))
+      .limit(1);
+    return { views: row?.views ?? 0, tags: row?.tags ?? [], summary: row?.medium ?? row?.short ?? null };
+  },
 
   /**
    * Decide whether a request may play `playbackId`: 404 unless the video is

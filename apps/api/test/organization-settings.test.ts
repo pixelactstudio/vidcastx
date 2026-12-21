@@ -44,6 +44,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   brandPlayerColor: null,
   watchPageEnabled: true,
   embedEnabled: true,
+  showViewCount: true,
   embedDomains: null,
   ipAllowList: null,
   ipDenyList: null,

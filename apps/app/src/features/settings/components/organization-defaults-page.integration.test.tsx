@@ -35,6 +35,7 @@ const stored = {
   liveRecordingVisibility: null,
   brandName: null,
   brandAccentColor: null,
+  showViewCount: true,
   brandLogoUrl: null,
   brandPlayerColor: null,
   watchPageEnabled: true,

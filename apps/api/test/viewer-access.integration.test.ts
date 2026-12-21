@@ -334,6 +334,7 @@ describe("resolveViewerSettings and ownHosts", () => {
     brandLogoUrl: null,
     brandAccentColor: "#000000",
     brandPlayerColor: "#ffffff",
+    showViewCount: true,
   };
 
   it("fills in what the video leaves null from its organization", () => {

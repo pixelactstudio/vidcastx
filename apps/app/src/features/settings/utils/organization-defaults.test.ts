@@ -53,6 +53,7 @@ const settings: OrganizationSettings = {
   liveRecordingVisibility: null,
   brandName: null,
   brandAccentColor: "#112233",
+  showViewCount: true,
   brandLogoUrl: null,
   requireTwoFactor: false,
   brandPlayerColor: null,

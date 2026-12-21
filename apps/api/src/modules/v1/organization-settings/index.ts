@@ -39,6 +39,7 @@ function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnT
     requireTwoFactor: row.requireTwoFactor,
     watchPageEnabled: row.watchPageEnabled,
     embedEnabled: row.embedEnabled,
+    showViewCount: row.showViewCount,
     embedDomains: row.embedDomains,
     ipAllowList: row.ipAllowList,
     ipDenyList: row.ipDenyList,
