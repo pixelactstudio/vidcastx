@@ -158,10 +158,7 @@ function textFilter(query: string): SQL | undefined {
 function isLiveRecording(): SQL {
   return inArray(
     videos.id,
-    db
-      .select({ id: liveSessions.recordingVideoId })
-      .from(liveSessions)
-      .where(isNotNull(liveSessions.recordingVideoId)),
+    db.select({ id: liveSessions.recordingVideoId }).from(liveSessions).where(isNotNull(liveSessions.recordingVideoId)),
   );
 }
 

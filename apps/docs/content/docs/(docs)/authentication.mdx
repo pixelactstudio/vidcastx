@@ -97,7 +97,7 @@ curl -X POST "$VIDCASTX_URL/api/v1/api-keys" \
 }
 ```
 
-`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields. `createdBy` names the person who created the key, by name and email, so you can tell whose key is whose before revoking one; it is null once their account is deleted. A key's name and scopes can change later with [Update an API key](/docs/api-reference/api-keys/update-an-api-key) (`PATCH /api/v1/api-keys/{id}` with `name`, `scopes` or both), also from a signed-in owner or admin; the key keeps working with its new access. Its expiry cannot change: create a new key instead.
+`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields. `createdBy` names the person who created the key, by name and email, so you can tell whose key is whose before revoking one; it is null once their account is deleted. A key's name and scopes can change later with [Update an API key](/docs/api-reference/api-keys/update-an-api-key) (`PATCH /api/v1/api-keys/{id}` with `name`, `scopes` or both), also from a signed-in owner or admin; the key keeps working with its new access. Its expiry cannot change: create a new key instead. `type` is a label for the list: `owner` while the key's creator is an owner of the organization, `service` otherwise. It grants nothing; `scopes` decide what the key may do.
 
 ### Rotate a key
 

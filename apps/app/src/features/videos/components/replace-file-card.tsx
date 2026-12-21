@@ -76,9 +76,7 @@ export function ReplaceFileCard({ video }: { video: VideoDetail }) {
     <Card>
       <CardHeader>
         <CardTitle>Replace file</CardTitle>
-        <CardDescription>
-          Upload a new file for this video. Its ID, playback ID, links, captions and added audio tracks stay.
-        </CardDescription>
+        <CardDescription>Swap the source and keep the playback IDs, links, captions and stats.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {video.replacement ? <PendingReplacement video={video} replacement={video.replacement} /> : null}
@@ -86,9 +84,8 @@ export function ReplaceFileCard({ video }: { video: VideoDetail }) {
           <FileDropzone
             accept={ACCEPT_ATTRIBUTE}
             title="New file"
-            description="Any video or audio file you could upload. It is transcoded like a new upload."
+            description="Any video or audio file you could upload."
             buttonLabel="Choose file"
-            className="py-5"
             onFiles={([chosen]) => {
               if (chosen) replaceWith(chosen);
             }}

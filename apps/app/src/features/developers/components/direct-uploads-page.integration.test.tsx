@@ -35,7 +35,7 @@ describe("Direct uploads page (CFGO-14)", () => {
     const { user } = await renderInApp(<DirectUploadsPage />, { paths: ["/videos/$videoId"] });
 
     const waiting = within(await screen.findByRole("row", { name: /upl_waiting/ }));
-    expect(waiting.getByText("Waiting")).toBeVisible();
+    expect(waiting.getByText("Waiting for file")).toBeVisible();
     expect(waiting.getByRole("link", { name: "vid_draft" })).toHaveAttribute("href", "/videos/vid_draft");
     const done = within(screen.getByRole("row", { name: /upl_done/ }));
     expect(done.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("Direct uploads page (CFGO-14)", () => {
     const { user } = await renderInApp(<DirectUploadsPage />, { paths: ["/videos/$videoId"] });
 
     expect(await screen.findByText("No direct uploads yet")).toBeVisible();
-    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "timed_out");
+    await user.click(screen.getByRole("radio", { name: "Timed out" }));
 
     expect(await screen.findByText("No timed out uploads")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/uploads").at(-1)?.query.get("status")).toBe("timed_out");

@@ -16,12 +16,12 @@ describe("Clip card", () => {
       VIDEOS,
       reply({ data: videoDetail({ id: "vid_clip", title: "Highlights", status: "queued" }) }),
     );
-    const { user } = await renderInApp(<ClipCard videoId="vid_weekly" duration={95.4} />);
+    const { user } = await renderInApp(<ClipCard video={videoDetail({ hasVideo: false, duration: 95.4 })} />);
 
-    const end = screen.getByLabelText("End (seconds)");
-    expect(end).toHaveValue("95");
-    await user.clear(screen.getByLabelText("Start (seconds)"));
-    await user.type(screen.getByLabelText("Start (seconds)"), "10.5");
+    const end = screen.getByLabelText("End");
+    expect(end).toHaveValue("1:35.000");
+    await user.clear(screen.getByLabelText("Start"));
+    await user.type(screen.getByLabelText("Start"), "0:10.5");
     await user.clear(end);
     await user.type(end, "40");
     await user.type(screen.getByLabelText("Title (optional)"), "Highlights");
@@ -35,18 +35,29 @@ describe("Clip card", () => {
 
   test("refuses a clip shorter than a second without asking the API", async () => {
     const api = installFakeApi();
-    const { user } = await renderInApp(<ClipCard videoId="vid_weekly" duration={null} />);
+    const { user } = await renderInApp(<ClipCard video={videoDetail({ hasVideo: false, duration: null })} />);
 
-    await user.type(screen.getByLabelText("End (seconds)"), "0.5");
+    await user.clear(screen.getByLabelText("End"));
+    await user.type(screen.getByLabelText("End"), "0.5");
     await user.click(screen.getByRole("button", { name: "Create clip" }));
 
     expect(await screen.findByText("End at least 1 second after the start")).toBeVisible();
     expect(api.requestsTo("POST", VIDEOS)).toHaveLength(0);
   });
 
+  test("moves an end of the range with the keyboard", async () => {
+    installFakeApi();
+    const { user } = await renderInApp(<ClipCard video={videoDetail({ hasVideo: false, duration: 30 })} />);
+
+    screen.getByRole("slider", { name: "Clip end" }).focus();
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+
+    expect(screen.getByLabelText("End")).toHaveValue("0:28.000");
+  });
+
   test("shows why the API refused", async () => {
     installFakeApi().on("POST", VIDEOS, failure(409, "The source file of this video was deleted"));
-    const { user } = await renderInApp(<ClipCard videoId="vid_weekly" duration={30} />);
+    const { user } = await renderInApp(<ClipCard video={videoDetail({ hasVideo: false, duration: 30 })} />);
 
     await user.click(screen.getByRole("button", { name: "Create clip" }));
 

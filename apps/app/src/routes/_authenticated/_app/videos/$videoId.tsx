@@ -1,18 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { MoveVideoButton } from "#app/features/library";
-import { AddToPlaylistMenu } from "#app/features/playlists";
-import { VideoPage } from "#app/features/videos";
+import { MoveVideoDialog } from "#app/features/library";
+import { PlaylistsSubmenu } from "#app/features/playlists";
+import { VIDEO_TABS, VideoPage } from "#app/features/videos";
 import { parseStartTime } from "#app/lib/start-time";
 
 export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
-  // `?t=` is where search results and shared links start the video; a mangled value starts it from the top.
   validateSearch: z.object({
+    // `?t=` is where search results and shared links start the video; a mangled value starts it from the top.
     t: z
       .unknown()
       .transform((raw) => parseStartTime(raw))
       .optional(),
+    tab: z.enum(VIDEO_TABS).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: "Video · Vidcastx" }] }),
   component: VideoRoute,
@@ -20,13 +21,26 @@ export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
 
 function VideoRoute() {
   const { videoId } = Route.useParams();
-  const { t } = Route.useSearch();
+  const { t, tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
   return (
     <VideoPage
       videoId={videoId}
       startAt={t}
-      moveAction={(video) => <MoveVideoButton videoId={video.id} title={video.title} folderId={video.folderId} />}
-      playlistAction={(video) => <AddToPlaylistMenu videoId={video.id} />}
+      tab={tab ?? "overview"}
+      onTabChange={(next) => {
+        void navigate({ search: (search) => ({ ...search, tab: next === "overview" ? undefined : next }) });
+      }}
+      moveDialog={(video, open, onOpenChange) => (
+        <MoveVideoDialog
+          open={open}
+          onOpenChange={onOpenChange}
+          videoId={video.id}
+          title={video.title}
+          currentFolderId={video.folderId}
+        />
+      )}
+      playlists={(video) => <PlaylistsSubmenu videoId={video.id} />}
     />
   );
 }

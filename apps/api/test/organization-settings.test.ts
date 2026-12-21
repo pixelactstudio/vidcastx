@@ -63,7 +63,7 @@ describe("defaultsFromRow", () => {
       mp4Support: "none",
       maxResolution: null,
       encodingPreset: "standard",
-  encodingPreset: null,
+      encodingPreset: null,
       codecs: [],
       encrypt: false,
     });

@@ -15,6 +15,7 @@ function apiKey(overrides: Partial<ApiKeyItem> = {}): ApiKeyItem {
     id: "key_ci",
     name: "CI pipeline",
     prefix: "vcx_live_ab12",
+    type: "owner",
     scopes: ["admin"],
     expiresAt: null,
     lastUsedAt: null,
@@ -70,12 +71,13 @@ describe("API keys page", () => {
     await renderInApp(<ApiKeysPage />);
 
     const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
-    expect(ci.getByText("vcx_live_ab12…")).toBeVisible();
+    expect(ci.getByText("vcx_live_ab12••••")).toBeVisible();
     // Never used, never expires.
     expect(ci.getAllByText("Never")).toHaveLength(2);
     expect(ci.getByText("Full access")).toBeVisible();
     const staging = within(screen.getByRole("row", { name: /Staging/ }));
-    expect(staging.getByText("Dec 5, 2026")).toBeVisible();
+    expect(staging.getByText(/ago|yesterday|just now/)).toBeVisible();
+    expect(ci.getByText("Owner key")).toBeVisible();
   });
 
   test("invites the first key when there are none", async () => {
@@ -104,8 +106,8 @@ describe("API keys page", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new API key" });
-    expect(within(reveal).getByLabelText("Secret")).toHaveValue(SECRET);
-    expect(within(reveal).getByText(/only time the secret is shown/)).toBeVisible();
+    expect(within(reveal).getByLabelText("API key")).toHaveValue(SECRET);
+    expect(within(reveal).getByText(/It is not shown again/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/api-keys").map((request) => request.body)).toEqual([
       { name: "Deploy script", scopes: ["admin"] },
     ]);
@@ -116,7 +118,7 @@ describe("API keys page", () => {
     });
     expect(document.body).not.toHaveTextContent(SECRET);
     const row = within(await screen.findByRole("row", { name: /Deploy script/ }));
-    expect(row.getByText("vcx_live_zz99…")).toBeVisible();
+    expect(row.getByText("vcx_live_zz99••••")).toBeVisible();
   });
 
   test("does not close the secret dialog when the click lands outside it", async () => {
@@ -132,7 +134,7 @@ describe("API keys page", () => {
     await user.keyboard("{Escape}");
 
     expect(screen.getByRole("alertdialog", { name: "Your new API key" })).toBeVisible();
-    expect(screen.getByLabelText("Secret")).toHaveValue(SECRET);
+    expect(screen.getByLabelText("API key")).toHaveValue(SECRET);
   });
 
   test("asks for a name before creating a key", async () => {
@@ -169,19 +171,17 @@ describe("API keys page", () => {
   test("revokes a key after confirmation and marks it revoked", async () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    const row = within(await screen.findByRole("row", { name: /CI pipeline/ }));
 
-    await user.click(row.getByRole("button", { name: "Revoke" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this key?" });
-    expect(within(confirm).getByText(/"CI pipeline" stops working right away/)).toBeVisible();
+    expect(within(confirm).getByText(/"CI pipeline" gets 401 errors right away/)).toBeVisible();
     await user.click(within(confirm).getByRole("button", { name: "Revoke key" }));
 
     await waitFor(() => {
-      expect(within(screen.getByRole("row", { name: /CI pipeline/ })).getByText("Revoked")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Actions for CI pipeline" })).not.toBeInTheDocument();
     });
-    expect(
-      within(screen.getByRole("row", { name: /CI pipeline/ })).queryByRole("button", { name: "Revoke" }),
-    ).not.toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /CI pipeline/ })).getAllByText(/Revoked/)).not.toHaveLength(0);
     expect(api.requestsTo("DELETE", "/api/v1/api-keys/key_ci")).toHaveLength(1);
   });
 
@@ -203,8 +203,8 @@ describe("API keys page", () => {
     const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
     await user.type(within(dialog).getByLabelText("Name"), "Uploader");
     await user.click(within(dialog).getByRole("switch", { name: "Full access" }));
-    await user.selectOptions(within(dialog).getByLabelText("Uploads"), "write");
-    await user.selectOptions(within(dialog).getByLabelText("Videos"), "read");
+    await user.click(within(within(dialog).getByLabelText("Uploads")).getByRole("radio", { name: "Write" }));
+    await user.click(within(within(dialog).getByLabelText("Videos")).getByRole("radio", { name: "Read" }));
     await user.selectOptions(within(dialog).getByLabelText("Expires"), "30");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
@@ -237,7 +237,7 @@ describe("API keys page", () => {
     await renderInApp(<ApiKeysPage />);
 
     const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
-    expect(ci.getByText("Videos: read & write, Webhooks: read")).toBeVisible();
+    expect(ci.getByText("Videos · Webhooks read")).toBeVisible();
     expect(ci.getByText("Jan 15, 2030")).toBeVisible();
     expect(within(screen.getByRole("row", { name: /Old/ })).getByText("Expired")).toBeVisible();
   });
@@ -245,21 +245,22 @@ describe("API keys page", () => {
   test("edits a key's name and access", async () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    const row = within(await screen.findByRole("row", { name: /CI pipeline/ }));
 
-    await user.click(row.getByRole("button", { name: "Edit CI pipeline" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit the API key" });
     const input = within(dialog).getByLabelText("Name");
     expect(input).toHaveValue("CI pipeline");
-    expect(within(dialog).queryByLabelText("Expires")).not.toBeInTheDocument();
+    // The expiry is shown, not changed.
+    expect(within(dialog).getByLabelText("Expires")).toBeDisabled();
     await user.clear(input);
     await user.type(input, "Deploy bot");
-    await user.click(within(dialog).getByRole("switch", { name: "Full access" }));
-    await user.selectOptions(within(dialog).getByLabelText("Playback"), "write");
+    await user.click(within(dialog).getByRole("radio", { name: "Only what this key needs" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Playback: write" }));
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
     const edited = within(await screen.findByRole("row", { name: /Deploy bot/ }));
-    expect(edited.getByText("Playback: read & write")).toBeVisible();
+    expect(edited.getByText("Playback")).toBeVisible();
     expect(api.requestsTo("PATCH", "/api/v1/api-keys/key_ci").map((request) => request.body)).toEqual([
       { name: "Deploy bot", scopes: ["playback:write"] },
     ]);
@@ -268,9 +269,9 @@ describe("API keys page", () => {
   test("leaves a key alone when the revoke is cancelled", async () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    const row = within(await screen.findByRole("row", { name: /CI pipeline/ }));
 
-    await user.click(row.getByRole("button", { name: "Revoke" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this key?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
 
@@ -278,7 +279,7 @@ describe("API keys page", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(api.requestsTo("DELETE", "/api/v1/api-keys/key_ci")).toHaveLength(0);
-    expect(row.getByRole("button", { name: "Revoke" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Actions for CI pipeline" })).toBeVisible();
   });
 
   test("shows members a restricted notice and asks the API for nothing", async () => {

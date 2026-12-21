@@ -19,6 +19,10 @@ const Scopes = t.Array(Scope, {
 export const ApiKeyResponse = t.Composite([
   t.Pick(_apiKeySelect, ["id", "name", "prefix", "expiresAt", "lastUsedAt", "revokedAt", "createdAt"]),
   t.Object({
+    type: t.Union([t.Literal("owner"), t.Literal("service")], {
+      description:
+        "`owner` while the key's creator is an owner of the organization, `service` otherwise. A label only: `scopes` decide what the key may do.",
+    }),
     scopes: Scopes,
     createdBy: t.Nullable(
       t.Object(

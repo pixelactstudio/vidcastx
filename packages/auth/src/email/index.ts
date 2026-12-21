@@ -34,7 +34,7 @@ export {
   EMAIL_PROVIDERS,
   resolveEmailSettings,
 } from "./settings";
-export type { EmailContent } from "./templates";
+export type { EmailContent } from "./layout";
 export {
   accountDeletionScheduledEmail,
   emailChangedEmail,
@@ -42,6 +42,9 @@ export {
   invitationEmail,
   memberJoinedEmail,
   recordingEmail,
+  reviewRequestedEmail,
+  webhookNoticeEmail,
+  weeklySummaryEmail,
   videoFailedEmail,
   videoReadyEmail,
   passwordChangedEmail,

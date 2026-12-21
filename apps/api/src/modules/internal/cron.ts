@@ -15,6 +15,7 @@ import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
+import { sendWeeklySummaries } from "../../notifications/weekly-summary";
 import { measureStorage } from "../../usage/meter";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
@@ -212,6 +213,15 @@ async function maintainOnce(): Promise<void> {
   });
 }
 
+/** Email last week's summary to the people who asked for it, guarded by a Redis lock. */
+async function sendWeeklySummariesOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("weekly-summary:lock", 600, async () => {
+    const sent = await sendWeeklySummaries(new Date());
+    if (sent > 0) console.warn(`[notifications] Queued ${String(sent)} weekly summary email(s)`);
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -370,6 +380,17 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(timeOutUploadsOnce());
         if (err) console.error("[CRON ERROR] Failed to time out direct uploads:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "weekly-summary",
+      // Hourly: the first pass of a week sends it, and a later one catches up after downtime.
+      pattern: "0 27 * * * *",
+      async run() {
+        const [, err] = await tryCatch(sendWeeklySummariesOnce());
+        if (err) console.error("[CRON ERROR] Failed to send the weekly summaries:", err);
       },
     }),
   );

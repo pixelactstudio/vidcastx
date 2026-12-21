@@ -2,54 +2,54 @@ import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
-import { CalendarClock, Globe, Lock, Pin, PinOff } from "lucide-react";
+import { ChevronDown, Folder } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Field, FieldTitle } from "@vidcastx/ui/components/field";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
 import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
+import type { VideoTab } from "#app/features/videos/utils/video-tabs";
 import { ErrorState } from "#app/components/error-state";
-import { LocalDate } from "#app/components/local-date";
-import { PageHeader } from "#app/components/page-header";
-import { VideoAnalyticsCard } from "#app/features/analytics";
+import { VideoAnalytics } from "#app/features/analytics";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
-import { usePinVideo } from "#app/features/videos/api/video-mutations";
-import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
-import { AccessibilityBadge } from "#app/features/videos/components/accessibility-badge";
+import { captionsQueryOptions, insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { AudioTracksCard } from "#app/features/videos/components/audio-tracks-card";
-import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { ClipCard } from "#app/features/videos/components/clip-card";
-import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { DangerZone } from "#app/features/videos/components/danger-zone";
+import { InsightsCard } from "#app/features/videos/components/insights-card";
 import { MediaCard } from "#app/features/videos/components/media-card";
-import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
-import { ProcessingCard } from "#app/features/videos/components/processing-card";
+import { PosterCard } from "#app/features/videos/components/poster-card";
+import { JobLogButton, ReadySoonCard, RenditionProgress } from "#app/features/videos/components/processing-details";
 import { ReplaceFileCard } from "#app/features/videos/components/replace-file-card";
 import { ReviewCard } from "#app/features/videos/components/review-card";
-import { ShareCard } from "#app/features/videos/components/share-card";
-import { TakedownButton, TakenDownBanner } from "#app/features/videos/components/takedown";
-import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
-import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
+import { SharingTab } from "#app/features/videos/components/sharing-tab";
+import { ScheduledBanner, TakenDownBanner, TrashedBanner } from "#app/features/videos/components/video-banners";
 import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
+import { VideoHeader } from "#app/features/videos/components/video-header";
 import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
-import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
-import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
-import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
+import { VideoPublishingForm } from "#app/features/videos/components/video-publishing-form";
+import { isInFlight } from "#app/features/videos/utils/video-status";
+import { VIDEO_TAB_LABELS, videoTabs } from "#app/features/videos/utils/video-tabs";
 import { ApiError } from "#app/lib/api-error";
-import { formatDuration, formatViews } from "#app/lib/format";
+import { folderQueryOptions } from "#app/lib/folder-query";
+import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 function PageSkeleton() {
   return (
-    <div className="flex flex-col gap-4">
-      <Skeleton className="h-6 w-64" />
-      <Skeleton className="aspect-video w-full max-w-3xl" />
-      <Skeleton className="h-32 w-full max-w-3xl" />
+    <div className="flex flex-col gap-6">
+      <Skeleton className="h-14 w-96 max-w-full" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <Skeleton className="aspect-video w-full rounded-lg" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
     </div>
   );
 }
@@ -76,241 +76,326 @@ function isTranslating(insights: VideoInsights | undefined): boolean {
   );
 }
 
-function VideoMeta({ video }: { video: VideoDetail }) {
+/** The folder a video is in, by name; the library's root has none. */
+function useFolderName(video: VideoDetail | undefined): string | null {
+  const { id: orgId } = useActiveOrg();
+  const folderId = video?.folderId ?? null;
+  const folder = useQuery(folderQueryOptions(orgId, folderId ?? "", folderId !== null));
+  return folderId === null ? null : (folder.data?.name ?? null);
+}
+
+function FolderField({ name, onMove }: { name: string; onMove?: () => void }) {
   return (
-    <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <VideoStatusBadge status={video.status} />
-      <span className="inline-flex items-center gap-1">
-        {video.visibility === "public" ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
-        {video.visibility === "public" ? "Public" : "Private"}
-      </span>
-      <span>{formatViews(video.views)}</span>
-      {video.duration === null ? null : <span>{formatDuration(video.duration)}</span>}
-      {video.resolution ? <span>{video.resolution}</span> : null}
-      <span>
-        Uploaded <LocalDate value={video.createdAt} />
-      </span>
-      {video.scheduledAt ? (
-        <span className="inline-flex items-center gap-1">
-          <CalendarClock className="size-3.5" />
-          Publishes <LocalDate value={video.scheduledAt} />
+    <Field>
+      <FieldTitle>Folder</FieldTitle>
+      {onMove ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-start font-medium"
+          aria-label={`Folder: ${name}. Move the video`}
+          onClick={onMove}
+        >
+          <Folder />
+          <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+          <ChevronDown />
+        </Button>
+      ) : (
+        <span className="flex items-center gap-2 text-sm">
+          <Folder aria-hidden className="text-quaternary size-4" />
+          {name}
         </span>
-      ) : null}
-      {video.status === "ready" ? <AccessibilityBadge accessibility={video.accessibility} /> : null}
-      {video.reviewStatus ? <Badge variant="outline">{REVIEW_STATUS_LABELS[video.reviewStatus]}</Badge> : null}
-      {video.tags.map((tag) => (
-        <Badge key={tag} variant="secondary">
-          {tag}
-        </Badge>
-      ))}
-    </div>
+      )}
+    </Field>
   );
 }
 
-function PinButton({ video }: { video: VideoDetail }) {
-  const pin = usePinVideo();
+/** The details as someone who cannot change them reads them. */
+function ReadOnlyDetails({ video, folder }: { video: VideoDetail; folder: ReactNode }) {
   return (
-    <Button
-      variant="outline"
-      disabled={pin.isPending}
-      onClick={() => {
-        pin.mutate({ videoId: video.id, pinned: !video.pinned });
-      }}
-    >
-      {video.pinned ? <PinOff /> : <Pin />}
-      {video.pinned ? "Unpin" : "Pin"}
-    </Button>
+    <Card>
+      <CardHeader>
+        <CardTitle>Details</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        <Field>
+          <FieldTitle>Description</FieldTitle>
+          <p className="text-muted-foreground whitespace-pre-wrap">{video.description ?? "No description."}</p>
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldTitle>Tags</FieldTitle>
+            <div className="flex flex-wrap gap-1.5">
+              {video.tags.length === 0 ? <span className="text-muted-foreground">None</span> : null}
+              {video.tags.map((tag) => (
+                <Badge key={tag} variant="outline">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          </Field>
+          {folder}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
-interface VideoPageProps {
+const COLUMNS = "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]";
+const COLUMN = "flex min-w-0 flex-col gap-6";
+
+interface VideoPageSlots {
+  /** The folder dialog, supplied by the route (it lives in the library feature). */
+  moveDialog: (video: VideoDetail, open: boolean, onOpenChange: (open: boolean) => void) => ReactNode;
+  /** The playlists submenu, supplied by the route (it lives in the playlists feature). */
+  playlists: (video: VideoDetail) => ReactNode;
+}
+
+interface VideoPageProps extends VideoPageSlots {
   videoId: string;
   startAt?: number;
-  /** The Move button, supplied by the route (the folder picker lives in the library feature). */
-  moveAction?: (video: VideoDetail) => ReactNode;
-  /** The "Add to playlist" menu, supplied by the route (it lives in the playlists feature). */
-  playlistAction?: (video: VideoDetail) => ReactNode;
+  tab: VideoTab;
+  onTabChange: (tab: VideoTab) => void;
 }
 
-export function VideoPage({ videoId, startAt, moveAction, playlistAction }: VideoPageProps) {
+export function VideoPage({ videoId, ...props }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
-  const canManage = useCanManage();
-  const canEdit = useCanEdit();
-  const router = useRouter();
-  const playerHandle = useRef<VidcastxPlayerHandle>(null);
-  const [currentTime, setCurrentTime] = useState(0);
-  // Precise time for the caption editor; the transcript only needs whole seconds.
-  const [preciseTime, setPreciseTime] = useState(0);
-  const [editingCaptions, setEditingCaptions] = useState<string | null>(null);
-
   const video = useQuery(videoQueryOptions(orgId, videoId));
-  const ready = video.data?.status === "ready" && !video.data.deletedAt && !video.data.takenDownAt;
-  const insights = useQuery({ ...insightsQueryOptions(orgId, videoId), enabled: ready });
+  const folderName = useFolderName(video.data);
+  const folderId = video.data?.folderId;
+  usePageCrumbs(
+    video.data
+      ? [
+          { label: "Library", to: "/library" },
+          ...(folderId && folderName ? [{ label: folderName, to: "/library" as const, folder: folderId }] : []),
+          { label: video.data.title },
+        ]
+      : null,
+  );
   useRefreshInsightsWhenReady(orgId, video.data);
 
   if (video.isPending) return <PageSkeleton />;
   if (video.isError) {
     const notFound = video.error instanceof ApiError && video.error.status === 404;
     return (
-      <>
-        <BackToLibrary folderId={null} />
-        <ErrorState
-          title={notFound ? "Video not found" : "Could not load the video"}
-          error={video.error}
-          onRetry={
-            notFound
-              ? undefined
-              : () => {
-                  void video.refetch();
-                }
-          }
-        />
-      </>
+      <ErrorState
+        title={notFound ? "Video not found" : "Could not load the video"}
+        error={video.error}
+        onRetry={
+          notFound
+            ? undefined
+            : () => {
+                void video.refetch();
+              }
+        }
+      />
     );
   }
+  return <LoadedVideoPage video={video.data} folderName={folderName ?? "Library"} {...props} />;
+}
 
-  const data = video.data;
-  const seek = (seconds: number) => {
-    playerHandle.current?.seekTo(seconds);
+interface LoadedVideoPageProps extends Omit<VideoPageProps, "videoId"> {
+  video: VideoDetail;
+  folderName: string;
+}
+
+function LoadedVideoPage({
+  video,
+  folderName,
+  startAt,
+  tab: wanted,
+  onTabChange,
+  moveDialog,
+  playlists,
+}: LoadedVideoPageProps) {
+  const { id: orgId } = useActiveOrg();
+  const canManage = useCanManage();
+  const canEdit = useCanEdit();
+  const playerHandle = useRef<VidcastxPlayerHandle>(null);
+  const [time, setTime] = useState(startAt ?? 0);
+  const [moving, setMoving] = useState(false);
+  const [captionLanguage, setCaptionLanguage] = useState<string | null>(null);
+
+  const ready = video.status === "ready" && !video.deletedAt && !video.takenDownAt;
+  const insights = useQuery({ ...insightsQueryOptions(orgId, video.id), enabled: ready });
+  const translating = isTranslating(insights.data);
+  const captions = useQuery(captionsQueryOptions(orgId, video.id, translating));
+  const tracks = captions.data?.captions ?? [];
+  const language = captionLanguage ?? tracks.find((track) => track.default)?.language ?? tracks[0]?.language ?? null;
+
+  const tabs = videoTabs(canEdit);
+  const tab = tabs.includes(wanted) ? wanted : "overview";
+  const editable = canEdit && !video.deletedAt;
+  const seconds = Math.floor(time);
+  const seek = (to: number) => {
+    playerHandle.current?.seekTo(to);
   };
+  const folder = (
+    <FolderField
+      name={folderName}
+      onMove={
+        editable
+          ? () => {
+              setMoving(true);
+            }
+          : undefined
+      }
+    />
+  );
 
   return (
-    <div className="flex flex-col gap-4">
-      <BackToLibrary folderId={data.folderId} />
-      <div className="flex flex-col gap-2">
-        <PageHeader
-          title={data.title}
-          actions={
-            data.deletedAt || !canEdit ? null : (
-              <>
-                <PinButton video={data} />
-                {moveAction?.(data)}
-                {playlistAction?.(data)}
-                {canManage && !data.takenDownAt ? <TakedownButton videoId={data.id} /> : null}
-                {canManage ? (
-                  <TrashVideoButton
-                    videoId={data.id}
-                    title={data.title}
-                    onTrashed={() => {
-                      router.history.push("/library");
-                    }}
+    <div className="flex flex-col gap-6">
+      {video.deletedAt ? <TrashedBanner video={video} deletedAt={video.deletedAt} canManage={canManage} /> : null}
+      {video.takenDownAt && !video.deletedAt ? <TakenDownBanner video={video} canManage={canManage} /> : null}
+      <VideoHeader
+        video={video}
+        canEdit={canEdit}
+        canManage={canManage}
+        playlists={playlists(video)}
+        onMove={() => {
+          setMoving(true);
+        }}
+        onShare={() => {
+          onTabChange("sharing");
+        }}
+      />
+      {moveDialog(video, moving, setMoving)}
+
+      <Tabs
+        value={tab}
+        className="gap-6"
+        onValueChange={(next) => {
+          const chosen = tabs.find((item) => item === next);
+          if (chosen) onTabChange(chosen);
+        }}
+      >
+        <TabsList variant="line" aria-label="Video" className="w-full justify-start overflow-x-auto overflow-y-hidden">
+          {tabs.map((item) => (
+            <TabsTrigger key={item} value={item} className="flex-none">
+              {VIDEO_TAB_LABELS[item]}
+              {item === "captions" && tracks.length > 0 ? <Badge variant="outline">{tracks.length}</Badge> : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {/* One panel for whichever tab is on, so the player keeps playing between Overview and Captions & audio. */}
+        <TabsContent value={tab}>
+          {tab === "overview" || tab === "captions" ? (
+            <div className={COLUMNS}>
+              <div className={COLUMN}>
+                {tab === "overview" && video.scheduledAt && editable ? (
+                  <ScheduledBanner video={video} scheduledAt={video.scheduledAt} canEdit={canEdit} />
+                ) : null}
+                <div className="flex flex-col gap-3">
+                  <VideoPlayerPanel
+                    video={video}
+                    handle={playerHandle}
+                    startAt={startAt}
+                    canManage={canManage}
+                    onTimeUpdate={setTime}
+                  />
+                  {video.transcode ? <RenditionProgress transcode={video.transcode} /> : null}
+                  {isInFlight(video.status) || video.status === "failed" ? <JobLogButton video={video} /> : null}
+                </div>
+                {tab === "captions" && editable && canManage && language !== null ? (
+                  <CaptionEditor
+                    orgId={orgId}
+                    videoId={video.id}
+                    tracks={tracks}
+                    language={language}
+                    onLanguageChange={setCaptionLanguage}
+                    currentTime={time}
+                    onSeek={seek}
                   />
                 ) : null}
-              </>
-            )
-          }
-        />
-        <VideoMeta video={data} />
-      </div>
-      {data.deletedAt ? <TrashedBanner videoId={data.id} title={data.title} canManage={canManage} /> : null}
-      {data.takenDownAt && !data.deletedAt ? (
-        <TakenDownBanner videoId={data.id} reason={data.takedownReason} canManage={canManage} />
-      ) : null}
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {data.deletedAt || data.takenDownAt ? null : (
-            <VideoPlayerPanel
-              video={data}
-              handle={playerHandle}
-              startAt={startAt}
-              onTimeUpdate={(seconds) => {
-                setCurrentTime(Math.floor(seconds));
-                setPreciseTime(seconds);
-              }}
-            />
-          )}
-          {editingCaptions && !data.deletedAt ? (
-            <CaptionEditor
-              key={editingCaptions}
-              orgId={orgId}
-              videoId={data.id}
-              language={editingCaptions}
-              currentTime={preciseTime}
-              onSeek={seek}
-              onClose={() => {
-                setEditingCaptions(null);
-              }}
-            />
-          ) : null}
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {canEdit ? (
-                <VideoDetailsForm key={data.id} video={data} />
+                {tab === "overview" ? (
+                  editable ? (
+                    <>
+                      <VideoDetailsForm key={video.id} video={video} folder={folder} />
+                      <VideoPublishingForm key={`publishing-${video.id}`} video={video} />
+                    </>
+                  ) : (
+                    <ReadOnlyDetails video={video} folder={folder} />
+                  )
+                ) : null}
+              </div>
+              {tab === "overview" ? (
+                <div className={COLUMN}>
+                  {isInFlight(video.status) && !video.deletedAt ? null : (
+                    <InsightsCard
+                      video={video}
+                      ready={ready}
+                      insights={insights}
+                      canEdit={editable}
+                      currentTime={seconds}
+                      onSeek={seek}
+                    />
+                  )}
+                  <VideoInfoCard video={video} canManage={canManage} />
+                  {isInFlight(video.status) && !video.deletedAt ? <ReadySoonCard video={video} /> : null}
+                  {ready && insights.data ? (
+                    <AiStatusCard
+                      videoId={video.id}
+                      videoStatus={video.status}
+                      insights={insights.data}
+                      canManage={canManage}
+                    />
+                  ) : null}
+                </div>
               ) : (
-                <p className="text-muted-foreground text-sm whitespace-pre-wrap">
-                  {data.description ?? "No description."}
-                </p>
+                <div className={COLUMN}>
+                  <CaptionsCard
+                    orgId={orgId}
+                    videoId={video.id}
+                    canManage={canManage && !video.deletedAt}
+                    translating={translating}
+                    onEdit={setCaptionLanguage}
+                  />
+                  <AudioTracksCard
+                    videoId={video.id}
+                    canManage={canManage && !video.deletedAt}
+                    canAddTracks={ready && video.hasVideo && !video.encrypted}
+                  />
+                </div>
               )}
-            </CardContent>
-          </Card>
-          {data.deletedAt ? null : <MediaCard video={data} canManage={canManage} />}
-          {ready ? (
-            <AudioTracksCard videoId={data.id} canManage={canManage} canAddTracks={data.hasVideo && !data.encrypted} />
+            </div>
           ) : null}
-          {ready && canManage && !data.sourceDeletedAt ? <ClipCard videoId={data.id} duration={data.duration} /> : null}
-          {canManage && !data.deletedAt && (data.status === "ready" || data.status === "failed") ? (
-            <ReplaceFileCard video={data} />
-          ) : null}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          {data.status === "ready" || data.deletedAt ? null : (
-            <ProcessingCard
-              videoId={data.id}
-              status={data.status}
-              failureReason={data.failureReason}
-              progress={data.progress}
-              canRetry={canManage}
+          {tab === "sharing" ? <SharingTab video={video} canManage={canManage} startAt={seconds} /> : null}
+          {tab === "analytics" ? (
+            <VideoAnalytics
+              videoId={video.id}
+              title={video.title}
+              duration={video.duration}
+              chapters={insights.data?.chapters ?? []}
+              canAnnotate={editable}
             />
-          )}
-          <Card>
-            <CardContent>
-              <InsightsTabs
-                videoId={data.id}
-                ready={ready}
-                insights={insights}
-                currentTime={currentTime}
-                onSeek={seek}
-              />
-            </CardContent>
-          </Card>
-
-          {ready && insights.data ? (
-            <AiStatusCard videoId={data.id} videoStatus={data.status} insights={insights.data} canManage={canManage} />
           ) : null}
-          {data.deletedAt ? null : (
-            <CaptionsCard
-              orgId={orgId}
-              videoId={data.id}
-              canManage={canManage}
-              translating={isTranslating(insights.data)}
-              onEdit={setEditingCaptions}
-            />
-          )}
-          {ready ? <VideoAnalyticsCard orgId={orgId} videoId={data.id} /> : null}
-          {data.deletedAt ? null : (
-            <ReviewCard orgId={orgId} videoId={data.id} status={data.reviewStatus} canDecide={canManage} canRequest />
-          )}
-          <ShareCard video={data} />
-          {data.deletedAt ? null : (
-            <>
-              <PlaybackIdsCard videoId={data.id} canManage={canManage} />
-              <ViewerAccessCard
-                orgId={orgId}
-                videoId={data.id}
-                isPrivate={data.visibility !== "public"}
-                canManage={canManage}
-              />
-              <CallsToActionCard orgId={orgId} videoId={data.id} canManage={canManage} />
-            </>
-          )}
-          <VideoInfoCard video={data} canManage={canManage} />
-        </div>
-      </div>
+          {tab === "settings" ? (
+            <div className={COLUMNS}>
+              <div className={COLUMN}>
+                {canManage && !video.deletedAt ? <MediaCard video={video} /> : null}
+                {ready && canManage && !video.sourceDeletedAt ? <ClipCard video={video} /> : null}
+                {canManage && !video.deletedAt && (video.status === "ready" || video.status === "failed") ? (
+                  <ReplaceFileCard video={video} />
+                ) : null}
+              </div>
+              <div className={COLUMN}>
+                {editable ? <PosterCard video={video} /> : null}
+                {video.deletedAt ? null : (
+                  <ReviewCard
+                    orgId={orgId}
+                    videoId={video.id}
+                    status={video.reviewStatus}
+                    canDecide={canManage}
+                    canRequest
+                  />
+                )}
+                {canManage && !video.deletedAt ? <DangerZone video={video} /> : null}
+              </div>
+            </div>
+          ) : null}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
