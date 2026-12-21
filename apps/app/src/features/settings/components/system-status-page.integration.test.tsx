@@ -13,9 +13,34 @@ describe("System page (WEB-32)", () => {
     await renderInApp(<SystemStatusPage />);
 
     expect(await screen.findByText("Everything is working.")).toBeVisible();
-    expect(screen.getByText(/Release 1\.4\.0 \(abcdef1\)/)).toBeVisible();
+    expect(screen.getByText(/Vidcastx v1\.4\.0 \(abcdef1\)/)).toBeVisible();
     const transcoding = within(screen.getByRole("row", { name: /Transcoding/ }));
     expect(transcoding.getByText("2")).toBeVisible();
+  });
+
+  test("shows versions and uptime to an instance administrator", async () => {
+    installFakeApi().on(
+      "GET",
+      "/api/v1/system/status",
+      reply(
+        systemStatus({
+          details: {
+            uptimeSeconds: 12 * 86_400,
+            postgres: { latencyMs: 2, version: "16.4", vectorVersion: "0.8.0", host: "db:5432" },
+            redis: { latencyMs: 1, version: "7.4.1", usedMemoryBytes: 38 * 1024 ** 2, host: "redis:6379" },
+            storage: { latencyMs: 18, host: "minio:9000", bucket: "vidcastx" },
+            smtpHost: "smtp.example.com:587",
+            workers: {},
+          },
+        }),
+      ),
+    );
+    await renderInApp(<SystemStatusPage />);
+
+    expect(await screen.findByText("16.4 · pgvector 0.8.0 · db:5432")).toBeVisible();
+    expect(screen.getByText("7.4.1 · 38.0 MB used · redis:6379")).toBeVisible();
+    expect(screen.getByText(/Up 12 days/)).toBeVisible();
+    expect(screen.getByText("smtp.example.com:587")).toBeVisible();
   });
 
   test("lists the issues worst first, with what is down", async () => {
