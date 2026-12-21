@@ -69,7 +69,10 @@ function WatermarkForm({ orgId, watermark, canEdit }: { orgId: string; watermark
         </div>
         <form.Subscribe selector={(state) => state.values}>
           {(values) => (
-            <div aria-hidden className="bg-media-placeholder relative aspect-video self-start overflow-hidden rounded-lg">
+            <div
+              aria-hidden
+              className="bg-media-placeholder relative aspect-video self-start overflow-hidden rounded-lg"
+            >
               <span className="bg-media-chip text-media-fg absolute top-2 left-2 rounded-sm px-1.5 text-xs">
                 Preview
               </span>

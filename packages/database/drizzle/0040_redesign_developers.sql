@@ -1,0 +1,1 @@
+ALTER TABLE "webhook_delivery" ADD COLUMN "duration_ms" integer;

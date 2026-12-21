@@ -39,7 +39,11 @@ export function UsageChart({ daily, today }: { daily: OrganizationUsage["daily"]
         <div className="flex gap-2">
           <div aria-hidden className="text-muted-foreground relative w-9 shrink-0 font-mono text-xs">
             {ticks.map((tick) => (
-              <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${String(100 - (tick / top) * 100)}%` }}>
+              <span
+                key={tick}
+                className="absolute right-0 -translate-y-1/2"
+                style={{ top: `${String(100 - (tick / top) * 100)}%` }}
+              >
                 {tick.toLocaleString("en-US")}
               </span>
             ))}

@@ -24,7 +24,11 @@ function microphoneCheck(captured: Captured | null, heard: boolean): CheckItem {
   const label = "Microphone allowed";
   if (captured?.microphone === null) return { label, detail: "No microphone: viewers hear nothing", state: "warning" };
   if (!captured) return { label, detail: "Choose a source to ask for it", state: "waiting" };
-  return { label, detail: heard ? "Input level looks good" : "Say something to test it", state: heard ? "ok" : "waiting" };
+  return {
+    label,
+    detail: heard ? "Input level looks good" : "Say something to test it",
+    state: heard ? "ok" : "waiting",
+  };
 }
 
 function uploadCheck(speed: number | null | undefined, quality: BroadcastQuality): CheckItem {
@@ -43,9 +47,7 @@ export function broadcastChecks(input: ChecksInput): CheckItem[] {
       ? []
       : [deviceCheck("Camera allowed", captured?.camera ?? null, "Choose a source to ask for it")]),
     microphoneCheck(captured, input.heard),
-    ...(source === "camera"
-      ? []
-      : [deviceCheck("Screen shared", captured?.screen ?? null, "Choose what to share")]),
+    ...(source === "camera" ? [] : [deviceCheck("Screen shared", captured?.screen ?? null, "Choose what to share")]),
     uploadCheck(input.uploadSpeed, input.quality),
     {
       label: "Recording",

@@ -225,10 +225,10 @@ export const LiveStreamHealthResponse = t.Object({
         "Frames of the encoder's stream the ingest server could not read since the encoder connected. Null while the stream is not live, or when the ingest server cannot say.",
     }),
   ),
-  bitrateHistory: t.Array(
-    t.Object({ at: t.String({ format: "date-time" }), kbps: t.Number() }),
-    { description: "The video's bitrate over the last 10 minutes of the session, sampled about every 10 seconds, oldest first." },
-  ),
+  bitrateHistory: t.Array(t.Object({ at: t.String({ format: "date-time" }), kbps: t.Number() }), {
+    description:
+      "The video's bitrate over the last 10 minutes of the session, sampled about every 10 seconds, oldest first.",
+  }),
   health: t.Nullable(
     t.Object(
       {

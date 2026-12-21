@@ -98,7 +98,11 @@ export function EndpointRow({
         </div>
         <Health endpoint={endpoint} />
         <div className="flex shrink-0 items-center gap-3">
-          <Switch aria-label={`Enabled: ${endpoint.url}`} checked={endpoint.enabled} onCheckedChange={onEnabledChange} />
+          <Switch
+            aria-label={`Enabled: ${endpoint.url}`}
+            checked={endpoint.enabled}
+            onCheckedChange={onEnabledChange}
+          />
           <Button variant={selected ? "outline" : "ghost"} aria-pressed={selected} onClick={onDeliveries}>
             Deliveries
           </Button>

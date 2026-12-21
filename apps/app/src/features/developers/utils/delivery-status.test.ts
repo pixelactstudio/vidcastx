@@ -4,7 +4,9 @@ import { deliveryBadge, responseSummary } from "./delivery-status";
 
 describe("deliveryBadge", () => {
   it("names the response code and what became of the delivery", () => {
-    expect(deliveryBadge({ status: "succeeded", attemptCount: 1, lastResponseCode: 200 }).label).toBe("200 · Delivered");
+    expect(deliveryBadge({ status: "succeeded", attemptCount: 1, lastResponseCode: 200 }).label).toBe(
+      "200 · Delivered",
+    );
     expect(deliveryBadge({ status: "succeeded", attemptCount: 2, lastResponseCode: 200 }).label).toBe(
       "200 · after retry",
     );

@@ -1,7 +1,20 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Camera, CameraOff, Clock, Languages, Layers, Mic, MicOff, Monitor, Radio, Square, Terminal, TriangleAlert } from "lucide-react";
+import {
+  Camera,
+  CameraOff,
+  Clock,
+  Languages,
+  Layers,
+  Mic,
+  MicOff,
+  Monitor,
+  Radio,
+  Square,
+  Terminal,
+  TriangleAlert,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -11,7 +24,11 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
-import type { BroadcastPhase, BroadcastSource, CaptureSettings } from "#app/features/live-streams/hooks/use-whip-broadcast";
+import type {
+  BroadcastPhase,
+  BroadcastSource,
+  CaptureSettings,
+} from "#app/features/live-streams/hooks/use-whip-broadcast";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
@@ -24,8 +41,8 @@ import { useMicLevel } from "#app/features/live-streams/hooks/use-mic-level";
 import { useWhipBroadcast } from "#app/features/live-streams/hooks/use-whip-broadcast";
 import { broadcastChecks } from "#app/features/live-streams/utils/broadcast-checks";
 import { BROADCAST_QUALITIES, DEFAULT_BROADCAST_QUALITY } from "#app/features/live-streams/utils/broadcast-quality";
-import { CAPTION_LANGUAGES } from "#app/features/live-streams/validator/live-stream-schema";
 import { deliveryLabel, visibilityLabel } from "#app/features/live-streams/utils/stream-labels";
+import { CAPTION_LANGUAGES } from "#app/features/live-streams/validator/live-stream-schema";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePageCrumbs } from "#app/lib/page-crumbs";
 

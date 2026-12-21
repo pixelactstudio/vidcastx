@@ -19,7 +19,14 @@ const REPORT = {
   resolvedBy: null,
   resolvedAt: null,
   createdAt: "2026-12-10T00:00:00.000Z",
-  video: { id: "vid_film", title: "Short film", playbackId: "pb_film", visibility: "public", takenDown: false, thumbnailUrl: null },
+  video: {
+    id: "vid_film",
+    title: "Short film",
+    playbackId: "pb_film",
+    visibility: "public",
+    takenDown: false,
+    thumbnailUrl: null,
+  },
 };
 
 describe("Reports page", () => {

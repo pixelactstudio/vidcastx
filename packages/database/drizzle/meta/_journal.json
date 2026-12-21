@@ -274,6 +274,41 @@
       "when": 1797887941849,
       "tag": "0038_redesign_video",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797888243142,
+      "tag": "0039_redesign_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797888423078,
+      "tag": "0040_redesign_developers",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797888593191,
+      "tag": "0041_redesign_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797888809434,
+      "tag": "0042_redesign_settings_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797888989868,
+      "tag": "0043_redesign_settings_org",
+      "breakpoints": true
     }
   ]
 }
