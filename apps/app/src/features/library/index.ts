@@ -16,3 +16,4 @@ export { MoveVideoButton } from "./components/move-video-button";
 export { NewFolderDialog } from "./components/new-folder-dialog";
 export { UploadDialog } from "./components/upload-dialog";
 export type { UploadSource } from "./validator/library-schema";
+export { Pager } from "./components/pager";
