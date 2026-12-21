@@ -70,6 +70,7 @@ describe("OpenAI-compatible transcription", () => {
     expect(result).toEqual({
       language: "en",
       text: "Hello world",
+      confidence: null,
       durationSeconds: 4,
       segments: [
         { start: 0, end: 2.5, text: "Hello" },

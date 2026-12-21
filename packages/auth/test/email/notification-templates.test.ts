@@ -111,6 +111,34 @@ describe("product notification emails (CFGO-11)", () => {
     expect(email.html).toContain("Launch &lt;cut&gt;");
   });
 
+  it("sums up a quiet week without empty lists", () => {
+    const email = weeklySummaryEmail({
+      brand: DEFAULT_BRANDING,
+      userName: null,
+      organizationName: "Acme",
+      weekStart: new Date("2026-12-07T00:00:00Z"),
+      weekEnd: new Date("2026-12-13T23:59:59Z"),
+      views: 5,
+      previousViews: 10,
+      watchSeconds: 45,
+      previousWatchSeconds: 45,
+      topVideos: [],
+      newVideos: [],
+      newVideoCount: 0,
+      analyticsUrl: "https://app.example.com/analytics",
+      preferencesUrl: PREFERENCES,
+    });
+    expect(email.text).toContain("- Views, -50% from the week before: 5");
+    expect(email.text).toContain("- Watch time, the same as the week before: 45 seconds");
+    expect(email.text).not.toContain("Top videos");
+  });
+
+  it("asks for a review without naming anyone when an API key asked", () => {
+    const email = reviewRequestedEmail({ ...VIDEO, requesterName: null, comment: null });
+    expect(email.text).toContain("Someone asked for a review");
+    expect(email.text).not.toContain("Comment:");
+  });
+
   it("escapes a webhook notice and refuses a link that is not http(s)", () => {
     const notice = { brand: DEFAULT_BRANDING, heading: "A webhook endpoint is failing", message: "<x> failed" };
     const email = webhookNoticeEmail({ ...notice, webhooksUrl: "https://app.example.com/developers/webhooks" });

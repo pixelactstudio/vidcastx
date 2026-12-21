@@ -27,7 +27,7 @@ function TranslateCaptionsForm({
 }) {
   const translate = useTranslateCaptions(videoId);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const uploaded = tracks.filter((track) => track.source === "uploaded").map((track) => track.language);
+  const uploaded = new Set(tracks.filter((track) => track.source === "uploaded").map((track) => track.language));
 
   const form = useAppForm({
     defaultValues: { languages: "" },
@@ -87,10 +87,10 @@ function TranslateCaptionsForm({
                   );
                 })}
               </div>
-              {chosen.some((language) => uploaded.includes(language)) ? (
+              {chosen.some((language) => uploaded.has(language)) ? (
                 <p className="bg-secondary text-muted-foreground rounded-lg border p-3 text-sm">
                   {chosen
-                    .filter((language) => uploaded.includes(language))
+                    .filter((language) => uploaded.has(language))
                     .map((language) => languageName(language))
                     .join(" and ")}{" "}
                   already has an uploaded track, which stays as it is.

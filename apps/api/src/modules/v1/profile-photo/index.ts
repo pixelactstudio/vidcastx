@@ -8,7 +8,7 @@ const ErrorResponse = t.Object({ error: t.String() });
 
 const PhotoBody = t.Object({
   image: t.File({
-    maxSize: `${String(MAX_PHOTO_MB)}m`,
+    maxSize: MAX_PHOTO_MB * 1024 * 1024,
     description: `A JPEG, PNG or WebP image of at most ${String(MAX_PHOTO_MB)} MB, sent as \`multipart/form-data\``,
   }),
 });

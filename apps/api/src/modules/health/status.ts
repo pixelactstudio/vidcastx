@@ -18,7 +18,7 @@ export interface StatusQueue {
 }
 
 /** A status queue that can also name its workers' connections. */
-export type ListedQueue = StatusQueue & { getWorkers: () => Promise<{ [field: string]: string }[]> };
+export type ListedQueue = StatusQueue & { getWorkers: () => Promise<Record<string, string>[]> };
 
 export const STATUS_QUEUES: readonly ListedQueue[] = [
   transcodeQueue,

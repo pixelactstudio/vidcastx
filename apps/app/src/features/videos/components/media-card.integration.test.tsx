@@ -67,7 +67,7 @@ describe("Media card", () => {
     expect(screen.getByText("No downloads.")).toBeVisible();
     await user.click(screen.getByRole("radio", { name: /^MP4 and M4A/ }));
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
-    await user.selectOptions(screen.getByLabelText("Encoding"), "high");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Encoding" }), "high");
     await user.click(screen.getByRole("button", { name: "Save media settings" }));
 
     await waitFor(() => {
@@ -87,7 +87,7 @@ describe("Media card", () => {
     expect(screen.getByLabelText("Highest resolution")).toHaveValue("720");
     await user.click(screen.getByRole("radio", { name: /^Organization default/ }));
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "");
-    await user.selectOptions(screen.getByLabelText("Encoding"), "");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Encoding" }), "");
     await user.click(screen.getByRole("button", { name: "Save media settings" }));
 
     await waitFor(() => {
