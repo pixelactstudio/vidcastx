@@ -15,12 +15,18 @@ import { deliveryLabel, sessionSeconds, viewerCount } from "#app/features/live-s
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDuration } from "#app/lib/format";
 
+/** The health check in a word; "Measuring" until the first sample is in. */
+function healthWord(good: boolean | null): string {
+  if (good === null) return "Measuring";
+  return good ? "Healthy" : "Check the encoder";
+}
+
 function LiveCard({ stream, now }: { stream: LiveStream; now: number }) {
   const { id: orgId } = useActiveOrg();
   const health = useQuery(liveHealthQueryOptions(orgId, stream.id, true)).data?.health;
   const good = health ? healthWarnings(health).length === 0 : null;
   const facts = [
-    good === null ? "Measuring" : good ? "Healthy" : "Check the encoder",
+    healthWord(good),
     deliveryLabel(stream),
     ...(health && health.videoBitrateKbps !== null ? [megabits(health.videoBitrateKbps)] : []),
   ];
