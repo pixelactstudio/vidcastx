@@ -251,9 +251,7 @@ export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps
     <SettingsSection
       title="Two-factor authentication"
       description="After your password, sign-in asks for a code from an authenticator app on your phone."
-      footer={
-        enabled ? undefined : <SectionHint>Some organizations require it before you can open them.</SectionHint>
-      }
+      footer={enabled ? undefined : <SectionHint>Some organizations require it before you can open them.</SectionHint>}
     >
       {!enabled && setup === null ? (
         <PasswordForm

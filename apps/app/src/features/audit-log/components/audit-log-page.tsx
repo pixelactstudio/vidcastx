@@ -148,7 +148,10 @@ function ActorIcon({ event, image }: { event: AuditEvent; image: string | null }
   if (event.actorType === "api_key" || event.actorType === "system") {
     const Icon = event.actorType === "api_key" ? KeyRound : Server;
     return (
-      <span aria-hidden className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full">
+      <span
+        aria-hidden
+        className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full"
+      >
         <Icon className="size-3.5" />
       </span>
     );

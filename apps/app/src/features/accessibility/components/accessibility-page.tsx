@@ -76,13 +76,7 @@ function ReportSummary({ report }: { report: AccessibilityReport }) {
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             {CAPTION_SHARES.map(({ key, label, color, access }) => (
-              <LegendEntry
-                key={key}
-                dot={color}
-                label={label}
-                value={report.captions[key]}
-                access={access}
-              />
+              <LegendEntry key={key} dot={color} label={label} value={report.captions[key]} access={access} />
             ))}
           </div>
           <p className="text-muted-foreground text-sm">
