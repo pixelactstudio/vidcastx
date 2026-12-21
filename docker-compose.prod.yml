@@ -269,6 +269,7 @@ services:
       # Quotas, 0 for none: bytes stored, and minutes transcoded per month, per organization
       STORAGE_QUOTA_BYTES_PER_ORG: ${STORAGE_QUOTA_BYTES_PER_ORG:-0}
       ENCODING_QUOTA_MINUTES_PER_ORG: ${ENCODING_QUOTA_MINUTES_PER_ORG:-0}
+      LIVE_QUOTA_HOURS_PER_ORG: ${LIVE_QUOTA_HOURS_PER_ORG:-0}
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}

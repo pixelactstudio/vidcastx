@@ -51,6 +51,7 @@ describe("GET /api/v1/organization/limits", () => {
       maxUploadBytes: null,
       maxStorageBytes: null,
       maxEncodedMinutesPerMonth: null,
+      maxLiveHoursPerMonth: null,
     });
     expect(data?.effective).toEqual(data?.instance);
   });

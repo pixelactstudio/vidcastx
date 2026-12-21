@@ -49,10 +49,16 @@ export const UsageResponse = t.Object({
         description:
           "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
       }),
+      liveHoursPerMonth: t.Nullable(
+        t.Integer({ description: "Hours the organization may stream live per calendar month; null: none." }),
+      ),
+      liveSecondsThisMonth: t.Integer({
+        description: "Seconds streamed live this calendar month (UTC), sessions still live included.",
+      }),
     },
     {
       description:
-        "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
+        "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month; over the live quota, no new session starts.",
     },
   ),
   totals: t.Object({

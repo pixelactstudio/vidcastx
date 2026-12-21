@@ -306,6 +306,7 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | `MAX_TRANSCODES_PER_ORG`         | No       | `2`     | Videos one organization may have `dispatched` or `processing` at once. Workers still cap the total with `CONCURRENT_JOBS`.                                                                                                                       |
 | `STORAGE_QUOTA_BYTES_PER_ORG`    | No       | `0`     | Bytes one organization may store, `0` for no quota. Storage is measured hourly; over the quota, new uploads are refused with `413`. See [Quotas](#quotas).                                                                                       |
 | `ENCODING_QUOTA_MINUTES_PER_ORG` | No       | `0`     | Minutes of video one organization may transcode per calendar month (UTC), `0` for no quota. Over it, its queued videos wait for the next month. See [Quotas](#quotas).                                                                           |
+| `LIVE_QUOTA_HOURS_PER_ORG`       | No       | `0`     | Hours one organization may stream live per calendar month (UTC), `0` for no quota. Over it, encoders are refused when a new session starts; a live session is never cut off. See [Quotas](#quotas). |
 | `STALE_JOB_TIMEOUT_MINUTES`      | No       | `180`   | A video with no progress report for this long while `dispatched` or `processing` is re-queued by the reaper. At least 1.                                                                                                                         |
 | `STALE_JOB_MAX_REQUEUES`         | No       | `2`     | Re-queues before the reaper marks such a video `failed`.                                                                                                                                                                                         |
 | `TRANSCODE_MAX_ATTEMPTS`         | No       | `3`     | Attempts of a transcode before the video is `failed`, from 1 to 20. A source FFmpeg cannot read is not retried.                                                                                                                                  |
@@ -332,6 +333,7 @@ curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/li
 | `maxUploadBytes`            | `UPLOAD_MAX_BYTES`               |
 | `maxStorageBytes`           | `STORAGE_QUOTA_BYTES_PER_ORG`    |
 | `maxEncodedMinutesPerMonth` | `ENCODING_QUOTA_MINUTES_PER_ORG` |
+| `maxLiveHoursPerMonth`      | `LIVE_QUOTA_HOURS_PER_ORG`       |
 
 `null` puts a field back on the default. `GET` on the same address shows the organization's overrides and the limits in effect. Members of the organization see the limits in effect with `GET /api/v1/organization/limits`.
 

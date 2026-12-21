@@ -6,7 +6,9 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import type { LiveStreamEventType } from "./events";
+import { utcDay } from "../analytics/collect";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
+import { addUsage, liveSecondsInMonth } from "../usage/meter";
 import { emitLiveSessionEnded, emitLiveStreamEventWith } from "./events";
 import { ingestServerOf } from "./placement";
 import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
@@ -106,7 +108,16 @@ export async function closeOpenSession(
     .set({ endedAt: new Date(), endReason, endMessage })
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)))
     .returning();
-  return ended ?? null;
+  if (!ended?.endedAt) return null;
+  // Kept in the day's usage, so deleting the stream does not give the quota back.
+  await addUsage(tx, [
+    {
+      orgId: ended.orgId,
+      day: utcDay(ended.endedAt),
+      liveSeconds: liveSecondsInMonth(ended.startedAt, ended.endedAt),
+    },
+  ]);
+  return ended;
 }
 
 /** How a move is made: see `moveLiveStream`. */
