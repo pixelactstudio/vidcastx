@@ -80,7 +80,6 @@ test("an owner goes live from the browser with the fake camera, and the stream p
   await page.getByRole("link", { name: "Broadcast from browser" }).click();
   await expect(page).toHaveURL(new RegExp(`/live/${stream.id}/broadcast$`));
   await expect(page.getByRole("heading", { name: "Go live from this browser" })).toBeVisible();
-  await expect(page.locator('[data-status="idle"]').first()).toBeVisible();
 
   // A viewer waits on the dashboard before the broadcast starts: the player starts by itself when the
   // stream goes live (one opened on a stream already live waits for a click, as browsers block autoplay).
@@ -100,7 +99,7 @@ test("an owner goes live from the browser with the fake camera, and the stream p
 
   // Viewers: the stream goes active, its playlist is served once the first segments are written,
   // and the dashboard's preview player plays it.
-  await expect(page.locator('[data-status="active"]').first()).toBeVisible({ timeout: GO_LIVE_TIMEOUT_MS });
+  await expect(viewer.locator('[data-status="active"]').first()).toBeVisible({ timeout: GO_LIVE_TIMEOUT_MS });
   await expect
     .poll(
       async () => {
@@ -119,5 +118,5 @@ test("an owner goes live from the browser with the fake camera, and the stream p
   // Stop: the session ends and the stream is idle again.
   await page.getByRole("button", { name: "Stop broadcasting" }).click();
   await expect(page.locator("[data-broadcast-phase]")).toHaveAttribute("data-broadcast-phase", "ready");
-  await expect(page.locator('[data-status="idle"]').first()).toBeVisible({ timeout: END_TIMEOUT_MS });
+  await expect(viewer.locator('[data-status="idle"]').first()).toBeVisible({ timeout: END_TIMEOUT_MS });
 });

@@ -9941,7 +9941,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
@@ -9958,7 +9958,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
@@ -9975,7 +9975,7 @@
                 "properties": {
                   "image": {
                     "default": "File",
-                    "maxSize": "5m",
+                    "maxSize": 5242880,
                     "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
                     "type": "string",
                     "format": "binary"
@@ -45046,7 +45046,7 @@
           "Organization"
         ],
         "summary": "Get the organization's media limits",
-        "description": "Transcodes at once, live streams, DVR window, simulcast targets per stream, upload size and the storage, monthly encoding and monthly live streaming quotas (0: none). `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
+        "description": "Transcodes at once, live streams, DVR window, simulcast targets per stream, upload size and the storage and monthly encoding quotas (0: none). `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
         "security": [
           {
             "apiKey": []
@@ -45082,8 +45082,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -45159,18 +45158,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -45194,8 +45181,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -45319,26 +45305,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "nullable": true,
-                          "anyOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -45370,8 +45336,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -45447,18 +45412,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -45639,8 +45592,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -45716,18 +45668,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -45751,8 +45691,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -45876,26 +45815,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "nullable": true,
-                          "anyOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -45927,8 +45846,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -46004,18 +45922,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -46351,32 +46257,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "maxLiveHoursPerMonth": {
-                    "nullable": true,
-                    "anyOf": [
-                      {
-                        "minimum": 0,
-                        "maximum": 1000000,
-                        "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
-                        "anyOf": [
-                          {
-                            "format": "integer",
-                            "default": 0,
-                            "type": "string"
-                          },
-                          {
-                            "minimum": 0,
-                            "maximum": 1000000,
-                            "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 }
               }
@@ -46554,32 +46434,6 @@
                             "minimum": 0,
                             "maximum": 100000000,
                             "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "maxLiveHoursPerMonth": {
-                    "nullable": true,
-                    "anyOf": [
-                      {
-                        "minimum": 0,
-                        "maximum": 1000000,
-                        "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
-                        "anyOf": [
-                          {
-                            "format": "integer",
-                            "default": 0,
-                            "type": "string"
-                          },
-                          {
-                            "minimum": 0,
-                            "maximum": 1000000,
-                            "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
                             "type": "integer"
                           }
                         ]
@@ -46773,32 +46627,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "maxLiveHoursPerMonth": {
-                    "nullable": true,
-                    "anyOf": [
-                      {
-                        "minimum": 0,
-                        "maximum": 1000000,
-                        "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
-                        "anyOf": [
-                          {
-                            "format": "integer",
-                            "default": 0,
-                            "type": "string"
-                          },
-                          {
-                            "minimum": 0,
-                            "maximum": 1000000,
-                            "description": "Hours of live streaming per calendar month (UTC); 0 for none. Instance default: `LIVE_QUOTA_HOURS_PER_ORG`.",
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 }
               }
@@ -46832,8 +46660,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -46909,18 +46736,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -46944,8 +46759,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -47069,26 +46883,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "nullable": true,
-                          "anyOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -47120,8 +46914,7 @@
                         "maxSimulcastTargets",
                         "maxUploadBytes",
                         "maxStorageBytes",
-                        "maxEncodedMinutesPerMonth",
-                        "maxLiveHoursPerMonth"
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -47197,18 +46990,6 @@
                           ]
                         },
                         "maxEncodedMinutesPerMonth": {
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "maxLiveHoursPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -47585,272 +47366,6 @@
         "operationId": "getApiV1AccessibilityReport"
       }
     },
-    "/api/v1/accessibility/videos": {
-      "get": {
-        "tags": [
-          "Accessibility"
-        ],
-        "summary": "List ready videos by accessibility",
-        "description": "Newest first, 25 a page.",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "filter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": "attention",
-              "description": "`attention` (not complete) by default",
-              "type": "string",
-              "enum": [
-                "attention",
-                "unreviewed",
-                "no-captions",
-                "all"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "anyOf": [
-                {
-                  "format": "numeric",
-                  "default": 0,
-                  "type": "string"
-                },
-                {
-                  "minimum": 1,
-                  "default": 1,
-                  "type": "number"
-                }
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "total",
-                    "pageSize",
-                    "videos"
-                  ],
-                  "properties": {
-                    "total": {
-                      "minimum": 0,
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "minimum": 0,
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "pageSize": {
-                      "minimum": 1,
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "minimum": 1,
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "videos": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "title",
-                          "captions",
-                          "transcript",
-                          "audioDescription",
-                          "complete",
-                          "thumbnailUrl",
-                          "languages"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "captions": {
-                            "type": "string",
-                            "enum": [
-                              "none",
-                              "auto",
-                              "reviewed"
-                            ]
-                          },
-                          "transcript": {
-                            "type": "boolean"
-                          },
-                          "audioDescription": {
-                            "nullable": true,
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "enum": [
-                              "included",
-                              "not_needed"
-                            ]
-                          },
-                          "complete": {
-                            "type": "boolean"
-                          },
-                          "thumbnailUrl": {
-                            "nullable": true,
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "languages": {
-                            "minimum": 0,
-                            "description": "Caption languages, forced tracks aside",
-                            "anyOf": [
-                              {
-                                "format": "integer",
-                                "default": 0,
-                                "type": "string"
-                              },
-                              {
-                                "minimum": 0,
-                                "description": "Caption languages, forced tracks aside",
-                                "type": "integer"
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A signed-in session with no active organization, or a request that fails validation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid API key or session.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1AccessibilityVideos"
-      }
-    },
     "/api/v1/accessibility/report.csv": {
       "get": {
         "tags": [
@@ -48152,8 +47667,7 @@
                               "title",
                               "playbackId",
                               "visibility",
-                              "takenDown",
-                              "thumbnailUrl"
+                              "takenDown"
                             ],
                             "properties": {
                               "id": {
@@ -48174,14 +47688,6 @@
                               },
                               "takenDown": {
                                 "type": "boolean"
-                              },
-                              "thumbnailUrl": {
-                                "nullable": true,
-                                "description": "The video's poster",
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
                               }
                             }
                           }
@@ -48521,8 +48027,7 @@
                         "title",
                         "playbackId",
                         "visibility",
-                        "takenDown",
-                        "thumbnailUrl"
+                        "takenDown"
                       ],
                       "properties": {
                         "id": {
@@ -48543,14 +48048,6 @@
                         },
                         "takenDown": {
                           "type": "boolean"
-                        },
-                        "thumbnailUrl": {
-                          "nullable": true,
-                          "description": "The video's poster",
-                          "type": [
-                            "string",
-                            "null"
-                          ]
                         }
                       }
                     }
@@ -51946,753 +51443,6 @@
         "operationId": "putApiV1MeActive-organization"
       }
     },
-    "/api/v1/me/photo": {
-      "post": {
-        "tags": [
-          "Organization"
-        ],
-        "summary": "Upload your profile photo",
-        "description": "Replaces the photo member lists and menus show.",
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "image"
-                ],
-                "properties": {
-                  "image": {
-                    "default": "File",
-                    "maxSize": "5m",
-                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "image"
-                ],
-                "properties": {
-                  "image": {
-                    "default": "File",
-                    "maxSize": "5m",
-                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "image"
-                ],
-                "properties": {
-                  "image": {
-                    "default": "File",
-                    "maxSize": "5m",
-                    "description": "A JPEG, PNG or WebP image of at most 5 MB, sent as `multipart/form-data`",
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "image"
-                  ],
-                  "properties": {
-                    "image": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Response for status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postApiV1MePhoto"
-      },
-      "delete": {
-        "tags": [
-          "Organization"
-        ],
-        "summary": "Remove your profile photo",
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "image"
-                  ],
-                  "properties": {
-                    "image": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A signed-in session with no active organization, or a request that fails validation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "deleteApiV1MePhoto"
-      }
-    },
-    "/api/v1/avatars/{userId}/{file}": {
-      "get": {
-        "tags": [
-          "Organization"
-        ],
-        "summary": "Get a profile photo",
-        "security": [],
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z0-9_-]{1,64}$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "file",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z0-9_-]{1,64}\\.(jpg|png|webp)$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1AvatarsByUserIdByFile"
-      }
-    },
-    "/api/v1/admin/stats": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Get the server's totals",
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "accounts",
-                    "organizations",
-                    "videos",
-                    "storageBytes"
-                  ],
-                  "properties": {
-                    "accounts": {
-                      "type": "number"
-                    },
-                    "organizations": {
-                      "description": "Not counting the ones scheduled for deletion",
-                      "type": "number"
-                    },
-                    "videos": {
-                      "description": "Outside the trash",
-                      "type": "number"
-                    },
-                    "storageBytes": {
-                      "description": "Bytes of every video's files",
-                      "type": "number"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A signed-in session with no active organization, or a request that fails validation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1AdminStats"
-      }
-    },
-    "/api/v1/admin/domains": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "List every email domain",
-        "description": "Newest first; `search` matches a domain or an organization's name.",
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Part of a name, email or slug",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 50,
-              "anyOf": [
-                {
-                  "format": "numeric",
-                  "default": 0,
-                  "type": "string"
-                },
-                {
-                  "minimum": 1,
-                  "maximum": 100,
-                  "default": 50,
-                  "type": "number"
-                }
-              ]
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "minimum": 0,
-              "default": 0,
-              "anyOf": [
-                {
-                  "format": "numeric",
-                  "default": 0,
-                  "type": "string"
-                },
-                {
-                  "minimum": 0,
-                  "default": 0,
-                  "type": "number"
-                }
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "domains",
-                    "total"
-                  ],
-                  "properties": {
-                    "domains": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "domain",
-                          "verified",
-                          "createdAt",
-                          "organization"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "domain": {
-                            "type": "string"
-                          },
-                          "verified": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              {
-                                "format": "date",
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              }
-                            ]
-                          },
-                          "organization": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "name"
-                            ],
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "total": {
-                      "type": "number"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A signed-in session with no active organization, or a request that fails validation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1AdminDomains"
-      }
-    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -54927,7 +53677,7 @@
           "System"
         ],
         "summary": "Get the system status",
-        "description": "What this server runs and how it is doing, for organization owners: the release, whether PostgreSQL, Redis and object storage answer, every job queue with its connected workers, which optional services are configured (AI, email, live, CDN delivery, webhooks, MCP, URL import), and a list of issues worst first, each with the docs page that explains the fix. Instance administrators (`INSTANCE_ADMIN_EMAILS`) also get `details`: uptime, versions, latencies and hosts, never a credential.",
+        "description": "What this server runs and how it is doing, for organization owners: the release, whether PostgreSQL, Redis and object storage answer, every job queue with its connected workers, which optional services are configured (AI, email, live, CDN delivery, webhooks, MCP, URL import), and a list of issues worst first, each with the docs page that explains the fix.",
         "security": [
           {
             "apiKey": []
@@ -54951,8 +53701,7 @@
                     "queues",
                     "services",
                     "issues",
-                    "checkedAt",
-                    "details"
+                    "checkedAt"
                   ],
                   "properties": {
                     "version": {
@@ -55223,220 +53972,6 @@
                           "type": "number"
                         }
                       ]
-                    },
-                    "details": {
-                      "nullable": true,
-                      "description": "Only for instance administrators; null for other owners.",
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "required": [
-                        "uptimeSeconds",
-                        "postgres",
-                        "redis",
-                        "storage",
-                        "smtpHost",
-                        "workers"
-                      ],
-                      "properties": {
-                        "uptimeSeconds": {
-                          "description": "How long this API process has run.",
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "description": "How long this API process has run.",
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "postgres": {
-                          "type": "object",
-                          "required": [
-                            "latencyMs",
-                            "version",
-                            "vectorVersion",
-                            "host"
-                          ],
-                          "properties": {
-                            "latencyMs": {
-                              "nullable": true,
-                              "anyOf": [
-                                {
-                                  "description": "Milliseconds; null when it did not answer.",
-                                  "anyOf": [
-                                    {
-                                      "format": "integer",
-                                      "default": 0,
-                                      "type": "string"
-                                    },
-                                    {
-                                      "description": "Milliseconds; null when it did not answer.",
-                                      "type": "integer"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "version": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "vectorVersion": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "host": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
-                        },
-                        "redis": {
-                          "type": "object",
-                          "required": [
-                            "latencyMs",
-                            "version",
-                            "usedMemoryBytes",
-                            "host"
-                          ],
-                          "properties": {
-                            "latencyMs": {
-                              "nullable": true,
-                              "anyOf": [
-                                {
-                                  "description": "Milliseconds; null when it did not answer.",
-                                  "anyOf": [
-                                    {
-                                      "format": "integer",
-                                      "default": 0,
-                                      "type": "string"
-                                    },
-                                    {
-                                      "description": "Milliseconds; null when it did not answer.",
-                                      "type": "integer"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "version": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "usedMemoryBytes": {
-                              "nullable": true,
-                              "anyOf": [
-                                {
-                                  "anyOf": [
-                                    {
-                                      "format": "integer",
-                                      "default": 0,
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "integer"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "host": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
-                        },
-                        "storage": {
-                          "type": "object",
-                          "required": [
-                            "latencyMs",
-                            "host",
-                            "bucket"
-                          ],
-                          "properties": {
-                            "latencyMs": {
-                              "nullable": true,
-                              "anyOf": [
-                                {
-                                  "description": "Milliseconds; null when it did not answer.",
-                                  "anyOf": [
-                                    {
-                                      "format": "integer",
-                                      "default": 0,
-                                      "type": "string"
-                                    },
-                                    {
-                                      "description": "Milliseconds; null when it did not answer.",
-                                      "type": "integer"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "host": {
-                              "nullable": true,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "bucket": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "smtpHost": {
-                          "nullable": true,
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "workers": {
-                          "description": "The addresses each queue's workers connect from.",
-                          "type": "object",
-                          "patternProperties": {
-                            "^(.*)$": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            }
-                          }
-                        }
-                      }
                     }
                   }
                 }
@@ -60865,14 +59400,12 @@
                       }
                     },
                     "quotas": {
-                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month; over the live quota, no new session starts.",
+                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
                       "type": "object",
                       "required": [
                         "storageBytes",
                         "encodedMinutesPerMonth",
-                        "encodedSecondsThisMonth",
-                        "liveHoursPerMonth",
-                        "liveSecondsThisMonth"
+                        "encodedSecondsThisMonth"
                       ],
                       "properties": {
                         "storageBytes": {
@@ -60929,42 +59462,6 @@
                             },
                             {
                               "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "liveHoursPerMonth": {
-                          "nullable": true,
-                          "anyOf": [
-                            {
-                              "description": "Hours the organization may stream live per calendar month; null: none.",
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "description": "Hours the organization may stream live per calendar month; null: none.",
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "liveSecondsThisMonth": {
-                          "description": "Seconds streamed live this calendar month (UTC), sessions still live included.",
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "description": "Seconds streamed live this calendar month (UTC), sessions still live included.",
                               "type": "integer"
                             }
                           ]
@@ -61349,14 +59846,12 @@
                       }
                     },
                     "quotas": {
-                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month; over the live quota, no new session starts.",
+                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
                       "type": "object",
                       "required": [
                         "storageBytes",
                         "encodedMinutesPerMonth",
-                        "encodedSecondsThisMonth",
-                        "liveHoursPerMonth",
-                        "liveSecondsThisMonth"
+                        "encodedSecondsThisMonth"
                       ],
                       "properties": {
                         "storageBytes": {
@@ -61413,42 +59908,6 @@
                             },
                             {
                               "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
-                              "type": "integer"
-                            }
-                          ]
-                        },
-                        "liveHoursPerMonth": {
-                          "nullable": true,
-                          "anyOf": [
-                            {
-                              "description": "Hours the organization may stream live per calendar month; null: none.",
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "description": "Hours the organization may stream live per calendar month; null: none.",
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "liveSecondsThisMonth": {
-                          "description": "Seconds streamed live this calendar month (UTC), sessions still live included.",
-                          "anyOf": [
-                            {
-                              "format": "integer",
-                              "default": 0,
-                              "type": "string"
-                            },
-                            {
-                              "description": "Seconds streamed live this calendar month (UTC), sessions still live included.",
                               "type": "integer"
                             }
                           ]
@@ -61809,8 +60268,7 @@
                           "deploymentId",
                           "authLoginUrl",
                           "jwksUrl",
-                          "createdAt",
-                          "lastLaunchAt"
+                          "createdAt"
                         ],
                         "properties": {
                           "id": {
@@ -61855,30 +60313,6 @@
                               },
                               {
                                 "type": "number"
-                              }
-                            ]
-                          },
-                          "lastLaunchAt": {
-                            "nullable": true,
-                            "anyOf": [
-                              {
-                                "description": "The last verified launch, to a few minutes; null: none yet.",
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "date-time"
-                                  },
-                                  {
-                                    "format": "date",
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
                               }
                             ]
                           }
@@ -62158,8 +60592,7 @@
                     "deploymentId",
                     "authLoginUrl",
                     "jwksUrl",
-                    "createdAt",
-                    "lastLaunchAt"
+                    "createdAt"
                   ],
                   "properties": {
                     "id": {
@@ -62204,30 +60637,6 @@
                         },
                         {
                           "type": "number"
-                        }
-                      ]
-                    },
-                    "lastLaunchAt": {
-                      "nullable": true,
-                      "anyOf": [
-                        {
-                          "description": "The last verified launch, to a few minutes; null: none yet.",
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            {
-                              "format": "date",
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "null"
                         }
                       ]
                     }

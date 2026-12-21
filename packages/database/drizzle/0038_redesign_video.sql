@@ -9,21 +9,21 @@ CREATE TABLE "analytics_annotation" (
 );
 --> statement-breakpoint
 CREATE TABLE "video_country_daily" (
+	"id" text PRIMARY KEY NOT NULL,
 	"video_id" text NOT NULL,
 	"org_id" text NOT NULL,
 	"day" date NOT NULL,
 	"country" text NOT NULL,
-	"views" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "video_country_daily_video_id_day_country_pk" PRIMARY KEY("video_id","day","country")
+	"views" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "video_retention_daily" (
+	"id" text PRIMARY KEY NOT NULL,
 	"video_id" text NOT NULL,
 	"day" date NOT NULL,
 	"bucket" integer NOT NULL,
 	"viewers" integer DEFAULT 0 NOT NULL,
-	"rewatchers" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "video_retention_daily_video_id_day_bucket_pk" PRIMARY KEY("video_id","day","bucket")
+	"rewatchers" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "video" ADD COLUMN "encoding_preset" text;--> statement-breakpoint
@@ -40,4 +40,6 @@ ALTER TABLE "video_country_daily" ADD CONSTRAINT "video_country_daily_org_id_org
 ALTER TABLE "video_retention_daily" ADD CONSTRAINT "video_retention_daily_video_id_video_id_fk" FOREIGN KEY ("video_id") REFERENCES "public"."video"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "analytics_annotation_orgId_day_idx" ON "analytics_annotation" USING btree ("org_id","day");--> statement-breakpoint
 CREATE INDEX "analytics_annotation_videoId_idx" ON "analytics_annotation" USING btree ("video_id");--> statement-breakpoint
-CREATE INDEX "video_country_daily_orgId_day_idx" ON "video_country_daily" USING btree ("org_id","day");
+CREATE UNIQUE INDEX "video_country_daily_video_day_country_uidx" ON "video_country_daily" USING btree ("video_id","day","country");--> statement-breakpoint
+CREATE INDEX "video_country_daily_orgId_day_idx" ON "video_country_daily" USING btree ("org_id","day");--> statement-breakpoint
+CREATE UNIQUE INDEX "video_retention_daily_video_day_bucket_uidx" ON "video_retention_daily" USING btree ("video_id","day","bucket");

@@ -19,6 +19,9 @@ const endpoint: WebhookEndpoint = {
   consecutiveFailures: 0,
   failingSince: null,
   disabledReason: null,
+  successRate24h: null,
+  retrying: 0,
+  lastDeliveryAt: null,
 };
 
 describe("emptyWebhookForm", () => {
