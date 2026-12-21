@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GraduationCap, MoreHorizontal, Plus } from "lucide-react";
 
-import { Button } from "@vidcastx/ui/components/button";
+import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -219,10 +219,10 @@ export function LtiPlatformsPage() {
         description="Course links from these platforms open their videos. LTI 1.3 with Deep Linking, so teachers pick a video from Vidcastx inside the course editor."
         actions={
           canManage ? (
-            <Button render={<a href="#register-platform" />} nativeButton={false}>
+            <a href="#register-platform" className={buttonVariants()}>
               <Plus />
               Register platform
-            </Button>
+            </a>
           ) : null
         }
       />
