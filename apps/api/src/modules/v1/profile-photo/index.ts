@@ -59,7 +59,7 @@ export const avatarController = new Elysia({ prefix: "/avatars", name: "avatar-c
   async function getAvatar({ params, status }) {
     const photo = await ProfilePhotoService.read(params.userId, params.file);
     if (!photo) return status(404, { error: "Not found" });
-    return new Response(photo.bytes, {
+    return new Response(new Uint8Array(photo.bytes), {
       headers: { "content-type": photo.type, "cache-control": "public, max-age=31536000, immutable" },
     });
   },

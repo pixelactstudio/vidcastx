@@ -1,5 +1,5 @@
 import type { OrganizationUsage } from "#app/features/analytics/api/usage";
-import { formatDay } from "./analytics-format";
+import { formatDay } from "#app/features/analytics/utils/analytics-format";
 
 export const USAGE_METRICS = {
   played: { label: "Played", title: "Played per day", description: "Time watched" },

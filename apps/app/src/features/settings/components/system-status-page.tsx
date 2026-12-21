@@ -108,7 +108,7 @@ function dependenciesOf({ checks, details }: SystemStatus): Dependency[] {
       icon: Server,
       facts: [
         redis?.version,
-        redis?.usedMemoryBytes === null || redis === undefined ? null : `${formatBytes(redis.usedMemoryBytes)} used`,
+        typeof redis?.usedMemoryBytes === "number" ? `${formatBytes(redis.usedMemoryBytes)} used` : null,
         redis?.host,
       ],
       latencyMs: redis?.latencyMs,

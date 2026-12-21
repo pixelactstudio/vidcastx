@@ -10,10 +10,9 @@ import { formatDay } from "#app/features/analytics/utils/analytics-format";
 import { USAGE_METRICS, usageSeries } from "#app/features/analytics/utils/usage-chart-data";
 import { chartTicks, spread } from "#app/lib/chart-scale";
 
-const OPTIONS = Object.entries(USAGE_METRICS).map(([value, metric]) => ({
-  // Object.entries widens the keys of a constant record to string.
-  value: value as UsageMetric,
-  label: metric.label,
+const OPTIONS = (["played", "transcoded", "storage"] as const).map((value) => ({
+  value,
+  label: USAGE_METRICS[value].label,
 }));
 
 /** One measure per day as bars, the unfinished day lighter. */
