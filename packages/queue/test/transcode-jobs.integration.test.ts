@@ -4,9 +4,8 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   cancelPendingTranscodeJob,
   removeFinishedTranscodeJobs,
-  transcodeLog,
-  transcodeState,
   transcodeQueue,
+  transcodeState,
   UnrecoverableError,
   Worker,
 } from "@vidcastx/queue";

@@ -13,7 +13,7 @@ const API = "http://localhost:4001/api/v1/playback";
 
 interface SeedOptions {
   visibility?: "public" | "private";
-  status?: "ready" | "processing";
+  status?: "ready" | "queued";
   deletedAt?: Date | null;
   assets?: ("hls_playlist" | "thumbnail" | "preview_gif")[];
 }
@@ -102,8 +102,8 @@ describe("GET /api/v1/playback/:playbackId", () => {
 
   it("404s for unknown, trashed and not-ready videos", async () => {
     const trashed = await seedVideo({ deletedAt: new Date() });
-    const processing = await seedVideo({ status: "processing" });
-    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, processing.playbackId]) {
+    const queued = await seedVideo({ status: "queued" });
+    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, queued.playbackId]) {
       expect((await get(playbackId)).status).toBe(404);
     }
   });

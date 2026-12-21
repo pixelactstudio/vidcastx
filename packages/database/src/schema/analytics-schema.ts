@@ -1,4 +1,4 @@
-import { bigint, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, date, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
@@ -56,6 +56,9 @@ export const videoAnalyticsDaily = pgTable(
 export const videoCountryDaily = pgTable(
   "video_country_daily",
   {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("vcd")),
     videoId: text("video_id")
       .notNull()
       .references(() => videos.id, { onDelete: "cascade" }),
@@ -68,7 +71,7 @@ export const videoCountryDaily = pgTable(
     views: integer("views").notNull().default(0),
   },
   (table) => [
-    primaryKey({ columns: [table.videoId, table.day, table.country] }),
+    uniqueIndex("video_country_daily_video_day_country_uidx").on(table.videoId, table.day, table.country),
     index("video_country_daily_orgId_day_idx").on(table.orgId, table.day),
   ],
 );
@@ -80,6 +83,9 @@ export const RETENTION_BUCKETS = 100;
 export const videoRetentionDaily = pgTable(
   "video_retention_daily",
   {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("vrd")),
     videoId: text("video_id")
       .notNull()
       .references(() => videos.id, { onDelete: "cascade" }),
@@ -91,7 +97,7 @@ export const videoRetentionDaily = pgTable(
     /** Of them, the ones who played it again. */
     rewatchers: integer("rewatchers").notNull().default(0),
   },
-  (table) => [primaryKey({ columns: [table.videoId, table.day, table.bucket] })],
+  (table) => [uniqueIndex("video_retention_daily_video_day_bucket_uidx").on(table.videoId, table.day, table.bucket)],
 );
 
 /** A note on a day of the analytics charts ("Newsletter send"), on one video or on every chart of the organization. */
