@@ -49,7 +49,7 @@ export function ConfirmDialog({
             <AlertDialogMedia
               className={
                 destructive
-                  ? "bg-utility-rose-50 text-destructive ring-utility-rose-50/60 mt-1 mr-1 ml-1 size-9 rounded-full border-0 shadow-none ring-6"
+                  ? "bg-utility-red-50 text-destructive ring-utility-red-50/60 mt-1 mr-1 ml-1 size-9 rounded-full border-0 shadow-none ring-6"
                   : "size-10 rounded-lg"
               }
             >

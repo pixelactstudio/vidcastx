@@ -25,7 +25,7 @@ function UploadIcon({ upload }: { upload: UploadItem }) {
   }
   if (upload.status === "error") {
     return (
-      <span className="bg-utility-rose-50 text-utility-rose-700 flex size-8 shrink-0 items-center justify-center rounded-full">
+      <span className="bg-utility-red-50 text-utility-red-700 flex size-8 shrink-0 items-center justify-center rounded-full">
         <CircleAlert aria-hidden className="size-4" />
       </span>
     );

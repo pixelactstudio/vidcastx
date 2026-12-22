@@ -33,8 +33,8 @@ interface BannerProps {
 const TONES = {
   neutral: { box: "bg-secondary border-input", icon: "bg-background text-muted-foreground", title: "text-foreground" },
   danger: {
-    box: "border-utility-rose-200 bg-utility-rose-50",
-    icon: "bg-utility-rose-200/60 text-destructive",
+    box: "border-utility-red-200 bg-utility-red-50",
+    icon: "bg-utility-red-200/60 text-destructive",
     title: "text-destructive",
   },
   brand: {

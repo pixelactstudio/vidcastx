@@ -28,7 +28,7 @@ export function ErrorState({ title = "Something went wrong", error, onRetry, act
       <EmptyHeader>
         <EmptyMedia
           variant="icon"
-          className="bg-utility-rose-50 text-destructive ring-utility-rose-50/60 rounded-full border-0 shadow-none ring-8"
+          className="bg-utility-red-50 text-destructive ring-utility-red-50/60 rounded-full border-0 shadow-none ring-8"
         >
           <TriangleAlert />
         </EmptyMedia>

@@ -18,7 +18,7 @@ export function DangerZone({ video }: { video: VideoDetail }) {
   const [dialog, setDialog] = useState<"trash" | "takedown" | null>(null);
 
   return (
-    <Card className="border-utility-rose-200">
+    <Card className="border-utility-red-200">
       <CardHeader>
         <CardTitle className="text-destructive">Danger zone</CardTitle>
       </CardHeader>

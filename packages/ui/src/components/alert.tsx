@@ -15,7 +15,7 @@ const alertVariants = cva(
         success:
           "border-utility-green-200 bg-utility-green-50 text-utility-green-700 *:data-[slot=alert-description]:text-utility-green-700",
         destructive:
-          "border-utility-rose-200 bg-utility-rose-50 text-utility-rose-700 *:data-[slot=alert-description]:text-utility-rose-700 *:[svg]:text-current",
+          "border-utility-red-200 bg-utility-red-50 text-utility-red-700 *:data-[slot=alert-description]:text-utility-red-700 *:[svg]:text-current",
       },
     },
     defaultVariants: {

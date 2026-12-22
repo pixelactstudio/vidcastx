@@ -14,7 +14,7 @@ const badgeVariants = cva(
         secondary: "border-utility-neutral-200 bg-utility-neutral-50 text-utility-neutral-700",
         success: "border-utility-green-200 bg-utility-green-50 text-utility-green-700",
         warning: "border-utility-yellow-200 bg-utility-yellow-50 text-utility-yellow-700",
-        destructive: "border-utility-rose-200 bg-utility-rose-50 text-utility-rose-700",
+        destructive: "border-utility-red-200 bg-utility-red-50 text-utility-red-700",
         outline: "border-input bg-background text-secondary-foreground shadow-xs",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-brand-secondary underline-offset-4 hover:underline",

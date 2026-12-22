@@ -64,7 +64,7 @@ function DangerZone({ stream }: { stream: LiveStream }) {
   return (
     <section aria-label="Danger zone" className="grid gap-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-8">
       <h2 className="text-destructive text-sm font-semibold">Danger zone</h2>
-      <Card className="border-utility-rose-200">
+      <Card className="border-utility-red-200">
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
