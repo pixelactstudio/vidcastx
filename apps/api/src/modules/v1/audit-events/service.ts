@@ -2,9 +2,11 @@ import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
 import type { SQL } from "@vidcastx/database";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
 
-import { and, desc, eq, gte, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gte, inArray, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
+import { folders } from "@vidcastx/database/schema/folder-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 
 export interface AuditEventFilters {
   action?: string;
@@ -60,6 +62,33 @@ function present({ cursorAt: _cursorAt, ...event }: AuditEventRow) {
   return event;
 }
 
+/**
+ * Names of the folders and videos the events' details mention by id, such as the folder a video
+ * moved to. Those deleted since are absent.
+ */
+async function namesIn(orgId: string, events: AuditEventRow[]): Promise<Record<string, string>> {
+  const values = new Set(events.flatMap((event) => Object.values(event.details)));
+  const idsOf = (prefix: string) =>
+    [...values].filter((value): value is string => typeof value === "string" && value.startsWith(prefix));
+  const folderIds = idsOf("fld_");
+  const videoIds = idsOf("vid_");
+  const [folderRows, videoRows] = await Promise.all([
+    folderIds.length > 0
+      ? db
+          .select({ id: folders.id, name: folders.name })
+          .from(folders)
+          .where(and(eq(folders.orgId, orgId), inArray(folders.id, folderIds)))
+      : [],
+    videoIds.length > 0
+      ? db
+          .select({ id: videos.id, name: videos.title })
+          .from(videos)
+          .where(and(eq(videos.orgId, orgId), inArray(videos.id, videoIds)))
+      : [],
+  ]);
+  return Object.fromEntries([...folderRows, ...videoRows].map((row) => [row.id, row.name]));
+}
+
 /** A CSV field: quoted when it holds a comma, quote or line break; formula prefixes defused for spreadsheets. */
 function csvField(value: string | null): string {
   if (value === null) return "";
@@ -102,9 +131,11 @@ export const AuditEventService = {
       ? sql`(${auditEvents.createdAt}, ${auditEvents.id}) < (${page.cursor.at}::timestamp, ${page.cursor.id})`
       : undefined;
     const rows = await selectEvents([...filtersOf(orgId, filters), afterCursor], page.limit + 1);
-    const last = rows.slice(0, page.limit).at(-1);
+    const events = rows.slice(0, page.limit);
+    const last = events.at(-1);
     return {
-      events: rows.slice(0, page.limit).map((row) => present(row)),
+      events: events.map((row) => present(row)),
+      names: await namesIn(orgId, events),
       nextCursor: rows.length > page.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null,
     };
   },
