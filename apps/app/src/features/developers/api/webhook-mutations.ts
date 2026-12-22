@@ -64,11 +64,22 @@ export function useDeleteWebhook() {
   });
 }
 
-/** Issues a new signing secret; resolves with it. The old one stops verifying at once. */
+/** Which secret to rotate, and for how long the old one keeps signing beside the new one (0: it stops at once). */
+interface SecretRotation {
+  webhookId: string;
+  expiresInSeconds: number;
+}
+
+/** Issues a new signing secret; resolves with it. Given only an ID, the old one stops verifying at once. */
 export function useRotateWebhookSecret() {
+  const invalidate = useInvalidateWebhooks();
   return useMutation({
-    mutationFn: async (webhookId: string) =>
-      unwrap(await api.api.v1.webhooks({ id: webhookId })["rotate-secret"].post()),
+    mutationFn: async (rotation: string | SecretRotation) => {
+      const { webhookId, expiresInSeconds } =
+        typeof rotation === "string" ? { webhookId: rotation, expiresInSeconds: 0 } : rotation;
+      return unwrap(await api.api.v1.webhooks({ id: webhookId })["rotate-secret"].post({ expiresInSeconds }));
+    },
+    onSuccess: invalidate,
     onError: reportFailure("Could not rotate the secret"),
   });
 }
@@ -85,6 +96,19 @@ export function useRedeliver(webhookId: string) {
       await queryClient.invalidateQueries({ queryKey: deliveriesKey(orgId, webhookId) });
     },
     onError: reportFailure("Could not resend the delivery"),
+  });
+}
+
+/** Sends every event that never reached the endpoint again; resolves with how many were queued. */
+export function useRetryFailedDeliveries(webhookId: string) {
+  const invalidate = useInvalidateWebhooks();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries["retry-failed"].post({})),
+    onSuccess: async ({ queued }) => {
+      toast.success(queued === 1 ? "1 event queued again" : `${String(queued)} events queued again`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not resend the failed events"),
   });
 }
 

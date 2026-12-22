@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { api } from "#app/lib/api";
 import { unwrap, unwrapAuth } from "#app/lib/api-error";
@@ -13,6 +13,24 @@ export function membersQueryOptions(orgId: string) {
     queryFn: async () =>
       unwrapAuth(await auth.organization.listMembers({ query: { organizationId: orgId, limit: MEMBER_LIMIT } }))
         .members,
+  });
+}
+
+/** What narrows and orders the list of members; unset fields are left out of the request. */
+interface MemberListFilters {
+  page: number;
+  /** Text in the name or email address. */
+  q?: string;
+  role?: "owner" | "admin" | "member" | "viewer";
+  sort?: "role" | "name" | "joined";
+}
+
+/** One page of the organization's people; owners and admins also see two-factor sign-in and folder limits. */
+export function memberListQueryOptions(orgId: string, filters: MemberListFilters) {
+  return queryOptions({
+    queryKey: [...queryKeys.members(orgId), "pages", filters] as const,
+    queryFn: async () => unwrap(await api.api.v1.organization.members.get({ query: filters })),
+    placeholderData: keepPreviousData,
   });
 }
 

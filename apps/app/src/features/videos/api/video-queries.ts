@@ -108,10 +108,16 @@ export interface VideoListFilters {
   createdBefore?: string | undefined;
   /** Text in the title, external ID or a tag, or a video ID. */
   q?: string | undefined;
+  /** Text in the title alone. */
+  title?: string | undefined;
+  /** Exactly this external ID. */
+  externalId?: string | undefined;
+  folderId?: string | undefined;
   type?: "on-demand" | "live" | undefined;
   tag?: string | undefined;
   captions?: "none" | "auto" | "reviewed" | undefined;
   accessibility?: "complete" | "incomplete" | undefined;
+  audioDescription?: "not_stated" | "not_needed" | "included" | undefined;
 }
 
 function listQuery(filters: VideoListFilters) {
@@ -122,10 +128,14 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
     ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
     ...(filters.q ? { q: filters.q } : {}),
+    ...(filters.title ? { title: filters.title } : {}),
+    ...(filters.externalId ? { externalId: filters.externalId } : {}),
+    ...(filters.folderId ? { folderId: filters.folderId } : {}),
     ...(filters.type ? { type: filters.type } : {}),
     ...(filters.tag ? { tag: filters.tag } : {}),
     ...(filters.captions ? { captions: filters.captions } : {}),
     ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),
+    ...(filters.audioDescription ? { audioDescription: filters.audioDescription } : {}),
   };
 }
 
