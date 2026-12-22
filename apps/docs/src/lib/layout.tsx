@@ -38,7 +38,9 @@ const PART_ICONS: [prefix: string, icon: ComponentType<SVGProps<SVGSVGElement>>]
 
 /** The icon of the part a page belongs to. */
 export function partIcon(url: string): ComponentType<SVGProps<SVGSVGElement>> {
-  const part = PART_ICONS.find(([prefix]) => url === prefix || url.startsWith(`${prefix}/`) || url.startsWith(`${prefix}#`));
+  const part = PART_ICONS.find(
+    ([prefix]) => url === prefix || url.startsWith(`${prefix}/`) || url.startsWith(`${prefix}#`),
+  );
   return part?.[1] ?? BookOpen01;
 }
 

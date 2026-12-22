@@ -1,11 +1,18 @@
-import type { SearchResultRecord } from "fumadocs-core/search/client";
 import assert from "node:assert/strict";
+import type { SearchResultRecord } from "fumadocs-core/search/client";
 import { describe, it } from "vitest";
 
 import { pagesAndHeadings } from "./search-results.ts";
 
 function result(type: SearchResultRecord["type"], content: string, breadcrumbs?: string[]): SearchResultRecord {
-  return { id: content, url: "/docs/self-hosting", type, content, breadcrumbs, hastContent: { type: "root", children: [] } };
+  return {
+    id: content,
+    url: "/docs/self-hosting",
+    type,
+    content,
+    breadcrumbs,
+    hastContent: { type: "root", children: [] },
+  };
 }
 
 describe("pagesAndHeadings", () => {
