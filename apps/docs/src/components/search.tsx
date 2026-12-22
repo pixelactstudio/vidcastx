@@ -78,7 +78,8 @@ function NoResults() {
 }
 
 function Result({ item, onClick }: Pick<ComponentProps<typeof SearchDialogListItem>, "item" | "onClick">) {
-  if (item.type === "action") return <SearchDialogListItem item={item} onClick={onClick} />;
+  // The rows are records of the index. Fumadocs' other kinds of row keep their own look.
+  if (!("hastContent" in item)) return <SearchDialogListItem item={item} onClick={onClick} />;
   return <PageResult item={item} onClick={onClick} />;
 }
 
@@ -89,9 +90,9 @@ function PageResult({ item, onClick }: { item: SearchResultRecord; onClick: Comp
     <SearchDialogListItem item={item} onClick={onClick} className="group flex items-center gap-3 px-3 py-2.5">
       <Icon className="text-fd-muted-foreground size-5 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{plainText(String(item.content))}</span>
+        <span className="block truncate font-medium">{plainText(item.content)}</span>
         <span className="text-fd-muted-foreground block truncate text-xs">
-          {item.breadcrumbs?.map((crumb) => plainText(String(crumb))).join(" · ")}
+          {item.breadcrumbs?.map((crumb) => plainText(crumb)).join(" · ")}
         </span>
       </span>
       <CornerDownLeft
