@@ -49,3 +49,12 @@ export function usePageCrumbs(next: readonly PageCrumb[]): void {
     [],
   );
 }
+
+export function hasTarget(crumb: PageCrumb): crumb is PageCrumb & { to: NonNullable<PageCrumb["to"]> } {
+  return crumb.to !== undefined;
+}
+
+/** The last crumb that leads somewhere: where the phone's back arrow goes. */
+export function backCrumb(crumbs: readonly PageCrumb[]) {
+  return crumbs.findLast((crumb) => hasTarget(crumb));
+}

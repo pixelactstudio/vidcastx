@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Folder } from "@untitledui/icons";
 
 import {
   Dialog,

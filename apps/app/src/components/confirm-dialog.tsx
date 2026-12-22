@@ -52,6 +52,7 @@ function TypedConfirm({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   destructive,
   pending,
   onConfirm,
@@ -99,7 +100,7 @@ function TypedConfirm({
             </Field>
           )}
           <DialogFooter>
-            <DialogCancel />
+            <DialogCancel>{cancelLabel}</DialogCancel>
             <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={!unlocked || pending}>
               {pending ? <Spinner /> : null}
               {confirmLabel}
@@ -115,6 +116,7 @@ function TypedConfirm({
 export function ConfirmDialog(props: ConfirmDialogProps) {
   if (props.phrase !== undefined || props.children !== undefined) return <TypedConfirm {...props} />;
   const { open, onOpenChange, title, description, confirmLabel, destructive, pending, onConfirm } = props;
+  const { cancelLabel = "Cancel" } = props;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>

@@ -1,4 +1,3 @@
-import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useEffect } from "react";
 
 import {
@@ -17,7 +16,6 @@ import { FolderNameSchema } from "#app/features/library/validator/library-schema
 interface FolderNameDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  icon: Icon;
   title: string;
   description?: string;
   initialName?: string;
@@ -30,7 +28,6 @@ interface FolderNameDialogProps {
 export function FolderNameDialog({
   open,
   onOpenChange,
-  icon,
   title,
   description,
   initialName = "",

@@ -17,6 +17,10 @@
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {
+    "apps/app": {
+      // The QR code of the two-factor setup, drawn by the redesign of the entry pages. Remove once it imports it.
+      "ignoreDependencies": ["uqr"],
+    },
     "apps/api": {
       // Run by hand with Bun, and by the playback load job (apps/system/src/load.ts).
       "entry": ["scripts/playback-load.ts"],

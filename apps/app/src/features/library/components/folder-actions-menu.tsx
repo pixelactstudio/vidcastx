@@ -83,7 +83,6 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
 
       <FolderNameDialog
         {...dialogProps("rename")}
-        icon={Edit02}
         title="Rename folder"
         initialName={folder.name}
         submitLabel="Rename"

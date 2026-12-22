@@ -27,7 +27,7 @@ interface StatusStyle {
 }
 
 /** Every state the product names, with its colour and icon. */
-export const STATUSES = {
+const STATUSES = {
   Draft: { tone: "neutral" },
   Uploaded: { tone: "neutral", icon: Clock },
   Queued: { tone: "neutral", icon: Clock },

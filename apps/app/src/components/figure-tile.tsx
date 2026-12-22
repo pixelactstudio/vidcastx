@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 

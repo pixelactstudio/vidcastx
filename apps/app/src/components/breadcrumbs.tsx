@@ -6,7 +6,7 @@ import { ChevronRight, Folder, Rows01, Signal01 } from "@untitledui/icons";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { PageCrumb } from "#app/lib/page-crumbs";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
+import { hasTarget, usePageCrumbs } from "#app/lib/page-crumbs";
 
 const SECTION_ICONS = { "/library": Folder, "/playlists": Rows01, "/live/streams": Signal01 } as const;
 
@@ -43,22 +43,13 @@ export function CrumbLink({
   );
 }
 
-function hasTarget(crumb: PageCrumb): crumb is PageCrumb & { to: NonNullable<PageCrumb["to"]> } {
-  return crumb.to !== undefined;
-}
-
-/** The last crumb that leads somewhere: where the phone's back arrow goes. */
-export function backCrumb(crumbs: readonly PageCrumb[]) {
-  return crumbs.findLast(hasTarget);
-}
-
 /**
  * The trail above a detail page's title. The page itself is not in it: its title is right below. On a phone the
  * top bar shows the way back instead, from the same crumbs.
  */
 export function Breadcrumbs({ items, className }: { items: readonly PageCrumb[]; className?: string }) {
   usePageCrumbs(items);
-  const links = items.filter(hasTarget);
+  const links = items.filter((crumb) => hasTarget(crumb));
   const [first] = links;
   if (!first) return null;
   const Icon = SECTION_ICONS[first.to];

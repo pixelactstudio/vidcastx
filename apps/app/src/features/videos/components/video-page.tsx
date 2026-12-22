@@ -161,7 +161,6 @@ export function VideoPage({ videoId, ...props }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
   const video = useQuery(videoQueryOptions(orgId, videoId));
   const folderName = useFolderName(video.data);
-  const folderId = video.data?.folderId;
   useRefreshInsightsWhenReady(orgId, video.data);
 
   if (video.isPending) return <PageSkeleton />;
@@ -241,7 +240,7 @@ function LoadedVideoPage({
         video={video}
         crumbs={[
           { label: "Library", to: "/library" },
-          ...(folderId && folderName ? [{ label: folderName, to: "/library" as const, folder: folderId }] : []),
+          ...(video.folderId ? [{ label: folderName, to: "/library" as const, folder: video.folderId }] : []),
         ]}
         canEdit={canEdit}
         canManage={canManage}

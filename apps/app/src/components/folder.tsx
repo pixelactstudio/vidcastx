@@ -1,6 +1,5 @@
 import type { ComponentProps, CSSProperties } from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 import { ChevronRight } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -24,9 +23,9 @@ export function FolderGlyph({ color, className }: { color: string; className?: s
       viewBox="0 0 24 24"
       aria-hidden
       className={cn("size-6 shrink-0", className)}
-      // Any other colour gets its front mixed from itself.
+      // Any other colour gets its front mixed from itself: lighter on the light theme, deeper on the dark one.
       style={
-        { "--back": color, "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, white)` } as CSSProperties
+        { "--back": color, "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, var(--background))` } as CSSProperties
       }
     >
       <path
