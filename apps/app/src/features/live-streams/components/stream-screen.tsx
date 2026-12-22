@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
+import { Clock, Eye, Signal01, SlashCircle01 } from "@untitledui/icons";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Ban, Clock, Eye, Radio } from "lucide-react";
 
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { LivePreview } from "#app/features/live-streams/components/live-preview";
@@ -11,7 +11,7 @@ import { viewerCount } from "#app/features/live-streams/utils/stream-labels";
 /** How long after a session ends the page still says so, instead of waiting for the next one. */
 const JUST_ENDED_MS = 10 * 60 * 1000;
 
-function Panel({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+function Panel({ icon: Icon, title, children }: { icon: Icon; title: string; children: ReactNode }) {
   return (
     <div className="bg-code text-code-foreground flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl p-6 text-center">
       <Icon aria-hidden className="size-6" />
@@ -59,7 +59,7 @@ export function StreamScreen({ stream, now }: { stream: LiveStream; now: number 
   }
   if (stream.status === "disabled") {
     return (
-      <Panel icon={Ban} title="This stream is disabled">
+      <Panel icon={SlashCircle01} title="This stream is disabled">
         <p>Encoders are refused until the stream is enabled again.</p>
       </Panel>
     );
@@ -69,7 +69,7 @@ export function StreamScreen({ stream, now }: { stream: LiveStream; now: number 
     return <EndedPanel session={last} recordingEnabled={stream.recordingEnabled} />;
   }
   return (
-    <Panel icon={Radio} title="Waiting for your encoder">
+    <Panel icon={Signal01} title="Waiting for your encoder">
       <p>Start streaming to the server below with this stream's key. This page goes live by itself.</p>
     </Panel>
   );

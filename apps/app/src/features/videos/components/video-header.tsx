@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Download, ExternalLink, Flag, FolderInput, MoreHorizontal, Pin, PinOff, Share2, Trash2 } from "lucide-react";
+import { DotsHorizontal, Download01, Flag01, FolderDownload, LinkExternal01, Pin01, Pin02, Share07, Trash01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -13,8 +13,10 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { VideoDetail } from "#app/features/videos/types";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { CopyButton } from "#app/components/copy-button";
 import { LocalDate } from "#app/components/local-date";
+import { PageHeader } from "#app/components/page-header";
 import { env } from "#app/env";
 import { useDownloadVideos } from "#app/features/videos/api/download-videos";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
@@ -95,19 +97,19 @@ function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="More actions" />}>
-          <MoreHorizontal />
+          <DotsHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
               pin.mutate({ videoId: video.id, pinned: !video.pinned });
             }}
           >
-            {video.pinned ? <PinOff /> : <Pin />}
+            {video.pinned ? <Pin02 /> : <Pin01 />}
             {video.pinned ? "Unpin" : "Pin to the top"}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onMove}>
-            <FolderInput />
+            <FolderDownload />
             Move to folder
           </DropdownMenuItem>
           {playlists}
@@ -117,7 +119,7 @@ function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
                 download.mutate([video.id]);
               }}
             >
-              <Download />
+              <Download01 />
               Download
             </DropdownMenuItem>
           ) : null}
@@ -131,7 +133,7 @@ function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
                     setDialog("takedown");
                   }}
                 >
-                  <Flag />
+                  <Flag01 />
                   Take down
                 </DropdownMenuItem>
               )}
@@ -141,7 +143,7 @@ function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
                   setDialog("trash");
                 }}
               >
-                <Trash2 />
+                <Trash01 />
                 Move to trash
               </DropdownMenuItem>
             </>
@@ -167,45 +169,45 @@ function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
 }
 
 interface VideoHeaderProps extends VideoMenuProps {
+  crumbs: readonly PageCrumb[];
   canEdit: boolean;
   onShare: () => void;
 }
 
 /** The video's name, state and facts, with its watch page, sharing and everything else to the right. */
-export function VideoHeader({ video, canEdit, canManage, onShare, onMove, playlists }: VideoHeaderProps) {
+export function VideoHeader({ video, crumbs, canEdit, canManage, onShare, onMove, playlists }: VideoHeaderProps) {
   const off = Boolean(video.deletedAt) || Boolean(video.takenDownAt);
   const { watchUrl } = buildShareLinks(env.VITE_APP_URL, video.playbackId);
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-[-0.01em] break-words">{video.title}</h1>
-          <StatusBadges video={video} canEdit={canEdit} />
-        </div>
-        <Facts video={video} />
-      </div>
-      <div className="flex items-center gap-2">
-        {off ? (
-          <Button variant="outline" disabled>
-            <ExternalLink />
-            Watch page
-          </Button>
-        ) : (
-          <a href={watchUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
-            <ExternalLink />
-            Watch page
-          </a>
-        )}
-        {canEdit ? (
-          <Button disabled={off} onClick={onShare}>
-            <Share2 />
-            Share
-          </Button>
-        ) : null}
-        {canEdit && !video.deletedAt ? (
-          <VideoMenu video={video} canManage={canManage} onMove={onMove} playlists={playlists} />
-        ) : null}
-      </div>
-    </header>
+    <PageHeader
+      crumbs={crumbs}
+      title={video.title}
+      badges={<StatusBadges video={video} canEdit={canEdit} />}
+      facts={<Facts video={video} />}
+      actions={
+        <>
+          {off ? (
+            <Button variant="outline" disabled>
+              <LinkExternal01 />
+              Watch page
+            </Button>
+          ) : (
+            <a href={watchUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
+              <LinkExternal01 />
+              Watch page
+            </a>
+          )}
+          {canEdit ? (
+            <Button disabled={off} onClick={onShare}>
+              <Share07 />
+              Share
+            </Button>
+          ) : null}
+          {canEdit && !video.deletedAt ? (
+            <VideoMenu video={video} canManage={canManage} onMove={onMove} playlists={playlists} />
+          ) : null}
+        </>
+      }
+    />
   );
 }

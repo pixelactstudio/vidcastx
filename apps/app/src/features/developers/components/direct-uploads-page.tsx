@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CloudUpload } from "lucide-react";
+import { ArrowUpRight, UploadCloud01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -162,7 +162,7 @@ export function DirectUploadsPage() {
       ) : null}
       {uploads.data?.uploads.length === 0 ? (
         <EmptyState
-          icon={CloudUpload}
+          icon={UploadCloud01}
           title={status ? `No ${directUploadLabel(status).toLowerCase()} uploads` : "No direct uploads yet"}
           description="They appear here once your server creates one with an API key."
         />

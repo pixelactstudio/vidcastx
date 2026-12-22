@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -60,7 +60,7 @@ export function ExportsList({ owner, exports, label }: { owner: ExportOwner; exp
                 download.mutate(item.id);
               }}
             >
-              <Download />
+              <Download01 />
               Download
             </Button>
           ) : null}

@@ -1,4 +1,4 @@
-import { Accessibility } from "lucide-react";
+import { AccessibilityIcon } from "#app/components/accessibility-icon";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 
@@ -15,7 +15,7 @@ export function AccessibilityBadge({ accessibility }: { accessibility: VideoDeta
         accessibility.complete ? "Reviewed captions and a stated audio description" : `Missing: ${gaps.join(", ")}`
       }
     >
-      <Accessibility />
+      <AccessibilityIcon />
       {accessibility.complete ? "Accessible" : CAPTION_LABELS[accessibility.captions]}
     </Badge>
   );

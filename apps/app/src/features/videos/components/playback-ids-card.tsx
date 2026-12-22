@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, Copy, KeyRound, MoreHorizontal, Plus } from "lucide-react";
+import { Copy01, DotsHorizontal, Plus, SlashCircle01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,13 +15,13 @@ import {
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { PlaybackIdItem } from "#app/features/videos/types";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { RadioCards } from "#app/components/radio-cards";
-import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { useCreatePlaybackId, useRevokePlaybackId } from "#app/features/videos/api/video-mutations";
 import { playbackIdsQueryOptions } from "#app/features/videos/api/video-queries";
@@ -65,20 +65,20 @@ function PlaybackIdRow({
             <Button variant="ghost" size="icon-sm" className="text-quaternary" aria-label={`Actions for ${item.id}`} />
           }
         >
-          <MoreHorizontal />
+          <DotsHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
               void copy(item.id);
             }}
           >
-            <Copy />
+            <Copy01 />
             Copy ID
           </DropdownMenuItem>
           {canManage && !item.default ? (
             <DropdownMenuItem variant="destructive" onClick={onRevoke}>
-              <Ban />
+              <SlashCircle01 />
               Revoke
             </DropdownMenuItem>
           ) : null}
@@ -103,10 +103,10 @@ function AddPlaybackIdDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogIconHeader icon={KeyRound}>
+        <DialogHeader>
           <DialogTitle>Add a playback ID</DialogTitle>
           <DialogDescription>Play the same video under another ID, with its own policy.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -219,7 +219,6 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        icon={Ban}
         title="Revoke this playback ID?"
         description={`Players and links that use ${revoking?.id ?? ""} stop working right away. The video and its other IDs keep playing. This cannot be undone.`}
         confirmLabel="Revoke ID"

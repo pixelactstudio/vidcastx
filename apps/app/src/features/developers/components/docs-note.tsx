@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import { ArrowUpRight, Code } from "lucide-react";
+import { ArrowUpRight, Code01 } from "@untitledui/icons";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -7,7 +7,7 @@ import { env } from "#app/env";
 import { API_REFERENCE_PATH, apiReferenceUrl } from "#app/features/developers/utils/docs-url";
 
 interface DocsNoteProps {
-  icon: LucideIcon;
+  icon: Icon;
   text: string;
   linkLabel: string;
   path?: string;
@@ -45,7 +45,7 @@ export function ApiReferenceButton() {
   if (!url) return null;
   return (
     <Button variant="outline" nativeButton={false} render={<a href={url} target="_blank" rel="noreferrer" />}>
-      <Code />
+      <Code01 />
       API reference
     </Button>
   );

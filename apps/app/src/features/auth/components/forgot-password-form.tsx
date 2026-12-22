@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { KeyRound, Mail } from "lucide-react";
+import { Key01, Mail01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 
@@ -45,7 +45,7 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
   if (sentTo) {
     return (
       <AuthLayout
-        icon={Mail}
+        icon={Mail01}
         title="Check your email"
         description={`If an account uses ${sentTo}, a reset link is on its way. It works for one hour.`}
         footer={
@@ -76,7 +76,7 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
 
   return (
     <AuthLayout
-      icon={KeyRound}
+      icon={Key01}
       title="Forgot your password?"
       description="Enter the email you sign in with and we’ll send you a reset link."
       footer={BACK_TO_SIGN_IN}

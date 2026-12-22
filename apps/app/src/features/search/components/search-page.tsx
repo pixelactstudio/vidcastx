@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Info, Search as SearchIcon, SearchX, Sparkles, Type } from "lucide-react";
+import { InfoCircle, SearchLg, SearchMd, Stars01, Type01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { FieldError } from "@vidcastx/ui/components/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { SearchChoices } from "#app/features/search/api/search-queries";
 import type { SearchScope } from "#app/features/search/validator/search-schema";
@@ -15,7 +16,6 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
-import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/search/api/search-queries";
 import { SearchResultCard } from "#app/features/search/components/search-result-card";
@@ -27,7 +27,7 @@ const MATCH_OPTIONS = [
     value: "hybrid",
     label: (
       <>
-        <Sparkles />
+        <Stars01 />
         Semantic
       </>
     ),
@@ -36,7 +36,7 @@ const MATCH_OPTIONS = [
     value: "text",
     label: (
       <>
-        <Type />
+        <Type01 />
         Exact text
       </>
     ),
@@ -92,7 +92,7 @@ function SearchBox({ q, scope, match }: SearchPageProps) {
               <div className="flex min-w-60 flex-1 flex-col gap-1.5">
                 <InputGroup className="h-10">
                   <InputGroupAddon>
-                    <SearchIcon />
+                    <SearchLg />
                   </InputGroupAddon>
                   <InputGroupInput
                     autoFocus
@@ -179,7 +179,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
   if (search.data.results.length === 0) {
     return (
       <EmptyState
-        icon={SearchX}
+        icon={SearchMd}
         title="No matches"
         description={`Nothing in your library matches "${q}". Titles and descriptions are searchable right away, what is said once the transcript is ready.`}
       />
@@ -211,7 +211,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
         </Button>
       ) : null}
       <p className="text-muted-foreground flex items-start gap-2 text-sm">
-        <Info aria-hidden className="text-quaternary mt-0.5 size-4 shrink-0" />
+        <InfoCircle aria-hidden className="text-quaternary mt-0.5 size-4 shrink-0" />
         {search.data.mode === "hybrid"
           ? "Semantic search uses transcript embeddings from your configured provider."
           : match === "text"
@@ -232,7 +232,7 @@ export function SearchPage({ q, scope, match }: SearchPageProps) {
         <Results key={q} q={q} scope={scope} match={match} />
       ) : (
         <EmptyState
-          icon={SearchIcon}
+          icon={SearchLg}
           title="Search across your library"
           description="Type a topic or a phrase. Each result jumps to the second it appears."
         />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, MoreHorizontal, Play, Plus, Search, Trash2 } from "lucide-react";
+import { DotsHorizontal, Download01, Play, Plus, SearchLg, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card } from "@vidcastx/ui/components/card";
@@ -15,13 +15,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/compo
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { CaptionTrack } from "#app/features/videos/types";
 import type { EditorCue } from "#app/features/videos/utils/cues";
 import { ErrorState } from "#app/components/error-state";
 import { FormError } from "#app/components/form/form-error";
 import { RelativeDate } from "#app/components/relative-date";
-import { Spinner } from "#app/components/spinner";
 import { TimeInput } from "#app/components/time-input";
 import { useDownloadCaptions, useSaveCaptionCues } from "#app/features/videos/api/video-mutations";
 import { captionCuesQueryOptions } from "#app/features/videos/api/video-queries";
@@ -104,9 +104,9 @@ function CueRow({ cue, index, active, onChange, onRemove, onAddAfter, onSeek }: 
             />
           }
         >
-          <MoreHorizontal />
+          <DotsHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
               onSeek(cue.start);
@@ -120,7 +120,7 @@ function CueRow({ cue, index, active, onChange, onRemove, onAddAfter, onSeek }: 
             Add a cue after
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={onRemove}>
-            <Trash2 />
+            <Trash01 />
             Delete cue
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -206,7 +206,7 @@ function CueEditor({
         </NativeSelect>
         <InputGroup className="w-44">
           <InputGroupAddon>
-            <Search />
+            <SearchLg />
           </InputGroupAddon>
           <InputGroupInput
             aria-label="Find in captions"
@@ -237,7 +237,7 @@ function CueEditor({
               download.mutate({ language, format: "vtt" });
             }}
           >
-            <Download />
+            <Download01 />
             Download .vtt
           </Button>
         )}

@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MousePointerClick, Pencil, Plus, Trash2 } from "lucide-react";
+import { Edit02, Plus, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { VideoCallToAction } from "#app/features/videos/types";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateViewerSettings } from "#app/features/videos/api/video-mutations";
@@ -167,7 +167,7 @@ function CallToActionRow({
             aria-label={`Edit ${cta.buttonLabel}`}
             onClick={onEdit}
           >
-            <Pencil />
+            <Edit02 />
           </Button>
           <Button
             type="button"
@@ -178,7 +178,7 @@ function CallToActionRow({
             disabled={removing}
             onClick={onRemove}
           >
-            <Trash2 />
+            <Trash01 />
           </Button>
         </div>
       ) : null}
@@ -263,10 +263,10 @@ export function CallsToActionCard({ orgId, videoId, canManage }: CallsToActionCa
         }}
       >
         <DialogContent>
-          <DialogIconHeader icon={MousePointerClick}>
+          <DialogHeader>
             <DialogTitle>{editing ? "Edit call to action" : "Add a call to action"}</DialogTitle>
             <DialogDescription>A message and a button that opens a page of yours.</DialogDescription>
-          </DialogIconHeader>
+          </DialogHeader>
           <CallToActionForm
             key={editing?.id ?? "new"}
             videoId={videoId}

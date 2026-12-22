@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { Download, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
+import { Download01, RefreshCw01, ShieldTick } from "@untitledui/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
 import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import {
   useConfirmTwoFactor,
@@ -44,7 +43,7 @@ export function BackupCodes({ codes }: { codes: string[] }) {
           download="vidcastx-backup-codes.txt"
           className={buttonVariants({ variant: "outline" })}
         >
-          <Download />
+          <Download01 />
           Download
         </a>
         <CopyButton value={codes.join("\n")} size="default" />
@@ -173,13 +172,13 @@ function BackupCodesDialog({
   };
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className="sm:max-w-md">
-        <DialogIconHeader icon={KeyRound}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>New backup codes</DialogTitle>
           <DialogDescription>
             Each code signs you in once if you lose your phone. The old codes stop working.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         {codes ? (
           <>
             <BackupCodes codes={codes} />
@@ -219,13 +218,13 @@ function TurnOffDialog({
   const disable = useDisableTwoFactor();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogIconHeader icon={ShieldOff}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Turn off two-factor?</DialogTitle>
           <DialogDescription>
             Sign-in goes back to your password only. Some organizations require it before you can open them.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <PasswordForm
           hasPassword={hasPassword}
           label="Turn off two-factor"
@@ -274,7 +273,7 @@ export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps
       {enabled ? (
         <>
           <Alert variant="success">
-            <ShieldCheck />
+            <ShieldTick />
             <AlertTitle>Two-factor is on</AlertTitle>
             <AlertDescription>Lost your phone? Sign in with a backup code.</AlertDescription>
           </Alert>
@@ -285,7 +284,7 @@ export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps
                 setDialog("codes");
               }}
             >
-              <RefreshCw />
+              <RefreshCw01 />
               New backup codes
             </Button>
             <Button

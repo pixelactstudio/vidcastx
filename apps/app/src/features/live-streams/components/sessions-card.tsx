@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { ErrorState } from "#app/components/error-state";
-import { Spinner } from "#app/components/spinner";
 import {
   liveSessionsQueryOptions,
   SESSIONS_MAX,

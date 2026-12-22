@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Send, UserPlus } from "lucide-react";
+import { Send01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -12,7 +12,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { FolderOption } from "#app/features/members/api/folder-access";
 import type { OrgRole } from "#app/lib/permissions";
 import { CopyButton } from "#app/components/copy-button";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { env } from "#app/env";
 import { FolderChecklist } from "#app/features/members/components/folder-checklist";
@@ -48,14 +48,14 @@ function InvitationCreated({
 }) {
   return (
     <>
-      <DialogIconHeader icon={UserPlus}>
+      <DialogHeader>
         <DialogTitle>Invitation created</DialogTitle>
         <DialogDescription>
           {emailDelivery === "log"
             ? `This server has no email set up, so ${email} got no email. Send them this link yourself.`
             : `We emailed ${email} a link. You can also send them this one.`}
         </DialogDescription>
-      </DialogIconHeader>
+      </DialogHeader>
       <div className="flex items-center gap-2">
         <Input readOnly value={link} aria-label="Invitation link" className="font-mono text-sm" />
         <CopyButton value={link} label="Copy link" />
@@ -113,7 +113,7 @@ export function InviteMemberDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto">
+      <DialogContent>
         {created ? (
           <InvitationCreated
             email={created.email}
@@ -125,10 +125,10 @@ export function InviteMemberDialog({
           />
         ) : (
           <>
-            <DialogIconHeader icon={UserPlus}>
+            <DialogHeader>
               <DialogTitle>Invite a member</DialogTitle>
               <DialogDescription>They join {organizationName} once they accept the invitation.</DialogDescription>
-            </DialogIconHeader>
+            </DialogHeader>
             <form
               className="flex flex-col gap-4"
               noValidate
@@ -218,7 +218,7 @@ export function InviteMemberDialog({
                 <DialogCancel />
                 <form.AppForm>
                   <form.SubmitButton pendingLabel="Inviting...">
-                    <Send />
+                    <Send01 />
                     Send invitation
                   </form.SubmitButton>
                 </form.AppForm>

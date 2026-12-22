@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Info, KeyRound } from "lucide-react";
+import { ChevronDown, InfoCircle, Key01 } from "@untitledui/icons";
 
 import { Alert, AlertDescription } from "@vidcastx/ui/components/alert";
 import { Button } from "@vidcastx/ui/components/button";
@@ -28,7 +28,7 @@ function StreamKeyRow({ canManage, onReset }: { canManage: boolean; onReset: () 
         <Input id="stream-key" readOnly value={MASKED_KEY} aria-describedby="stream-key-hint" className="font-mono" />
         {canManage ? (
           <Button type="button" variant="outline" size="sm" onClick={onReset}>
-            <KeyRound />
+            <Key01 />
             Reset key
           </Button>
         ) : null}
@@ -97,7 +97,7 @@ export function ConnectCard({ stream, canManage }: { stream: LiveStream; canMana
           }}
         />
         <Alert>
-          <Info />
+          <InfoCircle />
           <AlertDescription>
             Use H.264 video and AAC audio, with a keyframe every 2 seconds. RTMP and SRT are not encrypted: use them
             only over a network you trust{stream.ingest.rtmpsUrl ? "; RTMPS is encrypted" : ""}.
@@ -109,7 +109,6 @@ export function ConnectCard({ stream, canManage }: { stream: LiveStream; canMana
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        icon={KeyRound}
         title="Reset the stream key?"
         description="The current key stops working for new connections at once. An encoder already streaming is not cut off, but it needs the new key to reconnect."
         confirmLabel="Reset key"

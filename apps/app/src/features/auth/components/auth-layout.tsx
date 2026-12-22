@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode } from "react";
 
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -15,7 +15,7 @@ const ICON_TONES = {
 interface AuthLayoutProps {
   title: string;
   description?: string | undefined;
-  icon?: LucideIcon;
+  icon?: Icon;
   tone?: keyof typeof ICON_TONES;
   /** What sits above the title instead of an icon, e.g. an organization's avatar. */
   media?: ReactNode;

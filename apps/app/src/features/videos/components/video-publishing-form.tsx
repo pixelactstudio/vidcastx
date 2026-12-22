@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -71,7 +71,7 @@ function MetadataRows({ value, onChange }: { value: string; onChange: (value: st
                 write(shown.filter((_, at) => at !== index));
               }}
             >
-              <X />
+              <XClose />
             </Button>
           </div>
         );

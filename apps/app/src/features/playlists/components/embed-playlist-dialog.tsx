@@ -1,10 +1,9 @@
-import { CodeXml } from "lucide-react";
+import { Code02 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
 
 import { CopyButton } from "#app/components/copy-button";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { env } from "#app/env";
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 
@@ -14,14 +13,14 @@ export function EmbedPlaylistDialog({ playbackId, title }: { playbackId: string;
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="outline" />}>
-        <CodeXml />
+        <Code02 />
         Embed playlist
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
-        <DialogIconHeader icon={CodeXml}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Embed this playlist</DialogTitle>
           <DialogDescription>Copy the code into your own site.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <pre className="bg-code text-code-foreground border-code-border min-w-0 rounded-lg border p-4 font-mono text-xs break-all whitespace-pre-wrap">
           <code>{iframe}</code>
         </pre>

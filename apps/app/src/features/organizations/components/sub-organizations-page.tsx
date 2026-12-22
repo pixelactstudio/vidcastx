@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowUpRight, Building2, Layers, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowUpRight, Building02, DotsHorizontal, Edit02, LayersThree01, Plus, Trash01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -78,15 +78,15 @@ function ChildRow({
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${child.name}`} />}
             >
-              <MoreHorizontal />
+              <DotsHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onRename}>
-                <Pencil />
+                <Edit02 />
                 Rename
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
+                <Trash01 />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -167,7 +167,7 @@ export function SubOrganizationsPage() {
   async function open(child: { id: string }) {
     const result = await switchOrganization(child.id);
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       return;
     }
     await router.invalidate();
@@ -188,7 +188,7 @@ export function SubOrganizationsPage() {
       <div className="flex flex-col gap-6">
         <PageHeader title="Child organizations" />
         <EmptyState
-          icon={Building2}
+          icon={Building02}
           title="This is already a child organization"
           description="Child organizations go one level deep. Create new ones from the parent organization."
         >
@@ -235,7 +235,7 @@ export function SubOrganizationsPage() {
       ) : null}
       {children.data?.length === 0 ? (
         <EmptyState
-          icon={Building2}
+          icon={Building02}
           title="No child organizations yet"
           description="Create one for each client or team that needs its own library. An API key of this organization reaches them with the Vidcastx-Organization header."
         >
@@ -261,7 +261,7 @@ export function SubOrganizationsPage() {
       ) : null}
       {children.data && children.data.length > 0 ? (
         <p className="bg-secondary text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-          <Layers aria-hidden className="size-4 shrink-0" />
+          <LayersThree01 aria-hidden className="size-4 shrink-0" />
           Child organizations go one level deep. Each has its own videos, keys, webhooks and settings; {name}&apos;s
           owners and admins manage them all.
         </p>

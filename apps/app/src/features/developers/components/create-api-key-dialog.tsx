@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import { KeyRound } from "lucide-react";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -10,7 +9,7 @@ import { Switch } from "@vidcastx/ui/components/switch";
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import type { ApiKeyInput } from "#app/features/developers/utils/api-key-access";
 import type { ApiKeyForm } from "#app/features/developers/validator/developers-schema";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { RadioCards } from "#app/components/radio-cards";
 import { AccessSegments, AccessTable } from "#app/features/developers/components/key-access-fields";
@@ -74,15 +73,15 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogIconHeader icon={KeyRound}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>{isEditing ? "Edit the API key" : "Create an API key"}</DialogTitle>
           <DialogDescription>
             {isEditing
               ? "The key keeps working wherever it is used, with the access you save."
               : "Name the key after what will use it, and give it only the access it needs."}
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ListPlus } from "lucide-react";
+import { PlusSquare } from "@untitledui/icons";
 
 import {
   DropdownMenuCheckboxItem,
@@ -24,7 +24,7 @@ export function PlaylistsSubmenu({ videoId }: { videoId: string }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <ListPlus />
+        <PlusSquare />
         Add to playlist
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="max-h-80 min-w-56 overflow-y-auto">

@@ -83,7 +83,7 @@ export function ReplaceFileCard({ video }: { video: VideoDetail }) {
         {video.replacement && !CANCELLABLE.has(video.replacement.status) ? null : (
           <FileDropzone
             accept={ACCEPT_ATTRIBUTE}
-            title="New file"
+            title="or drop it here"
             description="Any video or audio file you could upload."
             buttonLabel="Choose file"
             onFiles={([chosen]) => {

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Input } from "@vidcastx/ui/components/input";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { ChapterInput } from "#app/features/videos/api/video-editing";
 import { FormError } from "#app/components/form/form-error";
-import { Spinner } from "#app/components/spinner";
 import { TimeInput } from "#app/components/time-input";
 import { useSaveChapters } from "#app/features/videos/api/video-editing";
 import { chaptersProblem, sortedChapters } from "#app/features/videos/utils/chapters";
@@ -80,7 +80,7 @@ export function ChaptersEditor({ videoId, chapters, duration, currentTime, onDon
                   setRows((current) => current.filter((_, at) => at !== index));
                 }}
               >
-                <X />
+                <XClose />
               </Button>
             </li>
           );

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, MoreHorizontal, Pencil, Plus, Ban } from "lucide-react";
+import { DotsHorizontal, Edit02, Key01, Plus, SlashCircle01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -15,6 +15,8 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import { CopyField } from "#app/components/copy-field";
+import { SecretDialog } from "#app/components/secret-dialog";
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
@@ -27,7 +29,6 @@ import { useCreateApiKey, useRevokeApiKey, useUpdateApiKey } from "#app/features
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
 import { CreateApiKeyDialog } from "#app/features/developers/components/create-api-key-dialog";
 import { DocsNote } from "#app/features/developers/components/docs-note";
-import { SecretDialog, SecretField } from "#app/features/developers/components/secret-dialog";
 import { accessChip, describeScopes, isStaleKey } from "#app/features/developers/utils/api-key-access";
 import { useActiveOrg } from "#app/features/organizations";
 import { canManageDeveloperTools } from "#app/lib/permissions";
@@ -100,15 +101,15 @@ function KeyRow({ apiKey, onEdit, onRevoke }: { apiKey: ApiKeyItem } & Omit<Keys
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${apiKey.name}`} />}
             >
-              <MoreHorizontal />
+              <DotsHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={() => {
                   onEdit(apiKey);
                 }}
               >
-                <Pencil />
+                <Edit02 />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -118,7 +119,7 @@ function KeyRow({ apiKey, onEdit, onRevoke }: { apiKey: ApiKeyItem } & Omit<Keys
                   onRevoke(apiKey);
                 }}
               >
-                <Ban />
+                <SlashCircle01 />
                 Revoke
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -182,7 +183,7 @@ function ApiKeysContent() {
         }
       />
       <DocsNote
-        icon={KeyRound}
+        icon={Key01}
         text="A key acts as an admin of the organization, except for managing keys. Give each service its own key, with only the access it needs."
         linkLabel="API reference"
       />
@@ -199,7 +200,7 @@ function ApiKeysContent() {
       ) : null}
       {keys.data?.length === 0 ? (
         <EmptyState
-          icon={KeyRound}
+          icon={Key01}
           title="No API keys yet"
           description="Create a key to call the API from your own code."
         >
@@ -230,22 +231,21 @@ function ApiKeysContent() {
       />
       <SecretDialog
         open={secret !== null}
-        icon={KeyRound}
         title="Your new API key"
-        description="Use it as a Bearer token. Anyone with the key can do what its access allows."
-        warning="Copy it now. It is not shown again; create a new key if it is lost."
+        description="Copy it now. It is shown only this once."
+        warningTitle="Keep it on your server"
+        warning="Anyone with the key can do what its access allows. If it is lost or leaked, revoke it and create a new one."
         onClose={() => {
           setSecret(null);
         }}
       >
-        <SecretField label="API key" value={secret ?? ""} />
+        <CopyField id="new-secret" label="API key" value={secret ?? ""} secret="visible" />
       </SecretDialog>
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        icon={KeyRound}
         title="Revoke this key?"
         description={`Anything using "${revoking?.name ?? ""}" gets 401 errors right away. This cannot be undone.`}
         confirmLabel="Revoke key"

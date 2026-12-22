@@ -1,4 +1,4 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { TrendDown01, TrendUp01 } from "@untitledui/icons";
 
 import { Card } from "@vidcastx/ui/components/card";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -15,7 +15,7 @@ import {
 function Change({ change }: { change: string | null }) {
   if (change === null || change === "0%") return null;
   const down = change.startsWith("-");
-  const Icon = down ? TrendingDown : TrendingUp;
+  const Icon = down ? TrendDown01 : TrendUp01;
   return (
     <span className={cn("flex items-center gap-1 text-sm font-medium", down ? "text-destructive" : "text-success")}>
       <Icon aria-hidden className="size-4" />

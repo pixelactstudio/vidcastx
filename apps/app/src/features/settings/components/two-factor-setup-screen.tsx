@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { BadgeCheck, ShieldCheck } from "lucide-react";
+import { CheckVerified01, ShieldTick } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -24,7 +24,7 @@ function SignOutLink() {
   async function leave() {
     const result = await signOut();
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       return;
     }
     await router.invalidate();
@@ -139,7 +139,7 @@ export function TwoFactorSetupScreen({ userId, enabled }: { userId: string; enab
   if (setup && confirmed) {
     return (
       <AuthLayout
-        icon={BadgeCheck}
+        icon={CheckVerified01}
         title="Save your backup codes"
         description="Each code works once, if you can’t reach your authenticator app. We won’t show them again."
       >
@@ -151,7 +151,7 @@ export function TwoFactorSetupScreen({ userId, enabled }: { userId: string; enab
   if (enabled && !setup) {
     return (
       <AuthLayout
-        icon={ShieldCheck}
+        icon={ShieldTick}
         title="Two-factor is on"
         description="Your account already asks for a second step."
       >
@@ -170,7 +170,7 @@ export function TwoFactorSetupScreen({ userId, enabled }: { userId: string; enab
   const hasPassword = accounts.data?.some((account) => account.providerId === "credential") ?? false;
   return (
     <AuthLayout
-      icon={ShieldCheck}
+      icon={ShieldTick}
       title="Set up two-factor"
       description="Your organization asks every member to confirm sign-ins with an authenticator app."
       footer={<SignOutLink />}

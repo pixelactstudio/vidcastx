@@ -1,9 +1,8 @@
-import { CodeXml } from "lucide-react";
+import { Code02 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
 
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { EmbedCode } from "#app/components/embed-code";
 
 interface EmbedDialogProps {
@@ -17,14 +16,14 @@ export function EmbedDialog({ playbackId, title, aspectRatio }: EmbedDialogProps
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="outline" />}>
-        <CodeXml />
+        <Code02 />
         Embed
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogIconHeader icon={CodeXml}>
+      <DialogContent size="lg">
+        <DialogHeader>
           <DialogTitle>Embed this video</DialogTitle>
           <DialogDescription>Copy the code into your own site.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <div className="min-w-0">
           <EmbedCode playbackId={playbackId} video={{ title, aspectRatio }} />
         </div>

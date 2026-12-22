@@ -2,7 +2,7 @@ import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Folder } from "lucide-react";
+import { ChevronDown, Folder } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -40,7 +40,6 @@ import { isInFlight } from "#app/features/videos/utils/video-status";
 import { VIDEO_TAB_LABELS, videoTabs } from "#app/features/videos/utils/video-tabs";
 import { ApiError } from "#app/lib/api-error";
 import { folderQueryOptions } from "#app/lib/folder-query";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 function PageSkeleton() {
   return (
@@ -163,15 +162,6 @@ export function VideoPage({ videoId, ...props }: VideoPageProps) {
   const video = useQuery(videoQueryOptions(orgId, videoId));
   const folderName = useFolderName(video.data);
   const folderId = video.data?.folderId;
-  usePageCrumbs(
-    video.data
-      ? [
-          { label: "Library", to: "/library" },
-          ...(folderId && folderName ? [{ label: folderName, to: "/library" as const, folder: folderId }] : []),
-          { label: video.data.title },
-        ]
-      : null,
-  );
   useRefreshInsightsWhenReady(orgId, video.data);
 
   if (video.isPending) return <PageSkeleton />;
@@ -249,6 +239,10 @@ function LoadedVideoPage({
       {video.takenDownAt && !video.deletedAt ? <TakenDownBanner video={video} canManage={canManage} /> : null}
       <VideoHeader
         video={video}
+        crumbs={[
+          { label: "Library", to: "/library" },
+          ...(folderId && folderName ? [{ label: folderName, to: "/library" as const, folder: folderId }] : []),
+        ]}
         canEdit={canEdit}
         canManage={canManage}
         playlists={playlists(video)}
@@ -269,7 +263,7 @@ function LoadedVideoPage({
           if (chosen) onTabChange(chosen);
         }}
       >
-        <TabsList variant="line" aria-label="Video" className="w-full justify-start overflow-x-auto overflow-y-hidden">
+        <TabsList aria-label="Video">
           {tabs.map((item) => (
             <TabsTrigger key={item} value={item} className="flex-none">
               {VIDEO_TAB_LABELS[item]}

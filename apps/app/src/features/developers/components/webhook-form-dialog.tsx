@@ -1,14 +1,13 @@
 import { useEffect } from "react";
-import { Webhook } from "lucide-react";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { RadioCards } from "#app/components/radio-cards";
 import { WEBHOOK_EVENTS } from "#app/features/developers/constants/webhook-events";
@@ -56,11 +55,11 @@ export function WebhookFormDialog({ open, onOpenChange, endpoint, onSubmit }: We
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogIconHeader icon={Webhook}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>{endpoint ? "Edit webhook" : "Add a webhook"}</DialogTitle>
           <DialogDescription>Vidcastx sends a signed JSON POST to this URL when something happens.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate

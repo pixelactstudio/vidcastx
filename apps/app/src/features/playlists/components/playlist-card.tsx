@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Globe, ListVideo, Lock } from "lucide-react";
+import { Globe01, Lock01, Rows01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 
@@ -10,7 +10,7 @@ import { formatLength } from "#app/lib/format";
 export function PlaylistVisibilityBadge({ visibility }: { visibility: "public" | "private" }) {
   return (
     <Badge variant="outline">
-      {visibility === "public" ? <Globe className="text-quaternary" /> : <Lock className="text-quaternary" />}
+      {visibility === "public" ? <Globe01 className="text-quaternary" /> : <Lock01 className="text-quaternary" />}
       {visibility === "public" ? "Public" : "Private"}
     </Badge>
   );
@@ -33,11 +33,11 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
             />
           ) : (
             <span className="text-muted-foreground flex size-full items-center justify-center">
-              <ListVideo className="size-6" aria-hidden />
+              <Rows01 className="size-6" aria-hidden />
             </span>
           )}
           <span className="bg-media-chip text-media-fg absolute right-2 bottom-2 flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium tabular-nums">
-            <ListVideo className="size-3" aria-hidden />
+            <Rows01 className="size-3" aria-hidden />
             {playlist.videoCount} {playlist.videoCount === 1 ? "video" : "videos"}
           </span>
         </div>

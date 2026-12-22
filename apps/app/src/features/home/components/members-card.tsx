@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Plus, UserRoundPlus } from "lucide-react";
+import { Plus, UserPlus01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { buttonVariants } from "@vidcastx/ui/components/button";
@@ -34,7 +34,7 @@ export function MembersCard() {
         {canManage ? (
           <CardAction>
             <Link to="/members" className={buttonVariants({ variant: "link", size: "sm", className: "h-auto px-0" })}>
-              <UserRoundPlus />
+              <UserPlus01 />
               Invite
             </Link>
           </CardAction>

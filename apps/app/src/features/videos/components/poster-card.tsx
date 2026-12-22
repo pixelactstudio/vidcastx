@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { Spinner } from "#app/components/spinner";
 import { useSetPoster } from "#app/features/videos/api/video-editing";
 import { useUpdateMediaSettings } from "#app/features/videos/api/video-mutations";
 import { PosterTimeSchema } from "#app/features/videos/validator/media-schema";

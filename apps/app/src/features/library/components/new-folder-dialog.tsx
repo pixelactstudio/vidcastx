@@ -1,4 +1,4 @@
-import { FolderPlus } from "lucide-react";
+import { FolderPlus } from "@untitledui/icons";
 
 import { useCreateFolder } from "#app/features/library/api/folder-mutations";
 import { FolderNameDialog } from "#app/features/library/components/folder-name-dialog";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Film, FolderPlus, SearchX, Settings2, Upload } from "lucide-react";
+import { Film01, FolderPlus, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -21,13 +21,13 @@ import { LibraryToolbar } from "#app/features/library/components/library-toolbar
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { useSelection } from "#app/features/library/hooks/use-selection";
+import { useSelection } from "#app/lib/use-selection";
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
 import { matchesQuery, sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { queryKeys } from "#app/lib/query-keys";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
 
@@ -100,18 +100,18 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const description = folder
     ? [folder.description, `${summary} · ${playback}`].filter(Boolean).join(" · ")
     : "Every folder and video in the organization. Drop files anywhere to upload.";
-  usePageCrumbs(
+  // The ancestors end with the folder on screen, which the title names.
+  const crumbs: PageCrumb[] | undefined =
     firstPage && firstPage.ancestors.length > 0
       ? [
           { label: ROOT_LABEL, to: "/library" },
-          ...firstPage.ancestors.map((ancestor) => ({
+          ...firstPage.ancestors.slice(0, -1).map((ancestor) => ({
             label: ancestor.name,
             to: "/library" as const,
             folder: ancestor.id,
           })),
         ]
-      : null,
-  );
+      : undefined;
 
   function uploadDropped(files: File[]) {
     const accepted = files.filter((file) => validateUploadFile(file) === null);
@@ -130,12 +130,13 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       toast.success(`Uploading ${countLabel(accepted.length, "video")} to ${folder?.name ?? ROOT_LABEL}`);
     }
     const skipped = files.length - accepted.length;
-    if (skipped > 0) toast.error(`${String(skipped)} ${skipped === 1 ? "file is" : "files are"} not a video`);
+    if (skipped > 0) toast.error(`${String(skipped)} ${skipped === 1 ? "file is" : "files are"} not a video`, { duration: Infinity });
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        crumbs={crumbs}
         title={folder?.name ?? ROOT_LABEL}
         description={description}
         actions={
@@ -148,7 +149,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                     setEditingFolder(true);
                   }}
                 >
-                  <Settings2 />
+                  <Settings01 />
                   Folder settings
                 </Button>
               ) : null}
@@ -166,7 +167,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                   setUploading(true);
                 }}
               >
-                <Upload />
+                <Upload01 />
                 Upload
               </Button>
             </>
@@ -201,7 +202,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
 
       {isEmpty ? (
         <EmptyState
-          icon={Film}
+          icon={Film01}
           title={folderId ? "This folder is empty" : "Your library is empty"}
           description={
             canEdit
@@ -215,7 +216,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                 setUploading(true);
               }}
             >
-              <Upload />
+              <Upload01 />
               Upload a video
             </Button>
           ) : null}
@@ -224,7 +225,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
 
       {firstPage && !isEmpty && filtering && folders.length === 0 && videos.length === 0 ? (
         <EmptyState
-          icon={SearchX}
+          icon={SearchMd}
           title="Nothing here matches the filter"
           description="Only this folder is searched. Try another name, or look across the whole library."
         >
@@ -312,8 +313,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
           onFiles={uploadDropped}
           onReject={(rejected) => {
             toast.error(
-              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`,
-            );
+              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`, { duration: Infinity });
           }}
         />
       ) : null}

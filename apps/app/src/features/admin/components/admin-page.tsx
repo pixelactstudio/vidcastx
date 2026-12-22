@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Globe, MoreHorizontal, TriangleAlert } from "lucide-react";
+import { DotsHorizontal } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,11 +15,9 @@ import {
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
 import type { AdminOrganization, AdminUser } from "#app/features/admin/api/admin-api";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
@@ -115,9 +112,9 @@ function RowMenu({ name, children }: { name: string; children: ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`} />}>
-        <MoreHorizontal />
+        <DotsHorizontal />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
+      <DropdownMenuContent align="end">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -263,14 +260,14 @@ function OrganizationDomainsDialog({
 
   return (
     <Dialog open={organization !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogIconHeader icon={Globe}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Email domains of {organization?.name ?? ""}</DialogTitle>
           <DialogDescription>
             Verify a domain here when its owner cannot add the DNS record. People who sign up with a verified address at
             it join the organization.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         {domains.isPending ? <Skeleton className="h-16 w-full" /> : null}
         {domains.data?.length === 0 ? <p className="text-muted-foreground text-sm">No domains yet.</p> : null}
         {domains.data && domains.data.length > 0 ? (
@@ -550,8 +547,14 @@ function Totals() {
   );
 }
 
+const SECTIONS = {
+  accounts: "Accounts",
+  organizations: "Organizations",
+  domains: "Domains",
+} as const;
+
 /** The instance administrator's area: every account and organization on this server (DATA-20). */
-export function AdminPage() {
+export function AdminPage({ section }: { section: keyof typeof SECTIONS }) {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -569,38 +572,20 @@ export function AdminPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-8">
-      <Button variant="ghost" size="sm" className="self-start" render={<Link to="/home" />}>
-        <ArrowLeft />
-        Back to the app
-      </Button>
+    <>
       <PageHeader
-        title="Instance administration"
+        title={SECTIONS[section]}
         description="Every account and organization on this server. Only the addresses in INSTANCE_ADMIN_EMAILS see this."
       />
       <Totals />
-      <Tabs defaultValue="organizations">
-        <TabsList>
-          <TabsTrigger value="organizations">Organizations</TabsTrigger>
-          <TabsTrigger value="users">Accounts</TabsTrigger>
-          <TabsTrigger value="domains">Domains</TabsTrigger>
-        </TabsList>
-        <TabsContent value="users" className="pt-4">
-          <UsersTab onConfirm={setPending} />
-        </TabsContent>
-        <TabsContent value="organizations" className="pt-4">
-          <OrganizationsTab onConfirm={setPending} />
-        </TabsContent>
-        <TabsContent value="domains" className="pt-4">
-          <DomainsTab />
-        </TabsContent>
-      </Tabs>
+      {section === "accounts" ? <UsersTab onConfirm={setPending} /> : null}
+      {section === "organizations" ? <OrganizationsTab onConfirm={setPending} /> : null}
+      {section === "domains" ? <DomainsTab /> : null}
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}
-        icon={TriangleAlert}
         title={pending?.title ?? ""}
         description={pending?.description ?? ""}
         confirmLabel={pending?.confirmLabel ?? "Confirm"}
@@ -610,6 +595,6 @@ export function AdminPage() {
           if (pending) void confirm(pending);
         }}
       />
-    </div>
+    </>
   );
 }

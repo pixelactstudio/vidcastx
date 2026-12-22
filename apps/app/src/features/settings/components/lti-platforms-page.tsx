@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GraduationCap, MoreHorizontal, Plus } from "lucide-react";
+import { DotsHorizontal, GraduationHat01, Plus } from "@untitledui/icons";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import {
@@ -125,7 +125,7 @@ function PlatformsSection({ orgId, platforms }: { orgId: string; platforms: LtiP
                 aria-hidden
                 className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border"
               >
-                <GraduationCap className="size-4" />
+                <GraduationHat01 className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{platform.name}</p>
@@ -148,7 +148,7 @@ function PlatformsSection({ orgId, platforms }: { orgId: string; platforms: LtiP
                 <DropdownMenuTrigger
                   render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${platform.name}`} />}
                 >
-                  <MoreHorizontal />
+                  <DotsHorizontal />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
