@@ -711,6 +711,7 @@ const listLiveStreams = defineTool({
       limit,
       cursor,
       status,
+      sort: "newest",
     });
     return ok({ total, nextCursor, liveStreams });
   },
