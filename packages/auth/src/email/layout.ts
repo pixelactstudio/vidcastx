@@ -93,7 +93,7 @@ const STYLES = `@media (prefers-color-scheme: dark) {
     @media only screen and (max-width: 480px) {
       .outer { padding: 16px 12px 24px !important; }
       .pad { padding: 24px !important; }
-      .under { padding: 0 24px !important; }
+      .under { padding: 16px 24px 0 !important; }
       .action { width: 100% !important; }
       .action a { display: block !important; text-align: center; }
     }`;
