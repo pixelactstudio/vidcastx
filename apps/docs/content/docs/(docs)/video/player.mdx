@@ -89,9 +89,10 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3L
 
 `@vidcastx/player` is the player the watch page, the embed and the dashboard use: a web component, `<vidcastx-player>`, and a React wrapper. Give it a playback ID and your API's URL. It loads the [playback metadata](/docs/video/playback#playback-metadata) and plays the HLS stream with:
 
-- chapters marked on the timeline and listed in a Chapters menu
+- chapters marked on the timeline and listed from the chapter's name in the bar
 - storyboard thumbnails while scrubbing, when the video has a storyboard
-- a settings menu for captions, quality and playback speed
+- a settings menu for captions, audio track, quality and playback speed
+- three layouts by the player's width; in small players menus cover the picture
 - keyboard shortcuts, picture-in-picture and fullscreen
 - one [counted view](/docs/video/views) per page load, on the first play
 
@@ -132,7 +133,7 @@ For a `signed` video, set the `token` attribute. When the token expires, the pla
 | `poster`            | An image URL that replaces the video's poster.                                                                                                |
 | `end-time`          | Where to pause, in the same forms as `start-time`. Pauses once; seeking back before it arms it again.                                         |
 | `default-captions`  | A caption language to turn on when the video loads (`en`; `pt-br` also finds `pt`), or `off`. Without it, the stream's default track decides. |
-| `accent-color`      | The controls' accent colour, as hex (`#ff0066`). The same as setting `--media-accent-color`.                                                  |
+| `accent-color`      | The accent colour, as hex (`#ff0066`). The same as setting `--media-accent-color`.                                                            |
 | `no-controls`       | Hide the controls (background loops, decorative video).                                                                                       |
 | `preload`           | What a video loads before play: `none`, `metadata` or `auto`. Live streams always load in full.                                               |
 | `max-resolution`    | The highest rendition automatic quality picks, such as `720`. The viewer can still choose a higher one.                                       |
@@ -141,6 +142,9 @@ For a `signed` video, set the `token` attribute. When the token expires, the pla
 | `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).                                                          |
 | `end-screen`        | Show **Replay** over the picture when the video ends.                                                                                         |
 | `next-playback-id`  | Add **Up next** to the end screen for that video. `next-title` labels it; `next-token` is its playback token when it is signed.               |
+| `menu-action` | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`. |
+| `resume-time` | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video. |
+| `no-title` | Leave the title off the top of a wide player, for a page that shows it itself. |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions` and `accentColor`; the others are read from the attribute.
 
@@ -174,6 +178,8 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `e
 | `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                              |
 | `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                             |
 | `calltoaction`               | The viewer clicked a call to action's button. `event.id`, `event.placement`, `event.url`; the link opens in a new tab. |
+| `menuaction` | The viewer picked the `menu-action` row of the settings menu. |
+| `resumechoice` | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there. |
 
 The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
 
@@ -211,11 +217,11 @@ export function Lesson({ token }: { token?: string }) {
 }
 ```
 
-The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)`, `onQualityChange({ width, height })`, `onNext({ playbackId, preventDefault })` and `onCallToAction({ id, placement, url })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
+The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)`, `onQualityChange({ width, height })`, `onNext({ playbackId, preventDefault })`, `onCallToAction({ id, placement, url })`, `onMenuAction` and `onResumeChoice({ resume, time })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
 
 ### Theme it
 
-Set CSS variables on the element or on any ancestor:
+The player is always dark. Set CSS variables on the element or on any ancestor:
 
 ```css title="player.css"
 vidcastx-player {
@@ -225,16 +231,21 @@ vidcastx-player {
 }
 ```
 
-| Variable                    | Changes                                                                 |
-| --------------------------- | ----------------------------------------------------------------------- |
-| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter. |
-| `--media-accent-text-color` | Text on the accent color.                                               |
-| `--media-border-radius`     | The player's corners.                                                   |
-| `--media-font-family`       | The interface font.                                                     |
-| `--media-focus-ring-color`  | The keyboard focus ring.                                                |
-| `--media-object-fit`        | How the video fills the player, such as `contain` or `cover`.           |
-| `--vidcastx-aspect-ratio`   | The player's aspect ratio. The video's own by default.                  |
-| `--vidcastx-background`     | Behind the video and the player's messages. Black by default.           |
+| Variable                    | Changes                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `--media-accent-color`      | The played part of the timeline, and call to action buttons unless `--vidcastx-button-color` is set. `#ff4d00` by default. |
+| `--vidcastx-button-color`   | Call to action buttons.                                                                                                    |
+| `--media-accent-text-color` | Text on those buttons. Black or white by default, whichever reads better.                                                  |
+| `--media-border-radius`     | The player's corners. 12px by default.                                                                                     |
+| `--media-font-family`       | The interface font. Geist when the page has it, else the system font.                                                      |
+| `--media-focus-ring-color`  | The keyboard focus ring.                                                                                                   |
+| `--media-object-fit`        | How the video fills the player, such as `contain` or `cover`.                                                              |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio. The video's own by default.                                                                     |
+| `--vidcastx-background`     | Behind the video and the player's messages. `#0a0a0a` by default.                                                          |
+| `--vidcastx-surface`        | Menus and cards. `--vidcastx-surface-raised` colors the buttons on them.                                                   |
+| `--vidcastx-border`         | Borders of menus, cards and their buttons.                                                                                 |
+| `--vidcastx-text`           | Text. `--vidcastx-text-muted` colors secondary text.                                                                       |
+| `--vidcastx-live-color`     | The dot of the Live button at the live edge.                                                                               |
 
 Give the element a height to fill a box whatever the video's ratio.
 
@@ -254,11 +265,11 @@ With the player focused:
 | `0` to `9`            | Jump to 0 %, 10 %, … 90 % |
 | `<`, `>`              | Slower, faster            |
 
-In the Chapters menu, the arrow keys, Home and End move between chapters, Enter plays one, and Escape closes the menu.
+In a menu, the arrow keys, Home and End move between rows, Enter picks one, Right opens a list, Left goes back, and Escape closes the menu.
 
 ### Chapters, captions and thumbnails
 
-Chapters come from the video's [AI](/docs/video/ai) run; the timeline splits at each one and shows its title while you scrub. Captions are the subtitle tracks of the HLS stream, so the settings menu lists every track the video has. When the stream has more than one [audio track](/docs/video/audio), an Audio button in the corner lists them; Safari's own HLS switches audio in its system controls instead. Thumbnails appear while scrubbing when the metadata has a `storyboardUrl`; without one the player shows the time only.
+Chapters come from the video's [AI](/docs/video/ai) run; the timeline splits at each one and shows its title while you scrub. Captions are the subtitle tracks of the HLS stream, so the settings menu lists every track the video has. When the stream has more than one [audio track](/docs/video/audio), the settings menu lists them under Audio; Safari's own HLS switches audio in its system controls instead. Thumbnails appear while scrubbing when the metadata has a `storyboardUrl`; without one the player shows the time only.
 
 ### Calls to action
 
@@ -273,7 +284,7 @@ A video has up to 10. The player fires `calltoaction` when one is clicked. Live 
 
 ### Live streams
 
-Give the player a live stream's playback ID and it plays in live mode by itself: a Live badge instead of a timeline, a waiting screen before the stream starts, a reconnecting state after a drop, an ended screen, and a switch to the recording once it is ready. A stream with a DVR window gets a seek bar, and one that offers WebRTC plays over WebRTC with HLS as the fallback. The element's `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) lets you style each state. [Live streams](/docs/live) has the details.
+Give the player a live stream's playback ID and it plays in live mode by itself: a Live button instead of a timeline, a waiting screen before the stream starts, a reconnecting state after a drop, an ended screen, and a switch to the recording once it is ready. A stream with a DVR window gets a seek bar, and one that offers WebRTC plays over WebRTC with HLS as the fallback. The element's `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) lets you style each state. [Live streams](/docs/live) has the details.
 
 ### Long videos and network trouble
 
