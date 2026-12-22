@@ -8,7 +8,13 @@ import { installFakeApi, reply } from "#app/test/fake-api";
 describe("liveStreamListQueryOptions", () => {
   test("sends the filters that are set, and the cursor of the next page", async () => {
     const api = installFakeApi().on("GET", "/api/v1/live-streams", (request) =>
-      reply({ page: 1, limit: 25, total: 2, liveStreams: [], nextCursor: request.query.has("cursor") ? null : "2.abc" }),
+      reply({
+        page: 1,
+        limit: 25,
+        total: 2,
+        liveStreams: [],
+        nextCursor: request.query.has("cursor") ? null : "2.abc",
+      }),
     );
 
     const options = liveStreamListQueryOptions("org_1", { sort: "state", live: true, q: undefined });

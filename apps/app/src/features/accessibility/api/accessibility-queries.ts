@@ -20,12 +20,7 @@ export function accessibilityReportQueryOptions(orgId: string) {
 
 export type AccessibilityVideoList = Treaty.Data<(typeof accessibility.videos)["get"]>;
 export type AccessibilityVideo = AccessibilityVideoList["videos"][number];
-export type AccessibilityFilter =
-  | "attention"
-  | "unreviewed"
-  | "no-captions"
-  | "audio-description-not-stated"
-  | "all";
+export type AccessibilityFilter = "attention" | "unreviewed" | "no-captions" | "audio-description-not-stated" | "all";
 
 /** One page of the ready videos a filter keeps, newest first and 25 a page unless asked otherwise. */
 export function accessibilityVideosQueryOptions(
