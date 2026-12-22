@@ -38,6 +38,10 @@ export interface NavItem {
   to: NavTarget;
   /** Other paths that count as this entry, e.g. `/live` for a live stream's own page. */
   matches?: readonly string[];
+  /** Sections whose detail pages count as this entry: a video's own page lives in the library. */
+  owns?: readonly string[];
+  /** Current only on its own path. */
+  exact?: boolean;
   /** Shown to owners and admins only; the page and the API refuse everyone else. */
   managersOnly?: boolean;
 }
@@ -55,8 +59,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Media",
     items: [
-      { label: "Library", icon: Folder, to: "/library" },
-      { label: "All videos", icon: Film01, to: "/videos" },
+      { label: "Library", icon: Folder, to: "/library", owns: ["/videos"] },
+      { label: "All videos", icon: Film01, to: "/videos", exact: true },
       { label: "Playlists", icon: Rows01, to: "/playlists" },
       { label: "Live streams", icon: Signal01, to: "/live/streams", matches: ["/live"] },
       { label: "Analytics", icon: BarLineChart, to: "/analytics" },

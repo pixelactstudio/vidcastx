@@ -7,10 +7,10 @@ import { Kbd } from "@vidcastx/ui/components/kbd";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 import { BrandMark } from "#app/components/brand-mark";
-import { backCrumb, CrumbLink } from "#app/components/breadcrumbs";
+import { CrumbLink } from "#app/components/breadcrumbs";
 import { NewMenu } from "#app/features/shell/components/new-menu";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
-import { useCurrentPageCrumbs } from "#app/lib/page-crumbs";
+import { useCurrentPageCrumbs, backCrumb } from "#app/lib/page-crumbs";
 
 /** The start of the phone's top bar: the way back from a detail page, or the menu and the logo. */
 function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {

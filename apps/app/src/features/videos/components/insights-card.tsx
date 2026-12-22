@@ -65,7 +65,7 @@ function InsightsTabs({ video, insights, canEdit, currentTime, onSeek }: Insight
         setEditing(null);
       }}
     >
-      <TabsList aria-label="What the video says" className="px-4">
+      <TabsList aria-label="What the video says" className="px-4 pt-4">
         <TabsTrigger value="chapters" className="flex-none">
           Chapters
         </TabsTrigger>
