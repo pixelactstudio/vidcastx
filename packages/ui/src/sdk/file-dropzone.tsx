@@ -64,7 +64,7 @@ export function FileDropzone({
         </span>
         <p className="text-sm font-medium">{title}</p>
         {description ? <div className="text-muted-foreground max-w-sm text-xs">{description}</div> : null}
-        <FileInputTrigger className="border-input bg-background text-secondary-foreground shadow-xs hover:bg-accent focus-visible:ring-ring/50 mt-1 inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-1 data-disabled:pointer-events-none data-disabled:opacity-50">
+        <FileInputTrigger className="border-input bg-background text-secondary-foreground hover:bg-accent focus-visible:ring-ring/50 mt-1 inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-sm font-semibold shadow-xs transition-colors outline-none focus-visible:ring-1 data-disabled:pointer-events-none data-disabled:opacity-50">
           {buttonLabel}
         </FileInputTrigger>
       </FileInputDropzone>
