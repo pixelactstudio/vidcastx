@@ -19,9 +19,16 @@ interface SegmentedControlProps<T extends string> {
   onValueChange: (value: T) => void;
   options: readonly SegmentOption<T>[];
   "aria-label": string;
-  size?: "sm" | "default";
+  /** `sm` sits in a menu or a card head; `view` is the grid and list switch. */
+  size?: "default" | "sm" | "view";
   className?: string;
 }
+
+const SIZES = {
+  default: { root: "p-1", item: "h-7 px-2.5" },
+  sm: { root: "p-0.5", item: "h-7 px-2" },
+  view: { root: "border-segment-track p-0.5 border", item: "size-8" },
+} as const;
 
 /** A compact row of options with one checked, its indicator sliding to the choice (UI SDK). */
 export function SegmentedControl<T extends string>({
@@ -40,11 +47,12 @@ export function SegmentedControl<T extends string>({
         if (next !== null) onValueChange(next);
       }}
       className={cn(
-        "bg-secondary relative isolate inline-flex items-center gap-0.5 rounded-md border p-0.5",
+        "bg-segment-track relative isolate inline-flex items-center gap-0.5 rounded-md",
+        SIZES[size].root,
         className,
       )}
     >
-      <SegmentedControlIndicator className="bg-background ring-input absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-sm shadow-xs ring-1 transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none" />
+      <SegmentedControlIndicator className="bg-segment-thumb shadow-xs absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-sm transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
       {options.map((option) => (
         <SegmentedControlItem
           key={option.value}
@@ -52,8 +60,8 @@ export function SegmentedControl<T extends string>({
           aria-label={option.ariaLabel}
           title={option.ariaLabel}
           className={cn(
-            "text-muted-foreground hover:text-foreground data-checked:text-foreground focus-visible:ring-ring/50 inline-flex items-center justify-center gap-1.5 rounded-sm px-3 font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 [&_svg]:size-4 [&_svg]:shrink-0",
-            size === "sm" ? "h-7 text-xs" : "h-7.5 text-sm",
+            "text-muted-foreground hover:text-foreground data-checked:text-foreground focus-visible:ring-ring inline-flex items-center justify-center gap-1.5 rounded-sm text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0",
+            SIZES[size].item,
           )}
         >
           {option.label}
