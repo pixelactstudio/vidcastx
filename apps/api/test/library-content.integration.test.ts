@@ -42,6 +42,12 @@ describe("finding videos", () => {
   });
 });
 
+async function listVideos(headers: { cookie: string }) {
+  const response = await call("GET", "/videos", { headers });
+  const body = (await response.json()) as { videos: { id: string; canEdit: boolean; failureCode: string | null }[] };
+  return body.videos;
+}
+
 describe("the video list for the dashboard", () => {
   it("searches titles alone, and filters by audio description", async () => {
     const owner = await createSession();
@@ -61,16 +67,11 @@ describe("the video list for the dashboard", () => {
     const viewer = await createSession({ role: "viewer", orgId: owner.orgId });
     const own = await insertVideo(owner.orgId, { uploaderId: author.userId });
     await insertVideo(owner.orgId, { status: "failed", errorReason: "no_video_stream: x", uploaderId: owner.userId });
-    const list = async (headers: { cookie: string }) => {
-      const response = await call("GET", "/videos", { headers });
-      return ((await response.json()) as { videos: { id: string; canEdit: boolean; failureCode: string | null }[] })
-        .videos;
-    };
 
-    expect((await list(author.headers)).filter((video) => video.canEdit).map((video) => video.id)).toEqual([own.id]);
-    expect((await list(owner.headers)).every((video) => video.canEdit)).toBe(true);
-    expect((await list(viewer.headers)).some((video) => video.canEdit)).toBe(false);
-    expect((await list(owner.headers)).map((video) => video.failureCode).toSorted()).toEqual(["no_video_stream", null]);
+    expect((await listVideos(author.headers)).filter((video) => video.canEdit).map((video) => video.id)).toEqual([own.id]);
+    expect((await listVideos(owner.headers)).every((video) => video.canEdit)).toBe(true);
+    expect((await listVideos(viewer.headers)).some((video) => video.canEdit)).toBe(false);
+    expect((await listVideos(owner.headers)).map((video) => video.failureCode).toSorted()).toEqual(["no_video_stream", null]);
   });
 
   it("says when the trash deletes a video, unless it never does", async () => {
@@ -83,12 +84,12 @@ describe("the video list for the dashboard", () => {
       const { videos } = (await response.json()) as { videos: { title: string; deletesAt: string | null }[] };
       return Object.fromEntries(videos.map((video) => [video.title, video.deletesAt]));
     };
-    const keepFor = async (trashRetentionDays: number) =>
-      call("PATCH", "/organization/settings", { headers: owner.headers, body: { trashRetentionDays } });
+    const change = async (path: string, body: Record<string, unknown>) =>
+      (await call("PATCH", path, { headers: owner.headers, body })).status;
 
-    expect((await keepFor(7)).status).toBe(200);
+    expect(await change("/organization/settings", { trashRetentionDays: 7 })).toBe(200);
     expect(await trash()).toEqual({ going: "2026-12-08T10:00:00.000Z", held: null });
-    await keepFor(0);
+    expect(await change("/retention", { legalHold: true })).toBe(200);
     expect(await trash()).toEqual({ going: null, held: null });
   });
 });

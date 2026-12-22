@@ -12,6 +12,7 @@ import { createSession } from "./helpers/auth";
 useTestApp();
 
 const members = api.v1.organization.members;
+type MemberListQuery = NonNullable<NonNullable<Parameters<typeof members.get>[0]>["query"]>;
 
 async function person(orgId: string, role: TestRole, name: string) {
   const session = await createSession({ role, orgId });
@@ -27,7 +28,7 @@ describe("GET /api/v1/organization/members", () => {
     await person(owner.orgId, "member", "Mira");
     await person(owner.orgId, "member", "Adam");
     await createSession();
-    const names = async (query: Parameters<typeof members.get>[0]["query"]) =>
+    const names = async (query: MemberListQuery) =>
       (await members.get({ query, headers: owner.headers })).data;
 
     expect((await names({}))?.members.map((row) => row.name)).toEqual(["Zoe", "Adam", "Mira", "Vera"]);

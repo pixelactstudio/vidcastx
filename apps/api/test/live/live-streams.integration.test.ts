@@ -809,9 +809,8 @@ describe("webhooks", () => {
 describe("the live stream list for the dashboard", () => {
   it("sorts by state across pages, newest first within a state", async () => {
     const session = await createSession();
-    const at = (day: number) => new Date(Date.UTC(2026, 10, day));
     const insert = async (name: string, status: "idle" | "active" | "connected" | "disconnected", day: number) =>
-      insertLiveStream(session.orgId, { name, status, createdAt: at(day) });
+      insertLiveStream(session.orgId, { name, status, createdAt: new Date(Date.UTC(2026, 10, day)) });
     await insert("idle new", "idle", 9);
     await insert("connected", "connected", 8);
     await insert("active old", "active", 1);

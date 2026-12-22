@@ -1,6 +1,8 @@
 import { reportRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { db } from "@vidcastx/database/client";
+import { abuseReports } from "@vidcastx/database/schema/abuse-report-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
@@ -25,6 +27,20 @@ async function publicVideo(session: TestSession) {
 
 function fileReport(playbackId: string, body: Record<string, string>, ip = "203.0.113.7") {
   return call("POST", `/playback/${playbackId}/reports`, { headers: { "x-forwarded-for": ip }, body });
+}
+
+/** Reports by different people, a minute apart (every request of a test comes from one address). */
+async function insertReports(orgId: string, videoId: string, count: number) {
+  const now = Date.now();
+  await db.insert(abuseReports).values(
+    Array.from({ length: count }, (_, index) => ({
+      orgId,
+      videoId,
+      reason: "spam" as const,
+      reporterHash: `person-${String(index)}`,
+      createdAt: new Date(now - index * 60_000),
+    })),
+  );
 }
 
 interface ReportList {
@@ -121,8 +137,7 @@ describe("reading reports", () => {
   it("lists every state without a filter, a page at a time", async () => {
     const owner = await createSession();
     const video = await publicVideo(owner);
-    for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"])
-      await fileReport(video.playbackId, { reason: "spam" }, ip);
+    await insertReports(owner.orgId, video.id, 3);
     const list = async (query: string) => {
       const response = await call("GET", `/reports${query}`, { headers: owner.headers });
       return (await response.json()) as ReportList & { total: number; more: boolean };
@@ -145,8 +160,7 @@ describe("reading reports", () => {
     const owner = await createSession();
     const stranger = await createSession();
     const video = await publicVideo(owner);
-    await fileReport(video.playbackId, { reason: "spam" }, "203.0.113.1");
-    await fileReport(video.playbackId, { reason: "hate" }, "203.0.113.2");
+    await insertReports(owner.orgId, video.id, 2);
     const listed = (await (await call("GET", "/reports", { headers: owner.headers })).json()) as ReportList;
     const id = listed.reports[0]?.id ?? "";
     await call("PATCH", `/reports/${id}`, {

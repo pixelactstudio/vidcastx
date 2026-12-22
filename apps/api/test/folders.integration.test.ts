@@ -13,6 +13,10 @@ useTestApp();
 
 const INTERNAL_FOLDER_FIELDS = ["orgId", "createdById"];
 
+async function firstBrowsed(headers: { cookie: string }) {
+  return (await api.v1.folders.browse.get({ query: {}, headers })).data?.videos[0];
+}
+
 describe("folder responses", () => {
   it("keeps internal fields out of folder detail and browse", async () => {
     const session = await createSession();
@@ -62,16 +66,14 @@ describe("folder counts", () => {
     const owner = await createSession();
     const other = await createSession({ role: "member", orgId: owner.orgId });
     await insertVideo(owner.orgId, { status: "failed", errorReason: "input_too_long: /tmp/x" });
-    const browse = async (headers: { cookie: string }) =>
-      (await api.v1.folders.browse.get({ query: {}, headers })).data?.videos[0];
 
-    expect(await browse(owner.headers)).toMatchObject({
+    expect(await firstBrowsed(owner.headers)).toMatchObject({
       failureCode: "input_too_long",
       failureReason: "The video is longer than this server accepts",
       progress: null,
       canEdit: true,
     });
-    const seen = await browse(other.headers);
+    const seen = await firstBrowsed(other.headers);
     expect(seen).toMatchObject({ canEdit: false });
     for (const field of ["errorReason", "uploaderId", "transcodeInfo"]) expect(seen).not.toHaveProperty(field);
   });
