@@ -23,7 +23,7 @@ import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/ser
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
-import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
+import { decodeListCursor, decodeRankedCursor } from "@server/modules/v1/videos/list-cursor";
 import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
 import { whipUrl } from "@server/modules/v1/whip";
 import { operation } from "@server/openapi/operation";
@@ -391,15 +391,20 @@ export const liveStreamController = new Elysia({
   .get(
     "/",
     async function listLiveStreams({ query, principal, status }) {
-      const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor, "ls");
+      const sort = query.sort ?? "newest";
+      const decode = sort === "state" ? decodeRankedCursor : decodeListCursor;
+      const cursor = query.cursor === undefined ? undefined : decode(query.cursor, "ls");
       if (cursor === null) return status(400, { error: "Invalid cursor" });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
       const result = await LiveStreamService.list(principal.orgId, {
         page,
         limit,
+        sort,
         cursor,
         status: query.status,
+        live: query.live,
+        q: query.q?.trim() || undefined,
         folderId: query.folderId,
         externalId: query.externalId,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
@@ -410,7 +415,7 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "List live streams", {
         description:
-          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`.",
+          "Newest first, or by state with `sort=state`. Filter by `status`, `live=true`, `q` (part of the name), `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`.",
       }),
       query: ListLiveStreamsQuery,
       response: { 200: LiveStreamListResponse, 400: ErrorResponse },
