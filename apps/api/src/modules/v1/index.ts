@@ -9,10 +9,12 @@ import { auditEventController } from "./audit-events";
 import { accountExportController, organizationExportController } from "./exports";
 import { folderAccessController } from "./folder-access";
 import { folderController } from "./folders";
+import { homeController } from "./home";
 import { liveStreamController } from "./live-streams";
 import { ltiPlatformController } from "./lti";
 import { meController } from "./me";
 import { memberSecurityController } from "./member-security";
+import { memberController } from "./members";
 import { notificationPreferencesController } from "./notification-preferences";
 import { organizationDomainController } from "./organization-domains";
 import { adminOrganizationLimitsController, organizationLimitsController } from "./organization-limits";
@@ -50,6 +52,7 @@ const v1Router = new Elysia({
   .use(playbackController)
   .use(publicPlaylistController)
   .use(playlistController)
+  .use(homeController)
   .use(memberPlaybackController)
   .use(videoViewerSettingsController)
   .use(searchController)
@@ -68,6 +71,7 @@ const v1Router = new Elysia({
   .use(subOrganizationController)
   .use(folderAccessController)
   .use(memberSecurityController)
+  .use(memberController)
   .use(meController)
   .use(profilePhotoController)
   .use(avatarController)
