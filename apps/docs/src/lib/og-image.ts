@@ -67,7 +67,11 @@ export function renderSocialCard({ title, description, path }: SocialCard): Imag
       description.length > 0
         ? h("div", { style: { fontSize: 30, lineHeight: 1.27, color: MUTED, lineClamp: 3 } }, description)
         : null,
-      h("div", { style: { marginTop: 20, fontSize: 24, fontWeight: 500, color: LINK } }, `vidcastx.damnlabs.com${path}`),
+      h(
+        "div",
+        { style: { marginTop: 20, fontSize: 24, fontWeight: 500, color: LINK } },
+        `vidcastx.damnlabs.com${path}`,
+      ),
     ),
   );
   return new ImageResponse(node, { width: 1200, height: 630, format: "png" });
