@@ -33,7 +33,9 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
         ) : null}
       </div>
       {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
-      {facts ? <div className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-sm">{facts}</div> : null}
+      {facts ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-sm">{facts}</div>
+      ) : null}
     </header>
   );
 }

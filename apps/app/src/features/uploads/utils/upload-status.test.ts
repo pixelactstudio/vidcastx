@@ -21,9 +21,9 @@ describe("uploadStatusText", () => {
 
 describe("trayTitle", () => {
   it("counts what is transferring, then what has finished", () => {
-    expect(trayTitle([{ status: "uploading" }, { status: "queued" }, { status: "complete" }, { status: "error" }])).toBe(
-      "Uploading 1 of 4",
-    );
+    expect(
+      trayTitle([{ status: "uploading" }, { status: "queued" }, { status: "complete" }, { status: "error" }]),
+    ).toBe("Uploading 1 of 4");
     expect(trayTitle([{ status: "queued" }])).toBe("Uploading 1 of 1");
     expect(trayTitle([{ status: "complete" }, { status: "cancelled" }])).toBe("2 uploads finished");
     expect(trayTitle([])).toBe("Uploads");

@@ -59,7 +59,7 @@ export function FileDropzone({
           className,
         )}
       >
-        <span className="bg-raised text-icon border-border shadow-xs flex size-10 items-center justify-center rounded-md border">
+        <span className="bg-raised text-icon border-border flex size-10 items-center justify-center rounded-md border shadow-xs">
           <UploadCloud02 className="size-5" />
         </span>
         <div className="flex flex-col items-center gap-1">

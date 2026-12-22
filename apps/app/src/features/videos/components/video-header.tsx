@@ -1,6 +1,16 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { DotsHorizontal, Download01, Flag01, FolderDownload, LinkExternal01, Pin01, Pin02, Share07, Trash01 } from "@untitledui/icons";
+import {
+  DotsHorizontal,
+  Download01,
+  Flag01,
+  FolderDownload,
+  LinkExternal01,
+  Pin01,
+  Pin02,
+  Share07,
+  Trash01,
+} from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";

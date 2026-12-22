@@ -1,8 +1,7 @@
-import { AccessibilityIcon } from "#app/components/accessibility-icon";
-
 import { Badge } from "@vidcastx/ui/components/badge";
 
 import type { VideoDetail } from "#app/features/videos/types";
+import { AccessibilityIcon } from "#app/components/accessibility-icon";
 import { accessibilityGaps, CAPTION_LABELS } from "#app/features/videos/utils/accessibility";
 
 /** A video's accessibility at a glance: complete, or what is missing. */

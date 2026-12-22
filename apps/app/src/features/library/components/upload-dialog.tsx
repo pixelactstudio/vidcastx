@@ -7,7 +7,14 @@ import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";

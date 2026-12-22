@@ -38,7 +38,10 @@ export function Steps({ label, steps }: { label: string; steps: readonly Step[] 
           <div className="flex w-5 shrink-0 flex-col items-center gap-1">
             <Dot state={step.state} />
             {index < steps.length - 1 ? (
-              <span aria-hidden className={cn("w-0.5 flex-1", step.state === "done" ? "bg-success-solid" : "bg-border")} />
+              <span
+                aria-hidden
+                className={cn("w-0.5 flex-1", step.state === "done" ? "bg-success-solid" : "bg-border")}
+              />
             ) : null}
           </div>
           <div className={cn("flex min-w-0 flex-col", index < steps.length - 1 && "pb-5")}>

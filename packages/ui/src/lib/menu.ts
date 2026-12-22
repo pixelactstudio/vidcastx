@@ -21,4 +21,5 @@ export const menuSeparator = "bg-border my-1 h-px";
 
 export const menuShortcut = "text-muted-foreground ml-auto pl-2 text-sm font-normal max-md:hidden";
 
-export const menuCheck = "text-primary ml-auto flex size-4 shrink-0 items-center justify-center pl-0 [&_svg]:text-primary";
+export const menuCheck =
+  "text-primary ml-auto flex size-4 shrink-0 items-center justify-center pl-0 [&_svg]:text-primary";

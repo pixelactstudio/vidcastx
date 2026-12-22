@@ -1,7 +1,14 @@
 import { Share07 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@vidcastx/ui/components/dialog";
 
 import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";

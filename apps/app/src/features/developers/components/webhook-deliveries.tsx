@@ -6,9 +6,9 @@ import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
-import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { DeliveryFilters, WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";

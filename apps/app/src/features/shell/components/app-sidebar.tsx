@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen01, Building02, ChevronRightDouble, Globe01, LinkExternal01, Users01 } from "@untitledui/icons";
+import {
+  ArrowLeft,
+  BookOpen01,
+  Building02,
+  ChevronRightDouble,
+  Globe01,
+  LinkExternal01,
+  Users01,
+} from "@untitledui/icons";
 
 import {
   Sidebar,

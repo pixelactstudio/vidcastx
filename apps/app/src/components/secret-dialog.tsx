@@ -28,7 +28,15 @@ interface SecretDialogProps {
  * Reveals a secret exactly once. It has no close button and ignores a click outside: the only way on is the
  * button, so a secret that cannot be shown again is never lost by accident.
  */
-export function SecretDialog({ open, title, description, warningTitle, warning, children, onClose }: SecretDialogProps) {
+export function SecretDialog({
+  open,
+  title,
+  description,
+  warningTitle,
+  warning,
+  children,
+  onClose,
+}: SecretDialogProps) {
   return (
     <AlertDialog open={open}>
       <AlertDialogContent size="default" showCloseButton={false}>

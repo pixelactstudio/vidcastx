@@ -1,5 +1,5 @@
-import { ArrowUpRight, Code01 } from "@untitledui/icons";
 import type { Icon } from "@vidcastx/ui/lib/icon";
+import { ArrowUpRight, Code01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 

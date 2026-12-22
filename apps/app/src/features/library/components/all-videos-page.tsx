@@ -17,7 +17,6 @@ import { FiltersPopover, FilterSelect, SearchField, ViewSwitch } from "#app/feat
 import { Pager } from "#app/features/library/components/pager";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { useSelection } from "#app/lib/use-selection";
 import { activeFilters, NO_FILTERS } from "#app/features/library/utils/active-filters";
 import {
   ACCESS_FILTER_LABELS,
@@ -39,6 +38,7 @@ import {
   videoListQueryOptions,
   videoTagsQueryOptions,
 } from "#app/features/videos";
+import { useSelection } from "#app/lib/use-selection";
 
 interface AllVideosPageProps {
   filters: AllVideosFilters;

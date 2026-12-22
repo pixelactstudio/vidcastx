@@ -3,7 +3,15 @@ import type { Icon } from "@vidcastx/ui/lib/icon";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 /** An icon on a square ground, the lead of a list row or card: 40px, or 32px (`small`). */
-export function IconTile({ icon: TileIcon, small = false, className }: { icon: Icon; small?: boolean; className?: string }) {
+export function IconTile({
+  icon: TileIcon,
+  small = false,
+  className,
+}: {
+  icon: Icon;
+  small?: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden

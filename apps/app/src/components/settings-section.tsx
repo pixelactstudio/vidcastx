@@ -22,7 +22,10 @@ export function SettingsSection({
   return (
     <section
       aria-labelledby={id}
-      className={cn("border-border flex flex-col gap-5 border-b py-8 first:pt-0 last:border-b-0 xl:flex-row xl:gap-16", className)}
+      className={cn(
+        "border-border flex flex-col gap-5 border-b py-8 first:pt-0 last:border-b-0 xl:flex-row xl:gap-16",
+        className,
+      )}
     >
       <div className="flex flex-col gap-1 xl:w-70 xl:shrink-0">
         <h2 id={id} className="text-foreground text-base font-semibold">

@@ -6,8 +6,8 @@ import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Kbd } from "@vidcastx/ui/components/kbd";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
-import { backCrumb, CrumbLink } from "#app/components/breadcrumbs";
 import { BrandMark } from "#app/components/brand-mark";
+import { backCrumb, CrumbLink } from "#app/components/breadcrumbs";
 import { NewMenu } from "#app/features/shell/components/new-menu";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
 import { useCurrentPageCrumbs } from "#app/lib/page-crumbs";
@@ -49,7 +49,7 @@ function SearchButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Search or jump to…"
-      className="text-icon focus-visible:ring-ring md:border-input md:bg-background md:text-placeholder md:hover:text-muted-foreground md:shadow-xs pointer-coarse:after:absolute relative flex size-8 shrink-0 items-center justify-center rounded-sm outline-none pointer-coarse:after:-inset-1.5 focus-visible:ring-2 md:h-9 md:w-full md:max-w-100 md:justify-start md:gap-2 md:rounded-md md:border md:pr-2 md:pl-3"
+      className="text-icon focus-visible:ring-ring md:border-input md:bg-background md:text-placeholder md:hover:text-muted-foreground relative flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 md:h-9 md:w-full md:max-w-100 md:justify-start md:gap-2 md:rounded-md md:border md:pr-2 md:pl-3 md:shadow-xs pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
     >
       <SearchLg className="size-5 shrink-0 md:size-4" />
       <span className="hidden min-w-0 flex-1 truncate text-left text-sm md:block">Search or jump to…</span>
@@ -85,7 +85,7 @@ export function AppTopbar({
             trigger={
               <Button
                 variant="outline"
-                className="max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:shadow-none pointer-coarse:after:absolute relative pointer-coarse:after:-inset-1.5"
+                className="relative max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:shadow-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
               >
                 <Plus />
                 <span className="max-md:sr-only">New</span>

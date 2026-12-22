@@ -32,7 +32,11 @@ export function SectionHeading({ title, count, description, actions, id, classNa
 }
 
 /** A titled part of a page: the heading, then 16px, then its content. */
-export function Section({ children, className, ...heading }: Omit<SectionHeadingProps, "id"> & { children: ReactNode }) {
+export function Section({
+  children,
+  className,
+  ...heading
+}: Omit<SectionHeadingProps, "id"> & { children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("flex min-w-0 flex-col gap-4", className)}>

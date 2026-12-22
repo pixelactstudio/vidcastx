@@ -7,8 +7,8 @@ import { Button } from "@vidcastx/ui/components/button";
 import { FieldError } from "@vidcastx/ui/components/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 import { Spinner } from "@vidcastx/ui/components/spinner";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { SearchChoices } from "#app/features/search/api/search-queries";
 import type { SearchScope } from "#app/features/search/validator/search-schema";

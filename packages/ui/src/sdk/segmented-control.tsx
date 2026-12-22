@@ -52,7 +52,7 @@ export function SegmentedControl<T extends string>({
         className,
       )}
     >
-      <SegmentedControlIndicator className="bg-segment-thumb shadow-xs absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-sm transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
+      <SegmentedControlIndicator className="bg-segment-thumb absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-sm shadow-xs transition-[left,top,width,height] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
       {options.map((option) => (
         <SegmentedControlItem
           key={option.value}

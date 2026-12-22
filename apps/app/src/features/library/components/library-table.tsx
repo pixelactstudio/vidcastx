@@ -5,10 +5,10 @@ import { Folder, Globe01, Lock01, Pin01 } from "@untitledui/icons";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
-import { Thumbnail } from "#app/components/thumbnail";
-import type { Selection } from "#app/lib/use-selection";
 import type { FolderSummary, LibraryVideo } from "#app/features/library/types";
+import type { Selection } from "#app/lib/use-selection";
 import { LocalDate } from "#app/components/local-date";
+import { Thumbnail } from "#app/components/thumbnail";
 import { FolderActionsMenu } from "#app/features/library/components/folder-actions-menu";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { folderCounts } from "#app/features/library/utils/browse";
@@ -125,7 +125,9 @@ export function LibraryTable({ folders = [], videos, selection, footer }: Librar
                     <Thumbnail url={video.thumbnailUrl} className="w-16" />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-foreground flex items-center gap-1.5 font-medium">
-                        {video.pinned ? <Pin01 className="text-quaternary size-3 shrink-0" aria-label="Pinned" /> : null}
+                        {video.pinned ? (
+                          <Pin01 className="text-quaternary size-3 shrink-0" aria-label="Pinned" />
+                        ) : null}
                         <span className="truncate group-hover:underline">{video.title}</span>
                       </span>
                       <span className="text-quaternary truncate font-mono text-xs">{video.id}</span>

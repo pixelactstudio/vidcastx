@@ -10,12 +10,12 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { BulkAction } from "#app/features/library/api/bulk-mutations";
-import type { Selection } from "#app/lib/use-selection";
 import type { LibraryVideo } from "#app/features/library/types";
+import type { Selection } from "#app/lib/use-selection";
+import { BulkBar } from "#app/components/bulk-bar";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useBulkVideoAction } from "#app/features/library/api/bulk-mutations";
 import { MoveDialog } from "#app/features/library/components/move-dialog";
-import { BulkBar } from "#app/components/bulk-bar";
 import { countLabel } from "#app/features/library/utils/browse";
 import { AddVideosToPlaylistMenu } from "#app/features/playlists";
 import { useDownloadVideos } from "#app/features/videos";
@@ -51,7 +51,8 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
 
   return (
     <BulkBar count={selection.count} pending={busy} onClear={selection.clear}>
-      <Button variant="outline"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           setMoving(true);
@@ -70,7 +71,8 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           </Button>
         }
       />
-      <Button variant="outline"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           download.mutate(selection.ids);
@@ -102,7 +104,8 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant="outline"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: true });
@@ -111,7 +114,8 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
         <Pin01 />
         Pin
       </Button>
-      <Button variant="outline"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: false });
@@ -121,7 +125,8 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
         Unpin
       </Button>
       {canManage ? (
-        <Button variant="destructive-outline"
+        <Button
+          variant="destructive-outline"
           disabled={busy}
           onClick={() => {
             setTrashing(true);

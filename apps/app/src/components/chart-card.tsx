@@ -40,7 +40,11 @@ export function ChartCard({
         </div>
         {actions}
       </div>
-      {empty ? <p className="text-muted-foreground flex h-52 items-center justify-center text-sm">{empty}</p> : children}
+      {empty ? (
+        <p className="text-muted-foreground flex h-52 items-center justify-center text-sm">{empty}</p>
+      ) : (
+        children
+      )}
     </section>
   );
 }

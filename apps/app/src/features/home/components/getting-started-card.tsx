@@ -1,7 +1,7 @@
-import { Check, Code02, Key01, Server05, Signal01, UploadCloud01, UserPlus01 } from "@untitledui/icons";
 import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Check, Code02, Key01, Server05, Signal01, UploadCloud01, UserPlus01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";

@@ -3,7 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "@untitledui/icons";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { DialogCancel } from "#app/components/dialog-parts";

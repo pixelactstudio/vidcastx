@@ -4,12 +4,18 @@ import { FileLock01, Plus, RefreshCw01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { SecretDialog } from "#app/components/secret-dialog";
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
@@ -21,6 +27,7 @@ import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RelativeDate } from "#app/components/relative-date";
 import { RestrictedState } from "#app/components/restricted-state";
+import { SecretDialog } from "#app/components/secret-dialog";
 import { useCreateSigningKey, useRevokeSigningKey } from "#app/features/developers/api/signing-key-mutations";
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
 import { DocsNote } from "#app/features/developers/components/docs-note";

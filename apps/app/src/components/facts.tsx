@@ -17,7 +17,10 @@ export function FactList({
 }) {
   return (
     // Custom properties are not part of CSSProperties.
-    <dl className={cn("flex flex-col", className)} style={{ "--fact-label": `${String(labelWidth)}px` } as CSSProperties}>
+    <dl
+      className={cn("flex flex-col", className)}
+      style={{ "--fact-label": `${String(labelWidth)}px` } as CSSProperties}
+    >
       {children}
     </dl>
   );

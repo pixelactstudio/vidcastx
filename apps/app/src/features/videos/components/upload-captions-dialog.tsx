@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { File06 } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import { DialogCancel } from "#app/components/dialog-parts";

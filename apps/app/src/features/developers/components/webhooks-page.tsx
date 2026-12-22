@@ -5,15 +5,15 @@ import { Code02, Plus } from "@untitledui/icons";
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import { CopyField } from "#app/components/copy-field";
-import { SecretDialog } from "#app/components/secret-dialog";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { CopyField } from "#app/components/copy-field";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
+import { SecretDialog } from "#app/components/secret-dialog";
 import {
   useCreateWebhook,
   useDeleteWebhook,

@@ -150,11 +150,7 @@ export function TwoFactorSetupScreen({ userId, enabled }: { userId: string; enab
 
   if (enabled && !setup) {
     return (
-      <AuthLayout
-        icon={ShieldTick}
-        title="Two-factor is on"
-        description="Your account already asks for a second step."
-      >
+      <AuthLayout icon={ShieldTick} title="Two-factor is on" description="Your account already asks for a second step.">
         <Button
           size="lg"
           onClick={() => {

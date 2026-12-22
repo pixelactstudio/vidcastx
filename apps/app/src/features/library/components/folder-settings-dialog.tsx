@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Folder } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";

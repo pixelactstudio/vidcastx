@@ -25,7 +25,9 @@ export function FolderGlyph({ color, className }: { color: string; className?: s
       aria-hidden
       className={cn("size-6 shrink-0", className)}
       // Any other colour gets its front mixed from itself.
-      style={{ "--back": color, "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, white)` } as CSSProperties}
+      style={
+        { "--back": color, "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, white)` } as CSSProperties
+      }
     >
       <path
         className="fill-(--back)"

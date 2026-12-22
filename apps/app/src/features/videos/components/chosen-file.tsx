@@ -1,5 +1,5 @@
-import { XClose } from "@untitledui/icons";
 import type { Icon } from "@vidcastx/ui/lib/icon";
+import { XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 

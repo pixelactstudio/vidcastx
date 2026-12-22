@@ -21,10 +21,7 @@ export function UsageBar({
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-foreground font-medium">{label}</span>
         <span
-          className={cn(
-            "tabular-nums",
-            reached ? "text-destructive" : near ? "text-warning" : "text-muted-foreground",
-          )}
+          className={cn("tabular-nums", reached ? "text-destructive" : near ? "text-warning" : "text-muted-foreground")}
         >
           {value}
         </span>

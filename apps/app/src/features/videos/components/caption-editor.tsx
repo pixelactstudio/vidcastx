@@ -14,8 +14,8 @@ import { Input } from "@vidcastx/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { cn } from "@vidcastx/ui/lib/utils";
 import { Spinner } from "@vidcastx/ui/components/spinner";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { CaptionTrack } from "#app/features/videos/types";
 import type { EditorCue } from "#app/features/videos/utils/cues";

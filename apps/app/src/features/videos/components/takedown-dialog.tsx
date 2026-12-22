@@ -1,7 +1,14 @@
 import { useState } from "react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Textarea } from "@vidcastx/ui/components/textarea";
 

@@ -12,7 +12,8 @@ export function FigureTile({
   render,
   className,
   ...props
-}: useRender.ComponentProps<"div"> & ComponentProps<"div"> & { label: ReactNode; figure: ReactNode; text?: ReactNode }) {
+}: useRender.ComponentProps<"div"> &
+  ComponentProps<"div"> & { label: ReactNode; figure: ReactNode; text?: ReactNode }) {
   return useRender({
     defaultTagName: "div",
     render,

@@ -15,16 +15,16 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { CopyField } from "#app/components/copy-field";
-import { SecretDialog } from "#app/components/secret-dialog";
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { CopyField } from "#app/components/copy-field";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RelativeDate } from "#app/components/relative-date";
 import { RestrictedState } from "#app/components/restricted-state";
+import { SecretDialog } from "#app/components/secret-dialog";
 import { useCreateApiKey, useRevokeApiKey, useUpdateApiKey } from "#app/features/developers/api/api-key-mutations";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
 import { CreateApiKeyDialog } from "#app/features/developers/components/create-api-key-dialog";
@@ -199,11 +199,7 @@ function ApiKeysContent() {
         />
       ) : null}
       {keys.data?.length === 0 ? (
-        <EmptyState
-          icon={Key01}
-          title="No API keys yet"
-          description="Create a key to call the API from your own code."
-        >
+        <EmptyState icon={Key01} title="No API keys yet" description="Create a key to call the API from your own code.">
           <CreateKeyButton onClick={openCreate} />
         </EmptyState>
       ) : null}

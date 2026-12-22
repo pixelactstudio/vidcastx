@@ -65,11 +65,7 @@ function NewPasswordForm({ token }: { token: string }) {
   });
 
   return (
-    <AuthLayout
-      icon={Key01}
-      title="Set a new password"
-      description="Resetting it signs you out on every other device."
-    >
+    <AuthLayout icon={Key01} title="Set a new password" description="Resetting it signs you out on every other device.">
       <form
         className="flex flex-col gap-4"
         noValidate

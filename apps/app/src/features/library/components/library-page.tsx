@@ -9,6 +9,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { FileDropOverlay } from "@vidcastx/ui/sdk/file-dropzone";
 
 import type { LibrarySort, LibraryView, StatusFilter } from "#app/features/library/utils/library-view";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -21,15 +22,14 @@ import { LibraryToolbar } from "#app/features/library/components/library-toolbar
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { useSelection } from "#app/lib/use-selection";
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
 import { matchesQuery, sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
-import type { PageCrumb } from "#app/lib/page-crumbs";
 import { queryKeys } from "#app/lib/query-keys";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
+import { useSelection } from "#app/lib/use-selection";
 
 /** How long the search box waits for typing to stop before asking the API. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -130,7 +130,8 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       toast.success(`Uploading ${countLabel(accepted.length, "video")} to ${folder?.name ?? ROOT_LABEL}`);
     }
     const skipped = files.length - accepted.length;
-    if (skipped > 0) toast.error(`${String(skipped)} ${skipped === 1 ? "file is" : "files are"} not a video`, { duration: Infinity });
+    if (skipped > 0)
+      toast.error(`${String(skipped)} ${skipped === 1 ? "file is" : "files are"} not a video`, { duration: Infinity });
   }
 
   return (
@@ -313,7 +314,9 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
           onFiles={uploadDropped}
           onReject={(rejected) => {
             toast.error(
-              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`, { duration: Infinity });
+              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`,
+              { duration: Infinity },
+            );
           }}
         />
       ) : null}

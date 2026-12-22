@@ -1,7 +1,7 @@
-import { Clock, Eye, Signal01, SlashCircle01 } from "@untitledui/icons";
 import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Clock, Eye, Signal01, SlashCircle01 } from "@untitledui/icons";
 
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { LivePreview } from "#app/features/live-streams/components/live-preview";

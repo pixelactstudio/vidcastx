@@ -2,7 +2,17 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ArrowDown, ArrowUp, DotsGrid, LinkExternal01, Plus, Rows01, Trash01, XClose } from "@untitledui/icons";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  DotsGrid,
+  LinkExternal01,
+  Plus,
+  Rows01,
+  Trash01,
+  XClose,
+} from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -10,7 +20,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidc
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { Thumbnail } from "#app/components/thumbnail";
 import type { PlaylistDetail, PlaylistVideo } from "#app/features/playlists/api/playlist-queries";
 import type { PlaylistValues } from "#app/features/playlists/validator/playlist-schema";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -20,6 +29,7 @@ import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
 import { RelativeDate } from "#app/components/relative-date";
+import { Thumbnail } from "#app/components/thumbnail";
 import { env } from "#app/env";
 import { useActiveOrg } from "#app/features/organizations";
 import {

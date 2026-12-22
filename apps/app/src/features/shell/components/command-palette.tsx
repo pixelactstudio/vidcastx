@@ -16,8 +16,8 @@ import {
 } from "@vidcastx/ui/components/command";
 import { Kbd } from "@vidcastx/ui/components/kbd";
 
-import { Thumbnail } from "#app/components/thumbnail";
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
+import { Thumbnail } from "#app/components/thumbnail";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { searchQueryOptions } from "#app/features/search";
 import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";

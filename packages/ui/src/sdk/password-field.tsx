@@ -40,7 +40,7 @@ export function PasswordField({
         onValueChange(next);
       }}
       className={cn(
-        "border-input bg-background focus-within:border-brand focus-within:ring-brand shadow-xs flex h-9 w-full items-stretch rounded-md border transition-[color,box-shadow,border-color] focus-within:ring-1 focus-within:ring-inset data-disabled:opacity-50",
+        "border-input bg-background focus-within:border-brand focus-within:ring-brand flex h-9 w-full items-stretch rounded-md border shadow-xs transition-[color,box-shadow,border-color] focus-within:ring-1 focus-within:ring-inset data-disabled:opacity-50",
         invalid && "border-invalid focus-within:border-invalid focus-within:ring-invalid",
         className,
       )}

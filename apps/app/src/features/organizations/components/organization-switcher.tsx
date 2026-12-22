@@ -63,7 +63,7 @@ export function OrganizationSwitcher({ rail = false }: { rail?: boolean }) {
         disabled={switching}
         aria-label={`Organization: ${active.name}`}
         className={cn(
-          "bg-raised border-border hover:bg-accent focus-visible:ring-sidebar-ring data-popup-open:bg-muted shadow-xs flex h-10 items-center gap-2 rounded-md border p-2 text-left outline-none focus-visible:ring-2 disabled:opacity-60 data-popup-open:shadow-none pointer-coarse:h-11",
+          "bg-raised border-border hover:bg-accent focus-visible:ring-sidebar-ring data-popup-open:bg-muted flex h-10 items-center gap-2 rounded-md border p-2 text-left shadow-xs outline-none focus-visible:ring-2 disabled:opacity-60 data-popup-open:shadow-none pointer-coarse:h-11",
           rail ? "w-10 justify-center" : "w-full",
         )}
       >

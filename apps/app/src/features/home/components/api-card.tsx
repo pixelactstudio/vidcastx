@@ -1,7 +1,7 @@
-import { ChevronRight, Code02, Key01, LinkExternal01, UploadCloud01 } from "@untitledui/icons";
 import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ChevronRight, Code02, Key01, LinkExternal01, UploadCloud01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";

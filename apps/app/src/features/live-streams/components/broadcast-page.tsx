@@ -1,7 +1,20 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Camera01, CameraOff, Clock, LayersThree01, Microphone01, MicrophoneOff01, Monitor01, Signal01, Square, Terminal, Translate01 } from "@untitledui/icons";
+import {
+  AlertTriangle,
+  Camera01,
+  CameraOff,
+  Clock,
+  LayersThree01,
+  Microphone01,
+  MicrophoneOff01,
+  Monitor01,
+  Signal01,
+  Square,
+  Terminal,
+  Translate01,
+} from "@untitledui/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";

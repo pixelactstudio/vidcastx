@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Translate01 } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { CaptionTrack } from "#app/features/videos/types";
