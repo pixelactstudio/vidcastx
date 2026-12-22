@@ -1,6 +1,7 @@
 import { app } from "@server/app";
 import { CLAIM } from "@server/lti/claims";
 import { escapeHtml } from "@server/lti/html";
+import { pickableVideos } from "@server/lti/service";
 import { jwksCacheKey } from "@server/lti/platform-keys";
 import { webhookSettings } from "@server/webhooks/settings";
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
@@ -8,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { redis } from "@vidcastx/redis";
-import { insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
@@ -195,6 +196,21 @@ describe("launching a course link (MKT-26)", () => {
     const response = await app.handle(new Request(`${LTI}/login?${query.toString()}`));
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("not registered");
+  });
+});
+
+describe("the picker's videos", () => {
+  it("come with a poster and how many match, without taken-down ones", async () => {
+    const owner = await createSession();
+    const video = await insertVideo(owner.orgId, { status: "ready", visibility: "public", title: "Week 1" });
+    await insertAsset(video.id, "thumbnail", `thumbnails/${owner.orgId}/${video.id}.jpg`);
+    await insertVideo(owner.orgId, { status: "ready", title: "Week 2", takenDownAt: new Date() });
+    await insertVideo(owner.orgId, { status: "ready", title: "Other" });
+
+    const found = await pickableVideos(owner.orgId, "week");
+    expect(found).toMatchObject({ total: 1, videos: [{ id: video.id }] });
+    expect(found.videos[0]?.thumbnailUrl).toContain(`/${video.playbackId}/thumbnail.jpg`);
+    expect(found.videos[0]).not.toHaveProperty("playbackId");
   });
 });
 
