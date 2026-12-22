@@ -6,12 +6,23 @@ import {
 } from "../index";
 
 const FIELDS = ["api", "public", "signed", "token", "live"] as const;
-const LOGGED_EVENTS = ["play", "pause", "ended", "chapterchange", "livestatechange", "error"] as const;
+const LOGGED_EVENTS = [
+  "play",
+  "pause",
+  "ended",
+  "chapterchange",
+  "livestatechange",
+  "menuaction",
+  "resumechoice",
+  "error",
+] as const;
 
 interface Players {
   public: VidcastxPlayerElement;
   signed: VidcastxPlayerElement;
   live: VidcastxPlayerElement;
+  compact: VidcastxPlayerElement;
+  small: VidcastxPlayerElement;
 }
 
 function byId<T extends Element>(id: string, type: new () => T): T {
@@ -49,8 +60,10 @@ function load(form: HTMLFormElement, players: Players): void {
   }
   history.replaceState(null, "", `?${query.toString()}`);
 
-  players.public.apiUrl = value("api");
-  players.public.playbackId = value("public");
+  for (const player of [players.public, players.compact, players.small]) {
+    player.apiUrl = value("api");
+    player.playbackId = value("public");
+  }
   players.signed.apiUrl = value("api");
   players.signed.token = value("token");
   players.signed.playbackId = value("signed");
@@ -64,6 +77,8 @@ function main(): void {
     public: byId("public-player", VidcastxPlayerElement),
     signed: byId("signed-player", VidcastxPlayerElement),
     live: byId("live-player", VidcastxPlayerElement),
+    compact: byId("compact-player", VidcastxPlayerElement),
+    small: byId("small-player", VidcastxPlayerElement),
   };
 
   const params = new URLSearchParams(location.search);

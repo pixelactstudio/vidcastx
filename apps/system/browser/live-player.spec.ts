@@ -201,7 +201,7 @@ test("waits for the stream, starts by itself, plays it live and shows the ended 
   }
 
   await expect(player).toHaveAttribute("data-live-state", "ended", { timeout: STATE_TIMEOUT_MS });
-  await expect(screenOf(player)).toHaveText("The stream has ended.");
+  await expect(screenOf(player)).toHaveText("The stream has ended");
 });
 
 /** The DVR bar's seekable span (seconds), from its slider; 0 while it shows nothing. */
@@ -333,7 +333,7 @@ test("shows the disabled screen for a disabled stream", async ({ page }) => {
 
   const player = await openPlayer(page, stream.playbackId);
   await expect(player).toHaveAttribute("data-live-state", "disabled");
-  await expect(screenOf(player)).toHaveText("This stream is not available.");
+  await expect(screenOf(player)).toHaveText("This stream is not available");
 });
 
 test("the watch page and the embed show a live stream's screens and play it", async ({ context, page }) => {
@@ -369,7 +369,7 @@ test("the watch page and the embed show a live stream's screens and play it", as
 
     for (const player of [watchPlayer, embedPlayer]) {
       await expect(player).toHaveAttribute("data-live-state", "ended", { timeout: STATE_TIMEOUT_MS });
-      await expect(screenOf(player)).toHaveText("The stream has ended.");
+      await expect(screenOf(player)).toHaveText("The stream has ended");
     }
   } finally {
     await embed.close();

@@ -1,5 +1,6 @@
 import type { CallToAction } from "./calls-to-action";
 import type { LiveLatency, LiveStatus } from "./live";
+import type { PlayerMessage } from "./message";
 import { readCallsToAction } from "./calls-to-action";
 import { isLiveLatency, isLiveStatus } from "./live";
 import { PLAYBACK_ID_PATTERN } from "./playback-api";
@@ -89,12 +90,15 @@ export function failureForStatus(status: number): PlaybackFailure {
 }
 
 /** The message the player shows (and puts in its `error` event) for each failure. */
-export const FAILURE_MESSAGES: Readonly<Record<PlaybackFailure, string>> = {
-  "not-found": "Video not found. It may have been removed, or it is still being processed.",
-  "needs-token": "This video is private. Ask the person who shared it for a link that includes access.",
-  "bad-token": "This link has expired. Ask the person who shared it for a new link.",
-  "not-ready": "This video is not ready to play yet.",
-  unavailable: "Could not load the video. Try again in a moment.",
+export const FAILURE_MESSAGES: Readonly<Record<PlaybackFailure, PlayerMessage>> = {
+  "not-found": { title: "Video not found", text: "It may have been removed, or it is still being processed." },
+  "needs-token": {
+    title: "This video is private",
+    text: "Ask the person who shared it for a link that includes access.",
+  },
+  "bad-token": { title: "This link has expired", text: "Ask the person who shared it for a new link." },
+  "not-ready": { title: "This video is not ready to play yet" },
+  unavailable: { title: "Could not load the video", text: "Try again in a moment." },
 };
 
 /** Thrown when the API answered something that is not playback metadata. */
