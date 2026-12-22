@@ -19,11 +19,11 @@ It always answers `{ "received": true }`. The same address reporting the same vi
 
 ## The report queue
 
-| Request                      | Does                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
+| Request                      | Does                                                                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/reports`        | Reports, newest first, at most 200, and the `open` count. `?status=` filters them, `?page=` and `?limit=` page through them; `total` counts them and `more` says that older ones exist. |
-| `GET /api/v1/reports/{id}` | One report, with who decided it (`resolvedByName`) and `otherReports`, how many others its video has. |
-| `PATCH /api/v1/reports/{id}` | Sets `status` to `dismissed`, `actioned` or `open`, with an optional `resolution`. |
+| `GET /api/v1/reports/{id}`   | One report, with who decided it (`resolvedByName`) and `otherReports`, how many others its video has.                                                                                   |
+| `PATCH /api/v1/reports/{id}` | Sets `status` to `dismissed`, `actioned` or `open`, with an optional `resolution`.                                                                                                      |
 
 `PATCH` with `{"status": "actioned", "takeDown": true}` also takes the video down. Each report carries its video's `id`, `title`, `playbackId`, `visibility`, `duration`, `views` and `takenDown`.
 

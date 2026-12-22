@@ -63,7 +63,7 @@ Deleting a folder never deletes what is in it. A folder with folders or videos i
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `folder`                        | The folder you opened, or `null` at the top level.                                                                                                    |
 | `ancestors`                     | The path from the top level down, as `{ id, name, parentId }`, for a breadcrumb.                                                                      |
-| `folders`                       | The folders directly inside it, each with `videoCount` (directly inside), `totalVideoCount` (everything below too) and `subfolderCount`.                                                                          |
+| `folders`                       | The folders directly inside it, each with `videoCount` (directly inside), `totalVideoCount` (everything below too) and `subfolderCount`.              |
 | `videos`                        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
 | `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`.                                                         |
 | `nextCursor`                    | Pass it as `cursor` for the next page of videos; `null` on the last page.                                                                             |

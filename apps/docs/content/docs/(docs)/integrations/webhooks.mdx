@@ -193,22 +193,22 @@ With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveri
 
 `GET /api/v1/webhooks/{id}/deliveries/{deliveryId}` returns one delivery.
 
-| Field              | Type            | Description                                                                                  |
-| ------------------ | --------------- | -------------------------------------------------------------------------------------------- |
-| `id`               | string          | `whd_…`                                                                                      |
-| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                     |
-| `eventType`        | string          | Such as `video.ready`.                                                                       |
-| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                          |
-| `attemptCount`     | integer         | Attempts made so far.                                                                        |
-| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                        |
-| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error. |
-| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                      |
-| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                    |
-| `finalAttemptAt` | string or null | About when the last attempt is made if the endpoint keeps failing. Null once the delivery is settled. |
-| `subject` | object or null | What the event is about: `type` (`video`, `upload`, `live_stream`, `simulcast_target`), `id` and its `title` at the time. |
-| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                             |
-| `createdAt`        | string          | When the delivery was created, which is when the event happened.                             |
-| `payload`          | object          | The envelope that was, or will be, sent.                                                     |
+| Field              | Type            | Description                                                                                                               |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | string          | `whd_…`                                                                                                                   |
+| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                                                  |
+| `eventType`        | string          | Such as `video.ready`.                                                                                                    |
+| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                                                       |
+| `attemptCount`     | integer         | Attempts made so far.                                                                                                     |
+| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                                                     |
+| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error.                              |
+| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                                                   |
+| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                                                 |
+| `finalAttemptAt`   | string or null  | About when the last attempt is made if the endpoint keeps failing. Null once the delivery is settled.                     |
+| `subject`          | object or null  | What the event is about: `type` (`video`, `upload`, `live_stream`, `simulcast_target`), `id` and its `title` at the time. |
+| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                                                          |
+| `createdAt`        | string          | When the delivery was created, which is when the event happened.                                                          |
+| `payload`          | object          | The envelope that was, or will be, sent.                                                                                  |
 
 Deleting an endpoint deletes its delivery log. Settled deliveries are deleted after 30 days (`RETENTION_WEBHOOK_DELIVERY_DAYS` on a self-hosted server).
 

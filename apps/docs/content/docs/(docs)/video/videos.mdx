@@ -74,7 +74,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `playbackId`       | string          | `pb_…`, set when the video is created and never changed.                                                                                                                                                                                                          |
 | `playbackPolicy`   | string          | `public` for a public video, `signed` for a private one. The database derives it from `visibility`, so the two always agree.                                                                                                                                      |
 | `failureReason`    | string or null  | Set only when `status` is `failed`. See [Failures and retries](#failures-and-retries).                                                                                                                                                                            |
-| `failureCode` | string or null | The same reason as a stable name, such as `timed_out`. |
+| `failureCode`      | string or null  | The same reason as a stable name, such as `timed_out`.                                                                                                                                                                                                            |
 | `duration`         | integer or null | Length in whole seconds, once the transcoder has probed the file.                                                                                                                                                                                                 |
 | `resolution`       | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p unless `maxResolution` or the server allows more; see [Renditions and transcoding](/docs/video/transcoding). `null` for an audio-only video. |
 | `aspectRatio`      | string or null  | Not filled in yet: always `null`.                                                                                                                                                                                                                                 |
@@ -225,7 +225,7 @@ Retry a failed video with `POST /api/v1/videos/{id}/retry` (or **Retry** on its 
 | `status`                        | Videos in that status, such as `ready`.                                                            |
 | `folderId`                      | Videos in that folder (not in its subfolders).                                                     |
 | `externalId`                    | Videos with exactly that `externalId`.                                                             |
-| `title` | Videos whose title contains that text. `q` also searches external IDs, tags and the video ID. |
+| `title`                         | Videos whose title contains that text. `q` also searches external IDs, tags and the video ID.      |
 | `createdAfter`, `createdBefore` | Videos created strictly after or strictly before an ISO 8601 time, such as `2026-03-01T00:00:00Z`. |
 | `tag`                           | Videos carrying every tag in a comma-separated list, such as `tag=onboarding,2026`.                |
 | `metadata[key]`                 | Videos whose metadata has that key with that value, such as `metadata[customer]=acme`. Up to 10.   |
