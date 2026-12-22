@@ -1,8 +1,11 @@
+import type { Principal } from "@server/auth/principal";
 import type { CaptionStatus } from "@server/modules/v1/videos/accessibility";
-import { captionStatusSql } from "@server/modules/v1/videos/accessibility-sql";
+import type { SQL } from "@vidcastx/database";
+import { accessibilityCompleteSql, captionStatusSql } from "@server/modules/v1/videos/accessibility-sql";
+import { inFolders } from "@server/modules/v1/videos/folder-filter";
 import { stillUrl } from "@server/modules/v1/videos/presenter";
 
-import { and, asc, eq, inArray, isNull, sql } from "@vidcastx/database";
+import { and, asc, desc, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -17,9 +20,16 @@ function hasTranscriptSql() {
   )}${videos.id})`;
 }
 
-/** The videos a report covers: the organization's ready videos outside the trash. */
-function reportScope(orgId: string) {
-  return and(eq(videos.orgId, orgId), eq(videos.status, "ready"), isNull(videos.deletedAt));
+/** Whose report it is: an organization's, or only some folders of it for someone limited to them. */
+type ReportCaller = Pick<Principal, "orgId" | "folderIds">;
+
+/** The videos a report covers: the ready videos outside the trash the caller may see. */
+function reportScope({ orgId, folderIds }: ReportCaller) {
+  return and(eq(videos.orgId, orgId), eq(videos.status, "ready"), isNull(videos.deletedAt), inFolders(folderIds));
+}
+
+function isComplete(row: Pick<AccessibilityRow, "captions" | "audioDescription">): boolean {
+  return row.captions === "reviewed" && row.audioDescription !== null;
 }
 
 /** One video's line in the report. */
@@ -63,18 +73,44 @@ export function countRows(
   return counts;
 }
 
-/** Videos one page of the list holds. */
+/** Videos one page of the list holds, unless asked otherwise. */
 export const ACCESSIBILITY_PAGE_SIZE = 25;
 
-export const ACCESSIBILITY_FILTERS = ["attention", "unreviewed", "no-captions", "all"] as const;
-export type AccessibilityFilter = (typeof ACCESSIBILITY_FILTERS)[number];
+export type AccessibilityFilter =
+  | "attention"
+  | "unreviewed"
+  | "no-captions"
+  | "audio-description-not-stated"
+  | "all";
 
-const FILTERS: Record<AccessibilityFilter, (row: AccessibilityRow) => boolean> = {
-  attention: (row) => !row.complete,
-  unreviewed: (row) => row.captions === "auto",
-  "no-captions": (row) => row.captions === "none",
-  all: () => true,
+const FILTERS: Record<AccessibilityFilter, () => SQL | undefined> = {
+  attention: () => sql`NOT ${accessibilityCompleteSql()}`,
+  unreviewed: () => sql`${captionStatusSql()} = 'auto'`,
+  "no-captions": () => sql`${captionStatusSql()} = 'none'`,
+  "audio-description-not-stated": () => isNull(videos.audioDescription),
+  all: () => undefined,
 };
+
+interface AccessibilityListQuery {
+  filter: AccessibilityFilter;
+  sort: "newest" | "views";
+  page: number;
+  limit: number;
+}
+
+/** The columns of a report line. */
+function rowColumns() {
+  return {
+    id: videos.id,
+    title: videos.title,
+    playbackId: videos.playbackId,
+    visibility: videos.visibility,
+    captions: captionStatusSql(),
+    transcript: hasTranscriptSql().mapWith(Boolean),
+    audioDescription: videos.audioDescription,
+    createdAt: videos.createdAt,
+  };
+}
 
 /** The poster and the number of caption languages of each video of one page. */
 async function detailsOf(ids: string[]) {
@@ -100,21 +136,31 @@ async function detailsOf(ids: string[]) {
 }
 
 export const AccessibilityService = {
-  /** One page of the ready videos a filter keeps, newest first. */
-  async list(orgId: string, filter: AccessibilityFilter, page: number) {
-    const matching = (await AccessibilityService.rows(orgId)).filter((row) => FILTERS[filter](row)).toReversed();
-    const shown = matching.slice((page - 1) * ACCESSIBILITY_PAGE_SIZE, page * ACCESSIBILITY_PAGE_SIZE);
+  /** One page of the ready videos a filter keeps, newest or most viewed first. */
+  async list(caller: ReportCaller, { filter, sort, page, limit }: AccessibilityListQuery) {
+    const where = and(reportScope(caller), FILTERS[filter]());
+    const [shown, total] = await Promise.all([
+      db
+        .select({ ...rowColumns(), views: videos.views })
+        .from(videos)
+        .where(where)
+        .orderBy(...(sort === "views" ? [desc(videos.views)] : []), desc(videos.createdAt), desc(videos.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      db.$count(videos, where),
+    ]);
     const details = await detailsOf(shown.map((row) => row.id));
     return {
-      total: matching.length,
-      pageSize: ACCESSIBILITY_PAGE_SIZE,
+      total,
+      pageSize: limit,
       videos: shown.map((row) => ({
         id: row.id,
         title: row.title,
         captions: row.captions,
         transcript: row.transcript,
         audioDescription: row.audioDescription,
-        complete: row.complete,
+        complete: isComplete(row),
+        views: row.views,
         thumbnailUrl: details.get(row.id)?.thumbnailUrl ?? null,
         languages: details.get(row.id)?.languages ?? 0,
       })),
@@ -122,30 +168,18 @@ export const AccessibilityService = {
   },
 
   /** Every ready video's accessibility, oldest first, at most `MAX_REPORT_ROWS`. */
-  async rows(orgId: string): Promise<AccessibilityRow[]> {
+  async rows(caller: ReportCaller): Promise<AccessibilityRow[]> {
     const rows = await db
-      .select({
-        id: videos.id,
-        title: videos.title,
-        playbackId: videos.playbackId,
-        visibility: videos.visibility,
-        captions: captionStatusSql(),
-        transcript: hasTranscriptSql().mapWith(Boolean),
-        audioDescription: videos.audioDescription,
-        createdAt: videos.createdAt,
-      })
+      .select(rowColumns())
       .from(videos)
-      .where(reportScope(orgId))
+      .where(reportScope(caller))
       .orderBy(asc(videos.createdAt), asc(videos.id))
       .limit(MAX_REPORT_ROWS);
-    return rows.map((row) => ({
-      ...row,
-      complete: row.captions === "reviewed" && row.audioDescription !== null,
-    }));
+    return rows.map((row) => ({ ...row, complete: isComplete(row) }));
   },
 
-  /** The organization's counts: how many ready videos are complete, and why the others are not. */
-  async counts(orgId: string): Promise<AccessibilityCounts> {
-    return countRows(await AccessibilityService.rows(orgId));
+  /** How many ready videos are complete, and why the others are not. */
+  async counts(caller: ReportCaller): Promise<AccessibilityCounts> {
+    return countRows(await AccessibilityService.rows(caller));
   },
 };

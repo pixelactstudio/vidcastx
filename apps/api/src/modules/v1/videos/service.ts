@@ -48,6 +48,7 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
 import { callerFields } from "./caller-fields";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
+import { inFolders } from "./folder-filter";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
 import { PRESENTED_RELATIONS, presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
@@ -343,11 +344,6 @@ function refuseRetry(error: string) {
   return { ok: false as const, code: 409 as const, error };
 }
 
-/** Videos in one of `folderIds`; none when the list is empty. */
-function folderIn(folderIds: readonly string[]) {
-  return folderIds.length > 0 ? inArray(videos.folderId, [...folderIds]) : sql`false`;
-}
-
 export const VideoService = {
   /**
    * Create a draft video and its raw storage key, for an upload (`filename`)
@@ -443,7 +439,7 @@ export const VideoService = {
       isNull(videos.replacesVideoId),
       query.status ? eq(videos.status, query.status) : undefined,
       query.folderId ? eq(videos.folderId, query.folderId) : undefined,
-      query.folderIds ? folderIn(query.folderIds) : undefined,
+      inFolders(query.folderIds),
       query.externalId ? eq(videos.externalId, query.externalId) : undefined,
       query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
       query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
@@ -501,7 +497,7 @@ export const VideoService = {
     const result = await db.execute<{ tag: string; count: number }>(sql`
       SELECT tag, count(*)::int AS count
       FROM ${videos}, unnest(${videos.tags}) AS tag
-      WHERE ${and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), folderIds ? folderIn(folderIds) : undefined)}
+      WHERE ${and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), inFolders(folderIds))}
       GROUP BY tag
       ORDER BY count DESC, tag ASC
       LIMIT 500`);
