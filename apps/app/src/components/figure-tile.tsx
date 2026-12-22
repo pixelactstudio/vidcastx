@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 
+import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 /** A number tile: its name, the number and one line about it. `render` takes a link and gives it a hover. */

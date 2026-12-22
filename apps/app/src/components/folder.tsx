@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties } from "react";
-import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 import { ChevronRight } from "@untitledui/icons";
 
+import { mergeProps, useRender } from "@vidcastx/ui/lib/render";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 /** The front of the glyph, a lighter step of each folder colour, by the colour saved on the folder. */
@@ -25,7 +25,10 @@ export function FolderGlyph({ color, className }: { color: string; className?: s
       className={cn("size-6 shrink-0", className)}
       // Any other colour gets its front mixed from itself: lighter on the light theme, deeper on the dark one.
       style={
-        { "--back": color, "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, var(--background))` } as CSSProperties
+        {
+          "--back": color,
+          "--front": FRONTS[color] ?? `color-mix(in oklab, ${color} 55%, var(--background))`,
+        } as CSSProperties
       }
     >
       <path
