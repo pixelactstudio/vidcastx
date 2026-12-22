@@ -1585,6 +1585,13 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Turns on the caption track `default-captions` asks for, once per video (the viewer can change it after). */
   #applyCaptions(): void {
+    // Chrome turns on a second track if one shows before its own queued selection has run: go after it.
+    setTimeout(() => {
+      this.#showPreferredCaptions();
+    });
+  }
+
+  #showPreferredCaptions(): void {
     const media = this.#media;
     const tracks = media ? nativeVideo(media)?.textTracks : undefined;
     if (!tracks || this.#captionsApplied) return;
