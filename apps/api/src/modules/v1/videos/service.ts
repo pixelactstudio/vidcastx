@@ -46,6 +46,7 @@ import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
 import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
+import { callerFields } from "./caller-fields";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
@@ -126,6 +127,8 @@ export interface ListVideosOptions {
   externalId?: string;
   /** Matches titles, IDs, external IDs and tags. */
   q?: string;
+  /** Matches titles only. */
+  title?: string;
   /** `live`: recordings of live streams; `on-demand`: everything else. */
   type?: "on-demand" | "live";
   createdAfter?: Date;
@@ -136,6 +139,7 @@ export interface ListVideosOptions {
   metadata?: Record<string, string>;
   captions?: CaptionStatus;
   accessibility?: "complete" | "incomplete";
+  audioDescription?: NonNullable<Video["audioDescription"]> | "not_stated";
   review?: NonNullable<Video["reviewStatus"]>;
   /** Only videos scheduled to be published. */
   scheduled?: boolean;
@@ -166,6 +170,7 @@ function isLiveRecording(): SQL {
 function labelFilters(query: ListVideosOptions): (SQL | undefined)[] {
   return [
     query.q ? textFilter(query.q) : undefined,
+    query.title ? ilike(videos.title, likePattern(query.title)) : undefined,
     query.type === "live" ? isLiveRecording() : undefined,
     query.type === "on-demand" ? not(isLiveRecording()) : undefined,
     query.tags && query.tags.length > 0 ? arrayContains(videos.tags, query.tags) : undefined,
@@ -175,6 +180,10 @@ function labelFilters(query: ListVideosOptions): (SQL | undefined)[] {
     query.captions ? sql`${captionStatusSql()} = ${query.captions}` : undefined,
     query.accessibility === "complete" ? accessibilityCompleteSql() : undefined,
     query.accessibility === "incomplete" ? sql`NOT ${accessibilityCompleteSql()}` : undefined,
+    query.audioDescription === "not_stated" ? isNull(videos.audioDescription) : undefined,
+    query.audioDescription && query.audioDescription !== "not_stated"
+      ? eq(videos.audioDescription, query.audioDescription)
+      : undefined,
     query.review ? eq(videos.reviewStatus, query.review) : undefined,
     query.scheduled ? isNotNull(videos.scheduledAt) : undefined,
     query.takenDown === true ? isNotNull(videos.takenDownAt) : undefined,
@@ -424,7 +433,8 @@ export const VideoService = {
    * or by `cursor` (keyset on the sort time and id); `nextCursor` is set
    * whenever more rows follow, whichever was used.
    */
-  async listByOrg(orgId: string, query: ListVideosOptions) {
+  async listByOrg(principal: Pick<Principal, "orgId" | "role" | "userId">, query: ListVideosOptions) {
+    const { orgId } = principal;
     const sortColumn = query.trashed ? videos.deletedAt : videos.createdAt;
     const filters = and(
       eq(videos.orgId, orgId),
@@ -466,9 +476,11 @@ export const VideoService = {
     const last = pageRows.at(-1);
     const nextCursor = rows.length > query.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 
+    const forCaller = await callerFields(principal, pageRows);
     const hydrated = await Promise.all(
       pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => ({
         ...(await presentVideo(video, refs)),
+        ...forCaller(video),
         ...(await VideoService.presentTranscode(video)),
       })),
     );
@@ -481,12 +493,15 @@ export const VideoService = {
     };
   },
 
-  /** The organization's tags outside the trash, most used first (at most 500). */
-  async tagCounts(orgId: string): Promise<{ tag: string; count: number }[]> {
+  /**
+   * The organization's tags outside the trash, most used first (at most 500); only those of
+   * `folderIds` for someone limited to some folders.
+   */
+  async tagCounts(orgId: string, folderIds: readonly string[] | null): Promise<{ tag: string; count: number }[]> {
     const result = await db.execute<{ tag: string; count: number }>(sql`
       SELECT tag, count(*)::int AS count
       FROM ${videos}, unnest(${videos.tags}) AS tag
-      WHERE ${videos.orgId} = ${orgId} AND ${videos.deletedAt} IS NULL
+      WHERE ${and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), folderIds ? folderIn(folderIds) : undefined)}
       GROUP BY tag
       ORDER BY count DESC, tag ASC
       LIMIT 500`);

@@ -21,6 +21,7 @@ import { signPlaybackToken } from "../playback/token";
 import { isUnderHold } from "../retention/service";
 import { trackAccessibility } from "./accessibility-events";
 import { videoAnalyticsController } from "./analytics";
+import { callerFields } from "./caller-fields";
 import { captionsController } from "./captions";
 import { videoEditingController } from "./editing";
 import { emitVideoEvent } from "./events";
@@ -142,17 +143,19 @@ const videoItemController = new Elysia({
   .get(
     "/",
     async function getVideo({ video: { assets, ...video }, principal }) {
-      const [presented, transcode, people, staticRenditions, replacement] = await Promise.all([
+      const [presented, transcode, people, staticRenditions, replacement, forCaller] = await Promise.all([
         presentVideo(video, assets),
         VideoService.presentTranscode(video),
         peopleOf(video),
         presentStaticRenditions(video.id, video.playbackId),
         presentReplacement(video.id),
+        callerFields(principal, [video]),
       ]);
       return {
         ...presented,
         ...transcode,
         ...people,
+        ...forCaller(video),
         notifyWhenReady: principal.userId !== null && video.readyNotifyUserIds.includes(principal.userId),
         staticRenditions,
         replacement,
@@ -518,7 +521,7 @@ export const videoController = new Elysia({
       if (!metadata.ok) return status(400, { error: metadata.error });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total, storedBytes, nextCursor } = await VideoService.listByOrg(principal.orgId, {
+      const { videos, total, storedBytes, nextCursor } = await VideoService.listByOrg(principal, {
         page,
         limit,
         cursor,
@@ -528,6 +531,7 @@ export const videoController = new Elysia({
         folderIds: principal.folderIds,
         externalId: query.externalId,
         q: query.q?.trim() || undefined,
+        title: query.title?.trim() || undefined,
         type: query.type,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
@@ -535,6 +539,7 @@ export const videoController = new Elysia({
         metadata: metadata.value,
         captions: query.captions,
         accessibility: query.accessibility,
+        audioDescription: query.audioDescription,
         review: query.review,
         scheduled: query.scheduled,
         takenDown: query.takenDown,
@@ -544,7 +549,7 @@ export const videoController = new Elysia({
     {
       detail: operation("Videos", "List videos", {
         description:
-          "Newest first. Search titles, IDs and tags with `q`. Filter by `status`, `folderId`, `externalId`, `type` (`on-demand`, `live`), `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
+          "Newest first. Search titles, IDs and tags with `q`, or titles alone with `title`. Filter by `status`, `folderId`, `externalId`, `type` (`on-demand`, `live`), `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `audioDescription` (`not_stated`, `not_needed`, `included`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
       }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
@@ -555,7 +560,7 @@ export const videoController = new Elysia({
   .get(
     "/tags",
     async function listVideoTags({ principal }) {
-      return { tags: await VideoService.tagCounts(principal.orgId) };
+      return { tags: await VideoService.tagCounts(principal.orgId, principal.folderIds) };
     },
     {
       detail: operation("Videos", "List the tags in use", {

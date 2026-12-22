@@ -100,7 +100,7 @@ export const folderController = new Elysia({
       // Someone limited to some folders starts from those folders, and sees nothing outside them (MKT-16).
       if (scope !== null && parentId === null) return await FolderService.browseScopeRoot(principal.orgId, scope);
       if (!inFolderScope(scope, parentId)) return status(404, { error: "Folder not found" });
-      const result = await FolderService.browse(principal.orgId, parentId, {
+      const result = await FolderService.browse(principal, parentId, {
         limit: query.limit ?? 50,
         sort,
         status: query.status ?? "all",
