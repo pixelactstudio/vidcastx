@@ -10,7 +10,7 @@ describe("homeQueryOptions", () => {
     const home = { attention: null, inProgress: { count: 0, items: [] }, liveNow: null };
     const api = installFakeApi().on("GET", "/api/v1/home", reply(home));
 
-    expect(await new QueryClient().fetchQuery(homeQueryOptions("org_1"))).toEqual(home);
+    expect(await new QueryClient().query(homeQueryOptions("org_1"))).toEqual(home);
     expect(api.requests).toHaveLength(1);
   });
 });

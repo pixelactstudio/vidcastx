@@ -25,10 +25,10 @@ describe("webhook queries", () => {
       );
     const client = new QueryClient();
 
-    expect(await client.fetchQuery(webhookQueryOptions("org_1", "wh_1"))).toMatchObject({ failedEvents: 3 });
-    expect(await client.fetchQuery(deliveryQueryOptions("org_1", "wh_1", "whd_1"))).toMatchObject({ id: "whd_1" });
+    expect(await client.query(webhookQueryOptions("org_1", "wh_1"))).toMatchObject({ failedEvents: 3 });
+    expect(await client.query(deliveryQueryOptions("org_1", "wh_1", "whd_1"))).toMatchObject({ id: "whd_1" });
     const log = deliveryListQueryOptions("org_1", "wh_1", { status: "failed" });
-    expect((await client.fetchInfiniteQuery({ ...log, pages: 2 })).pages).toHaveLength(2);
+    expect((await client.infiniteQuery({ ...log, pages: 2 })).pages).toHaveLength(2);
 
     const [first, second] = api.requestsTo("GET", `${ENDPOINT}/deliveries`);
     expect(Object.fromEntries(first?.query ?? [])).toEqual({ status: "failed", limit: String(DELIVERY_PAGE) });

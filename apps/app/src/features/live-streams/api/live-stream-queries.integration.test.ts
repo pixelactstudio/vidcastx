@@ -18,7 +18,7 @@ describe("liveStreamListQueryOptions", () => {
     );
 
     const options = liveStreamListQueryOptions("org_1", { sort: "state", live: true, q: undefined });
-    const { pages } = await new QueryClient().fetchInfiniteQuery({ ...options, pages: 3 });
+    const { pages } = await new QueryClient().infiniteQuery({ ...options, pages: 3 });
 
     expect(pages).toHaveLength(2);
     expect(Object.fromEntries(api.requests[0]?.query ?? [])).toEqual({ sort: "state", live: "true", limit: "25" });

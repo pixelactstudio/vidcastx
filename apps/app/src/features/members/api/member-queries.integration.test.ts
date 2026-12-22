@@ -12,7 +12,7 @@ describe("memberListQueryOptions", () => {
   test("sends the search, the role and the page", async () => {
     const api = installFakeApi().on("GET", MEMBERS, reply({ members: [], total: 0, organizationTotal: 120 }));
 
-    const list = await new QueryClient().fetchQuery(
+    const list = await new QueryClient().query(
       memberListQueryOptions("org_1", { page: 2, q: "mira", role: "member", sort: undefined }),
     );
 
@@ -23,6 +23,6 @@ describe("memberListQueryOptions", () => {
   test("rejects with the API's error", async () => {
     installFakeApi().on("GET", MEMBERS, failure(403, "You are not a member of this organization"));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    await expect(client.fetchQuery(memberListQueryOptions("org_1", { page: 1 }))).rejects.toThrow(ApiError);
+    await expect(client.query(memberListQueryOptions("org_1", { page: 1 }))).rejects.toThrow(ApiError);
   });
 });
