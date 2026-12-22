@@ -1355,6 +1355,11 @@ media-container[data-layout="small"] {
 }
 
 /* A screen over the video takes the controls with it: nothing to reach behind it. */
+/* Reconnecting shows over the last frame: the bar stays, what sits in the middle goes. */
+media-container:has(.vidcastx-live-screen[data-over]:not([hidden])) :is(.middle, media-buffering-indicator) {
+  display: none;
+}
+
 media-container:has(.screen:not([hidden], .vidcastx-live-screen[data-over]))
   :is(media-controls, .card, vidcastx-menu, .menu-shield) {
   display: none;
