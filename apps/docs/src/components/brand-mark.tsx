@@ -1,5 +1,8 @@
-/** The Vidcastx mark: a ring and a dot, like a record button, on an orange squircle. The same drawing as `public/favicon.svg`. */
-export function BrandMark({ iconOnly = false }: { iconOnly?: boolean }) {
+/**
+ * The Vidcastx mark (a ring and a dot, like a record button, on an orange squircle; the same drawing as
+ * `public/favicon.svg`) and the name beside it, followed by "Docs" in the top bars.
+ */
+export function BrandMark({ docs = false }: { docs?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
       <svg viewBox="0 0 40 40" className="size-6 shrink-0" aria-hidden>
@@ -10,11 +13,8 @@ export function BrandMark({ iconOnly = false }: { iconOnly?: boolean }) {
         <circle cx="22" cy="20" r="16" fill="#fff" />
         <circle cx="26" cy="20" r="10" fill="#ff4d00" />
       </svg>
-      {iconOnly ? (
-        <span className="sr-only">Vidcastx</span>
-      ) : (
-        <span className="text-[15px] font-semibold tracking-tight">Vidcastx</span>
-      )}
+      <span className="text-base font-semibold tracking-tight">Vidcastx</span>
+      {docs ? <span className="text-fd-muted-foreground text-base font-normal">Docs</span> : null}
     </span>
   );
 }
