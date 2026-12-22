@@ -42,6 +42,57 @@ describe("finding videos", () => {
   });
 });
 
+describe("the video list for the dashboard", () => {
+  it("searches titles alone, and filters by audio description", async () => {
+    const owner = await createSession();
+    const titled = await insertVideo(owner.orgId, { title: "Pricing", audioDescription: "not_needed" });
+    const tagged = await insertVideo(owner.orgId, { title: "Other", tags: ["pricing"], audioDescription: "included" });
+    const silent = await insertVideo(owner.orgId, { title: "Silent" });
+
+    expect(await listIds(owner.headers, "title=PRIC")).toEqual([titled.id]);
+    expect(await listIds(owner.headers, "audioDescription=included")).toEqual([tagged.id]);
+    expect(await listIds(owner.headers, "audioDescription=not_stated")).toEqual([silent.id]);
+    expect(await listIds(owner.headers, "")).toHaveLength(3);
+  });
+
+  it("says who may edit a video and why it failed", async () => {
+    const owner = await createSession();
+    const author = await createSession({ role: "member", orgId: owner.orgId });
+    const viewer = await createSession({ role: "viewer", orgId: owner.orgId });
+    const own = await insertVideo(owner.orgId, { uploaderId: author.userId });
+    await insertVideo(owner.orgId, { status: "failed", errorReason: "no_video_stream: x", uploaderId: owner.userId });
+    const list = async (headers: { cookie: string }) => {
+      const response = await call("GET", "/videos", { headers });
+      return ((await response.json()) as { videos: { id: string; canEdit: boolean; failureCode: string | null }[] })
+        .videos;
+    };
+
+    expect((await list(author.headers)).filter((video) => video.canEdit).map((video) => video.id)).toEqual([own.id]);
+    expect((await list(owner.headers)).every((video) => video.canEdit)).toBe(true);
+    expect((await list(viewer.headers)).some((video) => video.canEdit)).toBe(false);
+    expect((await list(owner.headers)).map((video) => video.failureCode).toSorted()).toEqual(["no_video_stream", null]);
+  });
+
+  it("says when the trash deletes a video, unless it never does", async () => {
+    const owner = await createSession();
+    const trashedAt = new Date("2026-12-01T10:00:00Z");
+    await insertVideo(owner.orgId, { title: "going", deletedAt: trashedAt });
+    await insertVideo(owner.orgId, { title: "held", deletedAt: trashedAt, legalHoldAt: trashedAt });
+    const trash = async () => {
+      const response = await call("GET", "/videos?trashed=true", { headers: owner.headers });
+      const { videos } = (await response.json()) as { videos: { title: string; deletesAt: string | null }[] };
+      return Object.fromEntries(videos.map((video) => [video.title, video.deletesAt]));
+    };
+    const keepFor = async (trashRetentionDays: number) =>
+      call("PATCH", "/organization/settings", { headers: owner.headers, body: { trashRetentionDays } });
+
+    expect((await keepFor(7)).status).toBe(200);
+    expect(await trash()).toEqual({ going: "2026-12-08T10:00:00.000Z", held: null });
+    await keepFor(0);
+    expect(await trash()).toEqual({ going: null, held: null });
+  });
+});
+
 describe("tags and custom metadata", () => {
   it("are set on a video, filtered on and counted", async () => {
     const owner = await createSession();

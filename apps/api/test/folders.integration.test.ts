@@ -37,6 +37,46 @@ describe("folder responses", () => {
   });
 });
 
+describe("folder counts", () => {
+  it("counts the videos directly inside, and everything below", async () => {
+    const session = await createSession();
+    const top = await insertFolder(session.orgId, { name: "Top" });
+    const middle = await insertFolder(session.orgId, { name: "Middle", parentId: top.id });
+    const deep = await insertFolder(session.orgId, { name: "Deep", parentId: middle.id });
+    await insertFolder(session.orgId, { name: "Empty" });
+    const inTop = await insertVideo(session.orgId, { folderId: top.id, status: "ready" });
+    await insertVideo(session.orgId, { folderId: deep.id });
+    await insertVideo(session.orgId, { folderId: deep.id });
+    await insertVideo(session.orgId, { folderId: deep.id, deletedAt: new Date() });
+    // A new file on its way is part of the video it replaces.
+    await insertVideo(session.orgId, { folderId: top.id, replacesVideoId: inTop.id });
+
+    const { data } = await api.v1.folders.browse.get({ query: {}, headers: session.headers });
+    const counts = Object.fromEntries(
+      (data?.folders ?? []).map((f) => [f.name, [f.videoCount, f.totalVideoCount, f.subfolderCount]]),
+    );
+    expect(counts).toEqual({ Top: [1, 3, 1], Empty: [0, 0, 0] });
+  });
+
+  it("says why a video in the folder failed and whether you may edit it", async () => {
+    const owner = await createSession();
+    const other = await createSession({ role: "member", orgId: owner.orgId });
+    await insertVideo(owner.orgId, { status: "failed", errorReason: "input_too_long: /tmp/x" });
+    const browse = async (headers: { cookie: string }) =>
+      (await api.v1.folders.browse.get({ query: {}, headers })).data?.videos[0];
+
+    expect(await browse(owner.headers)).toMatchObject({
+      failureCode: "input_too_long",
+      failureReason: "The video is longer than this server accepts",
+      progress: null,
+      canEdit: true,
+    });
+    const seen = await browse(other.headers);
+    expect(seen).toMatchObject({ canEdit: false });
+    for (const field of ["errorReason", "uploaderId", "transcodeInfo"]) expect(seen).not.toHaveProperty(field);
+  });
+});
+
 const newFolder = {
   name: "Clips",
   visibility: "private" as const,
