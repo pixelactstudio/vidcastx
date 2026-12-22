@@ -54,10 +54,15 @@ describe("webhookFormFromEndpoint", () => {
     expect(form.description).toBe("");
   });
 
-  it("drops events this UI does not know", () => {
-    expect(webhookFormFromEndpoint({ ...endpoint, events: ["video.ready", "video.exploded"] }).events).toEqual([
-      "video.ready",
-    ]);
+  it.each([
+    ["a wildcard", ["video.*"]],
+    ["a wildcard next to an event", ["video.*", "upload.completed"]],
+    ["an event this version does not know", ["video.ready", "video.exploded"]],
+    ["only events this version does not know", ["video.exploded"]],
+  ])("saves an endpoint with %s unchanged", (_name, events) => {
+    const form = webhookFormFromEndpoint({ ...endpoint, events });
+    expect(form.filterEvents).toBe(true);
+    expect(toWebhookBody(form).events.toSorted()).toEqual(events.toSorted());
   });
 });
 
