@@ -20,9 +20,7 @@ describe("the picker page", () => {
   });
 
   it("says how many are left out", () => {
-    expect(pickerPage({ ...picker, total: 208 })).toContain(
-      "The 1 newest of 208 videos. Search to find an older one.",
-    );
+    expect(pickerPage({ ...picker, total: 208 })).toContain("The 1 newest of 208 videos. Search to find an older one.");
   });
 
   it("tells an empty search apart from an empty library", () => {
