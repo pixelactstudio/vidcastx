@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { AlertCircle } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -24,24 +24,22 @@ interface ErrorStateProps {
 /** A failed load, with the reason and an optional retry. */
 export function ErrorState({ title = "Something went wrong", error, onRetry, action }: ErrorStateProps) {
   return (
-    <Empty className="bg-card rounded-xl border border-solid py-12 shadow-xs">
+    <Empty>
       <EmptyHeader>
-        <EmptyMedia
-          variant="icon"
-          className="bg-utility-red-50 text-destructive ring-utility-red-50/60 rounded-full border-0 shadow-none ring-8"
-        >
-          <TriangleAlert />
+        <EmptyMedia variant="icon" className="text-destructive">
+          <AlertCircle />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{errorMessage(error, "Unexpected error")}</EmptyDescription>
       </EmptyHeader>
-      {action ? <EmptyContent>{action}</EmptyContent> : null}
-      {onRetry ? (
+      {action || onRetry ? (
         <EmptyContent>
-          <Button variant="outline" onClick={onRetry}>
-            <RefreshCw />
-            Try again
-          </Button>
+          {action}
+          {onRetry ? (
+            <Button variant="outline" onClick={onRetry}>
+              Try again
+            </Button>
+          ) : null}
         </EmptyContent>
       ) : null}
     </Empty>

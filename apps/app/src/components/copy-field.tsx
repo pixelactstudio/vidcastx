@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { Eye, EyeOff } from "@untitledui/icons";
+
+import { Button } from "@vidcastx/ui/components/button";
 import { Label } from "@vidcastx/ui/components/label";
 
 import { CopyButton } from "#app/components/copy-button";
@@ -6,23 +10,40 @@ interface CopyFieldProps {
   id: string;
   label: string;
   value: string;
+  /** A secret gets a button that shows and hides it, and starts as said. */
+  secret?: "visible" | "hidden";
 }
 
-/** A read-only machine value (ID, key, URL) in Geist Mono, with a copy button inside the field. */
-export function CopyField({ id, label, value }: CopyFieldProps) {
+/** A read-only machine value (ID, key, URL) in mono, with a copy button inside the field. */
+export function CopyField({ id, label, value, secret }: CopyFieldProps) {
+  const [hidden, setHidden] = useState(secret === "hidden");
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <div className="border-input bg-secondary focus-within:border-ring focus-within:ring-ring/20 flex items-center gap-2 rounded-md border py-0.5 pr-0.5 pl-3 focus-within:ring-4">
+      <div className="bg-secondary border-border focus-within:border-brand focus-within:ring-brand flex h-9 items-center gap-1 rounded-md border pr-1 pl-3 focus-within:ring-1 focus-within:ring-inset pointer-coarse:h-11">
         <input
           id={id}
+          type={hidden ? "password" : "text"}
           readOnly
           value={value}
-          className="text-foreground min-w-0 flex-1 bg-transparent font-mono text-sm outline-none"
+          className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
           onFocus={(event) => {
             event.currentTarget.select();
           }}
         />
+        {secret ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={hidden ? "Show" : "Hide"}
+            onClick={() => {
+              setHidden(!hidden);
+            }}
+          >
+            {hidden ? <Eye /> : <EyeOff />}
+          </Button>
+        ) : null}
         <CopyButton value={value} iconOnly />
       </div>
     </div>

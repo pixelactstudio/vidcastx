@@ -6,8 +6,14 @@
   "ignoreIssues": {
     "apps/app/src/features/*/validator/*-schema.ts": ["types"],
   },
-  // Vendored agent skills, installed and updated by `npx skills`.
-  "ignore": [".agents/**"],
+  "ignore": [
+    // Vendored agent skills, installed and updated by `npx skills`.
+    ".agents/**",
+    // Design v4 page blocks that the screen branches stacked on the foundation use. Remove each line once a page
+    // imports the file; none may be left when the redesign is merged.
+    "apps/app/src/components/{chart-card,data-table,facts,figure-tile,folder,icon-tile,list-row,on-this-page}.tsx",
+    "apps/app/src/components/{save-bar,section,setting-row,settings-section,shares-card,steps,toolbar,usage-bar}.tsx",
+  ],
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {

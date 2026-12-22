@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { useState } from "react";
-import { X } from "lucide-react";
+import { XClose } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -47,7 +47,7 @@ export function ChipsInput({ value, onChange, normalize, className, disabled, ..
               onChange(value.filter((other) => other !== entry));
             }}
           >
-            <X className="size-3" aria-hidden />
+            <XClose className="size-3" aria-hidden />
           </button>
         </span>
       ))}
