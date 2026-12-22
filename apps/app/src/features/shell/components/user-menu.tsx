@@ -1,54 +1,60 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Building2, ChevronsUpDown, LogOut, Monitor, Moon, ShieldCheck, Sun, UserRound } from "lucide-react";
+import { LogOut01, Monitor01, Moon01, Server01, Settings01, Sun, User01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
+import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuSegment,
+  DropdownMenuSegments,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@vidcastx/ui/components/sidebar";
 
 import type { ThemeMode } from "#app/lib/use-theme";
 import { signOut } from "#app/features/auth";
-import { useActiveOrg } from "#app/features/organizations";
 import { initialsOf } from "#app/lib/initials";
 import { useTheme } from "#app/lib/use-theme";
 
-interface UserMenuProps {
+export interface ShellUser {
   name: string;
   email: string;
-  image: string | null;
+  image?: string | null;
 }
 
-const THEMES: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
+const THEMES = [
   { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "auto", label: "System", icon: Monitor },
-];
+  { value: "dark", label: "Dark", icon: Moon01 },
+  { value: "auto", label: "System", icon: Monitor01 },
+] as const;
 
-function isThemeMode(value: string): value is ThemeMode {
+function isThemeMode(value: unknown): value is ThemeMode {
   return THEMES.some((theme) => theme.value === value);
 }
 
-export function UserMenu({ name, email, image }: UserMenuProps) {
+function UserAvatar({ user }: { user: ShellUser }) {
+  return (
+    <Avatar>
+      {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+      <AvatarFallback>{initialsOf(user.name || user.email)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+/** The avatar at the end of the top bar: your settings, the theme and the way out. */
+export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdmin: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { mode, setTheme } = useTheme();
-  const { instanceAdmin } = useActiveOrg();
 
   async function handleSignOut() {
     const result = await signOut();
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       return;
     }
     queryClient.clear();
@@ -57,71 +63,64 @@ export function UserMenu({ name, email, image }: UserMenuProps) {
   }
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-            <Avatar className="size-8">
-              {image ? <AvatarImage src={image} alt="" /> : null}
-              <AvatarFallback>{initialsOf(name || email)}</AvatarFallback>
-              <AvatarBadge className="bg-status-ready size-2.5" />
-            </Avatar>
-            <span className="grid flex-1 text-left">
-              <span className="text-foreground truncate text-sm font-semibold">{name}</span>
-              <span className="text-muted-foreground truncate text-xs font-normal">{email}</span>
-            </span>
-            <ChevronsUpDown className="ml-auto size-4!" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="top" className="min-w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="flex flex-col gap-0.5">
-                <span className="text-foreground truncate font-medium">{name}</span>
-                <span className="truncate font-normal">{email}</span>
-              </DropdownMenuLabel>
-              <DropdownMenuItem render={<Link to="/settings/account" />}>
-                <UserRound />
-                Account settings
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<Link to="/settings/organization" />}>
-                <Building2 />
-                Organization settings
-              </DropdownMenuItem>
-              {instanceAdmin ? (
-                <DropdownMenuItem render={<Link to="/admin" />}>
-                  <ShieldCheck />
-                  Instance administration
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={mode}
-                onValueChange={(value: unknown) => {
-                  if (typeof value === "string" && isThemeMode(value)) setTheme(value);
-                }}
-              >
-                {THEMES.map(({ value, label, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <Icon />
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => {
-                void handleSignOut();
-              }}
-            >
-              <LogOut />
-              Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Your account"
+        render={<Button variant="ghost" size="icon-sm" className="rounded-full" />}
+      >
+        <UserAvatar user={user} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="md:w-66">
+        <div className="flex items-center gap-2 p-2">
+          <UserAvatar user={user} />
+          <span className="grid min-w-0">
+            <span className="text-foreground truncate text-sm font-medium">{user.name}</span>
+            <span className="text-muted-foreground truncate text-sm">{user.email}</span>
+          </span>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/settings/account" />}>
+          <User01 />
+          Account settings
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/settings/organization" />}>
+          <Settings01 />
+          Organization settings
+        </DropdownMenuItem>
+        {instanceAdmin ? (
+          <DropdownMenuItem render={<Link to="/admin" />}>
+            <Server01 />
+            Instance administration
+          </DropdownMenuItem>
+        ) : null}
+        <div className="flex h-10 items-center justify-between gap-4 px-2 max-md:h-12">
+          <span aria-hidden className="text-secondary-foreground text-sm font-medium">
+            Theme
+          </span>
+          <DropdownMenuSegments
+            aria-label="Theme"
+            value={mode}
+            onValueChange={(value: unknown) => {
+              if (isThemeMode(value)) setTheme(value);
+            }}
+          >
+            {THEMES.map(({ value, label, icon: Icon }) => (
+              <DropdownMenuSegment key={value} value={value} aria-label={label} title={label}>
+                <Icon />
+              </DropdownMenuSegment>
+            ))}
+          </DropdownMenuSegments>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => {
+            void handleSignOut();
+          }}
+        >
+          <LogOut01 />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

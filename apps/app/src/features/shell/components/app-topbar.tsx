@@ -1,102 +1,101 @@
-import { Fragment } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronRight, CircleHelp, Search } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ChevronDown, Menu02, Plus, SearchLg } from "@untitledui/icons";
 
-import { buttonVariants } from "@vidcastx/ui/components/button";
+import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Kbd } from "@vidcastx/ui/components/kbd";
-import { SidebarTrigger } from "@vidcastx/ui/components/sidebar";
-import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { Crumb } from "#app/features/shell/utils/breadcrumbs";
-import type { PageCrumb } from "#app/lib/page-crumbs";
-import { env } from "#app/env";
-import { useActiveOrg, useCanEdit } from "#app/features/organizations";
+import type { CreateActions } from "#app/features/shell/context/create-actions-context";
+import { backCrumb, CrumbLink } from "#app/components/breadcrumbs";
+import { BrandMark } from "#app/components/brand-mark";
 import { NewMenu } from "#app/features/shell/components/new-menu";
-import { useCreateActions } from "#app/features/shell/hooks/use-create-actions";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
-import { breadcrumbsFor } from "#app/features/shell/utils/breadcrumbs";
 import { useCurrentPageCrumbs } from "#app/lib/page-crumbs";
 
-function CrumbLink({ crumb }: { crumb: Crumb | PageCrumb }) {
-  const className = "text-muted-foreground hover:text-foreground truncate";
-  if ("folder" in crumb) {
-    return (
-      <Link to="/library" search={{ folder: crumb.folder }} className={className}>
-        {crumb.label}
-      </Link>
-    );
-  }
+/** The start of the phone's top bar: the way back from a detail page, or the menu and the logo. */
+function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {
+  const back = backCrumb(useCurrentPageCrumbs());
   return (
-    <Link to={crumb.to} className={className}>
-      {crumb.label}
-    </Link>
+    <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
+      {back ? (
+        <>
+          <CrumbLink
+            crumb={back}
+            aria-label={`Back to ${back.label}`}
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+          >
+            <ArrowLeft className="size-5" />
+          </CrumbLink>
+          <span className="text-foreground truncate text-base font-semibold">{back.label}</span>
+        </>
+      ) : (
+        <>
+          <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={onOpenNav}>
+            <Menu02 />
+          </Button>
+          <Link to="/home" aria-label="Vidcastx home" className="rounded-md">
+            <BrandMark />
+          </Link>
+        </>
+      )}
+    </div>
   );
 }
 
-function Breadcrumbs() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { name } = useActiveOrg();
-  const pageCrumbs = useCurrentPageCrumbs();
-  const crumbs: readonly (Crumb | PageCrumb)[] = pageCrumbs.length > 0 ? pageCrumbs : breadcrumbsFor(pathname, name);
-
-  return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
-      {crumbs.map((crumb, index) => {
-        const last = index === crumbs.length - 1;
-        return (
-          <Fragment key={`${String(index)}:${crumb.label}`}>
-            {index > 0 ? <ChevronRight aria-hidden className="text-quaternary size-4 shrink-0" /> : null}
-            {crumb.to && !last ? (
-              <CrumbLink crumb={crumb} />
-            ) : (
-              <span
-                className={cn("truncate", last ? "text-foreground" : "text-muted-foreground")}
-                aria-current={last ? "page" : undefined}
-              >
-                {crumb.label}
-              </span>
-            )}
-          </Fragment>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** The bar at the top of the sheet: where you are, search, help and the "New" menu. */
-export function AppTopbar() {
-  const actions = useCreateActions();
+function SearchButton({ onClick }: { onClick: () => void }) {
   const shortcut = usePaletteShortcutLabel();
-  const docsUrl = env.VITE_DOCS_URL;
-  // Viewers only watch (MKT-16): no uploads, folders or streams to create.
-  const canEdit = useCanEdit();
-
   return (
-    <header className="bg-background/95 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b pr-4 pl-4 backdrop-blur md:rounded-t-xl md:pl-6">
-      <SidebarTrigger className="text-quaternary -ml-1 md:hidden" />
-      <Breadcrumbs />
-      <button
-        type="button"
-        onClick={actions.openCommandPalette}
-        aria-label="Search videos and transcripts"
-        className="border-input bg-background text-placeholder hover:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/20 flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md border shadow-xs transition-colors outline-none focus-visible:ring-4 sm:w-56 sm:justify-start sm:pr-1.5 sm:pl-2.5 lg:w-70"
-      >
-        <Search className="size-4 shrink-0" />
-        <span className="hidden flex-1 truncate text-left text-sm sm:inline">Search videos and transcripts…</span>
-        <Kbd className="hidden sm:inline-flex">{shortcut}</Kbd>
-      </button>
-      {docsUrl ? (
-        <a
-          href={docsUrl}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Help and documentation"
-          className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "text-quaternary")}
-        >
-          <CircleHelp />
-        </a>
-      ) : null}
-      {canEdit ? <NewMenu actions={actions} /> : null}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Search or jump to…"
+      className="text-icon focus-visible:ring-ring md:border-input md:bg-background md:text-placeholder md:hover:text-muted-foreground md:shadow-xs pointer-coarse:after:absolute relative flex size-8 shrink-0 items-center justify-center rounded-sm outline-none pointer-coarse:after:-inset-1.5 focus-visible:ring-2 md:h-9 md:w-full md:max-w-100 md:justify-start md:gap-2 md:rounded-md md:border md:pr-2 md:pl-3"
+    >
+      <SearchLg className="size-5 shrink-0 md:size-4" />
+      <span className="hidden min-w-0 flex-1 truncate text-left text-sm md:block">Search or jump to…</span>
+      <Kbd className="max-md:hidden">{shortcut}</Kbd>
+    </button>
+  );
+}
+
+/**
+ * The bar over every page: search, the "New" menu and your account. `actions` is null where nothing can be
+ * searched or created: the instance administrator's page and, for "New", a viewer.
+ */
+export function AppTopbar({
+  actions,
+  canEdit,
+  onOpenNav,
+  children,
+}: {
+  actions: CreateActions | null;
+  canEdit: boolean;
+  onOpenNav: () => void;
+  /** The account menu. */
+  children: ReactNode;
+}) {
+  return (
+    <header className="bg-background border-border sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b pr-4 pl-2 md:h-16 md:gap-4 md:px-6 lg:px-8">
+      <PhoneLead onOpenNav={onOpenNav} />
+      {actions ? <SearchButton onClick={actions.openCommandPalette} /> : null}
+      <div className="ml-auto flex shrink-0 items-center gap-2 md:gap-4">
+        {actions && canEdit ? (
+          <NewMenu
+            actions={actions}
+            trigger={
+              <Button
+                variant="outline"
+                className="max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:shadow-none pointer-coarse:after:absolute relative pointer-coarse:after:-inset-1.5"
+              >
+                <Plus />
+                <span className="max-md:sr-only">New</span>
+                <ChevronDown className="max-md:hidden" />
+              </Button>
+            }
+          />
+        ) : null}
+        {children}
+      </div>
     </header>
   );
 }

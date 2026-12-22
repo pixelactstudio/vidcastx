@@ -2,11 +2,12 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Film, Search, Sparkles } from "lucide-react";
+import { Film01, SearchLg, Stars01 } from "@untitledui/icons";
 
 import {
   Command,
   CommandDialog,
+  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -15,13 +16,15 @@ import {
 } from "@vidcastx/ui/components/command";
 import { Kbd } from "@vidcastx/ui/components/kbd";
 
+import { Thumbnail } from "#app/components/thumbnail";
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { searchQueryOptions } from "#app/features/search";
 import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";
 import { navGroupsFor } from "#app/features/shell/constants/nav-items";
+import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
 import { shortcutHint } from "#app/features/shell/utils/shortcuts";
-import { videoQueryOptions, VideoThumbnail } from "#app/features/videos";
+import { videoQueryOptions } from "#app/features/videos";
 import { formatDuration } from "#app/lib/format";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
 
@@ -52,13 +55,14 @@ function filterCommands(value: string, search: string, keywords?: string[]): num
   return words.every((word) => label.includes(word)) ? 1 : 0;
 }
 
-function Shortcut({ label }: { label: string }) {
+/** The end of a row: its shortcut, and on the highlighted row "Enter" (drawn by CSS, so it is not part of the name). */
+function ItemEnd({ label }: { label: string }) {
   const hint = shortcutHint(label);
-  return hint ? (
-    <CommandShortcut className="tracking-normal">
-      <Kbd>{hint}</Kbd>
+  return (
+    <CommandShortcut className="group-data-selected/command-item:after:content-['Enter'] max-md:hidden">
+      {hint ? <Kbd className="group-data-selected/command-item:hidden">{hint}</Kbd> : null}
     </CommandShortcut>
-  ) : null;
+  );
 }
 
 /** A video the search found, with its poster from the (cached) video itself. */
@@ -82,10 +86,10 @@ function HitItem({
   return (
     <CommandItem value={value} data-video={videoId} onSelect={onSelect}>
       {video?.thumbnailUrl ? (
-        <VideoThumbnail url={video.thumbnailUrl} className="w-12 rounded-sm" />
+        <Thumbnail url={video.thumbnailUrl} className="w-12 rounded-sm" />
       ) : (
         <span className="bg-media-placeholder flex aspect-video w-12 shrink-0 items-center justify-center rounded-sm">
-          <Film />
+          <Film01 />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
@@ -139,21 +143,19 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
     window.open(href, "_blank", "noopener");
   }
 
+  const videoFound = titled.length > 0 || mentions.length > 0;
+  const usesMeta = usePaletteShortcutLabel().startsWith("⌘");
+
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
       title="Command palette"
       description="Go to a page, start something new or search your videos."
-      className="sm:max-w-xl"
     >
-      <Command filter={filterCommands} onKeyDown={onKeyDown}>
-        <CommandInput
-          placeholder="Search pages and actions, or type to search videos…"
-          value={query}
-          onValueChange={setQuery}
-        />
-        <CommandList className="max-h-96">
+      <Command filter={filterCommands} onKeyDown={onKeyDown} loop>
+        <CommandInput placeholder="Search or jump to…" value={query} onValueChange={setQuery} />
+        <CommandList>
           {titled.length > 0 ? (
             <CommandGroup heading="Videos">
               {titled.map((hit) => (
@@ -180,7 +182,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                   videoId={hit.videoId}
                   title={hit.title}
                   detail={`“${hit.snippet ?? ""}”`}
-                  end={<Kbd className="font-mono">{formatDuration(hit.startSeconds)}</Kbd>}
+                  end={<CommandShortcut className="tabular-nums">{formatDuration(hit.startSeconds)}</CommandShortcut>}
                   onSelect={() => {
                     run(() => {
                       void navigate({
@@ -195,11 +197,12 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
             </CommandGroup>
           ) : null}
           {canEdit ? (
-            <CommandGroup heading="Actions">
+            <CommandGroup heading="Create">
               {CREATE_ITEMS.map((item) => (
                 <CommandItem
                   key={item.label}
                   value={item.label}
+                  className="items-start [&>svg]:mt-0.5"
                   onSelect={() => {
                     run(() => {
                       item.run(actions);
@@ -207,14 +210,19 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                   }}
                 >
                   <item.icon />
-                  <span>{item.label}</span>
-                  <Shortcut label={item.label} />
+                  <span className="flex min-w-0 flex-col">
+                    <span>{item.label}</span>
+                    <span className="text-muted-foreground text-xs font-normal">
+                      {item.paletteDescription ?? item.description}
+                    </span>
+                  </span>
+                  <ItemEnd label={item.label} />
                 </CommandItem>
               ))}
             </CommandGroup>
           ) : null}
-          {navGroupsFor(canManage).map((group) => (
-            <CommandGroup key={group.label ?? "general"} heading={group.label ?? "Go to"}>
+          {navGroupsFor({ canManage, canEdit }, trimmed !== "").map((group) => (
+            <CommandGroup key={group.label} heading={group.label}>
               {group.items.map((item) => (
                 <CommandItem
                   key={item.label}
@@ -226,8 +234,8 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                   }}
                 >
                   <item.icon />
-                  <span>{item.label}</span>
-                  <Shortcut label={item.label} />
+                  <span className="truncate">{item.label}</span>
+                  <ItemEnd label={item.label} />
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -243,29 +251,24 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                   });
                 }}
               >
-                <Search />
+                <SearchLg />
                 <span className="truncate">Search videos for “{trimmed}”</span>
               </CommandItem>
             </CommandGroup>
           ) : null}
         </CommandList>
-        <div className="text-muted-foreground bg-secondary hidden items-center gap-4 border-t px-4 py-2.5 text-xs sm:flex">
-          <span className="flex items-center gap-1.5">
-            <Kbd>↑↓</Kbd> Navigate
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Kbd>↵</Kbd> Open
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Kbd>⌘↵</Kbd> Open in new tab
-          </span>
+        <CommandFooter>
+          <span>↑ ↓ to move</span>
+          <span>Enter to open</span>
+          <span>Esc to close</span>
+          {videoFound ? <span>{usesMeta ? "⌘" : "Ctrl"} Enter for a new tab</span> : null}
           {search.data?.mode === "hybrid" ? (
             <span className="ml-auto flex items-center gap-1.5 font-medium">
-              <Sparkles className="text-brand size-3.5" aria-hidden />
+              <Stars01 className="text-brand size-3.5" />
               Semantic search
             </span>
           ) : null}
-        </div>
+        </CommandFooter>
       </Command>
     </CommandDialog>
   );
