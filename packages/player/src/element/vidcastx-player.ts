@@ -79,7 +79,14 @@ import {
   VidcastxTimeUpdateEvent,
 } from "./events";
 import { iconMarkup } from "./icons";
-import { isPictureInPicture, liveEdgeStart, playerStore, seekableRanges, settingsState, storeAction } from "./player-store";
+import {
+  isPictureInPicture,
+  liveEdgeStart,
+  playerStore,
+  seekableRanges,
+  settingsState,
+  storeAction,
+} from "./player-store";
 import { adoptStyles, CUE_CSS, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";

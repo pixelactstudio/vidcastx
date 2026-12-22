@@ -26,7 +26,6 @@ import "@videojs/html/ui/time-slider-chapters";
 import "@videojs/html/ui/title";
 import "@videojs/html/ui/volume-popover";
 import "@videojs/html/ui/volume-slider";
-
 import { iconMarkup } from "./icons";
 import { VidcastxMenuElement } from "./menu";
 import { adoptStyles, SKIN_CSS } from "./styles";

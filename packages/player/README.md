@@ -42,30 +42,30 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 
 ## Attributes
 
-| Attribute           | Description                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| `playback-id`       | The video's playback ID (`pb_…`). Required.                                                         |
-| `api-url`           | Your Vidcastx API, such as `https://api.example.com`. Required.                                     |
-| `token`             | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.     |
-| `start-time`        | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                |
-| `autoplay`          | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction. |
-| `muted`             | Start muted.                                                                                        |
-| `loop`              | Play again from the start at the end.                                                               |
-| `poster`            | An image URL that replaces the video's poster.                                                      |
-| `end-time`          | Where to pause, in the same forms as `start-time`.                                                  |
-| `default-captions`  | A caption language to turn on at load (`en`, `pt-br`), or `off`.                                    |
-| `accent-color`      | The controls' accent colour, as hex.                                                                |
-| `no-controls`       | Hide the controls.                                                                                  |
-| `preload`           | `none`, `metadata` or `auto` (videos; live streams always load in full).                            |
-| `max-resolution`    | The highest rendition automatic quality picks, such as `720`.                                       |
-| `playback-rate`     | The speed to start at, `0.25` to `4`.                                                               |
-| `disable-tracking`  | Count no view.                                                                                      |
-| `disable-viewer-id` | Count the view without storing a viewer ID in local storage.                                        |
-| `end-screen`        | Show Replay when the video ends.                                                                    |
-| `next-playback-id`  | Add "Up next" to the end screen for this video; `next-title` labels it, `next-token` signs it.      |
-| `menu-action` | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`. |
-| `resume-time` | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video. |
-| `no-title` | Leave the title off the top of a wide player, for a page that shows it itself. |
+| Attribute           | Description                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `playback-id`       | The video's playback ID (`pb_…`). Required.                                                                  |
+| `api-url`           | Your Vidcastx API, such as `https://api.example.com`. Required.                                              |
+| `token`             | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.              |
+| `start-time`        | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                         |
+| `autoplay`          | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction.          |
+| `muted`             | Start muted.                                                                                                 |
+| `loop`              | Play again from the start at the end.                                                                        |
+| `poster`            | An image URL that replaces the video's poster.                                                               |
+| `end-time`          | Where to pause, in the same forms as `start-time`.                                                           |
+| `default-captions`  | A caption language to turn on at load (`en`, `pt-br`), or `off`.                                             |
+| `accent-color`      | The controls' accent colour, as hex.                                                                         |
+| `no-controls`       | Hide the controls.                                                                                           |
+| `preload`           | `none`, `metadata` or `auto` (videos; live streams always load in full).                                     |
+| `max-resolution`    | The highest rendition automatic quality picks, such as `720`.                                                |
+| `playback-rate`     | The speed to start at, `0.25` to `4`.                                                                        |
+| `disable-tracking`  | Count no view.                                                                                               |
+| `disable-viewer-id` | Count the view without storing a viewer ID in local storage.                                                 |
+| `end-screen`        | Show Replay when the video ends.                                                                             |
+| `next-playback-id`  | Add "Up next" to the end screen for this video; `next-title` labels it, `next-token` signs it.               |
+| `menu-action`       | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`. |
+| `resume-time`       | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video.      |
+| `no-title`          | Leave the title off the top of a wide player, for a page that shows it itself.                               |
 
 Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions`, `accentColor`); the others are read from the attribute. Changing `playback-id`, `api-url` or `token` loads the video again.
 
@@ -101,8 +101,8 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `chapterchange`              | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange`            | A live stream changed state: `event.state`.                                                                                                                                                   |
 | `calltoaction`               | The viewer clicked a call to action's button: `event.id`, `event.placement` (`overlay` or `end`), `event.url`. The link opens in a new tab.                                                   |
-| `menuaction` | The viewer picked the `menu-action` row of the settings menu. |
-| `resumechoice` | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there. |
+| `menuaction`                 | The viewer picked the `menu-action` row of the settings menu.                                                                                                                                 |
+| `resumechoice`               | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there.                                                                            |
 | `error`                      | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
 The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent`, `VidcastxCallToActionEvent`, `VidcastxMenuActionEvent`, `VidcastxResumeChoiceEvent` and `VidcastxErrorEvent`, all exported.
