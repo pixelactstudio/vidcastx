@@ -13,6 +13,7 @@ import { presentLiveStream } from "@server/live/presenter";
 import { PUBLISH_TOKEN_DEFAULT_TTL_SECONDS, signPublishToken } from "@server/live/publish-token";
 import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/recording";
 import { readBitrateHistory, readFramesInError } from "@server/live/session-stats";
+import { FEATURE_OFF } from "@server/lib/features";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
@@ -106,7 +107,7 @@ const liveStreamItemController = new Elysia({
 })
   // Live streaming is off unless LIVE_ENABLED is set: every route then answers 404, before any auth check.
   .onBeforeHandle(function requireLiveEnabled({ status }) {
-    return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
+    return liveSettings.enabled ? undefined : status(404, FEATURE_OFF);
   })
   .use(accessControl)
   .guard({ principal: true, requireFullLibrary: true, params: LiveStreamIdParam })
@@ -382,7 +383,7 @@ export const liveStreamController = new Elysia({
 })
   // Live streaming is off unless LIVE_ENABLED is set: every route then answers 404, before any auth check.
   .onBeforeHandle(function requireLiveEnabled({ status }) {
-    return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
+    return liveSettings.enabled ? undefined : status(404, FEATURE_OFF);
   })
   .use(accessControl)
   .guard({ principal: true, requireFullLibrary: true })

@@ -307,7 +307,7 @@ export const LiveStreamLimitsResponse = t.Object({
   }),
 });
 
-export const ErrorResponse = t.Object({ error: t.String() });
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";
 
 /** The browser's upload speed test: the file is read and thrown away. */
 export const UploadTestBody = t.Object({ file: t.File({ maxSize: "2m" }) });

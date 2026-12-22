@@ -3,6 +3,7 @@ import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { DISCOVERY_MAX_VIDEOS, discoverVideos } from "@server/exports/discovery";
 import { presentExport, requestOrganizationExport } from "@server/exports/service";
+import { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
@@ -17,7 +18,6 @@ import {
   updateRetention,
 } from "./service";
 
-const ErrorResponse = t.Object({ error: t.String() });
 const errors = { 401: ErrorResponse, 403: ErrorResponse };
 /** Routes that read a body or query: a value out of range is a 400. */
 const inputErrors = { 400: ErrorResponse, ...errors };

@@ -137,4 +137,4 @@ export const DeliveryListResponse = t.Object({
   maxAttempts: t.Integer({ description: "How many attempts a delivery gets before it gives up" }),
 });
 
-export const ErrorResponse = t.Object({ error: t.String() });
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";

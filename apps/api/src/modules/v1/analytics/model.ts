@@ -1,7 +1,7 @@
 import { MAX_ANALYTICS_DAYS } from "@server/analytics/report";
 import { t } from "elysia";
 
-export const ErrorResponse = t.Object({ error: t.String() });
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";
 
 export const AnalyticsQuery = t.Object({
   days: t.Optional(
