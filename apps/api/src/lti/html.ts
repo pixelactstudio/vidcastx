@@ -7,31 +7,51 @@ export function escapeHtml(text: string): string {
   return text.replaceAll(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 }
 
+/**
+ * The dashboard's light theme: the platform's window around these pages is light. No action is the main one, so
+ * "Search" and every "Add" look alike.
+ */
+const STYLES = `
+*{box-sizing:border-box}
+body{margin:0;padding:24px;color:#171717;background:#fff;font:14px/20px Geist,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1{margin:0;font-size:18px;line-height:28px;font-weight:600}
+p{margin:0;color:#525252}
+.search{display:flex;gap:8px;margin:20px 0}
+.field{position:relative;flex:1;min-width:0}
+.field svg{position:absolute;left:12px;top:50%;margin-top:-8px;color:#828282}
+input,button{font:inherit;height:36px;border:1px solid #d4d4d4;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgb(10 10 10/5%)}
+input{width:100%;padding:0 12px 0 36px;color:#171717}
+button{padding:0 14px;font-weight:600;color:#404040;cursor:pointer}
+button:hover{background:#f5f5f5;color:#171717}
+input:focus-visible,button:focus-visible{outline:2px solid #ff4d00;outline-offset:2px}
+ul{list-style:none;margin:4px 0 0;padding:0}
+li{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid #e5e5e5}
+li:first-child{border-top:0}
+.picture{flex:none;width:96px;height:54px;border-radius:8px;background:#f5f5f5;object-fit:cover}
+.words{flex:1;min-width:0}
+.title{display:-webkit-box;overflow:hidden;font-weight:500;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.time{color:#525252;font-variant-numeric:tabular-nums}
+.message{display:flex;flex-direction:column;align-items:center;text-align:center;padding:64px 0}
+.message.full{justify-content:center;min-height:calc(100vh - 48px);padding:0}
+.message h1,.message h2{margin:16px 0 4px;font-size:16px;line-height:24px;font-weight:600}
+.icon{display:flex;width:40px;height:40px;align-items:center;justify-content:center;border:1px solid #e5e5e5;border-radius:8px;color:#404040}
+.icon.failed{color:#d9043c}
+.spinner{width:24px;height:24px;border:2px solid #e5e5e5;border-top-color:#828282;border-radius:50%;animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+@media (pointer:coarse){input,button{height:44px}}
+@media (max-width:480px){body{padding:20px 16px}.picture{width:80px;height:45px}}
+`;
+
 function page(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>${escapeHtml(title)}</title>
-<style>
-body{font:14px/1.45 system-ui,sans-serif;margin:0;padding:32px;color:#161b1d;background:#fff}
-h1{font-size:20px;margin:0}p{margin:4px 0;color:#4b585b}
-.top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
-.brand{display:flex;gap:6px;align-items:center;font-weight:600;font-size:16px;color:#161b1d}
-.brand i{width:20px;height:20px;border-radius:6px;background:#ff4d00}
-.search{display:flex;gap:8px;margin:20px 0}
-input[type=search]{flex:1;min-width:0;font:inherit;padding:8px 12px;border:1px solid #d0d6d8;border-radius:8px}
-button{font:inherit;font-weight:600;padding:7px 14px;border:1px solid #d0d6d8;border-radius:8px;background:#fff;color:#394447;cursor:pointer}
-button:hover,button:focus-visible{background:#d83c00;border-color:#d83c00;color:#fff}
-ul{list-style:none;padding:0;margin:0;border:1px solid #e3e7e8;border-radius:12px;overflow:hidden}
-li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid #e3e7e8}li:first-child{border-top:0}
-li .title{flex:1;min-width:0;font-weight:500}
-.time{font-family:ui-monospace,monospace;color:#4b585b}
-.muted{color:#67787c}
-.error{min-height:80vh;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center}
-.error span{display:flex;width:48px;height:48px;align-items:center;justify-content:center;border-radius:50%;background:#ffe4e6;color:#e11d48;font-size:22px;margin-bottom:8px}
-</style>
+<style>${STYLES}</style>
 </head>
 <body>
 ${body}
@@ -39,11 +59,18 @@ ${body}
 </html>`;
 }
 
+function icon(size: number, shapes: string): string {
+  return `<svg aria-hidden="true" width="${String(size)}" height="${String(size)}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${shapes}</svg>`;
+}
+
+const SEARCH_SHAPES = '<circle cx="9" cy="9" r="6.5"/><path d="M14 14l3.5 3.5"/>';
+const ALERT_SHAPES = '<circle cx="10" cy="10" r="8"/><path d="M10 6.5v4M10 13.5v.01"/>';
+
 /** A page that tells the person what went wrong, without internals. */
 export function errorPage(message: string): string {
   return page(
     "Could not open the video",
-    `<main class="error"><span aria-hidden="true">&#9888;</span><h1>Could not open the video</h1><p>${escapeHtml(message)}</p></main>`,
+    `<main class="message full"><span class="icon failed">${icon(20, ALERT_SHAPES)}</span><h1>Could not open the video</h1><p>${escapeHtml(message)}</p></main>`,
   );
 }
 
@@ -55,10 +82,14 @@ export interface PickableVideo {
   thumbnailUrl: string | null;
 }
 
+/** "4:05", or "1:20:04" from an hour on. */
 function duration(seconds: number | null): string {
   if (seconds === null) return "";
-  const minutes = Math.floor(seconds / 60);
-  return `${String(minutes)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+  const total = Math.round(seconds);
+  const [hours, minutes] = [Math.floor(total / 3600), Math.floor(total / 60) % 60];
+  const rest = String(total % 60).padStart(2, "0");
+  if (hours === 0) return `${String(minutes)}:${rest}`;
+  return `${String(hours)}:${String(minutes).padStart(2, "0")}:${rest}`;
 }
 
 interface PickerOptions {
@@ -69,24 +100,42 @@ interface PickerOptions {
   total: number;
 }
 
+function videoRow(session: string, video: PickableVideo): string {
+  const title = escapeHtml(video.title);
+  const picture = video.thumbnailUrl
+    ? `<img class="picture" src="${escapeHtml(video.thumbnailUrl)}" alt="" loading="lazy">`
+    : `<span class="picture"></span>`;
+  return `<li>${picture}<span class="words"><span class="title">${title}</span><span class="time">${duration(video.duration)}</span></span>
+<form method="post" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="hidden" name="videoId" value="${escapeHtml(video.id)}"><button type="submit" aria-label="Add ${title}">Add</button></form></li>`;
+}
+
+function countLine({ videos, total }: PickerOptions): string {
+  if (total > videos.length) {
+    return `The ${String(videos.length)} newest of ${String(total)} videos. Search to find an older one.`;
+  }
+  return total === 1 ? "1 video" : `${String(total)} videos`;
+}
+
+function nothingListed(query: string): string {
+  const [heading, text] = query
+    ? ["No ready video matches", "Try another word from the title."]
+    : ["No ready videos yet", "A video shows here once it is ready to play."];
+  return `<div class="message"><span class="icon">${icon(20, SEARCH_SHAPES)}</span><h2>${heading}</h2><p>${text}</p></div>`;
+}
+
 /** The video picker a Deep Linking request opens: each video posts back with the session. */
 export function pickerPage(options: PickerOptions): string {
   const session = escapeHtml(options.session);
-  const items = options.videos
-    .map(
-      (
-        video,
-      ) => `<li><span class="title">${escapeHtml(video.title)}</span><span class="time">${duration(video.duration)}</span>
-<form method="post" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="hidden" name="videoId" value="${escapeHtml(video.id)}"><button type="submit">+ Add</button></form></li>`,
-    )
-    .join("\n");
-  const list = options.videos.length > 0 ? `<ul>${items}</ul>` : `<p class="muted">No ready video matches.</p>`;
+  const list =
+    options.videos.length > 0
+      ? `<p>${countLine(options)}</p>
+<ul>${options.videos.map((video) => videoRow(session, video)).join("\n")}</ul>`
+      : nothingListed(options.query);
   return page(
     "Add a video",
-    `<div class="top"><div><h1>Add a video</h1><p>Pick a ready video for this course.</p></div><span class="brand"><i aria-hidden="true"></i>Vidcastx</span></div>
-<form class="search" method="get" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="search" name="q" value="${escapeHtml(options.query)}" aria-label="Search videos" placeholder="Search by title"><button type="submit">Search</button></form>
-${list}
-<p class="muted">Only ready videos are listed.</p>`,
+    `<main><h1>Add a video</h1>
+<form class="search" method="get" action="deep-link" role="search"><input type="hidden" name="session" value="${session}"><span class="field">${icon(16, SEARCH_SHAPES)}<input type="search" name="q" value="${escapeHtml(options.query)}" aria-label="Search videos" placeholder="Search by title"></span><button type="submit">Search</button></form>
+${list}</main>`,
   );
 }
 
@@ -97,7 +146,8 @@ export function autoPostPage(action: string, fields: Record<string, string>): st
     .join("");
   return page(
     "Adding the video",
-    `<form id="answer" method="post" action="${escapeHtml(action)}">${inputs}<noscript><button type="submit">Continue</button></noscript></form>
+    `<main class="message full"><span class="spinner" aria-hidden="true"></span><h1>Adding the video</h1><p role="status">This window closes by itself.</p>
+<form id="answer" method="post" action="${escapeHtml(action)}">${inputs}<noscript><button type="submit">Continue</button></noscript></form></main>
 <script>document.getElementById("answer").submit();</script>`,
   );
 }

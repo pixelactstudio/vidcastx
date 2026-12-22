@@ -240,7 +240,7 @@ describe("Deep Linking (MKT-26)", () => {
     const session = hiddenField(page, "session");
 
     const searched = await app.handle(new Request(`${LTI}/deep-link?session=${session}&q=nothing`));
-    expect(await searched.text()).toContain("No ready video matches.");
+    expect(await searched.text()).toContain("No ready video matches");
 
     const answer = await postForm("/deep-link", { session, videoId: video.id });
     expect(answer.status).toBe(200);
