@@ -256,12 +256,7 @@ export const videos = pgTable(
     // Keyset pagination of the library: newest first, id breaks ties.
     index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
     // The library filtered by status, and what is failed, waiting or running on the home page.
-    index("video_orgId_status_createdAt_id_idx").on(
-      table.orgId,
-      table.status,
-      table.createdAt.desc(),
-      table.id.desc(),
-    ),
+    index("video_orgId_status_createdAt_id_idx").on(table.orgId, table.status, table.createdAt.desc(), table.id.desc()),
     index("video_pending_review_idx")
       .on(table.orgId)
       .where(sql`${table.reviewStatus} = 'pending'`),

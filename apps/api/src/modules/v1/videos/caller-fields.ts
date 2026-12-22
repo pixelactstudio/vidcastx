@@ -1,7 +1,6 @@
 import type { Principal } from "@server/auth/principal";
-import { canEditVideo } from "@server/auth/principal";
-
 import type { videos } from "@vidcastx/database/schema/video-schema";
+import { canEditVideo } from "@server/auth/principal";
 
 import { DEFAULT_TRASH_RETENTION_DAYS, loadOrganizationSettings } from "../organization-settings/service";
 

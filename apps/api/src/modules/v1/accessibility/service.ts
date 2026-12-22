@@ -76,12 +76,7 @@ export function countRows(
 /** Videos one page of the list holds, unless asked otherwise. */
 export const ACCESSIBILITY_PAGE_SIZE = 25;
 
-export type AccessibilityFilter =
-  | "attention"
-  | "unreviewed"
-  | "no-captions"
-  | "audio-description-not-stated"
-  | "all";
+export type AccessibilityFilter = "attention" | "unreviewed" | "no-captions" | "audio-description-not-stated" | "all";
 
 const FILTERS: Record<AccessibilityFilter, () => SQL | undefined> = {
   attention: () => sql`NOT ${accessibilityCompleteSql()}`,

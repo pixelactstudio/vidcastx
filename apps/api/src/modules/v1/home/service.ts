@@ -268,10 +268,6 @@ async function liveNow(principal: Principal) {
 
 /** What the home page shows this caller: what waits for them, what is being processed and who is live. */
 export async function homeOf(principal: Principal) {
-  const [waiting, running, live] = await Promise.all([
-    attention(principal),
-    inProgress(principal),
-    liveNow(principal),
-  ]);
+  const [waiting, running, live] = await Promise.all([attention(principal), inProgress(principal), liveNow(principal)]);
   return { attention: waiting, inProgress: running, liveNow: live };
 }
