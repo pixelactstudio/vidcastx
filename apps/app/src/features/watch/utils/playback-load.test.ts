@@ -9,6 +9,11 @@ describe("failureForStatus", () => {
     expect(failureForStatus(403)).toBe("bad-token");
   });
 
+  it("tells a video being processed from one that failed", () => {
+    expect(failureForStatus(409, { error: "x", code: "not_ready" })).toBe("not-ready");
+    expect(failureForStatus(409, { error: "x", code: "failed" })).toBe("failed");
+  });
+
   it("calls everything else unavailable", () => {
     expect(failureForStatus(500)).toBe("unavailable");
     expect(failureForStatus(429)).toBe("unavailable");

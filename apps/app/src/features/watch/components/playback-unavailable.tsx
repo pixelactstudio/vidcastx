@@ -8,6 +8,8 @@ const ICONS: Record<PlaybackFailure, LucideIcon> = {
   "not-found": VideoOff,
   "needs-token": Lock,
   "bad-token": Clock,
+  "not-ready": Clock,
+  failed: TriangleAlert,
   unavailable: TriangleAlert,
   password: Lock,
   "sign-in": Users,

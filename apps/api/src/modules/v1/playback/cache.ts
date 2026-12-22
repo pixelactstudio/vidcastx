@@ -115,6 +115,8 @@ const CachedLivePlayable = z.object({
   dvrWindowSeconds: z.number().int().min(0),
   sessionId: z.string().nullable(),
   latency: z.enum(LIVE_STREAM_LATENCIES),
+  // Cached before the start time was: read as unknown until the second-long entry expires.
+  sessionStartedAt: z.iso.datetime().nullable().default(null),
   lastSessionEndedAt: z.iso.datetime().nullable(),
   // Cached before LIVE-14: read as none until the second-long entry expires.
   lastSessionId: z.string().nullable().default(null),
@@ -156,6 +158,7 @@ function serializeLive(live: LivePlayable): string {
   const cached: z.input<typeof CachedLivePlayable> = {
     ...live,
     createdAt: live.createdAt.toISOString(),
+    sessionStartedAt: live.sessionStartedAt?.toISOString() ?? null,
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
   };
   return JSON.stringify(cached);
@@ -168,10 +171,11 @@ function deserializeLive(raw: string): LivePlayable | null {
     console.warn("[playback] Ignoring a cached live lookup of an unexpected shape", parsed.error);
     return null;
   }
-  const { createdAt, lastSessionEndedAt } = parsed.data;
+  const { createdAt, sessionStartedAt, lastSessionEndedAt } = parsed.data;
   return {
     ...parsed.data,
     createdAt: new Date(createdAt),
+    sessionStartedAt: sessionStartedAt === null ? null : new Date(sessionStartedAt),
     lastSessionEndedAt: lastSessionEndedAt === null ? null : new Date(lastSessionEndedAt),
   };
 }
