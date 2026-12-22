@@ -320,7 +320,10 @@ export function reviewRequestedEmail({ brand, ...input }: ReviewRequestedEmailIn
   const asked = input.requesterName ? `${input.requesterName} asked` : "Someone asked";
   return render(brand, `Review requested: “${input.videoTitle}”`, {
     heading: "A video is waiting for your review",
-    paragraphs: [greeting(input.userName), `${asked} for a review of “${input.videoTitle}” in ${input.organizationName}.`],
+    paragraphs: [
+      greeting(input.userName),
+      `${asked} for a review of “${input.videoTitle}” in ${input.organizationName}.`,
+    ],
     detail: input.comment ? { label: "Comment", value: input.comment } : undefined,
     action: { label: "Open the video", url: input.videoUrl },
     ...notificationFoot(input.preferencesUrl),
