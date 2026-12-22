@@ -1079,11 +1079,11 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   #setTransport(transport: LiveTransport | null): void {
-    if (transport === null) delete this.dataset.transport;
-    else this.dataset.transport = transport;
     // The skin's live dot is red over WebRTC too, which has no seekable window to tell by.
-    if (transport === null) this.#skin?.removeAttribute("data-transport");
-    else this.#skin?.setAttribute("data-transport", transport);
+    for (const element of this.#skin ? [this, this.#skin] : [this]) {
+      if (transport === null) delete element.dataset.transport;
+      else element.dataset.transport = transport;
+    }
     this.#syncDvr();
   }
 

@@ -1,7 +1,8 @@
 /** An 8-bit sRGB channel as linear light. */
 function linear(channel: number): number {
   const value = channel / 255;
-  return value <= 0.040_45 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  // 10 is the last 8-bit step on the curve's straight part.
+  return channel <= 10 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
 /**
