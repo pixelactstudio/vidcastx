@@ -18,6 +18,11 @@ function plural(count: number, unit: string): string {
   return `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
 }
 
+/** "a member", "an admin". */
+function withArticle(role: string): string {
+  return `${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}`;
+}
+
 /** How long a link stays valid, in words ("24 hours", "30 minutes"). */
 export function describeDuration(seconds: number): string {
   if (seconds >= 3600 && seconds % 3600 === 0) return plural(seconds / 3600, "hour");
@@ -25,14 +30,15 @@ export function describeDuration(seconds: number): string {
   return plural(seconds, "second");
 }
 
-/** A date in words, in UTC so every reader sees the same day ("January 12, 2027"). */
+/** A date in words, in UTC so every reader sees the same day ("12 January 2027"). */
 export function describeDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
     date,
   );
 }
 
-const NOT_YOU = "If it was not you, reset your password now and tell the owner of your organization.";
+const NOT_YOU =
+  "If you changed it, you can ignore this email. If it was not you, reset your password now and tell the owner of your organization.";
 
 // -----------------------------------------------------------------------------
 // Links: verification, password reset, invitation
@@ -52,7 +58,7 @@ export function verificationEmail({ brand, ...input }: VerificationEmailInput): 
       greeting(input.userName),
       `Confirm your email address to finish creating your ${brand.productName} account.`,
     ],
-    action: { label: "Verify email", url: input.url },
+    action: { label: "Verify email", url: input.url, printLink: true },
     footnote: `This link expires in ${describeDuration(input.expiresInSeconds)}. If you did not create an account, you can ignore this email.`,
   });
 }
@@ -68,7 +74,7 @@ export function resetPasswordEmail({ brand, ...input }: ResetPasswordEmailInput)
   return render(brand, `Reset your ${brand.productName} password`, {
     heading: "Reset your password",
     paragraphs: [greeting(input.userName), `Someone asked to reset the password of your ${brand.productName} account.`],
-    action: { label: "Choose a new password", url: input.url },
+    action: { label: "Choose a new password", url: input.url, printLink: true },
     footnote: `This link expires in ${describeDuration(input.expiresInSeconds)}. If it was not you, you can ignore this email and your password stays the same.`,
   });
 }
@@ -85,13 +91,12 @@ export interface InvitationEmailInput {
 export function invitationEmail({ brand, ...input }: InvitationEmailInput): EmailContent {
   return render(brand, `${input.inviterName} invited you to ${input.organizationName} on ${brand.productName}`, {
     heading: `Join ${input.organizationName}`,
-    organizationName: input.organizationName,
     paragraphs: [
       "Hi,",
-      `${input.inviterName} invited you to join ${input.organizationName} on ${brand.productName} as ${input.role}.`,
+      `${input.inviterName} invited you to join ${input.organizationName} on ${brand.productName} as ${withArticle(input.role)}.`,
       "Sign in with this email address, or create an account with it, to accept the invitation.",
     ],
-    action: { label: "Accept invitation", url: input.url },
+    action: { label: "Accept invitation", url: input.url, printLink: true },
     footnote: `This invitation expires in ${describeDuration(input.expiresInSeconds)}. If you were not expecting it, you can ignore this email.`,
   });
 }
@@ -117,9 +122,9 @@ export function passwordChangedEmail({ brand, ...input }: PasswordChangedEmailIn
       input.otherSessionsSignedOut === false
         ? `The password of your ${brand.productName} account was just changed.`
         : `The password of your ${brand.productName} account was just changed, and your other sessions were signed out.`,
+      NOT_YOU,
     ],
-    action: { label: "Reset your password", url: input.resetUrl },
-    footnote: `If you changed it, you can ignore this email. ${NOT_YOU}`,
+    action: { label: "Reset your password", url: input.resetUrl, quiet: true },
   });
 }
 
@@ -136,10 +141,11 @@ export function emailChangedEmail({ brand, ...input }: EmailChangedEmailInput): 
     heading: "Your email address was changed",
     paragraphs: [
       greeting(input.userName),
-      `Your ${brand.productName} account now signs in with ${input.newEmail}. Emails about the account go to that address from now on.`,
+      `Your ${brand.productName} account now signs in with a new address. Emails about the account go there from now on.`,
     ],
-    action: { label: "Reset your password", url: input.resetUrl },
-    footnote: `If you changed it, you can ignore this email. ${NOT_YOU}`,
+    detail: { label: "New address", value: input.newEmail },
+    closing: [NOT_YOU],
+    action: { label: "Reset your password", url: input.resetUrl, quiet: true },
   });
 }
 
@@ -155,8 +161,9 @@ export function accountDeletionScheduledEmail({ brand, ...input }: AccountDeleti
     heading: "Your account is scheduled for deletion",
     paragraphs: [
       greeting(input.userName),
-      `Your ${brand.productName} account was deleted and every session was signed out. Its data is erased for good on ${describeDate(input.deleteAt)}.`,
+      `Your ${brand.productName} account was deleted and every session was signed out.`,
     ],
+    detail: { label: "Its data is erased for good on", value: describeDate(input.deleteAt) },
     footnote: `If you did not ask for this, contact the owner of your organization or the administrator of this ${brand.productName} instance before that date.`,
   });
 }
@@ -176,10 +183,9 @@ export function roleChangedEmail({ brand, ...input }: RoleChangedEmailInput): Em
   const by = input.changedBy?.trim() ? ` by ${input.changedBy.trim()}` : "";
   return render(brand, `Your role in ${input.organizationName} is now ${input.role}`, {
     heading: `Your role in ${input.organizationName} changed`,
-    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
-      `You were made ${input.role} of ${input.organizationName} on ${brand.productName}${by}.`,
+      `You were made ${withArticle(input.role)} of ${input.organizationName} on ${brand.productName}${by}.`,
     ],
     action: { label: `Open ${brand.productName}`, url: input.appUrl },
     footnote: "If you think this is a mistake, contact the owner of the organization.",
@@ -197,8 +203,9 @@ interface NotificationInput {
   preferencesUrl: string;
 }
 
-function notificationFootnote(preferencesUrl: string): string {
-  return `You get this email because of your notification settings. Change them at ${preferencesUrl}`;
+/** The foot of an email that the reader can turn off. */
+function notificationFoot(preferencesUrl: string) {
+  return { footnote: "You get this email because of your notification settings.", preferencesUrl };
 }
 
 export interface VideoOutcomeEmailInput extends NotificationInput {
@@ -214,25 +221,20 @@ export function videoFailedEmail({ brand, ...input }: VideoOutcomeEmailInput): E
   const reason = input.reason?.trim();
   return render(brand, `“${input.videoTitle}” could not be processed`, {
     heading: "Your video could not be processed",
-    organizationName: input.organizationName,
-    paragraphs: [
-      greeting(input.userName),
-      `“${input.videoTitle}” in ${input.organizationName} failed to process.`,
-      ...(reason ? [`Reason: ${reason}`] : []),
-      "Open the video to retry it or upload the file again.",
-    ],
+    paragraphs: [greeting(input.userName), `“${input.videoTitle}” in ${input.organizationName} failed to process.`],
+    detail: reason ? { label: "Reason", value: reason } : undefined,
+    closing: ["Open the video to retry it or upload the file again."],
     action: { label: "Open the video", url: input.videoUrl },
-    footnote: notificationFootnote(input.preferencesUrl),
+    ...notificationFoot(input.preferencesUrl),
   });
 }
 
 export function videoReadyEmail({ brand, ...input }: VideoOutcomeEmailInput): EmailContent {
   return render(brand, `“${input.videoTitle}” is ready`, {
     heading: "Your video is ready",
-    organizationName: input.organizationName,
     paragraphs: [greeting(input.userName), `“${input.videoTitle}” in ${input.organizationName} is ready to play.`],
     action: { label: "Open the video", url: input.videoUrl },
-    footnote: notificationFootnote(input.preferencesUrl),
+    ...notificationFoot(input.preferencesUrl),
   });
 }
 
@@ -248,16 +250,15 @@ export function recordingEmail({ brand, ...input }: RecordingEmailInput): EmailC
     input.ready ? `The recording of ${input.streamName} is ready` : `The recording of ${input.streamName} failed`,
     {
       heading: input.ready ? "Your recording is ready" : "Your recording failed",
-      organizationName: input.organizationName,
       paragraphs: [
         greeting(input.userName),
         input.ready
           ? `The recording of the live stream ${input.streamName} in ${input.organizationName} is ready to play as “${input.videoTitle}”.`
           : `The recording of the live stream ${input.streamName} in ${input.organizationName} could not be saved.`,
-        ...(!input.ready && reason ? [`Reason: ${reason}`] : []),
       ],
+      detail: !input.ready && reason ? { label: "Reason", value: reason } : undefined,
       action: { label: input.ready ? "Open the recording" : "Open the video", url: input.videoUrl },
-      footnote: notificationFootnote(input.preferencesUrl),
+      ...notificationFoot(input.preferencesUrl),
     },
   );
 }
@@ -274,13 +275,12 @@ export interface MemberJoinedEmailInput extends NotificationInput {
 export function memberJoinedEmail({ brand, ...input }: MemberJoinedEmailInput): EmailContent {
   return render(brand, `${input.memberName} joined ${input.organizationName}`, {
     heading: `${input.memberName} joined ${input.organizationName}`,
-    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
-      `${input.memberName} (${input.memberEmail}) is now a ${input.role} of ${input.organizationName}.`,
+      `${input.memberName} (${input.memberEmail}) is now ${withArticle(input.role)} of ${input.organizationName}.`,
     ],
     action: { label: "See the members", url: input.membersUrl },
-    footnote: notificationFootnote(input.preferencesUrl),
+    ...notificationFoot(input.preferencesUrl),
   });
 }
 
@@ -289,8 +289,6 @@ export interface ExportReadyEmailInput {
   userName?: string | null | undefined;
   /** What was exported, such as "your account data" or "Acme's data". */
   subject: string;
-  /** Whose export it is, when it is an organization's. */
-  organizationName?: string | undefined;
   /** Where the download is: the page that lists exports. */
   downloadUrl: string;
   expiresAt: Date;
@@ -299,7 +297,6 @@ export interface ExportReadyEmailInput {
 export function exportReadyEmail({ brand, ...input }: ExportReadyEmailInput): EmailContent {
   return render(brand, `The export of ${input.subject} is ready`, {
     heading: "Your export is ready",
-    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
       `The export of ${input.subject} you asked for is ready to download until ${describeDate(input.expiresAt)}.`,
@@ -323,14 +320,10 @@ export function reviewRequestedEmail({ brand, ...input }: ReviewRequestedEmailIn
   const asked = input.requesterName ? `${input.requesterName} asked` : "Someone asked";
   return render(brand, `Review requested: “${input.videoTitle}”`, {
     heading: "A video is waiting for your review",
-    organizationName: input.organizationName,
-    paragraphs: [
-      greeting(input.userName),
-      `${asked} for a review of “${input.videoTitle}” in ${input.organizationName}.`,
-      ...(input.comment ? [`Comment: ${input.comment}`] : []),
-    ],
+    paragraphs: [greeting(input.userName), `${asked} for a review of “${input.videoTitle}” in ${input.organizationName}.`],
+    detail: input.comment ? { label: "Comment", value: input.comment } : undefined,
     action: { label: "Open the video", url: input.videoUrl },
-    footnote: notificationFootnote(input.preferencesUrl),
+    ...notificationFoot(input.preferencesUrl),
   });
 }
 
@@ -400,14 +393,13 @@ export function weeklySummaryEmail({ brand, ...input }: WeeklySummaryEmailInput)
   }
   return render(brand, `Your week in ${input.organizationName}`, {
     heading: `Your week in ${input.organizationName}`,
-    organizationName: input.organizationName,
     paragraphs: [
       greeting(input.userName),
       `Here is what happened from ${describeDate(input.weekStart)} to ${describeDate(input.weekEnd)}.`,
     ],
     sections,
     action: { label: "Open analytics", url: input.analyticsUrl },
-    footnote: notificationFootnote(input.preferencesUrl),
+    ...notificationFoot(input.preferencesUrl),
   });
 }
 
@@ -417,21 +409,39 @@ export function weeklySummaryEmail({ brand, ...input }: WeeklySummaryEmailInput)
 
 export interface WebhookNoticeEmailInput {
   brand: EmailBranding;
-  organizationName?: string | undefined;
-  /** What happened; also the subject. */
-  heading: string;
-  message: string;
+  organizationName: string;
+  endpointUrl: string;
+  /** Whether the endpoint was just turned off; otherwise it has started to fail. */
+  turnedOff: boolean;
+  /** Days of failing after which an endpoint is turned off; 0 never turns it off. */
+  autoDisableDays: number;
   /** The web app's webhooks page. */
   webhooksUrl: string;
 }
 
 export function webhookNoticeEmail({ brand, ...input }: WebhookNoticeEmailInput): EmailContent {
-  return render(brand, input.heading, {
-    heading: input.heading,
-    organizationName: input.organizationName,
-    paragraphs: ["Hi,", input.message],
-    action: { label: "Open webhooks", url: input.webhooksUrl },
-    footnote: "You get this email because you own or administer the organization.",
+  const { turnedOff, autoDisableDays } = input;
+  const heading = turnedOff ? "A webhook endpoint was turned off" : "A webhook endpoint is failing";
+  const next =
+    autoDisableDays > 0
+      ? `If the endpoint keeps failing for ${plural(autoDisableDays, "day")}, it will be turned off.`
+      : "Check the delivery log.";
+  return render(brand, heading, {
+    heading,
+    paragraphs: [
+      "Hi,",
+      turnedOff
+        ? `This endpoint was turned off after ${plural(autoDisableDays, "day")} of failing deliveries.`
+        : "Deliveries to this endpoint failed after every retry.",
+    ],
+    detail: { label: "Endpoint", value: input.endpointUrl },
+    closing: [
+      turnedOff
+        ? "Fix the receiver, turn the endpoint back on and resend the failed deliveries."
+        : `${brand.productName} keeps sending new events. ${next}`,
+    ],
+    action: { label: turnedOff ? "Open the endpoint" : "See the deliveries", url: input.webhooksUrl },
+    footnote: `You get this email because you are an owner or admin of ${input.organizationName}.`,
   });
 }
 

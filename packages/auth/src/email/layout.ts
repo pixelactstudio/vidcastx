@@ -1,7 +1,8 @@
 /**
- * The one layout every email shares: a 600px table with inline styles, a
- * hidden preheader, dark-mode colors and a plain-text body kept in step. The
- * product name, logo and footer line come from the instance's settings
+ * The one layout every email shares: a card on a grey ground built from
+ * tables with inline styles (mail programs ignore most else), a hidden
+ * preheader, dark-mode and phone rules, and a plain-text body kept in step.
+ * The product name, logo and footer line come from the instance's settings
  * (`EmailBranding`). Every value is escaped here.
  */
 
@@ -29,45 +30,72 @@ export interface Layout {
   heading: string;
   /** The greeting first, then what happened. */
   paragraphs: string[];
+  /** The one fact that matters (an address, a reason, an endpoint), in its own block. */
+  detail?: { label: string; value: string } | undefined;
+  /** What follows the fact: what it means, what to do. */
+  closing?: string[] | undefined;
   sections?: EmailSection[] | undefined;
-  /** A button (and the same link in plain text); omitted for notices that need no action. */
-  action?: { label: string; url: string } | undefined;
-  footnote: string;
-  /** Whose content this is, for the "Sent by" line. */
-  organizationName?: string | undefined;
+  /**
+   * A button (and the same link in the plain text). `quiet` for a way out
+   * that most readers should not take; `printLink` for a one-time link, which
+   * a reader may have to paste into a browser.
+   */
+  action?: { label: string; url: string; quiet?: boolean; printLink?: boolean } | undefined;
+  /** Under the line at the foot of the card. */
+  footnote?: string | undefined;
+  /** The account settings page; only emails that can be turned off link to it. */
+  preferencesUrl?: string | undefined;
 }
 
-/** Email clients have no CSS variables: these follow the web app's tokens. */
-const COLORS = {
-  page: "#f1f3f3",
+/** Email clients have no CSS variables: these are the web app's neutral tokens. */
+const LIGHT = {
+  page: "#f5f5f5",
   card: "#ffffff",
-  border: "#e3e7e8",
-  text: "#161b1d",
-  body: "#394447",
-  muted: "#4b585b",
-  brand: "#ff4d00",
-  button: "#d83c00",
+  line: "#e5e5e5",
+  title: "#171717",
+  text: "#404040",
+  muted: "#525252",
+  well: "#fafafa",
+  quietLine: "#d4d4d4",
+  button: "#171717",
   buttonText: "#ffffff",
 } as const;
 
-const DARK_COLORS = {
-  page: "#090b0c",
-  card: "#161b1d",
-  border: "#394447",
-  text: "#f9fbfb",
-  body: "#d0d6d8",
-  muted: "#9ca8ab",
+const DARK = {
+  page: "#212121",
+  card: "#111111",
+  line: "#262626",
+  title: "#fafafa",
+  text: "#d4d4d4",
+  muted: "#a3a3a3",
+  well: "#0a0a0a",
+  quietLine: "#404040",
+  button: "#fafafa",
+  buttonText: "#111111",
 } as const;
 
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+/** Arial: the font most mail programs will show. */
+const FONT = "Arial,Helvetica,sans-serif";
 
-const DARK_STYLES = `@media (prefers-color-scheme: dark) {
-      .page { background: ${DARK_COLORS.page} !important; }
-      .card { background: ${DARK_COLORS.card} !important; border-color: ${DARK_COLORS.border} !important; }
-      .text { color: ${DARK_COLORS.text} !important; }
-      .body { color: ${DARK_COLORS.body} !important; }
-      .muted { color: ${DARK_COLORS.muted} !important; }
-      .rule { border-color: ${DARK_COLORS.border} !important; }
+const STYLES = `@media (prefers-color-scheme: dark) {
+      .page { background: ${DARK.page} !important; }
+      .card { background: ${DARK.card} !important; border-color: ${DARK.line} !important; }
+      .well { background: ${DARK.well} !important; border-color: ${DARK.line} !important; }
+      .title { color: ${DARK.title} !important; }
+      .text { color: ${DARK.text} !important; }
+      .muted { color: ${DARK.muted} !important; }
+      .rule { border-color: ${DARK.line} !important; }
+      .button { background: ${DARK.button} !important; border-color: ${DARK.button} !important; }
+      .button a { color: ${DARK.buttonText} !important; }
+      .quiet { background: ${DARK.card} !important; border-color: ${DARK.quietLine} !important; }
+      .quiet a { color: ${DARK.title} !important; }
+    }
+    @media only screen and (max-width: 480px) {
+      .outer { padding: 16px 12px 24px !important; }
+      .pad { padding: 24px !important; }
+      .under { padding: 0 24px !important; }
+      .action { width: 100% !important; }
+      .action a { display: block !important; text-align: center; }
     }`;
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -91,12 +119,8 @@ function assertHttpUrl(value: string): string {
   return value;
 }
 
-/** "Sent by Vidcastx on video.example.com for Acme.", with what is known. */
-function sentBy(brand: EmailBranding, organizationName: string | undefined): string {
-  const host = brand.appUrl && URL.canParse(brand.appUrl) ? ` on ${new URL(brand.appUrl).host}` : "";
-  const organization = organizationName ? ` for ${organizationName}` : "";
-  return `Sent by ${brand.productName}${host}${organization}.`;
-}
+const LINK_LEAD = "Or paste this link into your browser:";
+const PREFERENCES_LABEL = "Change your notification settings";
 
 function rowText({ label, value, url }: EmailRow): string {
   const line = value === undefined ? `- ${label}` : `- ${label}: ${value}`;
@@ -104,56 +128,115 @@ function rowText({ label, value, url }: EmailRow): string {
 }
 
 function renderText(brand: EmailBranding, layout: Layout): string {
-  const { heading, paragraphs, sections = [], action, footnote } = layout;
+  const { heading, paragraphs, detail, closing = [], sections = [], action, footnote, preferencesUrl } = layout;
   const parts = [heading, ...paragraphs];
+  if (detail) parts.push(`${detail.label}: ${detail.value}`);
+  parts.push(...closing);
   for (const section of sections) parts.push([section.title, ...section.rows.map((row) => rowText(row))].join("\n"));
   if (action) parts.push(`${action.label}:\n${action.url}`);
-  parts.push(footnote, sentBy(brand, layout.organizationName));
-  if (brand.footerText) parts.push(brand.footerText);
+  if (footnote !== undefined) parts.push(footnote);
+  if (preferencesUrl !== undefined) parts.push(`${PREFERENCES_LABEL}:\n${preferencesUrl}`);
+  parts.push(brand.footerText ? `${brand.productName}\n${brand.footerText}` : brand.productName);
   return parts.join("\n\n") + "\n";
 }
 
-/** The product's mark drawn with a table, so it shows with images blocked. */
-function renderMark(size: number): string {
-  const ring = Math.round(size / 6);
-  const dot = Math.round(size / 3);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="${String(size)}" height="${String(size)}" align="center" valign="middle" bgcolor="${COLORS.brand}" style="border-radius:${String(Math.round(size * 0.3))}px;line-height:0;font-size:0"><div style="display:inline-block;width:${String(dot)}px;height:${String(dot)}px;border:${String(ring)}px solid ${COLORS.buttonText};border-radius:50%"></div></td></tr></table>`;
+/** A presentation table; `rows` are its `<tr>` elements. */
+function table(attributes: string, rows: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${attributes}>${rows}</table>`;
 }
 
-function renderWordmark(brand: EmailBranding, markSize: number, fontSize: number): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td>${renderMark(markSize)}</td><td class="text" style="padding-left:8px;font-size:${String(fontSize)}px;font-weight:600;color:${COLORS.text}">${escapeHtml(brand.productName)}</td></tr></table>`;
+function textStyle(size: 12 | 14 | 16, color: string, margin = "0"): string {
+  const line = { 12: 18, 14: 20, 16: 24 }[size];
+  return `margin:${margin};font-family:${FONT};font-size:${String(size)}px;line-height:${String(line)}px;color:${color};word-break:break-word`;
 }
 
+/** The instance's logo, or its name in words when it has none. */
 function renderHeader(brand: EmailBranding): string {
-  if (!brand.logoUrl) return renderWordmark(brand, 24, 20);
+  if (!brand.logoUrl) {
+    return `<p class="title" style="${textStyle(16, LIGHT.title)};font-weight:700">${escapeHtml(brand.productName)}</p>`;
+  }
   const src = escapeHtml(assertHttpUrl(brand.logoUrl));
-  return `<img src="${src}" alt="${escapeHtml(brand.productName)}" height="32" class="text" style="display:block;height:32px;width:auto;border:0;font-size:20px;font-weight:600;color:${COLORS.text}">`;
+  return `<img src="${src}" alt="${escapeHtml(brand.productName)}" height="32" class="title" style="display:block;height:32px;width:auto;border:0;font-family:${FONT};font-size:16px;font-weight:700;color:${LIGHT.title}">`;
 }
 
 function renderParagraph(text: string): string {
-  return `<p class="body" style="margin:0 0 12px;font-size:16px;line-height:24px;color:${COLORS.body}">${escapeHtml(text)}</p>`;
+  return `<p class="text" style="${textStyle(16, LIGHT.text, "16px 0 0")}">${escapeHtml(text)}</p>`;
+}
+
+function renderDetail({ label, value }: NonNullable<Layout["detail"]>): string {
+  // An address has no space to break at and would push a phone's card wider.
+  const wrap = /\s/.test(value) ? "" : ";word-break:break-all";
+  return table(
+    `width="100%" style="margin:16px 0 0;border-collapse:separate"`,
+    `<tr><td class="well" style="padding:12px 16px;background:${LIGHT.well};border:1px solid ${LIGHT.line};border-radius:6px"><p class="muted" style="${textStyle(14, LIGHT.muted)}">${escapeHtml(label)}</p><p class="title" style="${textStyle(16, LIGHT.title, "2px 0 0")}${wrap}">${escapeHtml(value)}</p></td></tr>`,
+  );
 }
 
 function renderRow({ label, value, url }: EmailRow): string {
   const name =
     url === undefined
       ? escapeHtml(label)
-      : `<a href="${escapeHtml(url)}" class="body" style="color:${COLORS.body};text-decoration:underline">${escapeHtml(label)}</a>`;
-  return `<tr><td class="body rule" style="padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:20px;color:${COLORS.body};word-break:break-word">${name}</td><td align="right" valign="top" class="text rule" style="padding:8px 0 8px 12px;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:20px;font-weight:600;color:${COLORS.text}">${escapeHtml(value ?? "")}</td></tr>`;
+      : `<a href="${escapeHtml(url)}" class="text" style="color:${LIGHT.text};text-decoration:underline">${escapeHtml(label)}</a>`;
+  const cell = `border-bottom:1px solid ${LIGHT.line}`;
+  return `<tr><td class="text rule" style="padding:8px 0;${cell};${textStyle(14, LIGHT.text)}">${name}</td><td align="right" valign="top" class="title rule" style="padding:8px 0 8px 12px;${cell};${textStyle(14, LIGHT.title)};font-weight:700">${escapeHtml(value ?? "")}</td></tr>`;
 }
 
 function renderSection({ title, rows }: EmailSection): string {
-  return `<p class="text" style="margin:20px 0 4px;font-size:14px;font-weight:600;color:${COLORS.text}">${escapeHtml(title)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map((row) => renderRow(row)).join("")}</table>`;
+  return `<p class="title" style="${textStyle(14, LIGHT.title, "24px 0 4px")};font-weight:700">${escapeHtml(title)}</p>
+${table(`width="100%"`, rows.map((row) => renderRow(row)).join(""))}`;
 }
 
-function renderAction(action: Layout["action"]): string {
-  if (!action) return "";
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td bgcolor="${COLORS.button}" style="border-radius:8px"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:10px 18px;font-size:16px;line-height:24px;font-weight:600;color:${COLORS.buttonText};text-decoration:none;border-radius:8px">${escapeHtml(action.label)}</a></td></tr></table>`;
+/** Outlook ignores the padding of a link, so the cell carries it there (`mso-padding-alt`). */
+function renderButton({ label, url, quiet }: NonNullable<Layout["action"]>): string {
+  const fill = quiet ? LIGHT.card : LIGHT.button;
+  const line = quiet ? LIGHT.quietLine : LIGHT.button;
+  const color = quiet ? LIGHT.title : LIGHT.buttonText;
+  return table(
+    `class="action" style="margin:24px 0 0;border-collapse:separate"`,
+    `<tr><td class="${quiet ? "quiet" : "button"}" bgcolor="${fill}" style="background:${fill};border:1px solid ${line};border-radius:6px;mso-padding-alt:12px 20px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:700;color:${color};text-decoration:none">${escapeHtml(label)}</a></td></tr>`,
+  );
 }
 
-function renderFooterLine(line: string): string {
-  return `<p class="muted" style="margin:0 0 12px;font-size:14px;line-height:20px;color:${COLORS.muted};word-break:break-word">${escapeHtml(line)}</p>`;
+function renderLinkInFull(url: string): string {
+  return `<p class="muted" style="${textStyle(14, LIGHT.muted, "24px 0 0")}">${LINK_LEAD}</p><p class="muted" style="${textStyle(14, LIGHT.muted)};word-break:break-all">${escapeHtml(url)}</p>`;
+}
+
+function renderSmallPrint({ footnote, preferencesUrl }: Layout): string {
+  if (footnote === undefined && preferencesUrl === undefined) return "";
+  const note =
+    footnote === undefined ? "" : `<p class="muted" style="${textStyle(14, LIGHT.muted)}">${escapeHtml(footnote)}</p>`;
+  const link =
+    preferencesUrl === undefined
+      ? ""
+      : `<p style="${textStyle(14, LIGHT.text, "4px 0 0")}"><a href="${escapeHtml(preferencesUrl)}" class="text" style="color:${LIGHT.text};text-decoration:underline">${PREFERENCES_LABEL}</a></p>`;
+  return table(
+    `width="100%" style="margin:24px 0 0"`,
+    `<tr><td class="rule" style="padding:20px 0 0;border-top:1px solid ${LIGHT.line}">${note}${link}</td></tr>`,
+  );
+}
+
+function renderCard(brand: EmailBranding, layout: Layout): string {
+  const { heading, paragraphs, detail, closing = [], sections = [], action } = layout;
+  return [
+    renderHeader(brand),
+    `<h1 class="title" style="margin:24px 0 0;font-family:${FONT};font-size:24px;line-height:32px;font-weight:700;color:${LIGHT.title};word-break:break-word">${escapeHtml(heading)}</h1>`,
+    ...paragraphs.map((paragraph) => renderParagraph(paragraph)),
+    detail ? renderDetail(detail) : "",
+    ...closing.map((paragraph) => renderParagraph(paragraph)),
+    ...sections.map((section) => renderSection(section)),
+    action ? renderButton(action) : "",
+    action?.printLink ? renderLinkInFull(action.url) : "",
+    renderSmallPrint(layout),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function renderUnderCard(brand: EmailBranding): string {
+  return [brand.productName, brand.footerText]
+    .filter((line) => line !== null)
+    .map((line) => `<p class="muted" style="${textStyle(12, LIGHT.muted)}">${escapeHtml(line)}</p>`)
+    .join("");
 }
 
 /** What a mail client shows next to the subject. */
@@ -162,8 +245,18 @@ function renderPreheader(text: string): string {
 }
 
 function renderHtml(brand: EmailBranding, layout: Layout): string {
-  const { heading, paragraphs, sections = [], action, footnote } = layout;
-  const footer = [sentBy(brand, layout.organizationName), ...(brand.footerText ? [brand.footerText] : [])];
+  const { heading, paragraphs } = layout;
+  const card = table(
+    `width="100%" class="card" style="background:${LIGHT.card};border:1px solid ${LIGHT.line};border-radius:8px;border-collapse:separate"`,
+    `<tr><td class="pad" align="left" style="padding:40px">
+${renderCard(brand, layout)}
+</td></tr>`,
+  );
+  // Outlook ignores max-width, so the width attribute holds the column there.
+  const column = table(
+    `width="552" style="width:100%;max-width:552px"`,
+    `<tr><td>${card}</td></tr><tr><td class="under" align="left" style="padding:16px 40px 0">${renderUnderCard(brand)}</td></tr>`,
+  );
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -173,32 +266,12 @@ function renderHtml(brand: EmailBranding, layout: Layout): string {
     <meta name="supported-color-schemes" content="light dark">
     <title>${escapeHtml(heading)}</title>
     <style>
-    ${DARK_STYLES}
+    ${STYLES}
     </style>
   </head>
-  <body class="page" style="margin:0;padding:0;background:${COLORS.page};font-family:${FONT}">
+  <body class="page" style="margin:0;padding:0;background:${LIGHT.page}">
     ${renderPreheader(paragraphs[1] ?? heading)}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:${COLORS.page}">
-      <tr>
-        <td align="center" style="padding:24px 12px">
-          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="card" style="width:100%;max-width:600px;background:${COLORS.card};border:1px solid ${COLORS.border};border-radius:12px;border-collapse:separate">
-            <tr>
-              <td align="left" style="padding:40px;font-family:${FONT}">
-                ${renderHeader(brand)}
-                <h1 class="text" style="margin:32px 0 20px;font-size:20px;line-height:30px;font-weight:600;color:${COLORS.text}">${escapeHtml(heading)}</h1>
-                ${paragraphs.map((paragraph) => renderParagraph(paragraph)).join("\n                ")}
-                ${sections.map((section) => renderSection(section)).join("\n                ")}
-                ${renderAction(action)}
-                <p class="muted" style="margin:20px 0 0;font-size:14px;line-height:20px;color:${COLORS.muted};word-break:break-word">${escapeHtml(footnote)}</p>
-                <div class="rule" style="border-top:1px solid ${COLORS.border};margin:32px 0"></div>
-                ${footer.map((line) => renderFooterLine(line)).join("\n                ")}
-                ${brand.logoUrl ? "" : `<div style="margin-top:32px">${renderWordmark(brand, 16, 14)}</div>`}
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    ${table(`width="100%" class="page" style="background:${LIGHT.page}"`, `<tr><td class="outer" align="center" style="padding:32px 24px">${column}</td></tr>`)}
   </body>
 </html>
 `;
@@ -208,5 +281,6 @@ function renderHtml(brand: EmailBranding, layout: Layout): string {
 export function render(brand: EmailBranding, subject: string, layout: Layout): EmailContent {
   const links = [layout.action, ...(layout.sections ?? []).flatMap((section) => section.rows)];
   for (const link of links) if (link?.url !== undefined) assertHttpUrl(link.url);
+  if (layout.preferencesUrl !== undefined) assertHttpUrl(layout.preferencesUrl);
   return { subject, text: renderText(brand, layout), html: renderHtml(brand, layout) };
 }

@@ -37,7 +37,7 @@ async function managers(orgId: string): Promise<{ email: string; organizationNam
 }
 
 /** Tell the organization's owners and admins; a mail that cannot be sent is logged, never thrown. */
-async function notifyManagers(orgId: string, heading: string, message: string): Promise<void> {
+async function notifyManagers(orgId: string, endpointUrl: string, turnedOff: boolean): Promise<void> {
   const recipients = await managers(orgId);
   const results = await Promise.allSettled(
     recipients.map(async ({ email, organizationName }) =>
@@ -46,8 +46,9 @@ async function notifyManagers(orgId: string, heading: string, message: string): 
         ...webhookNoticeEmail({
           brand: emailSettings.branding,
           organizationName,
-          heading,
-          message,
+          endpointUrl,
+          turnedOff,
+          autoDisableDays: webhookSettings.autoDisableDays,
           webhooksUrl: `${webAppOrigin(env)}/developers/webhooks`,
         }),
       }),
@@ -98,16 +99,7 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
     });
   if (!endpoint?.failingSince) return;
 
-  if (before.failingSince === null) {
-    await notifyManagers(
-      endpoint.orgId,
-      "A webhook endpoint is failing",
-      `Deliveries to ${endpoint.url} failed after every retry. Vidcastx keeps sending new events; ` +
-        (webhookSettings.autoDisableDays > 0
-          ? `if it keeps failing for ${String(webhookSettings.autoDisableDays)} days, the endpoint will be turned off.`
-          : "check the delivery log in the dashboard."),
-    );
-  }
+  if (before.failingSince === null) await notifyManagers(endpoint.orgId, endpoint.url, false);
 
   const days = webhookSettings.autoDisableDays;
   if (days === 0 || now.getTime() - endpoint.failingSince.getTime() < days * DAY_MS) return;
@@ -118,9 +110,5 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
     .where(and(eq(webhooks.id, endpointId), eq(webhooks.enabled, true), isNull(webhooks.disabledReason)))
     .returning({ id: webhooks.id });
   if (disabled.length === 0) return;
-  await notifyManagers(
-    endpoint.orgId,
-    "A webhook endpoint was turned off",
-    `${reason}: ${endpoint.url}. Fix the receiver, turn the endpoint back on and resend the failed deliveries from the dashboard.`,
-  );
+  await notifyManagers(endpoint.orgId, endpoint.url, true);
 }
