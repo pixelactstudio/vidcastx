@@ -142,9 +142,9 @@ For a `signed` video, set the `token` attribute. When the token expires, the pla
 | `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).                                                          |
 | `end-screen`        | Show **Replay** over the picture when the video ends.                                                                                         |
 | `next-playback-id`  | Add **Up next** to the end screen for that video. `next-title` labels it; `next-token` is its playback token when it is signed.               |
-| `menu-action` | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`. |
-| `resume-time` | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video. |
-| `no-title` | Leave the title off the top of a wide player, for a page that shows it itself. |
+| `menu-action`       | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`.                                  |
+| `resume-time`       | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video.                                       |
+| `no-title`          | Leave the title off the top of a wide player, for a page that shows it itself.                                                                |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions` and `accentColor`; the others are read from the attribute.
 
@@ -178,8 +178,8 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `e
 | `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                              |
 | `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                             |
 | `calltoaction`               | The viewer clicked a call to action's button. `event.id`, `event.placement`, `event.url`; the link opens in a new tab. |
-| `menuaction` | The viewer picked the `menu-action` row of the settings menu. |
-| `resumechoice` | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there. |
+| `menuaction`                 | The viewer picked the `menu-action` row of the settings menu.                                                          |
+| `resumechoice`               | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there.     |
 
 The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
 

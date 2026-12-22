@@ -48,7 +48,7 @@ The track goes `waiting` → `preparing` → `ready` (or `failed`). The transcod
 | ----------- | ----------------------------------------------------------------------------------- |
 | `role`      | `alternate` (default), `dub`, `commentary` or `description` (an audio description). |
 | `language`  | A BCP 47 tag such as `fr` or `pt-BR`, or `null`.                                    |
-| `name`      | What the player's Audio list shows; defaults to the language, else the file name.            |
+| `name`      | What the player's Audio list shows; defaults to the language, else the file name.   |
 | `isDefault` | `PATCH` it to `true` to make the track the one players start with.                  |
 
 `GET /api/v1/videos/{id}/audio-tracks` lists every track, source ones first. `PATCH /api/v1/videos/{id}/audio-tracks/{trackId}` changes the name, language, role or default. `DELETE` removes an uploaded track and its files; a track of the source cannot be deleted (replace the file instead). The file counts against the organization's upload size limit.
