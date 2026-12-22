@@ -17,7 +17,7 @@ const viewerListController = new Elysia({ prefix: "/:id/viewers", name: "video-v
   .use(accessControl)
   .guard({ principal: true, params: VideoIdParam })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -49,7 +49,7 @@ const viewerProgressController = new Elysia({
   .use(accessControl)
   .guard({ principal: true, params: ViewerParams })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
