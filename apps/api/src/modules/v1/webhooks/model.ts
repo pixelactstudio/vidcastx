@@ -34,10 +34,9 @@ export const WebhookResponse = t.Composite([
 
 export const CreatedWebhookResponse = t.Composite([WebhookResponse, t.Object({ secret: t.String() })]);
 
-/** A listed endpoint also says how its deliveries are going. */
-const WebhookListItem = t.Composite([
-  WebhookResponse,
-  t.Object({
+/** How an endpoint's deliveries are going. */
+function deliveryStatsFields() {
+  return {
     successRate24h: t.Nullable(
       t.Number({
         description:
@@ -46,6 +45,28 @@ const WebhookListItem = t.Composite([
     ),
     retrying: t.Integer({ description: "Deliveries that failed and are waiting for another attempt" }),
     lastDeliveryAt: t.Nullable(t.Date({ description: "When the newest delivery was created" })),
+  };
+}
+
+const WebhookListItem = t.Composite([WebhookResponse, t.Object(deliveryStatsFields())]);
+
+export const WebhookDetailResponse = t.Composite([
+  WebhookResponse,
+  t.Object({
+    ...deliveryStatsFields(),
+    failedEvents: t.Integer({
+      minimum: 0,
+      description: "Events that never reached the endpoint and are no longer retried: what `retry-failed` sends again",
+    }),
+    lastFailure: t.Nullable(
+      t.Object({ at: t.Date(), responseCode: t.Nullable(t.Integer()), error: t.Nullable(t.String()) }),
+    ),
+    turnsOffAt: t.Nullable(
+      t.Date({ description: "When the endpoint is turned off if it keeps failing; null while it is healthy or off" }),
+    ),
+    previousSecretExpiresAt: t.Nullable(
+      t.Date({ description: "Until when deliveries are also signed with the secret a rotation replaced" }),
+    ),
   }),
 ]);
 
@@ -70,7 +91,12 @@ export const UpdateWebhookBody = t.Partial(CreateWebhookBody);
 // Open to more keys: the guard also sees the `:deliveryId` of the delivery routes.
 export const WebhookIdParam = t.Object({ id: t.String({ pattern: "^wh_" }) }, { additionalProperties: true });
 
-export const SecretResponse = t.Object({ secret: t.String() });
+export const RotatedSecretResponse = t.Object({
+  secret: t.String(),
+  previousSecretExpiresAt: t.Nullable(
+    t.Date({ description: "Until when the replaced secret keeps signing too; null when it stopped at once" }),
+  ),
+});
 
 /** How long the replaced secret keeps signing deliveries, next to the new one. */
 export const RotateSecretBody = t.Optional(
@@ -105,9 +131,16 @@ export const DeliveryIdParam = t.Object({
   deliveryId: t.String({ pattern: "^whd_" }),
 });
 
-export const RetryFailedBody = t.Object({
-  since: t.String({ format: "date-time", description: "Resend failed deliveries created at or after this time" }),
-});
+export const RetryFailedBody = t.Optional(
+  t.Object({
+    since: t.Optional(
+      t.String({
+        format: "date-time",
+        description: "Resend failed deliveries created at or after this time; every one the log still has without it",
+      }),
+    ),
+  }),
+);
 
 export const RetryFailedResponse = t.Object({ queued: t.Integer() });
 
@@ -127,7 +160,27 @@ export const DeliveryResponse = t.Composite([
     "durationMs",
   ]),
   // The envelope that was (or will be) POSTed; already the public shape.
-  t.Object({ payload: t.Unknown() }),
+  t.Object({
+    payload: t.Unknown(),
+    finalAttemptAt: t.Nullable(
+      t.Date({ description: "About when the last attempt is made if it keeps failing; null once it is settled" }),
+    ),
+    subject: t.Nullable(
+      t.Object(
+        {
+          type: t.Union([
+            t.Literal("video"),
+            t.Literal("upload"),
+            t.Literal("live_stream"),
+            t.Literal("simulcast_target"),
+          ]),
+          id: t.String(),
+          title: t.Nullable(t.String()),
+        },
+        { description: "What the event is about, named as it was then; null for a test event" },
+      ),
+    ),
+  }),
 ]);
 
 export const DeliveryListResponse = t.Object({
