@@ -1,13 +1,20 @@
 import { useState } from "react";
-import { FileAudio, Volume2 } from "lucide-react";
+import { MusicNote01 } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import type { UploadedAudioRole } from "#app/features/videos/api/video-mutations";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useAddAudioTrack } from "#app/features/videos/api/video-mutations";
@@ -63,7 +70,7 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
       {file ? (
         <ChosenFile
           file={file}
-          icon={FileAudio}
+          icon={MusicNote01}
           onRemove={() => {
             setFile(null);
           }}
@@ -71,8 +78,8 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
       ) : (
         <FileDropzone
           accept="audio/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus"
-          title="Audio file"
-          description="MP3, M4A, WAV, FLAC and similar."
+          title="or drop it here"
+          description="MP3, M4A, WAV, FLAC and similar audio."
           buttonLabel="Choose file"
           onFiles={([chosen]) => {
             setFile(chosen ?? null);
@@ -135,13 +142,13 @@ interface AddAudioTrackDialogProps {
 export function AddAudioTrackDialog({ videoId, open, onOpenChange }: AddAudioTrackDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogIconHeader icon={Volume2}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Add audio track</DialogTitle>
           <DialogDescription>
             An alternate language or a described version. It plays in sync with the video, from its start.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <AddAudioTrackForm
           videoId={videoId}
           onDone={() => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Send } from "lucide-react";
+import { CheckCircle, Send01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -73,7 +73,7 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
                     <LocalDate value={event.createdAt} />
                   </span>
                   {event.action === "approved" ? (
-                    <CircleCheck aria-hidden className="text-success size-4 shrink-0" />
+                    <CheckCircle aria-hidden className="text-success size-4 shrink-0" />
                   ) : null}
                 </div>
                 {event.comment ? <p className="text-muted-foreground whitespace-pre-wrap">{event.comment}</p> : null}
@@ -102,7 +102,7 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
                 send("request");
               }}
             >
-              <Send />
+              <Send01 />
               {status ? "Request another review" : "Ask for review"}
             </Button>
           ) : null}

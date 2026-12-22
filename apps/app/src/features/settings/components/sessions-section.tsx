@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Laptop, LogOut, Smartphone } from "lucide-react";
+import { Laptop01, LogOut01, Phone01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -44,7 +44,7 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
               revokeOthers.mutate();
             }}
           >
-            <LogOut />
+            <LogOut01 />
             Sign out other devices
           </Button>
         </>
@@ -64,7 +64,7 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
         <ul aria-label="Sessions" className="flex flex-col divide-y rounded-lg border">
           {list.map((session) => {
             const current = session.id === currentSessionId;
-            const Device = PHONE.test(session.userAgent ?? "") ? Smartphone : Laptop;
+            const Device = PHONE.test(session.userAgent ?? "") ? Phone01 : Laptop01;
             const details = [
               session.country ? COUNTRY_NAMES.of(session.country) : null,
               session.ipAddress,

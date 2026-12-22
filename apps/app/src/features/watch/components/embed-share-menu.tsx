@@ -1,4 +1,4 @@
-import { Share2 } from "lucide-react";
+import { Share07 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -31,10 +31,10 @@ export function EmbedShareMenu({ url, currentTime }: EmbedShareMenuProps) {
       <DropdownMenuTrigger
         render={<Button size="sm" className="bg-media-scrim text-media-fg hover:bg-media-scrim pointer-events-auto" />}
       >
-        <Share2 />
+        <Share07 />
         Share
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
+      <DropdownMenuContent align="end">
         <DropdownMenuItem
           onClick={() => {
             void share(url);

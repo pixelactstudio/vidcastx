@@ -3,16 +3,16 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
-  ExternalLink,
-  GripVertical,
-  ListVideo,
+  DotsGrid,
+  LinkExternal01,
   Plus,
-  Trash2,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+  Rows01,
+  Trash01,
+  XClose,
+} from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -27,7 +27,9 @@ import { CopyField } from "#app/components/copy-field";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { PageHeader } from "#app/components/page-header";
 import { RelativeDate } from "#app/components/relative-date";
+import { Thumbnail } from "#app/components/thumbnail";
 import { env } from "#app/env";
 import { useActiveOrg } from "#app/features/organizations";
 import {
@@ -42,10 +44,9 @@ import { VisibilityField } from "#app/features/playlists/components/playlist-for
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { appendNew, moveItem } from "#app/features/playlists/utils/playlist-order";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
-import { VideoStatusBadge, VideoThumbnail } from "#app/features/videos";
+import { VideoStatusBadge } from "#app/features/videos";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatLength } from "#app/lib/format";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 function DetailsCard({ playlist }: { playlist: PlaylistDetail }) {
   const update = useUpdatePlaylist(playlist.id);
@@ -136,10 +137,10 @@ function VideoRow({ video, index, count, busy, target, onMove, onRemove, drag }:
       )}
       {...drag}
     >
-      <GripVertical aria-hidden className="text-quaternary size-4 shrink-0 cursor-grab" />
+      <DotsGrid aria-hidden className="text-quaternary size-4 shrink-0 cursor-grab" />
       <span className="text-muted-foreground w-5 text-sm tabular-nums">{index + 1}</span>
       <div className="relative">
-        <VideoThumbnail url={video.thumbnailUrl} className="w-22" />
+        <Thumbnail url={video.thumbnailUrl} className="w-22" />
         <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-xs px-1 font-mono text-[11px] tabular-nums">
           {formatDuration(video.duration)}
         </span>
@@ -189,7 +190,7 @@ function VideoRow({ video, index, count, busy, target, onMove, onRemove, drag }:
           disabled={busy}
           onClick={onRemove}
         >
-          <X />
+          <XClose />
         </Button>
       </div>
     </li>
@@ -247,13 +248,13 @@ function VideosCard({ playlist, onAdd }: { playlist: PlaylistDetail; onAdd: () =
       </CardHeader>
       {hidden > 0 ? (
         <p className="border-utility-yellow-200 bg-utility-yellow-50 text-utility-yellow-700 flex items-center gap-2 border-b px-4 py-2.5 text-sm font-medium">
-          <TriangleAlert aria-hidden className="size-4 shrink-0" />
+          <AlertTriangle aria-hidden className="size-4 shrink-0" />
           {hidden === 1 ? "1 video is" : `${String(hidden)} videos are`} hidden on the public page and embed. A public
           playlist plays only public, ready videos.
         </p>
       ) : null}
       {playlist.videos.length === 0 ? (
-        <EmptyState bare icon={ListVideo} title="No videos yet" description="Add videos to start the playlist.">
+        <EmptyState bare icon={Rows01} title="No videos yet" description="Add videos to start the playlist.">
           <Button variant="outline" onClick={onAdd}>
             <Plus />
             Add the first video
@@ -328,7 +329,7 @@ function DeleteCard({ playlist }: { playlist: PlaylistDetail }) {
             setOpen(true);
           }}
         >
-          <Trash2 />
+          <Trash01 />
           Delete playlist
         </Button>
       </CardContent>
@@ -359,7 +360,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const playlist = useQuery(playlistQueryOptions(orgId, playlistId));
   const setVideos = useSetPlaylistVideos(playlistId);
   const [adding, setAdding] = useState(false);
-  usePageCrumbs(playlist.data ? [{ label: "Playlists", to: "/playlists" }, { label: playlist.data.title }] : null);
 
   if (playlist.isPending) return <Skeleton className="h-64 w-full rounded-xl" />;
   if (playlist.isError) {
@@ -387,35 +387,36 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   };
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate text-2xl font-semibold tracking-[-0.01em]">{data.title}</h1>
-            <PlaylistVisibilityBadge visibility={data.visibility} />
-          </div>
-          <p className="text-muted-foreground text-base">
+      <PageHeader
+        crumbs={[{ label: "Playlists", to: "/playlists" }]}
+        title={data.title}
+        badges={<PlaylistVisibilityBadge visibility={data.visibility} />}
+        facts={
+          <span>
             {data.videoCount} {data.videoCount === 1 ? "video" : "videos"}
             {length > 0 ? ` · ${formatLength(length)}` : null} · Updated <RelativeDate value={data.updatedAt} />
-          </p>
-        </div>
-        <div className="flex gap-3">
-          {data.visibility === "public" ? (
-            <a
-              href={playlistLinks(env.VITE_APP_URL, data.playbackId, data.title).pageUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <ExternalLink />
-              View page
-            </a>
-          ) : null}
-          <Button onClick={openPicker}>
-            <Plus />
-            Add videos
-          </Button>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            {data.visibility === "public" ? (
+              <a
+                href={playlistLinks(env.VITE_APP_URL, data.playbackId, data.title).pageUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <LinkExternal01 />
+                View page
+              </a>
+            ) : null}
+            <Button onClick={openPicker}>
+              <Plus />
+              Add videos
+            </Button>
+          </>
+        }
+      />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <VideosCard playlist={data} onAdd={openPicker} />
         <div className="flex flex-col gap-6">

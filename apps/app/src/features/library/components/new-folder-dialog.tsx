@@ -1,4 +1,3 @@
-import { FolderPlus } from "lucide-react";
 
 import { useCreateFolder } from "#app/features/library/api/folder-mutations";
 import { FolderNameDialog } from "#app/features/library/components/folder-name-dialog";
@@ -17,7 +16,6 @@ export function NewFolderDialog({ open, onOpenChange, parentId }: NewFolderDialo
     <FolderNameDialog
       open={open}
       onOpenChange={onOpenChange}
-      icon={FolderPlus}
       title="New folder"
       description={parentId ? "It is created inside the folder you are looking at." : undefined}
       submitLabel="Create folder"

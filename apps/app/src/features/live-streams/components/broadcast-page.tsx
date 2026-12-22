@@ -2,19 +2,19 @@ import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  Camera,
+  AlertTriangle,
+  Camera01,
   CameraOff,
   Clock,
-  Languages,
-  Layers,
-  Mic,
-  MicOff,
-  Monitor,
-  Radio,
+  LayersThree01,
+  Microphone01,
+  MicrophoneOff01,
+  Monitor01,
+  Signal01,
   Square,
   Terminal,
-  TriangleAlert,
-} from "lucide-react";
+  Translate01,
+} from "@untitledui/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -44,7 +44,6 @@ import { BROADCAST_QUALITIES, DEFAULT_BROADCAST_QUALITY } from "#app/features/li
 import { deliveryLabel, visibilityLabel } from "#app/features/live-streams/utils/stream-labels";
 import { CAPTION_LANGUAGES } from "#app/features/live-streams/validator/live-stream-schema";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 const PHASE_LABELS = {
   off: "Choose a camera or a screen to start.",
@@ -55,9 +54,9 @@ const PHASE_LABELS = {
 } as const satisfies Record<BroadcastPhase, string>;
 
 const SOURCES = [
-  { value: "camera", label: "Camera", icon: Camera },
-  { value: "screen", label: "Screen", icon: Monitor },
-  { value: "both", label: "Both", icon: Layers },
+  { value: "camera", label: "Camera", icon: Camera01 },
+  { value: "screen", label: "Screen", icon: Monitor01 },
+  { value: "both", label: "Both", icon: LayersThree01 },
 ] as const;
 
 /** A level above this counts as having heard the microphone. */
@@ -112,14 +111,14 @@ function WhileLive({ stream }: { stream: LiveStream }) {
           : "Viewers are about 6–10 seconds behind you.",
     },
     {
-      icon: TriangleAlert,
+      icon: AlertTriangle,
       text:
         stream.reconnectWindowSeconds > 0
           ? `Keep this tab open. Closing it ends the broadcast; you have ${String(stream.reconnectWindowSeconds)} s to reconnect.`
           : "Keep this tab open. Closing it ends the session.",
     },
     {
-      icon: Languages,
+      icon: Translate01,
       text: stream.liveCaptions
         ? `Live captions are on, in ${language?.label ?? stream.liveCaptionsLanguage}.`
         : "Live captions are off.",
@@ -213,7 +212,7 @@ function Broadcaster({ stream }: { stream: LiveStream }) {
               disabled={typeof broadcast.captured?.microphone !== "string"}
               onClick={broadcast.toggleMicrophone}
             >
-              {broadcast.microphoneOn ? <Mic /> : <MicOff />}
+              {broadcast.microphoneOn ? <Microphone01 /> : <MicrophoneOff01 />}
             </Button>
             <Button
               type="button"
@@ -223,7 +222,7 @@ function Broadcaster({ stream }: { stream: LiveStream }) {
               disabled={broadcast.captured === null || source === "screen"}
               onClick={broadcast.toggleCamera}
             >
-              {broadcast.cameraOn ? <Camera /> : <CameraOff />}
+              {broadcast.cameraOn ? <Camera01 /> : <CameraOff />}
             </Button>
             {sending ? (
               <Button type="button" variant="destructive" onClick={() => void broadcast.stop()}>
@@ -236,7 +235,7 @@ function Broadcaster({ stream }: { stream: LiveStream }) {
                 disabled={broadcast.captured === null}
                 onClick={() => void broadcast.goLive(settings.quality.maxBitrate)}
               >
-                <Radio />
+                <Signal01 />
                 Go live
               </Button>
             )}
@@ -328,11 +327,6 @@ export function BroadcastPage({ liveStreamId }: { liveStreamId: string }) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const query = useQuery(liveStreamQueryOptions(orgId, liveStreamId));
-  usePageCrumbs(
-    query.data
-      ? [{ label: "Live streams", to: "/live/streams" }, { label: query.data.name }, { label: "Broadcast" }]
-      : null,
-  );
   const back = (
     <Link to="/live/$liveStreamId" params={{ liveStreamId }} className={buttonVariants({ variant: "ghost" })}>
       <Terminal />
@@ -360,6 +354,10 @@ export function BroadcastPage({ liveStreamId }: { liveStreamId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        crumbs={[
+          { label: "Live streams", to: "/live/streams" },
+          { label: stream.name, to: "/live/streams", liveStream: stream.id },
+        ]}
         title="Go live from this browser"
         description={`${stream.name} · ${deliveryLabel(stream)} · ${visibilityLabel(stream.visibility).toLowerCase()}. No encoder needed.`}
         actions={back}

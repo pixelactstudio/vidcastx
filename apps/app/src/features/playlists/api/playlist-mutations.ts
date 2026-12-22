@@ -15,7 +15,7 @@ const playlists = api.api.v1.playlists;
 function reportFailure(message: string) {
   return (error: unknown) => {
     console.error(message, error);
-    toast.error(errorMessage(error, message));
+    toast.error(errorMessage(error, message), { duration: Infinity });
   };
 }
 

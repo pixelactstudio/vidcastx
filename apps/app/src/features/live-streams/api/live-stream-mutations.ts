@@ -17,7 +17,7 @@ const liveStreams = api.api.v1["live-streams"];
 function reportFailure(message: string) {
   return (error: unknown) => {
     console.error(message, error);
-    toast.error(errorMessage(error, message));
+    toast.error(errorMessage(error, message), { duration: Infinity });
   };
 }
 

@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 
 import { Button } from "@vidcastx/ui/components/button";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import { useFormContext } from "#app/components/form/form-context";
-import { Spinner } from "#app/components/spinner";
 
 interface SubmitButtonProps extends Omit<ComponentProps<typeof Button>, "type"> {
   pendingLabel?: string;

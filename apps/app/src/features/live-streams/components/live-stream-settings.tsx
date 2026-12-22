@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, CirclePlay, Trash2 } from "lucide-react";
+import { PlayCircle, SlashCircle01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import type { ConfirmableAction } from "#app/features/live-streams/utils/live-status";
-import { Spinner } from "#app/components/spinner";
 import { useLiveStreamAction, useUpdateLiveStream } from "#app/features/live-streams/api/live-stream-mutations";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import {
@@ -85,7 +85,7 @@ function DangerZone({ stream }: { stream: LiveStream }) {
                   enable.mutate();
                 }}
               >
-                {enable.isPending ? <Spinner /> : <CirclePlay />}
+                {enable.isPending ? <Spinner /> : <PlayCircle />}
                 Enable
               </Button>
             ) : (
@@ -96,7 +96,7 @@ function DangerZone({ stream }: { stream: LiveStream }) {
                   setConfirming("disable");
                 }}
               >
-                <Ban />
+                <SlashCircle01 />
                 Disable
               </Button>
             )}
@@ -115,7 +115,7 @@ function DangerZone({ stream }: { stream: LiveStream }) {
                 setConfirming("delete");
               }}
             >
-              <Trash2 />
+              <Trash01 />
               Delete stream
             </Button>
           </div>

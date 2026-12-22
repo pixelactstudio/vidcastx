@@ -1,11 +1,18 @@
 import { useState } from "react";
-import { Languages } from "lucide-react";
+import { Translate01 } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { CaptionTrack } from "#app/features/videos/types";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useTranslateCaptions } from "#app/features/videos/api/video-mutations";
@@ -107,7 +114,7 @@ function TranslateCaptionsForm({
           <form.Subscribe selector={(state) => parseLanguageList(state.values.languages).length}>
             {(count) => (
               <form.SubmitButton pendingLabel="Queuing...">
-                <Languages />
+                <Translate01 />
                 {count > 1 ? `Translate ${String(count)} languages` : "Translate"}
               </form.SubmitButton>
             )}
@@ -129,13 +136,13 @@ interface TranslateCaptionsDialogProps {
 export function TranslateCaptionsDialog({ videoId, tracks, open, onOpenChange }: TranslateCaptionsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogIconHeader icon={Languages}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Translate captions</DialogTitle>
           <DialogDescription>
             From the video&apos;s transcript. Runs on your AI provider and counts toward this month&apos;s limit.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <TranslateCaptionsForm
           videoId={videoId}
           tracks={tracks}

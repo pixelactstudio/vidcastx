@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Eye, Radio } from "lucide-react";
+import { ChevronRight, Eye, Signal01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -34,7 +34,7 @@ function LiveCard({ stream, now }: { stream: LiveStream; now: number }) {
   return (
     <li className="bg-card flex flex-wrap items-center gap-4 rounded-xl border p-3 shadow-xs">
       <span className="bg-code text-code-foreground relative flex aspect-video w-40 shrink-0 items-center justify-center rounded-lg">
-        <Radio aria-hidden className="size-6" />
+        <Signal01 aria-hidden className="size-6" />
         <span className="bg-media-chip text-media-fg absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs">
           <Eye aria-hidden className="size-3" />
           {viewerCount(stream.viewers)}

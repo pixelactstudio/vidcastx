@@ -1,11 +1,17 @@
-import { Share2 } from "lucide-react";
+import { Share07 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@vidcastx/ui/components/dialog";
 
 import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { env } from "#app/env";
 import { formatDuration } from "#app/lib/format";
 import { buildShareLinks, withOptions } from "#app/lib/share-links";
@@ -16,14 +22,14 @@ export function ShareDialog({ playbackId, currentTime }: { playbackId: string; c
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="outline" />}>
-        <Share2 />
+        <Share07 />
         Share
       </DialogTrigger>
       <DialogContent>
-        <DialogIconHeader icon={Share2}>
+        <DialogHeader>
           <DialogTitle>Share this video</DialogTitle>
           <DialogDescription>Send the link to anyone.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <CopyField id="watch-link" label="Link" value={watchUrl} />
         {currentTime > 0 ? (
           <div>

@@ -21,7 +21,7 @@ export function SocialButtons({ providers, redirectTo }: { providers: SocialProv
     setPending(provider);
     const result = await signInWithProvider(provider, redirectTo);
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       setPending(null);
     }
   }

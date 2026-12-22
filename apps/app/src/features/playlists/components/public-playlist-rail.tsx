@@ -1,4 +1,4 @@
-import { Play, Repeat } from "lucide-react";
+import { Play, Repeat04 } from "@untitledui/icons";
 
 import { Switch } from "@vidcastx/ui/components/switch";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -134,7 +134,7 @@ export function PublicPlaylistRail({
       {list}
       {next ? (
         <p className="text-muted-foreground flex items-center gap-2 border-t px-4 py-3 text-sm">
-          <Repeat className="size-4 shrink-0" aria-hidden />
+          <Repeat04 className="size-4 shrink-0" aria-hidden />
           <span className="truncate">Up next: {next.title}</span>
         </p>
       ) : null}

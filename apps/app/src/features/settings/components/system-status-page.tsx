@@ -1,17 +1,17 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useQuery } from "@tanstack/react-query";
 import {
-  CircleAlert,
-  CircleCheck,
-  Database,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle,
+  Database01,
   HardDrive,
-  Info,
-  Lock,
-  Mail,
-  RefreshCw,
-  Server,
-  TriangleAlert,
-} from "lucide-react";
+  InfoCircle,
+  Lock01,
+  Mail01,
+  RefreshCw01,
+  Server01,
+} from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -32,9 +32,9 @@ import { docsLink, queueLabel, uptimeText } from "#app/features/settings/utils/s
 import { formatBytes } from "#app/lib/format";
 
 const SEVERITY = {
-  error: { icon: CircleAlert, label: "Error", className: "text-destructive" },
-  warning: { icon: TriangleAlert, label: "Warning", className: "text-warning" },
-  info: { icon: Info, label: "Note", className: "text-muted-foreground" },
+  error: { icon: AlertCircle, label: "Error", className: "text-destructive" },
+  warning: { icon: AlertTriangle, label: "Warning", className: "text-warning" },
+  info: { icon: InfoCircle, label: "Note", className: "text-muted-foreground" },
 } as const;
 
 function IssueRow({ issue }: { issue: SystemIssue }) {
@@ -64,7 +64,7 @@ function IssuesSection({ issues }: { issues: SystemIssue[] }) {
     <SettingsSection title="Issues" description="What needs attention on this server, worst first.">
       {issues.length === 0 ? (
         <p className="flex items-center gap-2 text-sm">
-          <CircleCheck className="text-success size-4" />
+          <CheckCircle className="text-success size-4" />
           Everything is working.
         </p>
       ) : (
@@ -80,7 +80,7 @@ function IssuesSection({ issues }: { issues: SystemIssue[] }) {
 
 interface Dependency {
   name: string;
-  icon: LucideIcon;
+  icon: Icon;
   /** Versions and addresses, for instance administrators. */
   facts: (string | null | undefined)[];
   latencyMs: number | null | undefined;
@@ -94,14 +94,14 @@ function dependenciesOf({ checks, details }: SystemStatus): Dependency[] {
   const list: Dependency[] = [
     {
       name: "PostgreSQL",
-      icon: Database,
+      icon: Database01,
       facts: [postgres?.version, postgres?.vectorVersion ? `pgvector ${postgres.vectorVersion}` : null, postgres?.host],
       latencyMs: postgres?.latencyMs,
       up: checks.postgres === "up",
     },
     {
       name: "Redis",
-      icon: Server,
+      icon: Server01,
       facts: [
         redis?.version,
         typeof redis?.usedMemoryBytes === "number" ? `${formatBytes(redis.usedMemoryBytes)} used` : null,
@@ -120,7 +120,7 @@ function dependenciesOf({ checks, details }: SystemStatus): Dependency[] {
   ];
   // The mail server is only listed, never probed, so it has no health badge.
   if (details?.smtpHost) {
-    list.push({ name: "SMTP", icon: Mail, facts: [details.smtpHost], latencyMs: null, up: null });
+    list.push({ name: "SMTP", icon: Mail01, facts: [details.smtpHost], latencyMs: null, up: null });
   }
   return list;
 }
@@ -283,7 +283,7 @@ function SystemStatusContent() {
               void status.refetch();
             }}
           >
-            <RefreshCw />
+            <RefreshCw01 />
             Check again
           </Button>
         </>
@@ -331,7 +331,7 @@ export function SystemStatusPage() {
   if (role !== "owner") {
     return (
       <EmptyState
-        icon={Lock}
+        icon={Lock01}
         title="Owners only"
         description="Only an owner of this organization can see how the server is doing."
       />

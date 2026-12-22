@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SubOrganizationsPage } from "#app/features/organizations";
-import { SettingsLayout } from "#app/features/shell";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/sub-organizations")({
   head: () => ({ meta: [{ title: "Child organizations · Vidcastx" }] }),
@@ -9,9 +8,5 @@ export const Route = createFileRoute("/_authenticated/_app/settings/sub-organiza
 });
 
 function SubOrganizationsPageRoute() {
-  return (
-    <SettingsLayout>
-      <SubOrganizationsPage />
-    </SettingsLayout>
-  );
+  return <SubOrganizationsPage />;
 }

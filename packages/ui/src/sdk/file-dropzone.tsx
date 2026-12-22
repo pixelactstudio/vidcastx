@@ -1,8 +1,7 @@
 import type { FileRejection } from "@ui-sdk/react/file-input";
 import type { ReactNode } from "react";
-import { CloudUploadIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { FileInput, FileInputDropzone, FileInputTrigger } from "@ui-sdk/react/file-input";
+import { UploadCloud02 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -16,6 +15,7 @@ interface FileDropzoneProps {
   multiple?: boolean;
   maxSize?: number;
   disabled?: boolean;
+  /** What follows the button in the sentence, e.g. "or drop them here". */
   title: string;
   description?: ReactNode;
   /** The visible text of the button that opens the file picker. */
@@ -55,18 +55,22 @@ export function FileDropzone({
     >
       <FileInputDropzone
         className={cn(
-          "bg-background hover:bg-secondary data-dragging:border-brand data-dragging:bg-brand-subtle data-drag-reject:border-destructive data-drag-reject:bg-destructive/5 focus-visible:ring-ring/50 flex flex-col items-center justify-center gap-2 rounded-xl border px-6 py-6 text-center transition-colors outline-none focus-visible:ring-1 data-disabled:opacity-50",
+          "bg-background data-dragging:border-brand data-dragging:ring-brand data-drag-reject:border-invalid focus-visible:ring-ring flex flex-col items-center justify-center gap-3 rounded-xl border px-6 py-4 text-center transition-colors outline-none focus-visible:ring-2 data-disabled:opacity-50 data-dragging:ring-1 data-dragging:ring-inset",
           className,
         )}
       >
-        <span className="bg-background text-secondary-foreground flex size-10 items-center justify-center rounded-lg border shadow-xs">
-          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="size-5" aria-hidden="true" />
+        <span className="bg-raised text-icon border-border flex size-10 items-center justify-center rounded-md border shadow-xs">
+          <UploadCloud02 className="size-5" />
         </span>
-        <p className="text-sm font-medium">{title}</p>
-        {description ? <div className="text-muted-foreground max-w-sm text-xs">{description}</div> : null}
-        <FileInputTrigger className="border-input bg-background text-secondary-foreground hover:bg-accent focus-visible:ring-ring/50 mt-1 inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-sm font-semibold shadow-xs transition-colors outline-none focus-visible:ring-1 data-disabled:pointer-events-none data-disabled:opacity-50">
-          {buttonLabel}
-        </FileInputTrigger>
+        <div className="flex flex-col items-center gap-1">
+          <p className="text-muted-foreground text-sm">
+            <FileInputTrigger className="text-brand-secondary focus-visible:ring-ring cursor-pointer rounded-xs font-semibold outline-none hover:underline focus-visible:ring-2 data-disabled:pointer-events-none">
+              {buttonLabel}
+            </FileInputTrigger>{" "}
+            {title}
+          </p>
+          {description ? <div className="text-muted-foreground max-w-sm text-xs">{description}</div> : null}
+        </div>
       </FileInputDropzone>
     </FileInput>
   );
@@ -103,7 +107,7 @@ export function FileDropOverlay({ onFiles, onReject, accept, maxSize, disabled, 
         className="bg-background/80 pointer-events-none fixed inset-0 z-50 hidden items-center justify-center p-6 backdrop-blur-sm data-dragging:flex"
       >
         <div className="border-brand bg-background flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-12 text-center shadow-lg">
-          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="text-brand size-8" aria-hidden="true" />
+          <UploadCloud02 className="text-brand size-8" />
           <p className="text-base font-semibold">{label}</p>
         </div>
       </FileInputDropzone>

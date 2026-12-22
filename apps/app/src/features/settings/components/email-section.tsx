@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { Mail01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 
@@ -45,7 +45,7 @@ export function EmailSection({ email, emailVerified }: { email: string; emailVer
       }
     >
       <div className="flex items-center gap-2 text-sm">
-        <Mail aria-hidden className="text-muted-foreground size-4" />
+        <Mail01 aria-hidden className="text-muted-foreground size-4" />
         <span className="min-w-0 flex-1 truncate font-medium">{email}</span>
         <Badge variant={emailVerified ? "success" : "outline"}>{emailVerified ? "Verified" : "Not verified"}</Badge>
       </div>

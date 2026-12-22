@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Send } from "lucide-react";
+import { RefreshCw01, Send01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { DeliveryFilters, WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
 import { ErrorState } from "#app/components/error-state";
-import { Spinner } from "#app/components/spinner";
 import { useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
 import { DELIVERY_MAX, DELIVERY_PAGE, deliveriesQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { DeliveryDetails } from "#app/features/developers/components/delivery-details";
@@ -141,7 +141,7 @@ export function WebhookDeliveries({ endpoint }: { endpoint: WebhookEndpoint }) {
               sendTest.mutate();
             }}
           >
-            {sendTest.isPending ? <Spinner /> : <Send />}
+            {sendTest.isPending ? <Spinner /> : <Send01 />}
             Send test event
           </Button>
           <Button
@@ -152,7 +152,7 @@ export function WebhookDeliveries({ endpoint }: { endpoint: WebhookEndpoint }) {
               void log.refetch();
             }}
           >
-            <RefreshCw />
+            <RefreshCw01 />
             Refresh
           </Button>
         </div>

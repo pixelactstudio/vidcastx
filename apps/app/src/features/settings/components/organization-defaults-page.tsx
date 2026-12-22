@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { InfoCircle } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
@@ -447,7 +447,7 @@ function AiSection({ settings, canEdit }: SectionProps) {
           }
         </form.Subscribe>
         <p className="bg-secondary text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-          <Info aria-hidden className="size-4 shrink-0" />
+          <InfoCircle aria-hidden className="size-4 shrink-0" />
           With chapters and summary both off, the LLM step is skipped.
         </p>
       </fieldset>

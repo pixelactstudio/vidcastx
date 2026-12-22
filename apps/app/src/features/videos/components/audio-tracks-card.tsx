@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal, Plus, Star, Trash2 } from "lucide-react";
+import { DotsHorizontal, Plus, Star01, Trash01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -76,18 +76,18 @@ function AudioTrackRow({ track, canManage, onMakeDefault, onDelete }: AudioTrack
               />
             }
           >
-            <MoreHorizontal />
+            <DotsHorizontal />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuContent align="end">
             {canDefault ? (
               <DropdownMenuItem onClick={onMakeDefault}>
-                <Star />
+                <Star01 />
                 Play by default
               </DropdownMenuItem>
             ) : null}
             {canDelete ? (
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
+                <Trash01 />
                 Delete track
               </DropdownMenuItem>
             ) : null}

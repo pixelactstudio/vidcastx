@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Globe, Lock } from "lucide-react";
+import { Globe01, Lock01 } from "@untitledui/icons";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
@@ -40,7 +40,7 @@ const VISIBILITIES = [
     value: "public",
     label: (
       <>
-        <Globe />
+        <Globe01 />
         Public
       </>
     ),
@@ -49,7 +49,7 @@ const VISIBILITIES = [
     value: "private",
     label: (
       <>
-        <Lock />
+        <Lock01 />
         Private
       </>
     ),

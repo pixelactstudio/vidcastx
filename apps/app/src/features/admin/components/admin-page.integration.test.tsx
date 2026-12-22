@@ -60,9 +60,8 @@ function fakeAdminServer() {
 describe("Instance administration page", () => {
   test("suspends an account after confirmation", async () => {
     const api = fakeAdminServer();
-    const { user } = await renderInApp(<AdminPage />, { paths: ["/home"], instanceAdmin: true });
+    const { user } = await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
 
-    await user.click(await screen.findByRole("tab", { name: "Accounts" }));
     const row = within(await screen.findByRole("row", { name: /maya@acme\.test/ }));
     await user.click(row.getByRole("button", { name: "Actions for maya@acme.test" }));
     await user.click(await screen.findByRole("menuitem", { name: "Suspend" }));
@@ -78,7 +77,10 @@ describe("Instance administration page", () => {
 
   test("shows each organization's storage and verifies a domain for it", async () => {
     const api = fakeAdminServer();
-    const { user } = await renderInApp(<AdminPage />, { paths: ["/home"], instanceAdmin: true });
+    const { user } = await renderInApp(<AdminPage section="organizations" />, {
+      paths: ["/home"],
+      instanceAdmin: true,
+    });
 
     expect(await screen.findByText("6,412")).toBeVisible();
     const row = within(await screen.findByRole("row", { name: /Acme/ }));

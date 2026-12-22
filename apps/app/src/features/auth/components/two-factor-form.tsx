@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ShieldCheck } from "lucide-react";
+import { ShieldTick } from "@untitledui/icons";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
@@ -44,7 +44,7 @@ export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
     <form.Subscribe selector={(state) => state.values.method}>
       {(method) => (
         <AuthLayout
-          icon={ShieldCheck}
+          icon={ShieldTick}
           title="Two-factor check"
           description={
             method === "totp"

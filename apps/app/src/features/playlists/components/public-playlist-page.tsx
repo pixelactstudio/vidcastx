@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ListVideo, Rows3 } from "lucide-react";
+import { Rows01 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -36,7 +36,7 @@ function Unavailable({ embed, text }: { embed: boolean; text: string }) {
         embed ? "fixed inset-0" : "min-h-svh",
       )}
     >
-      <ListVideo className="size-5 opacity-70" />
+      <Rows01 className="size-5 opacity-70" />
       <p className="text-sm font-medium">{text}</p>
     </main>
   );
@@ -109,7 +109,7 @@ function PlaylistPlayback({ playlist, start, embed }: { playlist: PublicPlaylist
   const position = (
     <p className="text-muted-foreground flex items-center gap-2 text-sm">
       <span className="text-brand-secondary flex min-w-0 items-center gap-1.5 font-semibold">
-        <Rows3 className="size-4 shrink-0" aria-hidden />
+        <Rows01 className="size-4 shrink-0" aria-hidden />
         <span className="truncate">{playlist.title}</span>
       </span>
       <span aria-hidden>·</span>

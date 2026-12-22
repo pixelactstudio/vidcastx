@@ -1,13 +1,19 @@
 import { useEffect } from "react";
-import { FolderLock } from "lucide-react";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { FolderAccessEntry, FolderOption } from "#app/features/members/api/folder-access";
 import type { FolderAccessValues } from "#app/features/members/validator/member-schema";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { FolderChecklist } from "#app/features/members/components/folder-checklist";
 import { FolderAccessSchema } from "#app/features/members/validator/member-schema";
@@ -47,14 +53,14 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
 
   return (
     <Dialog open={entry !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogIconHeader icon={FolderLock}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Folder access for {entry?.name ?? ""}</DialogTitle>
           <DialogDescription>
             A limited person sees only the chosen folders and the folders inside them. Videos outside any folder stay
             hidden from them.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate

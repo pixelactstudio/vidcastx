@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Clock, Download } from "lucide-react";
+import { Clock, Download01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { buttonVariants } from "@vidcastx/ui/components/button";
@@ -75,7 +75,7 @@ function DownloadRow({ rendition, token }: { rendition: StaticRendition; token: 
           className={buttonVariants({ variant: "outline", size: "sm" })}
           aria-label={`Download ${rendition.name}`}
         >
-          <Download />
+          <Download01 />
           Download
         </a>
       ) : (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Radio, Search } from "lucide-react";
+import { Plus, SearchLg, Signal01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
@@ -53,7 +53,7 @@ function FilteredStreams({
   );
   if (shown.length === 0) {
     return (
-      <EmptyState icon={Radio} title="No streams match" description="Change the status or the name you filter by.">
+      <EmptyState icon={Signal01} title="No streams match" description="Change the status or the name you filter by.">
         <Button variant="outline" onClick={onClear}>
           Clear filters
         </Button>
@@ -122,7 +122,7 @@ export function LiveStreamsPage({ startCreating = false, onStartCreating }: Live
       ) : null}
       {empty ? (
         <EmptyState
-          icon={Radio}
+          icon={Signal01}
           title="No live streams yet"
           description="Create a live stream to get a server URL and stream key for your encoder."
         >
@@ -142,7 +142,7 @@ export function LiveStreamsPage({ startCreating = false, onStartCreating }: Live
           <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="h-8 w-full sm:w-64">
               <InputGroupAddon>
-                <Search />
+                <SearchLg />
               </InputGroupAddon>
               <InputGroupInput
                 type="search"

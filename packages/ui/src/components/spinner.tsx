@@ -1,16 +1,14 @@
-import { Loading03Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { Loading01 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+function Spinner({ className, ...props }: React.ComponentProps<typeof Loading01>) {
   return (
-    <HugeiconsIcon
-      icon={Loading03Icon}
-      strokeWidth={2}
+    <Loading01
       role="status"
       aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
+      aria-hidden={false}
+      className={cn("size-4 animate-spin motion-reduce:animate-none", className)}
       {...props}
     />
   );

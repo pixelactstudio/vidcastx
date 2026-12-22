@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Trash2 } from "lucide-react";
+import { LogOut01, Trash01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -24,7 +24,6 @@ import {
   RequireTwoFactorSection,
 } from "#app/features/settings/components/organization-access-sections";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
-import { TypeToConfirmDialog } from "#app/features/settings/components/type-to-confirm-dialog";
 import { OrganizationSchema } from "#app/features/settings/validator/settings-schema";
 import { initialsOf } from "#app/lib/initials";
 
@@ -163,7 +162,7 @@ function MembershipSection({ user }: { user: SettingsUser }) {
               setConfirming(true);
             }}
           >
-            <LogOut />
+            <LogOut01 />
             Leave organization
           </Button>
         </div>
@@ -172,7 +171,6 @@ function MembershipSection({ user }: { user: SettingsUser }) {
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        icon={LogOut}
         title={`Leave ${name}?`}
         description="You lose access to its videos, live streams and keys until someone invites you again. The only owner cannot leave."
         confirmLabel="Leave organization"
@@ -212,12 +210,13 @@ function DeleteOrganizationSection() {
               setOpen(true);
             }}
           >
-            <Trash2 />
+            <Trash01 />
             Delete organization
           </Button>
         </div>
       </SettingsSection>
-      <TypeToConfirmDialog
+      <ConfirmDialog
+        destructive
         open={open}
         onOpenChange={setOpen}
         title={`Delete ${name}?`}

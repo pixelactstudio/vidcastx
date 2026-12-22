@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Pencil, Sparkles } from "lucide-react";
+import { Edit02, Stars01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card } from "@vidcastx/ui/components/card";
@@ -24,11 +24,11 @@ import { activeIndexAt } from "#app/lib/timeline";
 function Origin({ children, onEdit }: { children: ReactNode; onEdit?: (() => void) | undefined }) {
   return (
     <div className="text-muted-foreground flex min-h-11 items-center gap-2 border-t px-4 py-2 text-xs">
-      <Sparkles aria-hidden className="text-brand size-3.5 shrink-0" />
+      <Stars01 aria-hidden className="text-brand size-3.5 shrink-0" />
       <span className="min-w-0 flex-1">{children}</span>
       {onEdit ? (
         <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil />
+          <Edit02 />
           Edit
         </Button>
       ) : null}
@@ -65,7 +65,7 @@ function InsightsTabs({ video, insights, canEdit, currentTime, onSeek }: Insight
         setEditing(null);
       }}
     >
-      <TabsList variant="line" aria-label="What the video says" className="w-full justify-start px-4">
+      <TabsList aria-label="What the video says" className="px-4 pt-4">
         <TabsTrigger value="chapters" className="flex-none">
           Chapters
         </TabsTrigger>

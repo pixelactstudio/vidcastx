@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { PauseCircle } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -16,7 +16,7 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   async function onFile(file: File) {
     const mismatch = resumeMismatch(upload, file);
     if (mismatch) {
-      toast.error(mismatch);
+      toast.error(mismatch, { duration: Infinity });
       return;
     }
     setBusy(true);
@@ -25,7 +25,7 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
       if (!id) toast.info(`${upload.title} has already finished uploading.`);
     } catch (error) {
       console.error(`could not resume the upload of ${upload.videoId}`, error);
-      toast.error(errorMessage(error, "The upload could not be resumed"));
+      toast.error(errorMessage(error, "The upload could not be resumed"), { duration: Infinity });
     } finally {
       setBusy(false);
     }
@@ -37,40 +37,38 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
       await discardInterrupted(upload);
     } catch (error) {
       console.error(`could not discard the upload of ${upload.videoId}`, error);
-      toast.error(errorMessage(error, "The upload could not be discarded"));
+      toast.error(errorMessage(error, "The upload could not be discarded"), { duration: Infinity });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <li className="border-utility-yellow-200 bg-utility-yellow-50 flex flex-col gap-2 rounded-lg border p-3">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-sm font-medium">
-          <TriangleAlert aria-hidden className="text-warning size-4 shrink-0" />
-          <span className="truncate">{upload.title}</span>
-        </p>
-        <p className="text-muted-foreground pl-6 text-xs">Interrupted. Choose {upload.filename} to resume.</p>
-      </div>
-      <div className="flex shrink-0 gap-1 pl-6">
-        <input
-          ref={input}
-          type="file"
-          accept={ACCEPT_ATTRIBUTE}
-          className="hidden"
-          aria-label={`Choose ${upload.filename} to resume ${upload.title}`}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void onFile(file);
-          }}
-        />
-        <Button variant="outline" size="xs" disabled={busy} onClick={() => input.current?.click()}>
-          Resume
-        </Button>
-        <Button variant="ghost" size="xs" disabled={busy} onClick={() => void onDiscard()}>
-          Discard
-        </Button>
+    <li className="flex items-start gap-3 py-2 pr-3 pl-4">
+      <PauseCircle className="text-warning size-5 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-sm font-medium">{upload.title}</p>
+        <p className="text-muted-foreground text-xs">Interrupted. Choose {upload.filename} to resume.</p>
+        <div className="mt-2 flex gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept={ACCEPT_ATTRIBUTE}
+            className="hidden"
+            aria-label={`Choose ${upload.filename} to resume ${upload.title}`}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void onFile(file);
+            }}
+          />
+          <Button variant="outline" size="xs" disabled={busy} onClick={() => input.current?.click()}>
+            Resume
+          </Button>
+          <Button variant="ghost" size="xs" disabled={busy} onClick={() => void onDiscard()}>
+            Discard
+          </Button>
+        </div>
       </div>
     </li>
   );
@@ -78,15 +76,5 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
 
 /** Uploads a refresh, a closed tab or a lost connection interrupted: resume with the same file, or discard. */
 export function InterruptedUploads({ uploads }: { uploads: readonly ResumableUpload[] }) {
-  if (uploads.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-medium">Interrupted uploads</p>
-      <ul className="flex flex-col gap-2">
-        {uploads.map((upload) => (
-          <InterruptedUpload key={upload.videoId} upload={upload} />
-        ))}
-      </ul>
-    </div>
-  );
+  return uploads.map((upload) => <InterruptedUpload key={upload.videoId} upload={upload} />);
 }

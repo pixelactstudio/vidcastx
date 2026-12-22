@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { KeyRound, Unlink } from "lucide-react";
+import { Key01, LinkBroken01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
@@ -28,7 +28,7 @@ export function ResetPasswordForm({ token, error }: ResetPasswordFormProps) {
 function InvalidLink() {
   return (
     <AuthLayout
-      icon={Unlink}
+      icon={LinkBroken01}
       tone="warning"
       title="This link no longer works"
       description="Reset links expire after one hour and work once. Ask for a new one."
@@ -65,11 +65,7 @@ function NewPasswordForm({ token }: { token: string }) {
   });
 
   return (
-    <AuthLayout
-      icon={KeyRound}
-      title="Set a new password"
-      description="Resetting it signs you out on every other device."
-    >
+    <AuthLayout icon={Key01} title="Set a new password" description="Resetting it signs you out on every other device.">
       <form
         className="flex flex-col gap-4"
         noValidate

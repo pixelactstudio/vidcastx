@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileDown, Lock, Search } from "lucide-react";
+import { FileDownload02, Lock01, SearchLg } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -35,7 +35,7 @@ function MatchRow({ match, onHold }: { match: DiscoveryMatch; onHold: () => void
       </div>
       {match.held ? null : (
         <Button variant="outline" size="sm" aria-label={`Hold ${match.title}`} onClick={onHold}>
-          <Lock />
+          <Lock01 />
           Hold
         </Button>
       )}
@@ -79,7 +79,7 @@ function Results({ orgId, query }: { orgId: string; query: string }) {
               setHolding("all");
             }}
           >
-            <Lock />
+            <Lock01 />
             Hold all
           </Button>
           <Button
@@ -90,7 +90,7 @@ function Results({ orgId, query }: { orgId: string; query: string }) {
               exportAll.mutate(query);
             }}
           >
-            <FileDown />
+            <FileDownload02 />
             Export all
           </Button>
         </div>
@@ -150,7 +150,7 @@ export function DiscoverySection({ orgId }: { orgId: string }) {
           </div>
           <form.AppForm>
             <form.SubmitButton pendingLabel="Searching...">
-              <Search />
+              <SearchLg />
               Find videos
             </form.SubmitButton>
           </form.AppForm>
