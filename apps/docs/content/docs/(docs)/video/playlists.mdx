@@ -16,7 +16,7 @@ A playlist is an ordered list of the organization's videos. A public playlist ha
 | `playbackId`  | string         | `plb_…`, the public handle in the page and embed URLs.                            |
 | `createdBy`   | string or null | The member who made it; null for an API key.                                      |
 | `videoCount`  | integer        | Videos in the playlist.                                                           |
-| `videos`      | array          | Only on `GET /api/v1/playlists/{id}`: the videos in order, with their `position`. |
+| `videos`      | array          | Only on `GET /api/v1/playlists/{id}`: the videos in order, with their `position` and, when the public page leaves one out, why (`skipped`: `trashed`, `taken_down`, `not_ready` or `private`). |
 
 A playlist holds at most 500 videos, each once.
 
@@ -31,6 +31,7 @@ A playlist holds at most 500 videos, each once.
 | `DELETE /api/v1/playlists/{id}`                  | Deletes the playlist. Its videos stay.                                        |
 | `PUT /api/v1/playlists/{id}/videos`              | Replaces the videos with `videoIds`, in that order. Use it to reorder.        |
 | `POST /api/v1/playlists/{id}/videos`             | Adds `videoId` at `position` (the end by default).                            |
+| `PATCH /api/v1/playlists/{id}/videos/{videoId}` | Moves the video to `position` (0 is first). |
 | `DELETE /api/v1/playlists/{id}/videos/{videoId}` | Removes the video from the playlist.                                          |
 
 ```bash

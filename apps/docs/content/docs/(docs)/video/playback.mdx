@@ -25,6 +25,7 @@ New videos are `private`. Change the visibility with `PATCH /api/v1/videos/{id}`
 | Status | Error                               | Cause                                                                 |
 | ------ | ----------------------------------- | --------------------------------------------------------------------- |
 | 404    | `Playback not found`                | No such playback ID, the video is not `ready`, or it is in the trash. |
+| 409    | `This video is not ready to play yet`, or `This video could not be processed` | Only from `GET /api/v1/playback/{playbackId}`: a public video, or a signed one with a valid token, that is still being processed (`"code": "not_ready"`) or failed (`"code": "failed"`). Without a valid token a private video answers `404`. |
 | 401    | `Playback token required`           | A `signed` video without `?token=`.                                   |
 | 403    | `Invalid or expired playback token` | The token is wrong, for another video, or past its expiry.            |
 

@@ -225,12 +225,12 @@ Each delivery shows its `status` (`pending`, `succeeded` or `failed`), `attemptC
     "playbackPolicy": "signed",
     "duration": 2712.4,
     "failureReason": null,
-    "thumbnailUrl": "https://media.example.com/...&X-Amz-Signature=..."
+    "thumbnailUrl": "https://api.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/thumbnail"
   }
 }
 ```
 
-`data` is the same video object `GET /api/v1/videos/{id}` returns (shortened here). Its `thumbnailUrl` and `previewUrl` are presigned and expire after an hour, so store the `playbackId` and build playback URLs from it, not the presigned links. All event types and their `data` are in the [webhook event reference](/docs/integrations/webhook-events).
+`data` is the same video object `GET /api/v1/videos/{id}` returns (shortened here). In an event, its `thumbnailUrl` and `previewUrl` are playback URLs that do not expire, so you can store them; those of a `signed` video need a playback token (`?token=`). All event types and their `data` are in the [webhook event reference](/docs/integrations/webhook-events).
 
 ## Retries and missed events
 

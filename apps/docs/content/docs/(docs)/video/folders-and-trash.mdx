@@ -63,7 +63,7 @@ Deleting a folder never deletes what is in it. A folder with folders or videos i
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `folder`                        | The folder you opened, or `null` at the top level.                                                                                                    |
 | `ancestors`                     | The path from the top level down, as `{ id, name, parentId }`, for a breadcrumb.                                                                      |
-| `folders`                       | The folders directly inside it, each with `videoCount` and `subfolderCount`.                                                                          |
+| `folders`                       | The folders directly inside it, each with `videoCount` (directly inside), `totalVideoCount` (everything below too) and `subfolderCount`.                                                                          |
 | `videos`                        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
 | `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`.                                                         |
 | `nextCursor`                    | Pass it as `cursor` for the next page of videos; `null` on the last page.                                                                             |
@@ -86,7 +86,7 @@ Set a video's folder with `PATCH /api/v1/videos/{id}` and `{ "folderId": "fld_â€
 
 It sends `video.trashed`, and the video's `deletedAt` is set. Trashing needs an owner or admin role (API keys have it). Trashing a video that is already in the trash changes nothing and sends nothing.
 
-`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Restoring needs an owner or admin role (API keys have it), like trashing; members see the trash read-only. A restore sends no webhook.
+`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first; `deletesAt` says when each video is deleted for good. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Restoring needs an owner or admin role (API keys have it), like trashing; members see the trash read-only. A restore sends no webhook.
 
 ### Permanent delete
 
