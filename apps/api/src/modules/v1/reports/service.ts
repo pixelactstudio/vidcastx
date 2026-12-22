@@ -70,7 +70,16 @@ async function presentReport(row: ReportRow, video: ReportVideo, names: Readonly
 }
 
 const REPORT_VIDEO = {
-  columns: { id: true, title: true, playbackId: true, visibility: true, playbackPolicy: true, takenDownAt: true, duration: true, views: true },
+  columns: {
+    id: true,
+    title: true,
+    playbackId: true,
+    visibility: true,
+    playbackPolicy: true,
+    takenDownAt: true,
+    duration: true,
+    views: true,
+  },
   with: {
     assets: {
       columns: { storageKey: true },
@@ -138,10 +147,7 @@ export const ReportService = {
       pageSize <= 0
         ? []
         : db.query.abuseReports.findMany({
-            where: and(
-              eq(abuseReports.orgId, orgId),
-              query.status ? eq(abuseReports.status, query.status) : undefined,
-            ),
+            where: and(eq(abuseReports.orgId, orgId), query.status ? eq(abuseReports.status, query.status) : undefined),
             orderBy: [desc(abuseReports.createdAt), desc(abuseReports.id)],
             limit: pageSize,
             offset,

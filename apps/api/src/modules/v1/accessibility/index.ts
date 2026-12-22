@@ -48,7 +48,9 @@ const AccessibilityVideoQuery = t.Object({
     ),
   ),
   sort: t.Optional(
-    t.Union([t.Literal("newest"), t.Literal("views")], { description: "`newest` by default; `views`: most viewed first" }),
+    t.Union([t.Literal("newest"), t.Literal("views")], {
+      description: "`newest` by default; `views`: most viewed first",
+    }),
   ),
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 25 })),
@@ -100,7 +102,8 @@ export const accessibilityController = new Elysia({ prefix: "/accessibility", na
     },
     {
       detail: operation("Accessibility", "List ready videos by accessibility", {
-        description: "Newest or most viewed first, 25 a page by default. Someone limited to some folders gets the videos of those folders, here and in the report.",
+        description:
+          "Newest or most viewed first, 25 a page by default. Someone limited to some folders gets the videos of those folders, here and in the report.",
       }),
       query: AccessibilityVideoQuery,
       response: { 200: AccessibilityVideoList },

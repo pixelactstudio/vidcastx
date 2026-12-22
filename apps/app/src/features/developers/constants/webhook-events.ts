@@ -1,5 +1,5 @@
-import type { SubscribableEventType } from "@server/webhooks/events";
 import type { Treaty } from "@elysiajs/eden";
+import type { SubscribableEventType } from "@server/webhooks/events";
 
 import type { api } from "#app/lib/api";
 
@@ -41,8 +41,14 @@ const EVENT_GROUPS = [
       { type: "video.captions.deleted", description: "A caption track was deleted." },
       { type: "video.ai.ready", description: "Captions, chapters, summary and search index are ready." },
       { type: "video.ai.failed", description: "AI processing of a video gave up." },
-      { type: "video.accessibility.complete", description: "A video has reviewed captions and a stated audio description." },
-      { type: "video.accessibility.incomplete", description: "A complete video lost its reviewed captions or audio description." },
+      {
+        type: "video.accessibility.complete",
+        description: "A video has reviewed captions and a stated audio description.",
+      },
+      {
+        type: "video.accessibility.incomplete",
+        description: "A complete video lost its reviewed captions or audio description.",
+      },
     ],
   },
   {
@@ -60,7 +66,10 @@ const EVENT_GROUPS = [
       { type: "upload.created", description: "A direct upload was created, with its draft video." },
       { type: "upload.completed", description: "A browser finished a direct upload and its video was queued." },
       { type: "upload.cancelled", description: "A direct upload was cancelled and its draft deleted." },
-      { type: "upload.timed_out", description: "A direct upload expired before it was finished and its draft was deleted." },
+      {
+        type: "upload.timed_out",
+        description: "A direct upload expired before it was finished and its draft was deleted.",
+      },
       { type: "upload.errored", description: "The browser aborted a direct upload and its video failed." },
     ],
   },
@@ -87,7 +96,10 @@ const EVENT_GROUPS = [
       { type: "simulcast_target.starting", description: "Forwarding to a simulcast target is starting." },
       { type: "simulcast_target.live", description: "A live stream is being forwarded to a simulcast target." },
       { type: "simulcast_target.retrying", description: "The connection to a simulcast target dropped; retrying." },
-      { type: "simulcast_target.failed", description: "Forwarding to a simulcast target gave up after repeated failures." },
+      {
+        type: "simulcast_target.failed",
+        description: "Forwarding to a simulcast target gave up after repeated failures.",
+      },
       { type: "simulcast_target.idle", description: "Forwarding to a simulcast target stopped." },
     ],
   },
@@ -97,8 +109,9 @@ type ListedEventType = (typeof EVENT_GROUPS)[number]["events"][number]["type"];
 type MissingEventType = Exclude<WebhookEventType, ListedEventType>;
 
 /** The groups. An event the API sends and no group lists fails type-checking here, with its name. */
-export const WEBHOOK_EVENT_GROUPS: [MissingEventType] extends [never] ? readonly WebhookEventGroup[] : MissingEventType =
-  EVENT_GROUPS;
+export const WEBHOOK_EVENT_GROUPS: [MissingEventType] extends [never]
+  ? readonly WebhookEventGroup[]
+  : MissingEventType = EVENT_GROUPS;
 
 /** Every event with its description, in the order of the groups. */
 export const WEBHOOK_EVENTS: readonly WebhookEvent[] = WEBHOOK_EVENT_GROUPS.flatMap((group) => group.events);

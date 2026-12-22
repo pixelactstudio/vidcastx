@@ -1,8 +1,8 @@
 import { app } from "@server/app";
 import { CLAIM } from "@server/lti/claims";
 import { escapeHtml } from "@server/lti/html";
-import { pickableVideos } from "@server/lti/service";
 import { jwksCacheKey } from "@server/lti/platform-keys";
+import { pickableVideos } from "@server/lti/service";
 import { webhookSettings } from "@server/webhooks/settings";
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

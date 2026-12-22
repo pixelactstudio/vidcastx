@@ -61,7 +61,9 @@ export const HomeResponse = t.Object({
         ),
       ),
     }),
-    { description: "What waits for you: a member sees their own videos only. Null for a viewer, who can change nothing" },
+    {
+      description: "What waits for you: a member sees their own videos only. Null for a viewer, who can change nothing",
+    },
   ),
   inProgress: t.Object(
     {

@@ -121,7 +121,8 @@ describe("reading reports", () => {
   it("lists every state without a filter, a page at a time", async () => {
     const owner = await createSession();
     const video = await publicVideo(owner);
-    for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"]) await fileReport(video.playbackId, { reason: "spam" }, ip);
+    for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"])
+      await fileReport(video.playbackId, { reason: "spam" }, ip);
     const list = async (query: string) => {
       const response = await call("GET", `/reports${query}`, { headers: owner.headers });
       return (await response.json()) as ReportList & { total: number; more: boolean };
