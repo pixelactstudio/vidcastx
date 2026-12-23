@@ -46,7 +46,7 @@ export function Steps({ label, steps }: { label: string; steps: readonly Step[] 
               />
             ) : null}
           </div>
-          <div className={cn("flex min-w-0 flex-col", index < steps.length - 1 && "pb-5")}>
+          <div className={cn("flex min-w-0 flex-col gap-0.5", index < steps.length - 1 && "pb-5")}>
             <p
               className={cn(
                 "text-sm font-medium",

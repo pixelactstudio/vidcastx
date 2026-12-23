@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@vidcastx/ui/components/button";
 
 import type { ResumableUpload } from "#app/features/uploads/utils/upload-resume";
-import { discardInterrupted, resumeMismatch, resumeUpload } from "#app/features/uploads/api/upload-manager";
+import { resumeFromFile } from "#app/features/uploads/api/resume-from-file";
+import { discardInterrupted } from "#app/features/uploads/api/upload-manager";
 import { ACCEPT_ATTRIBUTE } from "#app/features/uploads/utils/upload-request";
 import { errorMessage } from "#app/lib/api-error";
 
@@ -14,21 +15,9 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   const [busy, setBusy] = useState(false);
 
   async function onFile(file: File) {
-    const mismatch = resumeMismatch(upload, file);
-    if (mismatch) {
-      toast.error(mismatch, { duration: Infinity });
-      return;
-    }
     setBusy(true);
-    try {
-      const id = await resumeUpload(upload, file);
-      if (!id) toast.info(`${upload.title} has already finished uploading.`);
-    } catch (error) {
-      console.error(`could not resume the upload of ${upload.videoId}`, error);
-      toast.error(errorMessage(error, "The upload could not be resumed"), { duration: Infinity });
-    } finally {
-      setBusy(false);
-    }
+    await resumeFromFile(upload, file);
+    setBusy(false);
   }
 
   async function onDiscard() {

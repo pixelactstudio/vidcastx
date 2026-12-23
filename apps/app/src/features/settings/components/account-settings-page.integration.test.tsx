@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
 import { AccountSettingsPage } from "#app/features/settings/components/account-settings-page";
-import { failure, installFakeApi, reply } from "#app/test/fake-api";
+import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const AUTH = "/api/auth";
@@ -59,6 +59,11 @@ const LAPTOP: SessionFixture = {
   ipAddress: "10.0.0.9",
 };
 
+/** An error in the auth server's shape, which names it `message`. */
+function refusal(message: string) {
+  return reply({ message }, 400);
+}
+
 /** A fake auth API whose sessions and linked accounts change as the page edits them. */
 function fakeAccountServer({ providers = ["credential"] }: { providers?: string[] } = {}) {
   const sessions = [CURRENT, LAPTOP];
@@ -102,7 +107,7 @@ function fakeAccountServer({ providers = ["credential"] }: { providers?: string[
     .on("POST", `${AUTH}/change-email`, reply({ status: true }))
     .on("POST", `${AUTH}/change-password`, ({ body }) => {
       const { currentPassword } = z.object({ currentPassword: z.string() }).parse(body);
-      return currentPassword === "wrong-pass" ? failure(400, "Invalid password") : reply({ token: null, user: USER });
+      return currentPassword === "wrong-pass" ? refusal("Invalid password") : reply({ token: null, user: USER });
     })
     .on("POST", `${AUTH}/revoke-session`, ({ body }) => {
       const { token } = z.object({ token: z.string() }).parse(body);
@@ -128,20 +133,35 @@ async function renderPage(socialProviders: ("github" | "discord")[] = []) {
   );
 }
 
+async function openPasswordDialog() {
+  const view = await renderPage();
+  await view.user.click(await screen.findByRole("button", { name: "Change password" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Change your password" }));
+  return { ...view, dialog };
+}
+
+async function typePasswords(
+  { user, dialog }: Awaited<ReturnType<typeof openPasswordDialog>>,
+  current: string,
+  again = "new-password-1",
+) {
+  await user.type(dialog.getByLabelText("Current password"), current);
+  await user.type(dialog.getByLabelText("New password"), "new-password-1");
+  await user.type(dialog.getByLabelText("New password again"), again);
+  await user.click(dialog.getByRole("button", { name: "Change password" }));
+}
+
 describe("Account settings page", () => {
-  test("saves a new name", async () => {
+  test("saves a new name from the save bar", async () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    const save = screen.getByRole("button", { name: "Save profile" });
-    expect(save).toBeDisabled();
-    expect(screen.getByText("maya@acme.test")).toBeVisible();
-    expect(screen.getByText("Verified")).toBeVisible();
-
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
     const name = screen.getByLabelText("Name");
     await user.clear(name);
     await user.type(name, "  Maya R. Chen ");
-    await user.click(save);
+    expect(screen.getByText("Your name is changed")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/update-user`).map((request) => request.body)).toEqual([
@@ -150,13 +170,26 @@ describe("Account settings page", () => {
     });
   });
 
+  test("refuses an empty name", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    await user.clear(screen.getByLabelText("Name"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Enter your name.")).toBeVisible();
+    expect(api.requestsTo("POST", `${AUTH}/update-user`)).toHaveLength(0);
+  });
+
   test("asks to move the account to another address, confirmed from that address", async () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    expect(screen.getByText("We send a link to the new address. Nothing changes until you open it.")).toBeVisible();
-    await user.type(screen.getByLabelText("New email address"), " Maya@NewCo.test ");
-    await user.click(screen.getByRole("button", { name: "Change email" }));
+    await user.click(await screen.findByRole("button", { name: "Change email" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Change your email address" }));
+    expect(dialog.getByText("We send a link to the new address. Nothing changes until you open it.")).toBeVisible();
+    await user.type(dialog.getByLabelText("New email address"), " Maya@NewCo.test ");
+    await user.click(dialog.getByRole("button", { name: "Send the link" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/change-email`).map((request) => request.body)).toEqual([
@@ -164,7 +197,7 @@ describe("Account settings page", () => {
       ]);
     });
     await waitFor(() => {
-      expect(screen.getByLabelText("New email address")).toHaveValue("");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(screen.getByText("maya@acme.test")).toBeVisible();
   });
@@ -173,21 +206,20 @@ describe("Account settings page", () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    await user.type(screen.getByLabelText("New email address"), "not-an-email");
-    await user.click(screen.getByRole("button", { name: "Change email" }));
+    await user.click(await screen.findByRole("button", { name: "Change email" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("New email address"), "not-an-email");
+    await user.click(dialog.getByRole("button", { name: "Send the link" }));
 
-    expect(await screen.findByText("Enter a valid email address")).toBeVisible();
+    expect(await dialog.findByText("Enter a valid email address.")).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/change-email`)).toHaveLength(0);
   });
 
   test("changes the password and signs out the other devices", async () => {
     const api = fakeAccountServer();
-    const { user } = await renderPage();
+    const view = await openPasswordDialog();
 
-    await user.type(await screen.findByLabelText("Current password"), "old-password");
-    await user.type(screen.getByLabelText("New password"), "new-password-1");
-    await user.type(screen.getByLabelText("Confirm the new password"), "new-password-1");
-    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await typePasswords(view, "old-password");
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/change-password`).map((request) => request.body)).toEqual([
@@ -195,56 +227,50 @@ describe("Account settings page", () => {
       ]);
     });
     await waitFor(() => {
-      expect(screen.getByLabelText("Current password")).toHaveValue("");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 
   test("refuses a confirmation that does not match", async () => {
     const api = fakeAccountServer();
-    const { user } = await renderPage();
+    const view = await openPasswordDialog();
 
-    await user.type(await screen.findByLabelText("Current password"), "old-password");
-    await user.type(screen.getByLabelText("New password"), "new-password-1");
-    await user.type(screen.getByLabelText("Confirm the new password"), "new-password-2");
-    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await typePasswords(view, "old-password", "new-password-2");
 
-    expect(await screen.findByText("The passwords do not match")).toBeVisible();
+    expect(await view.dialog.findByText("The passwords do not match.")).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/change-password`)).toHaveLength(0);
   });
 
-  test("keeps the typed password when the current one is wrong", async () => {
+  test("says under the field that the current password is wrong", async () => {
     fakeAccountServer();
-    const { user } = await renderPage();
+    const view = await openPasswordDialog();
 
-    await user.type(await screen.findByLabelText("Current password"), "wrong-pass");
-    await user.type(screen.getByLabelText("New password"), "new-password-1");
-    await user.type(screen.getByLabelText("Confirm the new password"), "new-password-1");
-    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await typePasswords(view, "wrong-pass");
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Change password" })).toBeEnabled();
-    });
-    expect(screen.getByLabelText("Current password")).toHaveValue("wrong-pass");
+    expect(await view.dialog.findByText("This is not your password.")).toBeVisible();
+    expect(view.dialog.getByLabelText("Current password")).toHaveValue("wrong-pass");
   });
 
-  test("hides the password section from an account without one", async () => {
+  test("offers no password change to an account without one, and keeps its only way in", async () => {
     fakeAccountServer({ providers: ["github"] });
     await renderPage(["github"]);
 
-    const methods = within(await screen.findByRole("list", { name: "Sign-in methods" }));
-    expect(methods.getByText("No password: you sign in with a connected account")).toBeVisible();
-    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
-    // GitHub is the only way in, so it cannot be disconnected.
-    expect(methods.getByRole("button", { name: "Disconnect" })).toBeDisabled();
+    const methods = within(await screen.findByRole("list", { name: "Ways to sign in" }));
+    expect(methods.getByText("None. You sign in with GitHub.")).toBeVisible();
+    expect(methods.getByText("Your only way in")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Change password" })).not.toBeInTheDocument();
+    expect(methods.queryByRole("button", { name: "Disconnect GitHub" })).not.toBeInTheDocument();
   });
 
-  test("disconnects a social account when a password remains", async () => {
+  test("disconnects a social account after asking", async () => {
     const api = fakeAccountServer({ providers: ["credential", "github"] });
     const { user } = await renderPage(["github", "discord"]);
 
-    const methods = within(await screen.findByRole("list", { name: "Sign-in methods" }));
+    const methods = within(await screen.findByRole("list", { name: "Ways to sign in" }));
     expect(methods.getByRole("button", { name: "Connect Discord" })).toBeEnabled();
-    await user.click(methods.getByRole("button", { name: "Disconnect" }));
+    await user.click(methods.getByRole("button", { name: "Disconnect GitHub" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Disconnect GitHub?" }));
+    await user.click(dialog.getByRole("button", { name: "Disconnect" }));
 
     expect(await methods.findByRole("button", { name: "Connect GitHub" })).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/unlink-account`).map((request) => request.body)).toEqual([
@@ -263,25 +289,24 @@ describe("Account settings page", () => {
     });
   });
 
-  test("lists the sessions, this device first, and signs one out", async () => {
+  test("lists the devices, this one first, and signs one out", async () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    const list = await screen.findByRole("list", { name: "Sessions" });
+    const list = await screen.findByRole("list", { name: "Signed-in devices" });
     const [first, second] = within(list).getAllByRole("listitem");
     expect(first).toHaveTextContent("Chrome on macOS");
     expect(first).toHaveTextContent("This device");
     expect(second).toHaveTextContent("Firefox on Windows");
-    expect(screen.getByText("1 other device signed in.")).toBeVisible();
 
-    if (!second) throw new Error("expected a second session");
-    await user.click(within(second).getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Sign out Firefox on Windows" }));
 
-    expect(await screen.findByText("No other device is signed in.")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Sign out other devices" })).toBeDisabled();
+    });
     expect(api.requestsTo("POST", `${AUTH}/revoke-session`).map((request) => request.body)).toEqual([
       { token: "tok_laptop" },
     ]);
-    expect(screen.getByRole("button", { name: "Sign out other devices" })).toBeDisabled();
   });
 
   test("signs out every other device at once", async () => {
@@ -290,7 +315,9 @@ describe("Account settings page", () => {
 
     await user.click(await screen.findByRole("button", { name: "Sign out other devices" }));
 
-    expect(await screen.findByText("No other device is signed in.")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Sign out Firefox on Windows" })).not.toBeInTheDocument();
+    });
     expect(api.requestsTo("POST", `${AUTH}/revoke-other-sessions`)).toHaveLength(1);
   });
 
@@ -317,19 +344,19 @@ describe("Account settings page", () => {
     const api = fakeAccountServer();
     const { user } = await renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Request export" }));
+    await user.click(await screen.findByRole("button", { name: "Export my data" }));
 
     const list = within(await screen.findByRole("list", { name: "Your exports" }));
     expect(list.getByText("Your data")).toBeVisible();
-    expect(list.getByText("Queued")).toBeVisible();
+    expect(list.getByText("Preparing")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/me/exports")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Request export" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Export my data" })).toBeDisabled();
   });
 
   test("asks for the phrase and the password before deleting the account", async () => {
     fakeAccountServer();
     const { user } = await renderPage();
-    await screen.findByRole("list", { name: "Sign-in methods" });
+    await screen.findByRole("list", { name: "Ways to sign in" });
 
     await user.click(screen.getByRole("button", { name: "Delete account" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Delete your account?" }));
@@ -342,26 +369,27 @@ describe("Account settings page", () => {
     expect(confirm).toBeEnabled();
   });
 
+  const SETUP = {
+    totpURI: "otpauth://totp/Vidcastx:maya%40acme.test?secret=JBSWY3DPEHPK3PXP&issuer=Vidcastx",
+    backupCodes: ["aaaa-1111", "bbbb-2222"],
+  };
+
   test("sets up two-factor authentication with the password and a code from the app", async () => {
     const api = fakeAccountServer()
-      .on(
-        "POST",
-        `${AUTH}/two-factor/enable`,
-        reply({
-          totpURI: "otpauth://totp/Vidcastx:maya%40acme.test?secret=JBSWY3DPEHPK3PXP&issuer=Vidcastx",
-          backupCodes: ["aaaa-1111", "bbbb-2222"],
-        }),
-      )
+      .on("POST", `${AUTH}/two-factor/enable`, reply(SETUP))
       .on("POST", `${AUTH}/two-factor/verify-totp`, reply({ token: "tok", user: USER }));
     const { user } = await renderPage();
 
-    await user.type(await screen.findByLabelText("Account password"), "correct-horse");
     await user.click(screen.getByRole("button", { name: "Set up two-factor" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Set up two-factor authentication" }));
+    await user.type(await dialog.findByLabelText("Your password"), "correct-horse");
+    await user.click(dialog.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByLabelText("Setup key")).toHaveValue("JBSW Y3DP EHPK 3PXP");
-    expect(within(screen.getByRole("list", { name: "Backup codes" })).getByText("aaaa-1111")).toBeVisible();
-    await user.type(screen.getByLabelText("Code from the app"), "123456");
-    await user.click(screen.getByRole("button", { name: "Turn on" }));
+    expect(await dialog.findByText("JBSW Y3DP EHPK 3PXP")).toBeVisible();
+    expect(dialog.getByRole("img", { name: "QR code of the setup key" })).toBeVisible();
+    expect(within(dialog.getByRole("list", { name: "Backup codes" })).getByText("aaaa-1111")).toBeVisible();
+    await user.type(dialog.getByLabelText("Code from the app"), "123456");
+    await user.click(dialog.getByRole("button", { name: "Turn on" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/two-factor/verify-totp`).map((request) => request.body)).toEqual([
@@ -371,5 +399,35 @@ describe("Account settings page", () => {
     expect(api.requestsTo("POST", `${AUTH}/two-factor/enable`).map((request) => request.body)).toEqual([
       { password: "correct-horse" },
     ]);
+  });
+
+  test("says under the field that the password is wrong", async () => {
+    fakeAccountServer().on("POST", `${AUTH}/two-factor/enable`, refusal("Invalid password"));
+    const { user } = await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Set up two-factor" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(await dialog.findByLabelText("Your password"), "wrong-pass");
+    await user.click(dialog.getByRole("button", { name: "Continue" }));
+
+    expect(await dialog.findByText("This is not your password.")).toBeVisible();
+  });
+
+  test("names the organization that keeps the account from being deleted", async () => {
+    fakeAccountServer().on(
+      "POST",
+      `${AUTH}/delete-user`,
+      refusal("You are the only owner of Acme. Make someone else an owner or delete the organization first."),
+    );
+    const { user } = await renderPage();
+    await screen.findByRole("list", { name: "Ways to sign in" });
+
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete your account?" }));
+    await user.type(dialog.getByLabelText(/to confirm/), "delete my account");
+    await user.type(dialog.getByLabelText("Your password"), "old-password");
+    await user.click(dialog.getByRole("button", { name: "Delete account" }));
+
+    expect(await dialog.findByText("You are the only owner of Acme")).toBeVisible();
   });
 });

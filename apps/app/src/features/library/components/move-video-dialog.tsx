@@ -17,7 +17,7 @@ export function MoveVideoDialog({ open, onOpenChange, videoId, title, currentFol
       open={open}
       onOpenChange={onOpenChange}
       title="Move video"
-      description={`Open the folder you want "${title}" in, then choose Move here.`}
+      description={`Open the folder “${title}” should go to.`}
       currentFolderId={currentFolderId}
       pending={move.isPending}
       onMove={(folderId) => {

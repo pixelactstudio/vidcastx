@@ -1,5 +1,5 @@
 import { Suspense, use } from "react";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, rootRouteId } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { staticFunctionMiddleware } from "@tanstack/start-static-server-functions";
 import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
@@ -72,7 +72,8 @@ const loadPage = createServerFn({ method: "GET" })
 export const Route = createFileRoute("/docs/$")({
   loader: async ({ params }) => {
     const data = await loadPage({ data: params._splat ?? "" });
-    if (!data) throw notFound();
+    // The root's page: inside the docs layout it would sit under a second header, beside an empty sidebar.
+    if (!data) throw notFound({ routeId: rootRouteId });
 
     if (data.type === "docs") await docs.getPage(data.path)?.preload();
     return data;
@@ -86,7 +87,7 @@ function Page() {
 
   if (data.type === "openapi") {
     return (
-      <DocsPage full>
+      <DocsPage full className="xl:pt-12">
         <DocsTitle>{data.title}</DocsTitle>
         {/* The operation renders its own description, as Markdown. */}
         <DocsBody>
@@ -125,7 +126,7 @@ function Content({ path, title, description, markdownUrl, githubUrl }: ContentPr
   const MDX = page.body;
 
   return (
-    <DocsPage toc={toc} tableOfContent={{ style: "clerk" }}>
+    <DocsPage toc={toc} tableOfContent={{ style: "clerk" }} className="max-w-206 justify-self-start xl:pt-12">
       <DocsTitle>{title}</DocsTitle>
       <DocsDescription>{description}</DocsDescription>
       <div className="-mt-4 flex flex-row flex-wrap items-center gap-2 border-b pb-6">

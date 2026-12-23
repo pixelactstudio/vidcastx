@@ -8,13 +8,14 @@ const Override = z.enum(["inherit", "on", "off"]);
 export type Override = z.infer<typeof Override>;
 
 /**
- * The viewer access form of a video. `password` is blank to keep the one already set; a video
+ * The viewer access form of a video. `public` stands for a public video; the others are how a private one
+ * is let in. `password` is blank to keep the one already set; a video
  * switching to password access without one needs it typed in.
  */
 export function viewerAccessSchema(hasPassword: boolean) {
   return z
     .object({
-      access: z.enum(["token", "password", "members"]),
+      access: z.enum(["public", "token", "password", "members"]),
       password: z
         .string()
         .max(128, "Use at most 128 characters")
@@ -41,13 +42,13 @@ export type ViewerAccessValues = z.infer<ReturnType<typeof viewerAccessSchema>>;
 const OptionalTime = z
   .string()
   .trim()
-  .refine((value) => value === "" || parseStartTime(value) !== undefined, "Use a time such as 1:30 or 90");
+  .refine((value) => value === "" || parseStartTime(value) !== undefined, "Use a time such as 1:30");
 
 export const CallToActionSchema = z
   .object({
     placement: z.enum(["overlay", "end"]),
     text: z.string().trim().max(140, "Use at most 140 characters"),
-    buttonLabel: z.string().trim().min(1, "Enter the button's label").max(40, "Use at most 40 characters"),
+    buttonLabel: z.string().trim().min(1, "Enter the button’s label").max(40, "Use at most 40 characters"),
     url: z
       .string()
       .trim()

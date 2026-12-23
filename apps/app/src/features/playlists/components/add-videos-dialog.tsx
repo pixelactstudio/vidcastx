@@ -75,7 +75,9 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
           {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
           {videos.isError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
           {videos.data && shown.length === 0 ? (
-            <p className="text-muted-foreground p-4 text-sm">No ready videos match.</p>
+            <p className="text-muted-foreground p-4 text-sm">
+              {needle ? `No ready videos match “${query.trim()}”` : "No ready videos yet."}
+            </p>
           ) : null}
           {shown.map((video) => {
             const inPlaylist = held.has(video.id);

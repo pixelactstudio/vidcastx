@@ -15,11 +15,6 @@ export function formatViews(views: number): string {
   return `${views.toLocaleString("en-US")} ${views === 1 ? "view" : "views"}`;
 }
 
-/** `1.2k views`: a count for a card, where the exact number does not matter. */
-export function formatViewsShort(views: number): string {
-  return `${formatCompact(views)} ${views === 1 ? "view" : "views"}`;
-}
-
 /** `842`, `1.2k`, `48.2k`, `3.1M`. */
 export function formatCompact(value: number): string {
   return value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }).replace("K", "k");

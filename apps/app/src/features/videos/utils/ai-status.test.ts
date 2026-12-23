@@ -41,7 +41,7 @@ describe("aiStageLabel", () => {
     expect(aiStageLabel({ stage: "translate", language: "pt-BR" })).toBe("Brazilian Portuguese captions");
     expect(aiStageLabel({ stage: "translate", language: null })).toBe("Translation");
     expect(aiStageLabel({ stage: "generate_tags", language: null })).toBe("Tags");
-    expect(aiStageLabel({ stage: "extract", language: null })).toBe("Extraction");
+    expect(aiStageLabel({ stage: "extract", language: null })).toBe("Answers to your question");
   });
 });
 

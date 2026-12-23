@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FolderPlus } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -13,8 +14,11 @@ import {
 import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import { DialogCancel } from "#app/components/dialog-parts";
+import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
+import { ROOT_LABEL } from "#app/features/library/utils/browse";
+import { useActiveOrg } from "#app/features/organizations";
 
 interface MoveDialogProps {
   open: boolean;
@@ -29,7 +33,7 @@ interface MoveDialogProps {
   onMove: (folderId: string | null) => void;
 }
 
-/** Pick a folder by opening it, then "Move here". */
+/** Pick a folder by opening it, then "Move to" it. */
 export function MoveDialog({
   open,
   onOpenChange,
@@ -40,8 +44,12 @@ export function MoveDialog({
   pending,
   onMove,
 }: MoveDialogProps) {
+  const { id: orgId } = useActiveOrg();
   const [creating, setCreating] = useState(false);
   const [target, setTarget] = useState<string | null>(currentFolderId);
+  // The picker asks for the same level, so naming the target costs no request.
+  const level = useQuery({ ...folderLevelQueryOptions(orgId, target), enabled: open });
+  const targetName = target === null ? ROOT_LABEL : (level.data?.ancestors.at(-1)?.name ?? "this folder");
 
   useEffect(() => {
     if (open) setTarget(currentFolderId);
@@ -58,7 +66,7 @@ export function MoveDialog({
         <DialogFooter>
           <Button
             variant="ghost"
-            className="sm:mr-auto"
+            className="md:mr-auto"
             onClick={() => {
               setCreating(true);
             }}
@@ -74,7 +82,7 @@ export function MoveDialog({
             }}
           >
             {pending ? <Spinner /> : null}
-            Move here
+            <span className="max-w-60 truncate">Move to {targetName}</span>
           </Button>
         </DialogFooter>
         <NewFolderDialog open={creating} onOpenChange={setCreating} parentId={target} />

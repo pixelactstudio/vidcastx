@@ -12,12 +12,12 @@ export const WatermarkPositionSchema = z.enum(["top-left", "top-right", "bottom-
 
 /** The watermark form: empty text turns it off; opacity is typed as a percentage. */
 export const WatermarkSchema = z.object({
-  text: z.string().trim().max(100, "Use at most 100 characters"),
+  text: z.string().trim().max(100, "Use at most 100 characters."),
   position: WatermarkPositionSchema,
   opacity: z
     .string()
     .trim()
-    .refine((value) => /^\d+$/.test(value), "Enter a whole number")
-    .refine((value) => Number(value) >= 10 && Number(value) <= 100, "Use 10 to 100"),
+    .refine((value) => /^\d+$/.test(value), "Enter a whole number.")
+    .refine((value) => Number(value) >= 10 && Number(value) <= 100, "Use 10 to 100."),
 });
 export type WatermarkValues = z.infer<typeof WatermarkSchema>;

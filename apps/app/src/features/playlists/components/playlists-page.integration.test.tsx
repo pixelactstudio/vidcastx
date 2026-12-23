@@ -30,11 +30,11 @@ describe("Playlists page", () => {
     installFakeApi().on("GET", PLAYLISTS, reply({ playlists: [summary()] }));
     await renderInApp(<PlaylistsPage />, { paths: ["/playlists/$playlistId"] });
 
-    const list = within(await screen.findByRole("list", { name: "Playlists" }));
-    expect(list.getByText("3 videos")).toBeInTheDocument();
-    expect(list.getByText(/46 min/)).toBeInTheDocument();
-    expect(list.getByText("Public")).toBeInTheDocument();
-    expect(list.getByRole("link", { name: "Onboarding course" })).toHaveAttribute("href", "/playlists/pls_course");
+    const table = within(await screen.findByRole("table", { name: "Playlists" }));
+    expect(table.getByText("3")).toBeInTheDocument();
+    expect(table.getByText(/46 min/)).toBeInTheDocument();
+    expect(table.getByText("Public")).toBeInTheDocument();
+    expect(table.getByRole("link", { name: "Onboarding course" })).toHaveAttribute("href", "/playlists/pls_course");
   });
 
   test("creates a playlist and opens it", async () => {

@@ -3,7 +3,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { pollWhileProcessing, STATUS_POLL_INTERVAL_MS } from "#app/features/videos/utils/video-status";
 import { api } from "#app/lib/api";
-import { unwrap } from "#app/lib/api-error";
+import { ApiError, unwrap } from "#app/lib/api-error";
 import { publicApi } from "#app/lib/public-api";
 import { queryKeys } from "#app/lib/query-keys";
 import { parseStoryboard } from "#app/lib/storyboard";
@@ -17,6 +17,8 @@ export function videoQueryOptions(orgId: string, videoId: string) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "detail"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).get()),
+    // A video that is not there will not be there on the next try either.
+    retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
     refetchInterval: (query) => {
       const status: VideoStatus | undefined = query.state.data?.status;
       // A replacement on its way (MKT-44) swaps in when it is ready, so keep asking meanwhile.
@@ -118,6 +120,7 @@ export interface VideoListFilters {
   captions?: "none" | "auto" | "reviewed" | undefined;
   accessibility?: "complete" | "incomplete" | undefined;
   audioDescription?: "not_stated" | "not_needed" | "included" | undefined;
+  review?: "pending" | "approved" | "changes_requested" | undefined;
 }
 
 function listQuery(filters: VideoListFilters) {
@@ -136,6 +139,7 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.captions ? { captions: filters.captions } : {}),
     ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),
     ...(filters.audioDescription ? { audioDescription: filters.audioDescription } : {}),
+    ...(filters.review ? { review: filters.review } : {}),
   };
 }
 

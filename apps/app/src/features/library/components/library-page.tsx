@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Film01, FolderPlus, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
-import { toast } from "sonner";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Film01, FolderPlus, Link01, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Checkbox } from "@vidcastx/ui/components/checkbox";
+import { LoadMore } from "@vidcastx/ui/components/pagination";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { FileDropOverlay } from "@vidcastx/ui/sdk/file-dropzone";
 
 import type { LibrarySort, LibraryView, StatusFilter } from "#app/features/library/utils/library-view";
+import type { UploadSource } from "#app/features/library/validator/library-schema";
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
+import { Section } from "#app/components/section";
 import { browseQueryOptions } from "#app/features/library/api/library-queries";
 import { BulkActionBar } from "#app/features/library/components/bulk-action-bar";
 import { FolderCard } from "#app/features/library/components/folder-card";
@@ -20,33 +22,47 @@ import { FolderSettingsDialog } from "#app/features/library/components/folder-se
 import { LibraryTable } from "#app/features/library/components/library-table";
 import { LibraryToolbar } from "#app/features/library/components/library-toolbar";
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
+import { PhoneVideoRow } from "#app/features/library/components/phone-video-row";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
+import { useUploadFiles } from "#app/features/library/hooks/use-upload-files";
+import { ROOT_LABEL } from "#app/features/library/utils/browse";
 import { matchesQuery, sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
-import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
-import { VideoCard } from "#app/features/videos";
-import { queryKeys } from "#app/lib/query-keys";
+import { FailedVideoAction, VideoCard } from "#app/features/videos";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
+import { useIsPhone } from "#app/lib/use-media-query";
 import { useSelection } from "#app/lib/use-selection";
 
 /** How long the search box waits for typing to stop before asking the API. */
 const SEARCH_DEBOUNCE_MS = 300;
+/** Folder cards shown before "Show all". */
+const FOLDERS_SHOWN = 8;
 
-const GRID = "grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-const FOLDER_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const GRID = "grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const FOLDER_GRID = "grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3 xl:grid-cols-4";
 
 function LibrarySkeleton() {
   return (
-    <div className={GRID}>
-      {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="flex flex-col gap-3">
-          <Skeleton className="aspect-video w-full rounded-lg" />
-          <Skeleton className="h-3 w-2/3" />
-          <Skeleton className="h-3 w-1/3" />
+    <div role="status" aria-label="Loading the library" className="flex flex-col gap-8">
+      <Section title="Folders">
+        <div className={FOLDER_GRID}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-16 w-full rounded-md" />
+          ))}
         </div>
-      ))}
+      </Section>
+      <Section title="Videos">
+        <div className={GRID}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-3">
+              <Skeleton className="aspect-video w-full rounded-md" />
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          ))}
+        </div>
+      </Section>
     </div>
   );
 }
@@ -60,14 +76,17 @@ interface LibraryPageProps {
 }
 
 export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }: LibraryPageProps) {
-  const { id: orgId } = useActiveOrg();
+  const { id: orgId, name: orgName } = useActiveOrg();
   const canManage = useCanManage();
   // Viewers only watch (MKT-16): no folders, uploads or folder settings.
   const canEdit = useCanEdit();
-  const queryClient = useQueryClient();
+  // A phone has one layout: folder cards, then the videos as rows. Creating is behind the top bar's "+".
+  const phone = useIsPhone();
+  const layout = phone ? "grid" : view;
   const [creating, setCreating] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<UploadSource | null>(null);
   const [editingFolder, setEditingFolder] = useState(false);
+  const [allShown, setAllShown] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const searched = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
@@ -81,25 +100,21 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const folder = firstPage?.folder ?? null;
   const allFolders = firstPage ? [...firstPage.pinnedFolders, ...firstPage.folders] : [];
   // Folders have no status: a status filter shows videos only.
-  const folders = sortFolders(
-    status === "all" ? allFolders.filter((item) => matchesQuery(item.name, query)) : [],
-    sort,
-  );
+  const folders = sortFolders(status === "all" ? allFolders.filter((item) => matchesQuery(item.name, query)) : []);
+  const shownFolders = allShown ? folders : folders.slice(0, FOLDERS_SHOWN);
   const videos = browse.data?.pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]) ?? [];
   const videoCount = firstPage?.videoCount ?? 0;
-  const selection = useSelection(videos.map((video) => video.id));
+  const selection = useSelection(videos.filter((video) => video.canEdit).map((video) => video.id));
   const filtering = query.trim() !== "" || status !== "all";
   const isEmpty = firstPage !== undefined && !filtering && allFolders.length === 0 && videoCount === 0;
+  const noMatch = firstPage !== undefined && filtering && folders.length === 0 && videos.length === 0;
   const visibility = folder?.defaultVideoPrivate === false ? "public" : "private";
+  const folderName = folder?.name ?? null;
+  const uploadFiles = useUploadFiles({ folderId, folderName, visibility });
 
-  const summary = [
-    countLabel(videoCount, "video"),
-    ...(allFolders.length > 0 ? [countLabel(allFolders.length, "folder")] : []),
-  ].join(" · ");
-  const playback = visibility === "public" ? "new videos start public" : "new videos default to signed playback";
-  const description = folder
-    ? [folder.description, `${summary} · ${playback}`].filter(Boolean).join(" · ")
-    : "Every folder and video in the organization. Drop files anywhere to upload.";
+  const rootDescription = canEdit
+    ? `Every folder and video of ${orgName}. Drop files anywhere to upload them.`
+    : `Every folder and video of ${orgName} you may see.`;
   // The ancestors end with the folder on screen, which the title names.
   const crumbs: PageCrumb[] | undefined =
     firstPage && firstPage.ancestors.length > 0
@@ -113,35 +128,51 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         ]
       : undefined;
 
-  function uploadDropped(files: File[]) {
-    const accepted = files.filter((file) => validateUploadFile(file) === null);
-    for (const file of accepted) {
-      startUpload({
-        file,
-        title: titleFromFilename(file.name),
-        folderId,
-        visibility,
-        onSettled: () => {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
-        },
-      });
-    }
-    if (accepted.length > 0) {
-      toast.success(`Uploading ${countLabel(accepted.length, "video")} to ${folder?.name ?? ROOT_LABEL}`);
-    }
-    const skipped = files.length - accepted.length;
-    if (skipped > 0)
-      toast.error(`${String(skipped)} ${skipped === 1 ? "file is" : "files are"} not a video`, { duration: Infinity });
-  }
+  const toolbar = (
+    <LibraryToolbar
+      query={query}
+      onQueryChange={setQuery}
+      status={status}
+      onStatusChange={setStatus}
+      sort={sort}
+      onSortChange={onSortChange}
+      view={view}
+      onViewChange={onViewChange}
+    />
+  );
+
+  const uploadButtons = (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setUploading("url");
+        }}
+      >
+        <Link01 />
+        Import from URL
+      </Button>
+      <Button
+        onClick={() => {
+          setUploading("file");
+        }}
+      >
+        <Upload01 />
+        Upload
+      </Button>
+    </>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         crumbs={crumbs}
-        title={folder?.name ?? ROOT_LABEL}
-        description={description}
+        title={folderId === null ? ROOT_LABEL : (folderName ?? <Skeleton className="h-7 w-48" />)}
+        description={phone ? undefined : folderId === null ? rootDescription : (folder?.description ?? undefined)}
+        // Only the settings are left on a phone: one small button beside the name.
+        inlineActions={phone}
         actions={
-          canEdit ? (
+          canEdit && (folder || !phone) ? (
             <>
               {folder ? (
                 <Button
@@ -154,46 +185,38 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                   Folder settings
                 </Button>
               ) : null}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                <FolderPlus />
-                New folder
-              </Button>
-              <Button
-                onClick={() => {
-                  setUploading(true);
-                }}
-              >
-                <Upload01 />
-                Upload
-              </Button>
+              {phone ? null : (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  <FolderPlus />
+                  New folder
+                </Button>
+              )}
+              {/* An empty folder has the button in its middle. */}
+              {phone || isEmpty ? null : (
+                <Button
+                  onClick={() => {
+                    setUploading("file");
+                  }}
+                >
+                  <Upload01 />
+                  Upload
+                </Button>
+              )}
             </>
           ) : undefined
         }
       />
 
-      {isEmpty ? null : (
-        <LibraryToolbar
-          query={query}
-          onQueryChange={setQuery}
-          status={status}
-          onStatusChange={setStatus}
-          sort={sort}
-          onSortChange={onSortChange}
-          view={view}
-          onViewChange={onViewChange}
-          summary={firstPage ? summary : null}
-        />
-      )}
-
       {browse.isPending ? <LibrarySkeleton /> : null}
-      {browse.isError ? (
+      {browse.isError && !firstPage ? (
         <ErrorState
-          title="Could not load the library"
+          title="The library could not be loaded"
+          description="The server did not answer. Your videos are safe."
           error={browse.error}
           onRetry={() => {
             void browse.refetch();
@@ -204,31 +227,111 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       {isEmpty ? (
         <EmptyState
           icon={Film01}
-          title={folderId ? "This folder is empty" : "Your library is empty"}
+          title={
+            folderId
+              ? "This folder is empty"
+              : canEdit
+                ? "Your library is empty"
+                : "Nothing has been shared with you yet"
+          }
           description={
             canEdit
-              ? "Upload a video, drop files anywhere on this page, or create a folder to get started."
-              : "Nothing has been shared with you here yet."
+              ? "Upload a video, or drop files anywhere on this page."
+              : folderId
+                ? undefined
+                : "An admin can give you access to a folder."
           }
         >
-          {canEdit ? (
-            <Button
-              onClick={() => {
-                setUploading(true);
-              }}
-            >
-              <Upload01 />
-              Upload a video
-            </Button>
-          ) : null}
+          {canEdit ? uploadButtons : null}
         </EmptyState>
       ) : null}
 
-      {firstPage && !isEmpty && filtering && folders.length === 0 && videos.length === 0 ? (
+      {layout === "grid" && folders.length > 0 ? (
+        <Section
+          title="Folders"
+          count={folders.length}
+          actions={videoCount === 0 && !filtering ? toolbar : undefined}
+          // Without the toolbar the heading is only as high as its words.
+          className="gap-3 *:first:min-h-0"
+        >
+          <div className={FOLDER_GRID}>
+            {shownFolders.map((item) => (
+              <FolderCard key={item.id} folder={item} parentName={folderName} canEdit={canEdit} />
+            ))}
+          </div>
+          {folders.length > shownFolders.length ? (
+            <Button
+              variant="ghost"
+              className="self-start"
+              onClick={() => {
+                setAllShown(true);
+              }}
+            >
+              Show all {folders.length.toLocaleString("en-US")} folders
+            </Button>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {layout === "grid" && firstPage && !isEmpty && (videoCount > 0 || filtering) ? (
+        <Section title="Videos" count={videoCount} actions={toolbar}>
+          {videos.length > 0 && phone ? (
+            <ul aria-label="Videos">
+              {videos.map((video) => (
+                <PhoneVideoRow key={video.id} video={video} selection={canEdit ? selection : undefined} />
+              ))}
+            </ul>
+          ) : null}
+          {videos.length > 0 && !phone ? (
+            <div className={GRID}>
+              {videos.map((video) => (
+                <VideoCard
+                  key={video.id}
+                  video={video}
+                  actions={<VideoActionsMenu video={video} />}
+                  failedAction={<FailedVideoAction video={video} />}
+                  selection={
+                    video.canEdit
+                      ? {
+                          selected: selection.isSelected(video.id),
+                          selecting: selection.count > 0,
+                          onSelectedChange: () => {
+                            selection.toggle(video.id);
+                          },
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {layout === "list" && firstPage && !isEmpty ? (
+        <Section title="Folders and videos" count={folders.length + videoCount} actions={toolbar}>
+          {folders.length > 0 || videos.length > 0 ? (
+            <LibraryTable
+              label="Folders and videos"
+              folders={folders}
+              videos={videos}
+              selection={canEdit ? selection : undefined}
+              parentName={folderName}
+              canEdit={canEdit}
+            />
+          ) : null}
+        </Section>
+      ) : null}
+
+      {noMatch ? (
         <EmptyState
           icon={SearchMd}
-          title="Nothing here matches the filter"
-          description="Only this folder is searched. Try another name, or look across the whole library."
+          title={query.trim() ? `Nothing here matches “${query.trim()}”` : "Nothing here matches this filter"}
+          description={
+            <>
+              Only this folder was searched. To search every title, open <Link to="/videos">All videos</Link>.
+            </>
+          }
         >
           <Button
             variant="outline"
@@ -237,91 +340,40 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
               setStatus("all");
             }}
           >
-            Clear filters
+            Clear filter
           </Button>
         </EmptyState>
       ) : null}
 
-      {view === "list" && (folders.length > 0 || videos.length > 0) ? (
-        <LibraryTable folders={folders} videos={videos} selection={selection} />
-      ) : null}
-
-      {view === "grid" && folders.length > 0 ? (
-        <section className="flex flex-col gap-3" aria-label="Folders">
-          <h2 className="text-muted-foreground text-sm font-medium">Folders</h2>
-          <div className={FOLDER_GRID}>
-            {folders.map((item) => (
-              <FolderCard key={item.id} folder={item} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {view === "grid" && videos.length > 0 ? (
-        <section className="flex flex-col gap-3" aria-label="Videos">
-          <div className="flex items-center gap-3">
-            <Checkbox
-              aria-label="Select all videos"
-              checked={selection.allSelected}
-              indeterminate={selection.count > 0 && !selection.allSelected}
-              onCheckedChange={(checked) => {
-                selection.setAll(checked);
-              }}
-            />
-            <h2 className="text-muted-foreground text-sm font-medium">Videos</h2>
-          </div>
-          <div className={GRID}>
-            {videos.map((video) => (
-              <VideoCard
-                key={video.id}
-                video={video}
-                actions={<VideoActionsMenu video={video} />}
-                selection={{
-                  selected: selection.isSelected(video.id),
-                  selecting: selection.count > 0,
-                  onSelectedChange: () => {
-                    selection.toggle(video.id);
-                  },
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {browse.hasNextPage ? (
-        <div className="flex flex-col items-center gap-2">
-          <p className="text-muted-foreground text-sm tabular-nums">
-            Showing {videos.length.toLocaleString("en-US")} of {videoCount.toLocaleString("en-US")} videos
-          </p>
-          <Button
-            variant="outline"
-            disabled={browse.isFetchingNextPage}
-            onClick={() => {
-              void browse.fetchNextPage();
-            }}
-          >
-            {browse.isFetchingNextPage ? "Loading…" : "Load more videos"}
-          </Button>
-        </div>
+        <LoadMore
+          summary={`Showing ${videos.length.toLocaleString("en-US")} of ${videoCount.toLocaleString("en-US")} videos`}
+          pending={browse.isFetchingNextPage}
+          onLoadMore={() => {
+            void browse.fetchNextPage();
+          }}
+        />
       ) : null}
 
       <BulkActionBar videos={videos} selection={selection} canManage={canManage} folderId={folderId} />
       {canEdit ? (
         <FileDropOverlay
-          accept={ACCEPT_ATTRIBUTE}
-          label={`Drop to upload to ${folder?.name ?? ROOT_LABEL}`}
-          onFiles={uploadDropped}
-          onReject={(rejected) => {
-            toast.error(
-              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`,
-              { duration: Infinity },
-            );
-          }}
+          label={`Drop to upload to ${folderName ?? ROOT_LABEL}`}
+          description="MP4, MOV, WebM, MKV and more, up to 50 GB each"
+          className="top-20 right-4 bottom-4 left-4 md:left-20 lg:left-68"
+          onFiles={uploadFiles}
         />
       ) : null}
       <NewFolderDialog open={creating} onOpenChange={setCreating} parentId={folderId} />
-      <UploadDialog open={uploading} onOpenChange={setUploading} folderId={folderId} defaultVisibility={visibility} />
+      <UploadDialog
+        open={uploading !== null}
+        onOpenChange={(open) => {
+          if (!open) setUploading(null);
+        }}
+        folderId={folderId}
+        initialSource={uploading ?? "file"}
+        defaultVisibility={visibility}
+      />
       {folder ? (
         <FolderSettingsDialog open={editingFolder} onOpenChange={setEditingFolder} folderId={folder.id} />
       ) : null}

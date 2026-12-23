@@ -27,10 +27,3 @@ export function sourceText(source: VideoDetail["source"], resolution: string | n
 export function ladderText(renditions: readonly string[]): string {
   return renditions.join(" · ");
 }
-
-/** `1080p · 4 renditions`, for the line under the title. */
-export function renditionSummary(renditions: readonly string[]): string | null {
-  const [tallest] = renditions;
-  if (tallest === undefined) return null;
-  return `${tallest} · ${String(renditions.length)} ${renditions.length === 1 ? "rendition" : "renditions"}`;
-}

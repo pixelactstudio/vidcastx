@@ -1,8 +1,12 @@
+import type { Treaty } from "@elysiajs/eden";
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+
+/** What `GET /v1/home` answers. */
+export type HomeData = Treaty.Data<typeof api.api.v1.home.get>;
 
 /** While videos are processed or a stream is live, their progress and viewers move. */
 const BUSY_POLL_MS = 10_000;

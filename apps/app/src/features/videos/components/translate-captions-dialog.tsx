@@ -53,7 +53,6 @@ function TranslateCaptionsForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -66,9 +65,9 @@ function TranslateCaptionsForm({
           return (
             <>
               <field.TextField
-                label="Translate into"
+                label="Into"
                 placeholder="es, fr"
-                description="Language codes, separated by commas. Every cue keeps its timing; uploaded tracks are never replaced."
+                description="Language codes with commas between them, up to 20."
               />
               <div className="flex flex-wrap gap-2" role="group" aria-label="Common languages">
                 {SUGGESTED.map((language) => {
@@ -111,14 +110,10 @@ function TranslateCaptionsForm({
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>
-          <form.Subscribe selector={(state) => parseLanguageList(state.values.languages).length}>
-            {(count) => (
-              <form.SubmitButton pendingLabel="Queuing...">
-                <Translate01 />
-                {count > 1 ? `Translate ${String(count)} languages` : "Translate"}
-              </form.SubmitButton>
-            )}
-          </form.Subscribe>
+          <form.SubmitButton pendingLabel="Queuing…">
+            <Translate01 />
+            Translate
+          </form.SubmitButton>
         </form.AppForm>
       </DialogFooter>
     </form>
@@ -134,13 +129,16 @@ interface TranslateCaptionsDialogProps {
 
 /** Ask the AI to translate the captions into one or more languages. */
 export function TranslateCaptionsDialog({ videoId, tracks, open, onOpenChange }: TranslateCaptionsDialogProps) {
+  // What the AI wrote from the speech is what gets translated.
+  const source = tracks.find((track) => track.source === "generated")?.label;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Translate captions</DialogTitle>
+          <DialogTitle>Translate the captions</DialogTitle>
           <DialogDescription>
-            From the video&apos;s transcript. Runs on your AI provider and counts toward this month&apos;s limit.
+            The AI translates {source ? `the ${source} captions` : "the captions"}. Every line keeps its time. Tracks
+            you uploaded are never replaced.
           </DialogDescription>
         </DialogHeader>
         <TranslateCaptionsForm

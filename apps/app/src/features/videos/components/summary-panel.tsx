@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
+
 import { Badge } from "@vidcastx/ui/components/badge";
 
 import type { VideoInsights } from "#app/features/videos/types";
+import { CodeBlock } from "#app/components/code-block";
+import { Fact, FactList } from "#app/components/facts";
 import { extractionEntries } from "#app/features/videos/utils/extraction";
 
 interface SummaryPanelProps {
@@ -9,78 +13,80 @@ interface SummaryPanelProps {
   extraction: VideoInsights["extraction"];
 }
 
-function AiTags({ tags }: { tags: string[] }) {
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="font-medium">AI tags</h3>
-      <div className="flex flex-wrap gap-1">
-        {tags.map((tag) => (
-          <Badge key={tag} variant="secondary">
-            {tag}
-          </Badge>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-foreground text-sm font-semibold">{title}</h3>
+      {children}
     </div>
   );
 }
 
-function Extraction({ extraction }: { extraction: Record<string, unknown> }) {
+function Tags({ tags }: { tags: string[] }) {
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="font-medium">Extraction</h3>
-      <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {extractionEntries(extraction).map((entry) => (
-          <div key={entry.key} className="contents">
-            <dt className="text-muted-foreground truncate">{entry.key}</dt>
-            <dd className="min-w-0">
-              {entry.kind === "text" ? (
-                <span className="whitespace-pre-line">{entry.text}</span>
-              ) : (
-                <pre className="bg-muted overflow-x-auto rounded p-2 font-mono text-xs">{entry.text}</pre>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <div className="flex flex-wrap gap-2">
+      {tags.map((tag) => (
+        <Badge key={tag} variant="outline" size="md">
+          {tag}
+        </Badge>
+      ))}
     </div>
+  );
+}
+
+/** The answers to the organization's own question, field by field; nested ones as JSON. */
+function Answers({ extraction }: { extraction: Record<string, unknown> }) {
+  const entries = extractionEntries(extraction);
+  const nested = entries.filter((entry) => entry.kind === "json");
+  return (
+    <Part title="Answers to your question">
+      <FactList labelWidth={96}>
+        {entries
+          .filter((entry) => entry.kind === "text")
+          .map((entry) => (
+            <Fact key={entry.key} label={entry.label}>
+              <span className="whitespace-pre-line">{entry.text}</span>
+            </Fact>
+          ))}
+      </FactList>
+      {nested.map((entry) => (
+        <CodeBlock key={entry.key} header={entry.label} code={entry.text} />
+      ))}
+    </Part>
   );
 }
 
 export function SummaryPanel({ summary, aiTags, extraction }: SummaryPanelProps) {
-  const hasExtras = aiTags.length > 0 || extraction !== null;
-  if (!summary && !hasExtras) return <p className="text-muted-foreground text-sm">No summary yet.</p>;
-
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="text-secondary-foreground flex flex-col gap-6 text-sm">
       {summary ? (
         <>
-          <p className="font-medium">{summary.short}</p>
-          <p className="whitespace-pre-line">{summary.text}</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-foreground font-medium">{summary.short}</p>
+            <p className="whitespace-pre-line">{summary.text}</p>
+          </div>
           {summary.keyPoints.length > 0 ? (
-            <div className="flex flex-col gap-1">
-              <h3 className="font-medium">Key points</h3>
-              <ul className="ml-4 list-disc">
+            <Part title="Key points">
+              <ul className="marker:text-quaternary ml-4 flex list-disc flex-col gap-2">
                 {summary.keyPoints.map((point) => (
                   <li key={point}>{point}</li>
                 ))}
               </ul>
-            </div>
+            </Part>
           ) : null}
           {summary.topics.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
-              {summary.topics.map((topic) => (
-                <Badge key={topic} variant="outline">
-                  {topic}
-                </Badge>
-              ))}
-            </div>
+            <Part title="Topics">
+              <Tags tags={summary.topics} />
+            </Part>
           ) : null}
         </>
-      ) : (
-        <p className="text-muted-foreground">No summary yet.</p>
-      )}
-      {aiTags.length > 0 ? <AiTags tags={aiTags} /> : null}
-      {extraction ? <Extraction extraction={extraction} /> : null}
+      ) : null}
+      {aiTags.length > 0 ? (
+        <Part title="Tags from the AI">
+          <Tags tags={aiTags} />
+        </Part>
+      ) : null}
+      {extraction ? <Answers extraction={extraction} /> : null}
     </div>
   );
 }

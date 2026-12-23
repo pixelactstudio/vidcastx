@@ -25,8 +25,8 @@ export function ChaptersList({ chapters, currentTime, onSeek, thumbnail }: Chapt
             type="button"
             aria-current={index === active ? "true" : undefined}
             className={cn(
-              "hover:bg-secondary focus-visible:ring-ring/40 flex w-full items-center gap-3 rounded-lg p-1.5 text-left text-sm outline-none focus-visible:ring-4",
-              index === active && "bg-secondary",
+              "hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg p-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset",
+              index === active && "bg-brand-subtle hover:bg-brand-subtle",
             )}
             onClick={() => {
               onSeek(chapter.start);
@@ -38,15 +38,10 @@ export function ChaptersList({ chapters, currentTime, onSeek, thumbnail }: Chapt
               </span>
             ) : null}
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span
-                className={cn(
-                  "font-mono text-xs tabular-nums",
-                  index === active ? "text-brand-secondary" : "text-muted-foreground",
-                )}
-              >
+              <span className="text-foreground font-medium wrap-anywhere">{chapter.title}</span>
+              <span className={cn("tabular-nums", index === active ? "text-brand-secondary" : "text-muted-foreground")}>
                 {formatDuration(chapter.start)}
               </span>
-              <span className="font-medium">{chapter.title}</span>
             </span>
           </button>
         </li>

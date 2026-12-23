@@ -21,7 +21,7 @@ export function useUpdateOrganization() {
     mutationFn: async (data: { name: string; slug: string }) =>
       unwrapAuth(await auth.organization.update({ organizationId, data })),
     onSuccess: async () => {
-      toast.success("Organization saved");
+      toast.success("Organization saved", { id: "organization-saved" });
       await router.invalidate();
     },
     onError: reportFailure("Could not save the organization"),
@@ -45,7 +45,14 @@ export function useLeaveOrganization() {
       unwrapAuth(await auth.organization.leave({ organizationId }));
       await moveOn(organizations.filter((organization) => organization.id !== organizationId));
     },
-    onError: reportFailure("Could not leave the organization"),
+    // The API's reason is the useful part: the only owner cannot leave, say.
+    onError: (error) => {
+      console.error("Could not leave the organization", error);
+      toast.error("Could not leave the organization", {
+        description: errorMessage(error, "Try again."),
+        duration: Infinity,
+      });
+    },
   });
 }
 

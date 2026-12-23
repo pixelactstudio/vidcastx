@@ -32,7 +32,10 @@ const buttonVariants = cva(
       size: {
         default: "h-9 gap-2 px-3.25 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
         sm: "h-9 gap-2 px-3.25 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
-        xs: "h-8 gap-2 px-2.75 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-4",
+        xs: cn(
+          TOUCH,
+          "h-8 gap-2 px-2.75 pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-4",
+        ),
         lg: "h-11 gap-2.5 px-4.25 text-base [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
         icon: cn(TOUCH, "size-9 pointer-coarse:after:-inset-1 [&_svg:not([class*='size-'])]:size-5"),
         "icon-xs": cn(TOUCH, "size-7 rounded-sm pointer-coarse:after:-inset-2 [&_svg:not([class*='size-'])]:size-4"),

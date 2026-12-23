@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { ChevronDown, Download01, Eye, FolderDownload, Pin01, Pin02, PlusSquare, Trash01 } from "@untitledui/icons";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, DotsVertical, Download01, Globe01, Lock01, Pin01, Pin02 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemText,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
@@ -17,8 +19,10 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useBulkVideoAction } from "#app/features/library/api/bulk-mutations";
 import { MoveDialog } from "#app/features/library/components/move-dialog";
 import { countLabel } from "#app/features/library/utils/browse";
-import { AddVideosToPlaylistMenu } from "#app/features/playlists";
+import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
+import { AddVideosToPlaylistSubmenu } from "#app/features/playlists";
 import { useDownloadVideos } from "#app/features/videos";
+import { trashRetentionDays } from "#app/lib/trash";
 
 interface BulkActionBarProps {
   /** The videos on screen; the selection names some of them. */
@@ -27,6 +31,33 @@ interface BulkActionBarProps {
   canManage: boolean;
   /** The folder the selected videos are shown in, where the move picker starts. */
   folderId: string | null;
+}
+
+function TrashSelectedDialog({
+  count,
+  pending,
+  onOpenChange,
+  onConfirm,
+}: {
+  count: number;
+  pending: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const { id: orgId } = useActiveOrg();
+  const settings = useQuery(organizationSettingsQueryOptions(orgId));
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={onOpenChange}
+      title={`Move ${countLabel(count, "video")} to the trash?`}
+      description={`They stop playing right away. You can restore them from the trash for ${String(trashRetentionDays(settings.data))} days.`}
+      confirmLabel="Move to trash"
+      destructive
+      pending={pending}
+      onConfirm={onConfirm}
+    />
+  );
 }
 
 /** Floats at the bottom while videos are selected: move, change visibility, pin or trash them all at once. */
@@ -58,34 +89,12 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           setMoving(true);
         }}
       >
-        <FolderDownload />
         Move
       </Button>
-      <AddVideosToPlaylistMenu
-        videoIds={selection.ids}
-        onAdded={selection.clear}
-        trigger={
-          <Button variant="outline" disabled={busy}>
-            <PlusSquare />
-            Add to playlist
-          </Button>
-        }
-      />
-      <Button
-        variant="outline"
-        disabled={busy}
-        onClick={() => {
-          download.mutate(selection.ids);
-        }}
-      >
-        <Download01 />
-        Download
-      </Button>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" disabled={busy} />}>
-          <Eye />
+        <DropdownMenuTrigger render={<Button variant="outline" className="max-md:hidden" disabled={busy} />}>
           Visibility
-          <ChevronDown className="opacity-70" />
+          <ChevronDown />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" side="top">
           <DropdownMenuItem
@@ -93,35 +102,35 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
               run({ kind: "visibility", visibility: "public" });
             }}
           >
-            Public (anyone with the link)
+            <DropdownMenuItemText title="Public" description="Anyone with the link" />
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               run({ kind: "visibility", visibility: "private" });
             }}
           >
-            Private (signed playback)
+            <DropdownMenuItemText title="Private" description="Needs a signed link" />
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Button
         variant="outline"
+        className="max-md:hidden"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: true });
         }}
       >
-        <Pin01 />
         Pin
       </Button>
       <Button
         variant="outline"
+        className="max-md:hidden"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: false });
         }}
       >
-        <Pin02 />
         Unpin
       </Button>
       {canManage ? (
@@ -132,16 +141,70 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
             setTrashing(true);
           }}
         >
-          <Trash01 />
-          Trash
+          <span className="max-md:hidden">Move to trash</span>
+          <span className="md:hidden">Trash</span>
         </Button>
       ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" disabled={busy} aria-label="More actions" />}
+        >
+          <DotsVertical />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top">
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "pin", pinned: true });
+            }}
+          >
+            <Pin01 />
+            Pin to the top
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "pin", pinned: false });
+            }}
+          >
+            <Pin02 />
+            Unpin
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "visibility", visibility: "public" });
+            }}
+          >
+            <Globe01 />
+            Make public
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "visibility", visibility: "private" });
+            }}
+          >
+            <Lock01 />
+            Make private
+          </DropdownMenuItem>
+          <AddVideosToPlaylistSubmenu videoIds={selection.ids} onAdded={selection.clear} />
+          <DropdownMenuItem
+            onClick={() => {
+              download.mutate(selection.ids);
+            }}
+          >
+            <Download01 />
+            Download
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <MoveDialog
         open={moving}
         onOpenChange={setMoving}
         title={`Move ${countLabel(selection.count, "video")}`}
-        description="Open the folder they should go to, then choose Move here."
+        description="Open the folder they should go to."
         currentFolderId={folderId}
         pending={bulk.isPending}
         onMove={(target) => {
@@ -150,20 +213,18 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           });
         }}
       />
-      <ConfirmDialog
-        open={trashing}
-        onOpenChange={setTrashing}
-        title={`Move ${countLabel(selection.count, "video")} to the trash?`}
-        description="They stop playing right away. You can restore them from the trash."
-        confirmLabel="Move to trash"
-        destructive
-        pending={bulk.isPending}
-        onConfirm={() => {
-          run({ kind: "trash" }, () => {
-            setTrashing(false);
-          });
-        }}
-      />
+      {trashing ? (
+        <TrashSelectedDialog
+          count={selection.count}
+          pending={bulk.isPending}
+          onOpenChange={setTrashing}
+          onConfirm={() => {
+            run({ kind: "trash" }, () => {
+              setTrashing(false);
+            });
+          }}
+        />
+      ) : null}
     </BulkBar>
   );
 }

@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import { formStatus, saveMessage, summarizeParts } from "#app/features/settings/utils/save-form";
+
+const part = { dirty: false, invalid: 0, saving: false, save: () => Promise.resolve(true), reset: () => undefined };
+
+describe("summarizeParts", () => {
+  it("names the changed and the wrong sections", () => {
+    expect(
+      summarizeParts([
+        { ...part, name: "Media", dirty: true },
+        { ...part, name: "AI" },
+        { ...part, name: "Retention", dirty: true, invalid: 1 },
+      ]),
+    ).toEqual({ changed: ["Media", "Retention"], wrong: ["Retention"], invalid: 1, saving: false });
+  });
+});
+
+describe("saveMessage", () => {
+  const summary = { changed: ["Media", "Retention"], wrong: ["Retention"], invalid: 1, saving: false };
+  const plain = { failed: false, listSections: true, message: "You have changes that are not saved." };
+
+  it("counts the fields that are not right", () => {
+    expect(saveMessage(summary, plain)).toBe(
+      "Changes in Media and Retention are not saved. One field is not right yet.",
+    );
+    expect(saveMessage({ ...summary, invalid: 2 }, { ...plain, listSections: false })).toBe(
+      "Your changes are not saved. Two fields are not right yet.",
+    );
+  });
+
+  it("says which sections could not be saved", () => {
+    expect(saveMessage({ ...summary, invalid: 0, changed: ["Watermark"] }, { ...plain, failed: true })).toBe(
+      "Changes in Watermark could not be saved. They are still here.",
+    );
+  });
+
+  it("is the page's own sentence otherwise", () => {
+    expect(saveMessage({ ...summary, invalid: 0 }, plain)).toBe("You have changes that are not saved.");
+  });
+});
+
+describe("formStatus", () => {
+  it("counts the fields with errors", () => {
+    expect(
+      formStatus({
+        isDefaultValue: false,
+        isSubmitting: false,
+        fieldMeta: { a: { errors: ["no"] }, b: { errors: [] }, c: undefined },
+      }),
+    ).toEqual({ dirty: true, saving: false, invalid: 1 });
+  });
+});

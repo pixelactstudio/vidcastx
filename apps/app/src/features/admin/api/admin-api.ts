@@ -58,75 +58,83 @@ export function adminOrganizationDomainsQueryOptions(organizationId: string) {
   });
 }
 
+interface Words {
+  done: string;
+  /** A second line of the toast. */
+  detail?: string;
+  failed: string;
+  /** The question's dialog says why it failed, so no toast does. */
+  asked?: boolean;
+}
+
 /** A mutation that refreshes the admin lists and says what happened. */
-function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, done: string, failed: string) {
+function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, { done, detail, failed, asked }: Words) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
     onSuccess: async () => {
-      toast.success(done);
+      toast.success(done, detail ? { description: detail } : undefined);
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin() });
     },
     onError: (error) => {
       console.error(failed, error);
-      toast.error(errorMessage(error, failed), { duration: Infinity });
+      if (!asked) toast.error(errorMessage(error, failed), { duration: Infinity });
     },
   });
 }
 
 export function useSuspendUser() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.users({ id }).ban.post({})),
-    "Account suspended; its sessions are signed out",
-    "Could not suspend the account",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.users({ id }).ban.post({})), {
+    done: "Account suspended",
+    detail: "Signed out on every device.",
+    failed: "Could not suspend the account",
+    asked: true,
+  });
 }
 
 export function useUnsuspendUser() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.users({ id }).unban.post()),
-    "Account restored",
-    "Could not restore the account",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.users({ id }).unban.post()), {
+    done: "Account restored",
+    failed: "Could not restore the account",
+  });
 }
 
 export function useDeleteUser() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.users({ id }).delete()),
-    "Account deleted",
-    "Could not delete the account",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.users({ id }).delete()), {
+    done: "Account deleted",
+    failed: "Could not delete the account",
+    asked: true,
+  });
 }
 
 export function useSuspendOrganization() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).suspend.post({})),
-    "Organization suspended; its videos stop playing",
-    "Could not suspend the organization",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).suspend.post({})), {
+    done: "Organization suspended",
+    detail: "Its videos stop playing.",
+    failed: "Could not suspend the organization",
+    asked: true,
+  });
 }
 
 export function useUnsuspendOrganization() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).unsuspend.post()),
-    "Organization restored",
-    "Could not restore the organization",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).unsuspend.post()), {
+    done: "Organization restored",
+    failed: "Could not restore the organization",
+  });
 }
 
 export function useDeleteOrganization() {
-  return useAdminAction(
-    async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).delete()),
-    "Organization deleted",
-    "Could not delete the organization",
-  );
+  return useAdminAction(async (id: string) => unwrap(await api.api.v1.admin.organizations({ id }).delete()), {
+    done: "Organization deleted",
+    failed: "Could not delete the organization",
+    asked: true,
+  });
 }
 
 export function useVerifyDomainForOrganization() {
   return useAdminAction(
     async ({ organizationId, domainId }: { organizationId: string; domainId: string }) =>
       unwrap(await api.api.v1.admin.organizations({ id: organizationId }).domains({ domainId }).verify.post()),
-    "Domain verified",
-    "Could not verify the domain",
+    { done: "Domain verified", failed: "Could not verify the domain" },
   );
 }

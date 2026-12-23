@@ -6,6 +6,9 @@ import { docs } from "#docs/lib/collections";
 import { openapi } from "#docs/lib/openapi";
 import { DOCS_ROUTE } from "#docs/lib/shared";
 
+/** Parts whose first page is named after the part: in the sidebar it reads "Overview". */
+const OVERVIEWS = new Set(["api-reference", "guides", "contributing"].map((part) => `${DOCS_ROUTE}/${part}`));
+
 // Server-only: the OpenAPI pages are built from the document on disk.
 export const source = loader(
   {
@@ -22,6 +25,15 @@ export const source = loader(
   {
     baseUrl: DOCS_ROUTE,
     plugins: [openapi.loaderPlugin()],
+    pageTree: {
+      transformers: [
+        {
+          file: (node) => (OVERVIEWS.has(node.url) ? { ...node, name: "Overview" } : node),
+          // A tag's folder takes its name from the URL slug, which lower-cases the initials.
+          folder: (node) => (node.name === "Api keys" ? { ...node, name: "API keys" } : node),
+        },
+      ],
+    },
   },
 );
 

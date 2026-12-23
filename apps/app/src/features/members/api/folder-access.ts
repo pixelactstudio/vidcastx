@@ -9,9 +9,6 @@ import { queryKeys } from "#app/lib/query-keys";
 
 type FolderAccessData = Treaty.Data<(typeof api.api.v1)["folder-access"]["get"]>;
 
-/** A member or viewer and the folders they are limited to (MKT-16). */
-export type FolderAccessEntry = FolderAccessData["members"][number];
-
 /** A folder of the organization, as the folder picker lists it. */
 export type FolderOption = FolderAccessData["folders"][number];
 
@@ -33,6 +30,8 @@ export function useSetFolderAccess() {
         access.restricted ? `${access.name} now sees the chosen folders` : `${access.name} sees everything`,
       );
       await queryClient.invalidateQueries({ queryKey: folderAccessQueryOptions(orgId).queryKey });
+      // The list of people names each one's folders.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(orgId) });
     },
     onError: (error) => {
       console.error("Could not change the folder access", error);

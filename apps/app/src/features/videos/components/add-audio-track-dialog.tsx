@@ -22,7 +22,7 @@ import { ChosenFile } from "#app/features/videos/components/chosen-file";
 import { AUDIO_TRACK_ROLES, AudioTrackUploadSchema } from "#app/features/videos/validator/media-schema";
 import { errorMessage } from "#app/lib/api-error";
 
-const DEFAULT_ROLE: UploadedAudioRole = "alternate";
+const DEFAULT_ROLE: UploadedAudioRole = "dub";
 
 function isUploadedRole(value: string): value is UploadedAudioRole {
   return AUDIO_TRACK_ROLES.some((role) => role.value === value);
@@ -60,13 +60,13 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
 
   return (
     <form
-      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
+      <FormError message={submitError} />
       {file ? (
         <ChosenFile
           file={file}
@@ -79,8 +79,8 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
         <FileDropzone
           accept="audio/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus"
           title="or drop it here"
-          description="MP3, M4A, WAV, FLAC and similar audio."
-          buttonLabel="Choose file"
+          description="MP3, M4A, WAV, FLAC and similar"
+          buttonLabel="Choose a file"
           onFiles={([chosen]) => {
             setFile(chosen ?? null);
             setSubmitError(null);
@@ -90,16 +90,6 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
           }}
         />
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <form.AppField name="trackName">
-          {(field) => <field.TextField label="Name (optional)" placeholder="Español" />}
-        </form.AppField>
-        <form.AppField name="trackLanguage">
-          {(field) => (
-            <field.TextField label="Language (optional)" placeholder="es" description="A code such as es or pt-BR." />
-          )}
-        </form.AppField>
-      </div>
       <form.Field name="trackRole">
         {(field) => (
           <Field>
@@ -122,11 +112,20 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
           </Field>
         )}
       </form.Field>
-      <FormError message={submitError} />
+      <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
+        <form.AppField name="trackLanguage">
+          {(field) => (
+            <field.TextField label="Language (optional)" placeholder="es" description="A code such as es or pt-BR." />
+          )}
+        </form.AppField>
+        <form.AppField name="trackName">
+          {(field) => <field.TextField label="Name (optional)" placeholder="Español" />}
+        </form.AppField>
+      </div>
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Uploading...">Upload</form.SubmitButton>
+          <form.SubmitButton pendingLabel="Uploading…">Add audio track</form.SubmitButton>
         </form.AppForm>
       </DialogFooter>
     </form>
@@ -144,9 +143,9 @@ export function AddAudioTrackDialog({ videoId, open, onOpenChange }: AddAudioTra
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add audio track</DialogTitle>
+          <DialogTitle>Add an audio track</DialogTitle>
           <DialogDescription>
-            An alternate language or a described version. It plays in sync with the video, from its start.
+            It plays in sync with the video, from its start. Viewers choose it in the player.
           </DialogDescription>
         </DialogHeader>
         <AddAudioTrackForm

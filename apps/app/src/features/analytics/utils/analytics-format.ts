@@ -11,6 +11,13 @@ export function formatWatchTime(seconds: number): string {
   return `${String(hours)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
+/** `3,635 h 39 min`: time that is billed for keeps its minutes. */
+export function formatExactTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 3600) return formatWatchTime(seconds);
+  const minutes = Math.floor(Math.round(seconds) / 60);
+  return `${Math.floor(minutes / 60).toLocaleString("en-US")} h ${String(minutes % 60).padStart(2, "0")} min`;
+}
+
 /** `42%` from a 0 to 1 rate. */
 export function formatRate(rate: number): string {
   return `${String(Math.round(Math.min(1, Math.max(0, rate)) * 100))}%`;
@@ -82,10 +89,24 @@ export function formatDay(day: string | Date): string {
   return dayOf(day).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** `12.34 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */
+/** `12.34 GB-days`, `7,925 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */
 export function formatGigabyteDays(byteDays: number): string {
   const value = Math.max(0, byteDays) / 1e9;
-  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: value > 0 && value < 10 ? 2 : 0 })} GB-days`;
+  const digits = value >= 100 ? 0 : 2;
+  const atLeast = value > 0 && value < 10 ? 2 : 0;
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: atLeast })} GB-days`;
+}
+
+/** `Dec 1–8`, `Sep 10 to Dec 8`, `Since Dec 9, 2025`: what a total from `from` to `to` covers. */
+export function formatCoverage(from: string | Date, to: string | Date, today = new Date()): string {
+  const [first, last] = [dayKey(from), dayKey(to)];
+  if (first.slice(0, 4) !== last.slice(0, 4)) {
+    const year = (day: string) => `${formatDay(day)}, ${day.slice(0, 4)}`;
+    return last === dayKey(today) ? `Since ${year(first)}` : `${year(first)} to ${year(last)}`;
+  }
+  if (first === last) return formatDay(first);
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${formatDay(first)}–${String(Number(last.slice(8)))}`;
+  return `${formatDay(first)} to ${formatDay(last)}`;
 }
 
 /** A count in full, short from `from` up: `131,043`, `1.3B`, `986M`, `85.1M`; on a phone `68.1K`. */

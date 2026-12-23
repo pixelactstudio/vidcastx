@@ -17,6 +17,8 @@ interface SaveBarProps {
   /** The id of the form the button submits. */
   form?: string;
   message?: ReactNode;
+  /** How many fields a refused save found fault with; said in place of the message. */
+  invalid?: number;
   /** What leaving the page would lose. */
   lost?: string;
 }
@@ -31,10 +33,13 @@ export function SaveBar({
   onSave,
   form,
   message = "You have changes that are not saved.",
+  invalid = 0,
   lost = "Your changes are lost.",
 }: SaveBarProps) {
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
+    // A jump to a section of the same page loses nothing.
+    shouldBlockFn: ({ current, next }) =>
+      dirty && (current.pathname !== next.pathname || JSON.stringify(current.search) !== JSON.stringify(next.search)),
     enableBeforeUnload: () => dirty,
     disabled: !dirty,
     withResolver: true,
@@ -53,7 +58,11 @@ export function SaveBar({
             aria-label="Unsaved changes"
             className="bg-background border-border fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t px-4 pt-3 pb-4 md:left-16 md:flex-row md:items-center md:justify-between md:gap-4 md:px-8 md:py-3 lg:left-64"
           >
-            <p className="text-secondary-foreground text-sm">{message}</p>
+            <p className="text-secondary-foreground text-sm">
+              {invalid === 0
+                ? message
+                : `${String(invalid)} ${invalid === 1 ? "field needs" : "fields need"} a change before this can be saved.`}
+            </p>
             <div className="flex gap-2 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-base">
               <Button variant="outline" disabled={saving} onClick={onDiscard}>
                 Discard

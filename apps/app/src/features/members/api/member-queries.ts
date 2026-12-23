@@ -1,3 +1,4 @@
+import type { Treaty } from "@elysiajs/eden";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { api } from "#app/lib/api";
@@ -16,6 +17,9 @@ export function membersQueryOptions(orgId: string) {
   });
 }
 
+/** One person as the paged list returns them. */
+export type MemberRow = Treaty.Data<(typeof api.api.v1.organization.members)["get"]>["members"][number];
+
 /** What narrows and orders the list of members; unset fields are left out of the request. */
 interface MemberListFilters {
   page: number;
@@ -23,6 +27,7 @@ interface MemberListFilters {
   q?: string;
   role?: "owner" | "admin" | "member" | "viewer";
   sort?: "role" | "name" | "joined";
+  limit?: number;
 }
 
 /** One page of the organization's people; owners and admins also see two-factor sign-in and folder limits. */

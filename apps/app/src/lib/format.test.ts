@@ -12,7 +12,6 @@ import {
   formatLength,
   formatRelative,
   formatViews,
-  formatViewsShort,
 } from "#app/lib/format";
 
 describe("formatDuration", () => {
@@ -38,8 +37,6 @@ describe("short forms", () => {
   it("shortens counts", () => {
     expect(formatCompact(842)).toBe("842");
     expect(formatCompact(48_210)).toBe("48.2k");
-    expect(formatViewsShort(1)).toBe("1 view");
-    expect(formatViewsShort(1234)).toBe("1.2k views");
   });
 
   it("says how long ago", () => {

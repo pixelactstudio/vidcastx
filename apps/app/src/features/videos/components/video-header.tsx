@@ -1,19 +1,21 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
 import {
+  Copy01,
   DotsHorizontal,
-  Download01,
-  Flag01,
-  FolderDownload,
+  Folder,
   LinkExternal01,
+  Link01,
   Pin01,
   Pin02,
+  RefreshCw01,
+  Scissors01,
   Share07,
+  SlashCircle01,
   Trash01,
 } from "@untitledui/icons";
+import { toast } from "sonner";
 
-import { Badge } from "@vidcastx/ui/components/badge";
-import { Button, buttonVariants } from "@vidcastx/ui/components/button";
+import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,200 +26,250 @@ import {
 
 import type { VideoDetail } from "#app/features/videos/types";
 import type { PageCrumb } from "#app/lib/page-crumbs";
-import { CopyButton } from "#app/components/copy-button";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
+import { StatusBadge } from "#app/components/status-badge";
 import { env } from "#app/env";
-import { useDownloadVideos } from "#app/features/videos/api/download-videos";
+import { useCanEdit, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
-import { TakedownDialog } from "#app/features/videos/components/takedown-dialog";
-import { TrashVideoDialog } from "#app/features/videos/components/trash-video-dialog";
-import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
-import { renditionSummary } from "#app/features/videos/utils/video-facts";
-import { formatDuration } from "#app/lib/format";
+import { STATUS_LABELS } from "#app/features/videos/utils/video-status";
+import { formatDateTime, formatViews } from "#app/lib/format";
 import { buildShareLinks } from "#app/lib/share-links";
+import { useCopy } from "#app/lib/use-copy";
+import { useHydrated } from "#app/lib/use-hydrated";
 
-function StatusBadges({ video, canEdit }: { video: VideoDetail; canEdit: boolean }) {
+/** The dialogs the head opens; the page holds which one is open. */
+export type VideoDialog = "share" | "clip" | "replace" | "trash" | "takedown" | "delete" | "move";
+
+function Badges({ video }: { video: VideoDetail }) {
+  if (video.deletedAt) return null;
   return (
     <>
-      {video.deletedAt ? (
-        <Badge variant="outline">
-          <span aria-hidden className="bg-muted-foreground/60 size-1.5 rounded-full" />
-          In trash
-        </Badge>
-      ) : video.takenDownAt ? (
-        <Badge variant="outline">
-          <span aria-hidden className="bg-status-failed size-1.5 rounded-full" />
-          Taken down
-        </Badge>
-      ) : (
-        <VideoStatusBadge status={video.status} />
-      )}
-      {video.reviewStatus ? <Badge variant="outline">{REVIEW_STATUS_LABELS[video.reviewStatus]}</Badge> : null}
-      {canEdit ? null : <Badge variant="outline">View only</Badge>}
+      {video.status === "ready" ? null : <StatusBadge status={STATUS_LABELS[video.status]} />}
+      {video.takenDownAt ? <StatusBadge status="Taken down" /> : null}
+      {video.reviewStatus === "pending" || video.reviewStatus === "changes_requested" ? (
+        <StatusBadge status={REVIEW_STATUS_LABELS[video.reviewStatus]} />
+      ) : null}
     </>
   );
 }
 
 function Facts({ video }: { video: VideoDetail }) {
-  const facts = [
-    video.duration === null ? null : formatDuration(video.duration),
-    renditionSummary(video.renditions) ?? video.resolution?.replace("x", "×") ?? null,
-  ].filter((fact) => fact !== null);
+  const hydrated = useHydrated();
+  const scheduled = video.visibility === "private" && video.scheduledAt;
   return (
-    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-      <span className="bg-secondary flex items-center rounded-md border pl-2">
-        <code className="text-secondary-foreground font-mono text-xs">{video.id}</code>
-        <CopyButton value={video.id} label="Copy video ID" iconOnly />
-      </span>
-      {facts.map((fact) => (
-        <span key={fact} className="flex gap-2.5">
+    <>
+      <StatusBadge status={video.visibility === "public" ? "Public" : "Private"} />
+      {video.status === "ready" ? (
+        <>
+          <span className="tabular-nums">{formatViews(video.views)}</span>
           <span aria-hidden>·</span>
-          {fact}
-        </span>
-      ))}
-      <span className="flex gap-2.5">
-        <span aria-hidden>·</span>
-        <span>
-          Added <LocalDate value={video.createdAt} />
-          {video.uploadedBy ? ` by ${video.uploadedBy}` : ""}
-        </span>
+        </>
+      ) : null}
+      <span>
+        {scheduled ? (
+          <>Publishes {formatDateTime(scheduled, hydrated ? undefined : "UTC")}</>
+        ) : (
+          <>
+            Uploaded <LocalDate value={video.createdAt} />
+          </>
+        )}
       </span>
-    </div>
+    </>
   );
 }
 
-interface VideoMenuProps {
+interface MoreMenuProps {
   video: VideoDetail;
-  canManage: boolean;
-  onMove: () => void;
+  onDialog: (dialog: VideoDialog) => void;
   /** The playlists submenu, supplied by the route (it lives in the playlists feature). */
   playlists?: ReactNode;
 }
 
 /** Everything else that can be done with the whole video. */
-function VideoMenu({ video, canManage, onMove, playlists }: VideoMenuProps) {
+function MoreMenu({ video, onDialog, playlists }: MoreMenuProps) {
   const pin = usePinVideo();
-  const download = useDownloadVideos();
-  const [dialog, setDialog] = useState<"trash" | "takedown" | null>(null);
-  const canDownload = !video.takenDownAt && video.staticRenditions.some((item) => item.status === "ready");
+  const manage = useCanManage();
+  const { copy } = useCopy();
+  const failed = video.status === "failed";
+  const off = Boolean(video.takenDownAt);
 
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="More actions" />}>
-          <DotsHorizontal />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onClick={() => {
-              pin.mutate({ videoId: video.id, pinned: !video.pinned });
-            }}
-          >
-            {video.pinned ? <Pin02 /> : <Pin01 />}
-            {video.pinned ? "Unpin" : "Pin to the top"}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onMove}>
-            <FolderDownload />
-            Move to folder
-          </DropdownMenuItem>
-          {playlists}
-          {canDownload ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="icon" aria-label="More actions" className="max-md:size-11" />}
+      >
+        <DotsHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="md:min-w-52">
+        {video.canEdit ? (
+          <>
             <DropdownMenuItem
               onClick={() => {
-                download.mutate([video.id]);
+                pin.mutate({ videoId: video.id, pinned: !video.pinned });
               }}
             >
-              <Download01 />
-              Download
+              {video.pinned ? <Pin02 /> : <Pin01 />}
+              {video.pinned ? "Unpin" : "Pin to the top"}
             </DropdownMenuItem>
-          ) : null}
-          {canManage ? (
-            <>
-              <DropdownMenuSeparator />
-              {video.takenDownAt ? null : (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => {
-                    setDialog("takedown");
-                  }}
-                >
-                  <Flag01 />
-                  Take down
-                </DropdownMenuItem>
-              )}
+            <DropdownMenuItem
+              onClick={() => {
+                onDialog("move");
+              }}
+            >
+              <Folder />
+              Move to folder
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {failed ? null : playlists}
+        <DropdownMenuItem
+          onClick={() => {
+            void copy(video.id).then((copied) => {
+              if (copied) toast.success("Video ID copied");
+            });
+          }}
+        >
+          <Copy01 />
+          Copy video ID
+        </DropdownMenuItem>
+        {video.status === "ready" && !off ? (
+          <DropdownMenuItem
+            render={
+              <a href={buildShareLinks(env.VITE_APP_URL, video.playbackId).watchUrl} target="_blank" rel="noreferrer">
+                <LinkExternal01 />
+                Open watch page
+              </a>
+            }
+          />
+        ) : null}
+        {manage && video.status === "ready" ? (
+          <>
+            <DropdownMenuSeparator />
+            {video.sourceDeletedAt ? null : (
+              <DropdownMenuItem
+                onClick={() => {
+                  onDialog("clip");
+                }}
+              >
+                <Scissors01 />
+                Make a clip
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onClick={() => {
+                onDialog("replace");
+              }}
+            >
+              <RefreshCw01 />
+              Replace file
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {manage ? (
+          <>
+            <DropdownMenuSeparator />
+            {off || failed ? null : (
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => {
-                  setDialog("trash");
+                  onDialog("takedown");
                 }}
               >
-                <Trash01 />
-                Move to trash
+                <SlashCircle01 />
+                Take down
               </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <TakedownDialog
-        videoId={video.id}
-        open={dialog === "takedown"}
-        onOpenChange={(open) => {
-          setDialog(open ? "takedown" : null);
-        }}
-      />
-      <TrashVideoDialog
-        video={video}
-        open={dialog === "trash"}
-        onOpenChange={(open) => {
-          setDialog(open ? "trash" : null);
-        }}
-      />
-    </>
+            )}
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                onDialog("trash");
+              }}
+            >
+              <Trash01 />
+              Move to trash
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-interface VideoHeaderProps extends VideoMenuProps {
+interface VideoHeaderProps extends MoreMenuProps {
   crumbs: readonly PageCrumb[];
-  canEdit: boolean;
-  onShare: () => void;
+  /** Something else waits for an answer: a review, unsaved changes. Share is no longer the main button. */
+  waiting: boolean;
+  /** Copies the watch page's link; behind signed links there is none to copy, and the share dialog opens. */
+  copyable: boolean;
 }
 
-/** The video's name, state and facts, with its watch page, sharing and everything else to the right. */
-export function VideoHeader({ video, crumbs, canEdit, canManage, onShare, onMove, playlists }: VideoHeaderProps) {
-  const off = Boolean(video.deletedAt) || Boolean(video.takenDownAt);
-  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, video.playbackId);
+/** The video's name, state and facts, with copying, sharing and everything else to the right. */
+export function VideoHeader({ video, crumbs, waiting, copyable, onDialog, playlists }: VideoHeaderProps) {
+  const teammate = useCanEdit();
+  const manage = useCanManage();
+  const { copy } = useCopy();
+  const quiet = waiting || video.status !== "ready" || Boolean(video.takenDownAt) || video.reviewStatus === "pending";
+
+  const actions = video.deletedAt ? (
+    manage ? (
+      <Button
+        variant="destructive-outline"
+        className="max-md:h-11 max-md:w-full max-md:text-base"
+        onClick={() => {
+          onDialog("delete");
+        }}
+      >
+        <Trash01 />
+        Delete permanently
+      </Button>
+    ) : null
+  ) : (
+    // On a phone Share comes first and takes the width.
+    <div className="flex gap-2 max-md:w-full max-md:flex-row-reverse">
+      {teammate ? <MoreMenu video={video} onDialog={onDialog} playlists={playlists} /> : null}
+      {video.status === "failed" ? null : (
+        <>
+          <Button
+            variant="outline"
+            size="icon"
+            className="max-md:size-11"
+            aria-label="Copy link"
+            onClick={() => {
+              if (!copyable) {
+                onDialog("share");
+                return;
+              }
+              void copy(buildShareLinks(env.VITE_APP_URL, video.playbackId).watchUrl).then((copied) => {
+                if (copied) toast.success("Link copied");
+              });
+            }}
+          >
+            <Link01 />
+          </Button>
+          <Button
+            variant={quiet ? "outline" : "default"}
+            className="max-md:h-11 max-md:flex-1 max-md:text-base"
+            onClick={() => {
+              onDialog("share");
+            }}
+          >
+            <Share07 />
+            Share
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <PageHeader
       crumbs={crumbs}
-      title={video.title}
-      badges={<StatusBadges video={video} canEdit={canEdit} />}
+      title={<span className="wrap-anywhere">{video.title}</span>}
+      badges={<Badges video={video} />}
       facts={<Facts video={video} />}
-      actions={
-        <>
-          {off ? (
-            <Button variant="outline" disabled>
-              <LinkExternal01 />
-              Watch page
-            </Button>
-          ) : (
-            <a href={watchUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
-              <LinkExternal01 />
-              Watch page
-            </a>
-          )}
-          {canEdit ? (
-            <Button disabled={off} onClick={onShare}>
-              <Share07 />
-              Share
-            </Button>
-          ) : null}
-          {canEdit && !video.deletedAt ? (
-            <VideoMenu video={video} canManage={canManage} onMove={onMove} playlists={playlists} />
-          ) : null}
-        </>
-      }
+      actions={actions}
     />
   );
 }

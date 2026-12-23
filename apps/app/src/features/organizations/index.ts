@@ -6,3 +6,4 @@ export { OrganizationSwitcher } from "./components/organization-switcher";
 export { ActiveOrgProvider } from "./context/active-org-provider";
 export { useActiveOrg, useCanEdit, useCanManage } from "./hooks/use-active-org";
 export { SubOrganizationsPage } from "./components/sub-organizations-page";
+export { childOrganizationsQueryOptions } from "./api/sub-organizations";

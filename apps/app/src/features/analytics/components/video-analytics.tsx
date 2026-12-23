@@ -1,37 +1,169 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { VideoAnalyticsReport } from "#app/features/analytics/api/analytics";
+import type { VideoRange } from "#app/features/analytics/utils/analytics-range";
 import { AreaChart } from "#app/components/area-chart";
+import { ChartCard } from "#app/components/chart-card";
 import { ErrorState } from "#app/components/error-state";
+import { FigureTile } from "#app/components/figure-tile";
+import { SectionHeading } from "#app/components/section";
+import { SharesCard } from "#app/components/shares-card";
 import { videoAnalyticsQueryOptions } from "#app/features/analytics/api/analytics";
-import { AnalyticsSummary } from "#app/features/analytics/components/analytics-summary";
 import { AnnotationsButton } from "#app/features/analytics/components/annotations-button";
-import { BreakdownCards } from "#app/features/analytics/components/breakdown-cards";
-import { RangeControl } from "#app/features/analytics/components/range-control";
-import { ViewsChartCard } from "#app/features/analytics/components/views-chart-card";
-import { dayKey, formatRate } from "#app/features/analytics/utils/analytics-format";
-import { DEFAULT_RANGE } from "#app/features/analytics/utils/analytics-range";
+import {
+  countryName,
+  dayKey,
+  deviceLabel,
+  formatChange,
+  formatCount,
+  formatDay,
+  formatRate,
+  formatRateChange,
+  formatWatchTime,
+  formatWeekday,
+} from "#app/features/analytics/utils/analytics-format";
+import { VIDEO_RANGES } from "#app/features/analytics/utils/analytics-range";
 import { downloadDaily } from "#app/features/analytics/utils/export-daily";
 import { chapterMarkers, retentionPoints } from "#app/features/analytics/utils/retention";
+import { topShares } from "#app/features/analytics/utils/shares";
 import { useActiveOrg } from "#app/features/organizations";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { chartTicks, spread } from "#app/lib/chart-scale";
+import { formatCompact, formatDuration } from "#app/lib/format";
 
 const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
+/** A video this young has nothing to show over a longer period. */
+const YOUNG_MS = 8 * 86_400_000;
+const RANGE_NAMES: Record<VideoRange, string> = {
+  "7": "7 days",
+  "30": "30 days",
+  "90": "90 days",
+  "365": "365 days",
+  all: "All time",
+};
+const RANGE_OPTIONS = VIDEO_RANGES.map((value) => ({ value, label: RANGE_NAMES[value] }));
 
 interface VideoAnalyticsProps {
   videoId: string;
   title: string;
   /** Seconds. */
   duration: number | null;
+  uploadedAt: Date | string;
   chapters: readonly { start: number; title: string }[];
   /** Whoever may edit the video may note things on its chart. */
   canAnnotate: boolean;
+}
+
+function Figures({ report }: { report: VideoAnalyticsReport }) {
+  const { totals, previousTotals: previous, daily } = report;
+  const tiles = [
+    {
+      label: "Views",
+      figure: formatCount(totals.views),
+      change: previous && formatChange(totals.views, previous.views),
+      text: `${formatCount(daily.at(-1)?.views ?? 0)} today`,
+    },
+    {
+      label: "Unique viewers",
+      figure: formatCount(totals.uniqueViewers),
+      change: previous && formatChange(totals.uniqueViewers, previous.uniqueViewers),
+      text: "Counted once a day",
+    },
+    {
+      label: "Watch time",
+      figure: formatWatchTime(totals.watchSeconds),
+      change: previous && formatChange(totals.watchSeconds, previous.watchSeconds),
+      text: totals.views > 0 ? `About ${formatWatchTime(totals.watchSeconds / totals.views)} a view` : "No plays yet",
+    },
+    {
+      label: "Completion",
+      figure: totals.views > 0 ? formatRate(totals.completionRate) : "–",
+      change: previous && previous.views > 0 ? formatRateChange(totals.completionRate, previous.completionRate) : null,
+      text: `${formatCount(totals.completions)} to the end`,
+    },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {tiles.map((tile) => (
+        <FigureTile
+          key={tile.label}
+          label={tile.label}
+          figure={
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
+              {tile.figure}
+              {/* Against the period before; small, so it stays beside the number in a quarter of the column. */}
+              {tile.change && tile.change !== "0%" ? (
+                <span
+                  className={cn(
+                    "text-xs font-medium",
+                    tile.change.startsWith("-") ? "text-destructive" : "text-success",
+                  )}
+                >
+                  {tile.change}
+                </span>
+              ) : null}
+            </span>
+          }
+          text={tile.text}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ViewsCard({
+  report,
+  videoId,
+  canAnnotate,
+}: {
+  report: VideoAnalyticsReport;
+  videoId: string;
+  canAnnotate: boolean;
+}) {
+  const points = report.daily.map((day) => {
+    const key = dayKey(day.day);
+    const notes = report.annotations.filter((note) => dayKey(note.day) === key).map((note) => note.label);
+    return {
+      key,
+      value: day.views,
+      title: formatWeekday(day.day),
+      text: `${formatCount(day.views)} ${day.views === 1 ? "view" : "views"}`,
+      note: notes.length > 0 ? notes.join(" · ") : null,
+      marked: notes.length > 0,
+    };
+  });
+  const days = report.daily.map((day) => formatDay(day.day));
+  const last = report.daily.at(-1);
+  const viewed = report.daily.some((day) => day.views > 0);
+
+  return (
+    <ChartCard
+      title="Views per day"
+      actions={
+        canAnnotate && last ? (
+          // The button is taller than the title's line; the card keeps the height of one without it.
+          <div className="-my-2">
+            <AnnotationsButton annotations={report.annotations} videoId={videoId} today={dayKey(last.day)} />
+          </div>
+        ) : null
+      }
+      empty={viewed ? undefined : `No views in these ${String(report.days)} days`}
+    >
+      <AreaChart
+        kind="bars"
+        label="Views per day"
+        points={points}
+        ticks={chartTicks(Math.max(0, ...points.map((point) => point.value)))}
+        formatTick={(value) => (value >= 10_000 ? formatCompact(value) : formatCount(value))}
+        axis={days.length <= 7 ? days : spread(days, 4)}
+      />
+    </ChartCard>
+  );
 }
 
 function RetentionCard({
@@ -41,66 +173,77 @@ function RetentionCard({
 }: { retention: VideoAnalyticsReport["retention"] } & Pick<VideoAnalyticsProps, "duration" | "chapters">) {
   const seconds = duration ?? 0;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Audience retention</CardTitle>
-        <CardDescription>Share of viewers still watching at each moment. Chapter starts marked.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {retention.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nobody has watched in this period yet.</p>
-        ) : (
-          <AreaChart
-            label="Audience retention"
-            points={retentionPoints(retention, seconds, chapters)}
-            ticks={QUARTERS}
-            formatTick={formatRate}
-            axis={QUARTERS.map((part) => formatDuration(seconds * part))}
-            markers={chapterMarkers(chapters, seconds)}
-          />
-        )}
-      </CardContent>
-    </Card>
+    <ChartCard
+      title="Audience retention"
+      empty={retention.length === 0 ? "Nobody has watched in this period yet." : undefined}
+    >
+      <AreaChart
+        label="Audience retention"
+        points={retentionPoints(retention, seconds, chapters)}
+        ticks={QUARTERS}
+        formatTick={formatRate}
+        axis={QUARTERS.map((part) => formatDuration(seconds * part))}
+        markers={chapterMarkers(chapters, seconds)}
+      />
+    </ChartCard>
+  );
+}
+
+function Breakdowns({ report }: { report: VideoAnalyticsReport }) {
+  const cards = [
+    {
+      title: "Devices",
+      rows: report.devices.map((row) => ({ label: deviceLabel(row.device), views: row.views })),
+    },
+    {
+      title: "Referring sites",
+      rows: report.referrers.map((row) => ({ label: row.referrer ?? "Direct or unknown", views: row.views })),
+    },
+    // Only known when the server's proxy names the country.
+    ...(report.countries.length > 0
+      ? [
+          {
+            title: "Countries",
+            rows: report.countries.map((row) => ({ label: countryName(row.country), views: row.views })),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {cards.map((card) => (
+        <SharesCard
+          key={card.title}
+          title={card.title}
+          shares={topShares(card.rows).map((row) => ({ ...row, value: formatCount(row.views) }))}
+        />
+      ))}
+    </div>
   );
 }
 
 /** A video's views, viewers, watch time and completion, and how long people stay (MKT-01). */
-export function VideoAnalytics({ videoId, title, duration, chapters, canAnnotate }: VideoAnalyticsProps) {
+export function VideoAnalytics(props: VideoAnalyticsProps) {
+  const { videoId, title, duration, uploadedAt, chapters, canAnnotate } = props;
   const { id: orgId } = useActiveOrg();
-  const [range, setRange] = useState(DEFAULT_RANGE);
+  const [range, setRange] = useState<VideoRange>(() =>
+    Date.now() - new Date(uploadedAt).getTime() < YOUNG_MS ? "7" : "30",
+  );
   const report = useQuery(videoAnalyticsQueryOptions(orgId, videoId, range));
   const data = report.data;
-  const [first, last] = [data?.daily[0], data?.daily.at(-1)];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <RangeControl value={range} onChange={setRange} />
-        {first && last ? (
-          <span className="text-muted-foreground text-sm">
-            {formatDate(dayKey(first.day))} – {formatDate(dayKey(last.day))}
-          </span>
-        ) : null}
-        <div className="ml-auto flex items-center gap-3">
-          <span className="text-muted-foreground hidden text-xs xl:inline">
-            Plays in the dashboard are not counted. Days are in UTC.
-          </span>
-          <Button
-            variant="outline"
-            disabled={!data}
-            onClick={() => {
-              if (data) downloadDaily(title, data.daily);
-            }}
-          >
-            <Download01 />
-            Export CSV
-          </Button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4">
+      <SectionHeading
+        title="Analytics"
+        actions={
+          <SegmentedControl aria-label="Period" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
+        }
+      />
       {report.isPending ? <Skeleton className="h-96 w-full rounded-xl" /> : null}
       {report.isError ? (
         <ErrorState
-          title="Could not load the analytics"
+          title="The analytics could not be loaded"
           error={report.error}
           onRetry={() => {
             void report.refetch();
@@ -109,27 +252,23 @@ export function VideoAnalytics({ videoId, title, duration, chapters, canAnnotate
       ) : null}
       {data ? (
         <>
-          <AnalyticsSummary report={data} />
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
-            <div className="flex min-w-0 flex-col gap-6">
-              <ViewsChartCard
-                report={data}
-                description="Daily views, all playback IDs and embeds."
-                action={
-                  canAnnotate && last ? (
-                    <AnnotationsButton annotations={data.annotations} videoId={videoId} today={dayKey(last.day)} />
-                  ) : null
-                }
-              />
-              <RetentionCard retention={data.retention} duration={duration} chapters={chapters} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
-              <BreakdownCards
-                report={data}
-                sitesTitle="Where people watch"
-                sitesDescription="Top sites that sent or embedded this video."
-              />
-            </div>
+          <Figures report={data} />
+          <ViewsCard report={data} videoId={videoId} canAnnotate={canAnnotate} />
+          <Breakdowns report={data} />
+          <RetentionCard retention={data.retention} duration={duration} chapters={chapters} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground text-xs">
+              What players reported, in days of UTC time. Plays on this page are not counted.
+            </p>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                downloadDaily(title, data.daily);
+              }}
+            >
+              Export CSV
+            </Button>
           </div>
         </>
       ) : null}
