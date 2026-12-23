@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Film01, FolderPlus, Link01, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
+import { Film01, FolderPlus, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { LoadMore } from "@vidcastx/ui/components/pagination";
@@ -42,27 +42,35 @@ const FOLDERS_SHOWN = 8;
 const GRID = "grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 const FOLDER_GRID = "grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3 xl:grid-cols-4";
 
-function LibrarySkeleton() {
+/** The folder cards while the first page is on its way. */
+function FolderSkeletons() {
   return (
-    <div role="status" aria-label="Loading the library" className="flex flex-col gap-8">
-      <Section title="Folders">
-        <div className={FOLDER_GRID}>
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-16 w-full rounded-md" />
-          ))}
-        </div>
-      </Section>
-      <Section title="Videos">
-        <div className={GRID}>
-          {Array.from({ length: 8 }, (_, index) => (
-            <div key={index} className="flex flex-col gap-3">
-              <Skeleton className="aspect-video w-full rounded-md" />
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-3 w-1/3" />
+    <Section title="Folders" className="gap-3 *:first:min-h-0">
+      <div className={FOLDER_GRID}>
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="border-border flex h-16 items-center gap-3 rounded-xl border px-4">
+            <Skeleton className="h-5 w-6 rounded-xs" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-2.5 w-26" />
+              <Skeleton className="h-2.5 w-16" />
             </div>
-          ))}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function VideoSkeletons() {
+  return (
+    <div role="status" aria-label="Loading the library" className={GRID}>
+      {Array.from({ length: 12 }, (_, index) => (
+        <div key={index} className="flex flex-col gap-3">
+          <Skeleton className="aspect-video w-full rounded-md" />
+          <Skeleton className="h-2.5 w-2/3" />
+          <Skeleton className="h-2.5 w-1/3" />
         </div>
-      </Section>
+      ))}
     </div>
   );
 }
@@ -118,12 +126,16 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const folderName = folder?.name ?? null;
   const uploadFiles = useUploadFiles({ folderId, folderName, visibility });
 
+  const failed = browse.isError && !firstPage;
+  /** A folder's own name and crumbs are not known before its first page. */
+  const nameless = folderId !== null && !failed && folderName === null;
   const rootDescription = canEdit
     ? `Every folder and video of ${orgName}. Drop files anywhere to upload them.`
     : `Every folder and video of ${orgName} you may see.`;
   // The ancestors end with the folder on screen, which the title names.
-  const crumbs: PageCrumb[] | undefined =
-    firstPage && firstPage.ancestors.length > 0
+  const crumbs: PageCrumb[] | undefined = browse.isPending && folderId !== null
+    ? [{ label: ROOT_LABEL, to: "/library" }]
+    : firstPage && firstPage.ancestors.length > 0
       ? [
           { label: ROOT_LABEL, to: "/library" },
           ...firstPage.ancestors.slice(0, -1).map((ancestor) => ({
@@ -148,7 +160,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   );
 
   // Subfolders and no videos: the folders are the page's one list. A status filter shows videos only.
-  const onlyFolders = layout === "grid" && !hasVideos && status === "all";
+  const onlyFolders = layout === "grid" && !hasVideos && status === "all" && !browse.isPending;
   let mainHeading = { title: "Videos", count: videoCount };
   if (layout === "list") mainHeading = { title: "Folders and videos", count: folders.length + videoCount };
   else if (onlyFolders) mainHeading = { title: "Folders", count: folders.length };
@@ -162,7 +174,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       </div>
       {folders.length > shownFolders.length ? (
         <Button
-          variant="ghost"
+          variant="outline"
           className="self-start"
           onClick={() => {
             setAllShown(true);
@@ -182,7 +194,6 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
           setUploading("url");
         }}
       >
-        <Link01 />
         Import from URL
       </Button>
       <Button
@@ -190,7 +201,6 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
           setUploading("file");
         }}
       >
-        <Upload01 />
         Upload
       </Button>
     </>
@@ -200,12 +210,20 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
     <div className="flex flex-col gap-8">
       <PageHeader
         crumbs={crumbs}
-        title={folderId === null ? ROOT_LABEL : (folderName ?? <Skeleton className="h-7 w-48" />)}
-        description={phone ? undefined : folderId === null ? rootDescription : (folder?.description ?? undefined)}
+        title={nameless ? <Skeleton className="h-6 w-50" /> : (folderName ?? ROOT_LABEL)}
+        description={
+          phone ? undefined : nameless ? (
+            <Skeleton className="h-2.5 w-80" />
+          ) : folderId === null || failed ? (
+            rootDescription
+          ) : (
+            (folder?.description ?? undefined)
+          )
+        }
         // Only the settings are left on a phone: one small button beside the name.
         inlineActions={phone}
         actions={
-          canEdit && (folder || !phone) ? (
+          canEdit && !browse.isPending && (folder || !phone) ? (
             <>
               {folder ? (
                 <Button
@@ -245,8 +263,8 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         }
       />
 
-      {browse.isPending ? <LibrarySkeleton /> : null}
-      {browse.isError && !firstPage ? (
+      {browse.isPending ? <FolderSkeletons /> : null}
+      {failed ? (
         <ErrorState
           title="The library could not be loaded"
           description="The server did not answer. Your videos are safe."
@@ -287,8 +305,14 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       ) : null}
 
       {/* One section for the toolbar, whatever it lists: in another one the field someone types in would be a new one. */}
-      {firstPage && !isEmpty ? (
-        <Section {...mainHeading} actions={toolbar} className={onlyFolders ? "gap-3" : undefined}>
+      {browse.isPending || (firstPage && !isEmpty) ? (
+        <Section
+          title={mainHeading.title}
+          count={browse.isPending ? undefined : mainHeading.count}
+          actions={toolbar}
+          className={onlyFolders ? "gap-3" : undefined}
+        >
+          {browse.isPending ? <VideoSkeletons /> : null}
           {onlyFolders && folders.length > 0 ? folderCards : null}
           {layout === "list" && (folders.length > 0 || videos.length > 0) ? (
             <LibraryTable

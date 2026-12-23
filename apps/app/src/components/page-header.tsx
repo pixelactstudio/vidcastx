@@ -73,7 +73,8 @@ export function PageHeader({
           </div>
         ) : null}
       </div>
-      {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
+      {/* A `div`: a description still loading is a skeleton, which a `p` cannot hold. */}
+      {description ? <div className="text-muted-foreground text-sm">{description}</div> : null}
       {facts ? <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">{facts}</div> : null}
     </header>
   );
