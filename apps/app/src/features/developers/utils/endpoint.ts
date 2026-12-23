@@ -1,7 +1,7 @@
 import type { WebhookEventType } from "#app/features/developers/constants/webhook-events";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import { ApiError } from "#app/lib/api-error";
-import type { PageCrumb } from "#app/lib/page-crumbs";
 
 /** An endpoint's address as its page is titled: without the scheme. */
 export function displayUrl(url: string): string {

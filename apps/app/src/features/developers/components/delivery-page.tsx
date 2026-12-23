@@ -224,10 +224,7 @@ function SameEvent() {
 function DeliveryView({ endpoint, delivery }: { endpoint: WebhookDetail; delivery: WebhookDelivery }) {
   const redeliver = useRedeliver(endpoint.id);
   const badge = DELIVERY_STATUS_NAMES[delivery.status];
-  const crumbs: readonly PageCrumb[] = [
-    { label: "Webhooks", to: "/developers/webhooks" },
-    endpointCrumb(endpoint),
-  ];
+  const crumbs: readonly PageCrumb[] = [{ label: "Webhooks", to: "/developers/webhooks" }, endpointCrumb(endpoint)];
   const steps = deliverySteps(delivery, {
     maxAttempts: endpoint.maxAttempts,
     endpointEnabled: endpoint.enabled,
