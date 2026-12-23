@@ -282,7 +282,7 @@ export function TrashPage() {
             <ListRow
               key={video.id}
               lead={<Thumbnail url={video.thumbnailUrl} className="grayscale" />}
-              title={video.title}
+              title={<span className="line-clamp-2 whitespace-normal">{video.title}</span>}
               description={
                 <span className={cn(isLastDay(video.deletesAt, now) && "text-destructive")}>
                   {phoneCountdown(video, now)}
