@@ -404,6 +404,7 @@ export function CaptionEditor({
         description="Your changes to this video are lost."
         cancelLabel="Keep editing"
         confirmLabel="Leave"
+        destructive
         onConfirm={() => {
           if (closing) {
             setDirty(false);
