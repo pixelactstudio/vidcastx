@@ -9,6 +9,7 @@ import {
   formatCount,
   formatCoverage,
   formatDay,
+  formatRange,
   formatMonth,
   formatPerView,
   formatPlayed,
@@ -53,6 +54,8 @@ describe("analytics formatting", () => {
     expect(formatCount(12_345)).toBe("12,345");
     expect(deviceLabel("mobile")).toBe("Phone");
     expect(formatDay("2026-12-09")).toBe("Dec 9");
+    expect(formatRange("2026-11-09", "2026-12-08")).toBe("Nov 9 to Dec 8");
+    expect(formatRange("2025-12-24", "2026-12-23")).toBe("Dec 24, 2025 to Dec 23, 2026");
     expect(formatDay(new Date("2026-12-09T00:00:00Z"))).toBe("Dec 9");
     expect(formatWeekday("2026-12-14")).toBe("Mon, Dec 14");
     expect(dayKey(new Date("2026-12-09T00:00:00Z"))).toBe("2026-12-09");

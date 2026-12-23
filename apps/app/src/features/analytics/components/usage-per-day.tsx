@@ -9,21 +9,14 @@ import { EmptyState } from "#app/components/empty-state";
 import { Section } from "#app/components/section";
 import { UsageChart } from "#app/features/analytics/components/usage-chart";
 import { UsageDays } from "#app/features/analytics/components/usage-days";
-import { formatDay } from "#app/features/analytics/utils/analytics-format";
-import { isoDay, USAGE_METRICS } from "#app/features/analytics/utils/usage-chart-data";
-import { formatBytes, formatDate } from "#app/lib/format";
+import { formatRange } from "#app/features/analytics/utils/analytics-format";
+import { USAGE_METRICS } from "#app/features/analytics/utils/usage-chart-data";
+import { formatBytes } from "#app/lib/format";
 
 const OPTIONS = (["played", "transcoded", "storage", "views"] as const).map((value) => ({
   value,
   label: USAGE_METRICS[value].label,
 }));
-
-/** `Dec 1 to Dec 8`, with the years once the two differ. */
-function rangeText(from: string | Date, to: string | Date): string {
-  const [first, last] = [isoDay(from), isoDay(to)];
-  const format = first.slice(0, 4) === last.slice(0, 4) ? formatDay : formatDate;
-  return `${format(first)} to ${format(last)}`;
-}
 
 /** The chart of one measure and the table of the days behind it. */
 export function UsagePerDay({
@@ -60,7 +53,7 @@ export function UsagePerDay({
       title="Per day"
       description={
         <>
-          {rangeText(usage.from, usage.to)}
+          {formatRange(usage.from, usage.to)}
           <span className="max-md:hidden">
             .{peak === null ? "" : ` Storage was at most ${formatBytes(peak)}.`} Days without use are left out.
           </span>

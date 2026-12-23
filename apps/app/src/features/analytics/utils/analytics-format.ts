@@ -89,6 +89,14 @@ export function formatDay(day: string | Date): string {
   return dayOf(day).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** `Dec 1 to Dec 8`, with the years once the two differ. */
+export function formatRange(from: string | Date, to: string | Date): string {
+  const [first, last] = [dayKey(from), dayKey(to)];
+  const sameYear = first.slice(0, 4) === last.slice(0, 4);
+  const day = (key: string) => (sameYear ? formatDay(key) : `${formatDay(key)}, ${key.slice(0, 4)}`);
+  return `${day(first)} to ${day(last)}`;
+}
+
 /** `12.34 GB-days`, `7,925 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */
 export function formatGigabyteDays(byteDays: number): string {
   const value = Math.max(0, byteDays) / 1e9;
