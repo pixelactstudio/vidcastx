@@ -16,6 +16,7 @@ import { toPercent } from "#app/features/uploads/utils/upload-state";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
 import { createLimiter } from "#app/lib/concurrency";
+import { formatBytes } from "#app/lib/format";
 
 const PART_CONCURRENCY = 4;
 
@@ -324,11 +325,9 @@ export function retryUpload(id: string): void {
   );
 }
 
-/** Why a file cannot continue a remembered upload; null when it can. */
+/** Which file a remembered upload needs, when `file` is not it; null when it can continue with `file`. */
 export function resumeMismatch(upload: ResumableUpload, file: File): string | null {
-  return isSameFile(upload, file)
-    ? null
-    : `Choose the same file as before: ${upload.filename}. A different or edited file cannot continue this upload.`;
+  return isSameFile(upload, file) ? null : `Choose ${upload.filename}, ${formatBytes(upload.size)}.`;
 }
 
 /**

@@ -8,7 +8,7 @@ import { errorMessage } from "#app/lib/api-error";
 export async function resumeFromFile(upload: ResumableUpload, file: File): Promise<void> {
   const mismatch = resumeMismatch(upload, file);
   if (mismatch) {
-    toast.error(mismatch, { duration: Infinity });
+    toast.error("This is not the file that was interrupted", { description: mismatch, duration: Infinity });
     return;
   }
   try {

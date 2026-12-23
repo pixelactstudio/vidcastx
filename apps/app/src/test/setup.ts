@@ -26,6 +26,8 @@ vi.stubGlobal(
   })),
 );
 Element.prototype.scrollIntoView = vi.fn();
+// The six-box code field asks what is under it, from a timer.
+document.elementFromPoint = vi.fn(() => null);
 window.scrollTo = vi.fn();
 
 routeFetchToFakeApi();

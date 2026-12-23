@@ -27,7 +27,7 @@ interface SegmentedControlProps<T extends string> {
 const SIZES = {
   default: { root: "p-1", item: "h-7 px-2.5" },
   sm: { root: "p-0.5", item: "h-7 px-2" },
-  view: { root: "border-segment-track p-0.5 border", item: "size-8" },
+  view: { root: "border-segment-track gap-0 border p-px", item: "size-8" },
 } as const;
 
 /** A compact row of options with one checked, its indicator sliding to the choice (UI SDK). */

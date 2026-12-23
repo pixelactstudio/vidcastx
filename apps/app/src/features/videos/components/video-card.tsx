@@ -8,10 +8,10 @@ import { Progress } from "@vidcastx/ui/components/progress";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
-import { RelativeDate } from "#app/components/relative-date";
+import { LocalDate } from "#app/components/local-date";
 import { StatusBadge } from "#app/components/status-badge";
 import { STATUS_LABELS } from "#app/features/videos/utils/video-status";
-import { formatDuration, formatViewsShort } from "#app/lib/format";
+import { formatDuration, formatViews } from "#app/lib/format";
 import { useReducedMotion } from "#app/lib/use-reduced-motion";
 
 /** What a video card needs; every listing of videos provides it. */
@@ -95,8 +95,8 @@ function Poster({ video, previewing }: { video: VideoCardData; previewing: boole
         {formatDuration(video.duration)}
       </span>
       {video.pinned ? (
-        <span className="bg-media-chip text-media-fg absolute top-2 right-2 flex size-6 items-center justify-center rounded-xs">
-          <Pin01 className="size-3.5" aria-label="Pinned" />
+        <span className="bg-media-chip text-media-fg absolute top-2 right-2 flex size-5.5 items-center justify-center rounded-xs">
+          <Pin01 className="size-3" aria-label="Pinned" />
         </span>
       ) : null}
     </>
@@ -157,8 +157,8 @@ export function VideoCard({ video, actions, failedAction, selection }: VideoCard
                 Private ·
               </>
             ) : null}
-            {ready && video.visibility !== "private" ? <>{formatViewsShort(video.views)} ·</> : null}
-            <RelativeDate value={video.createdAt} />
+            {ready && video.visibility !== "private" ? <>{formatViews(video.views)} ·</> : null}
+            <LocalDate value={video.createdAt} />
           </p>
         </div>
         {actions ? <div className="-mr-1 shrink-0">{actions}</div> : null}

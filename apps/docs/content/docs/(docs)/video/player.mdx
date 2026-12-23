@@ -56,7 +56,7 @@ Both pages accept `token` (a [playback token](/docs/video/signed-playback) for a
 
 ## Link cards and oEmbed
 
-A public video's watch link unfurls as a card in chat apps and social networks. The watch page carries Open Graph tags (`og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. The description is the video's description, cut at 200 characters, or `Watch {title} on Vidcastx`. Every URL in these tags is absolute and built from `VITE_APP_URL`. A link with a token gets the title and poster but no player card.
+A public video's watch link unfurls as a card in chat apps and social networks. The watch page carries Open Graph tags (`og:site_name`, `og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. The card names the organization (its brand name, else the product's) as the site and after the title. The description is the video's description, cut at 200 characters, or `Watch {title} on {organization}`. Every URL in these tags is absolute and built from `VITE_APP_URL`. A link with a token gets the title and poster but no player card, and a link that does not play gets the same title and sentence as its page.
 
 `GET /oembed` on the web app returns the oEmbed description of a watch or embed link:
 

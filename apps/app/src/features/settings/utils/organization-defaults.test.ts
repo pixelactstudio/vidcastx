@@ -8,6 +8,7 @@ import {
   RetentionDefaultsSchema,
   ViewerPagesSchema,
 } from "../validator/organization-defaults-schema";
+import { defaultsSummary } from "./defaults-summary";
 import {
   aiPatch,
   aiValues,
@@ -19,7 +20,6 @@ import {
   liveValues,
   mediaPatch,
   mediaValues,
-  parseLanguages,
   restrictionsPatch,
   restrictionsValues,
   retentionPatch,
@@ -74,12 +74,6 @@ const settings: OrganizationSettings = {
   },
 };
 
-describe("parseLanguages", () => {
-  it("keeps distinct, trimmed tags in order", () => {
-    expect(parseLanguages(" es, fr ,es,, pt-BR ")).toEqual(["es", "fr", "pt-BR"]);
-  });
-});
-
 describe("Media section", () => {
   it("reads unset defaults as no downloads and the server's resolution", () => {
     expect(mediaValues(settings)).toEqual({
@@ -105,19 +99,21 @@ describe("Media section", () => {
 
 describe("AI section", () => {
   it("shows the server's languages until the organization chooses its own", () => {
-    expect(aiValues(settings)).toMatchObject({ ownLanguages: false, captionLanguages: "es, fr" });
+    expect(aiValues(settings)).toMatchObject({ ownLanguages: false, captionLanguages: ["es", "fr"] });
     expect(aiPatch(aiValues(settings)).captionLanguages).toBeNull();
   });
 
   it("sends the organization's languages, an empty list included", () => {
-    expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: "de, it" }).captionLanguages).toEqual(
-      ["de", "it"],
-    );
-    expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: "" }).captionLanguages).toEqual([]);
+    expect(
+      aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: ["de", "it"] }).captionLanguages,
+    ).toEqual(["de", "it"]);
+    expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: [] }).captionLanguages).toEqual([]);
   });
 
   it("refuses anything that is not a language tag", () => {
-    expect(AiDefaultsSchema.safeParse({ ...aiValues(settings), captionLanguages: "es, Spanish" }).success).toBe(false);
+    expect(AiDefaultsSchema.safeParse({ ...aiValues(settings), captionLanguages: ["es", "Spanish"] }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -239,5 +235,25 @@ describe("playback restrictions section", () => {
 
   it("refuses an entry that is not an address", () => {
     expect(PlaybackRestrictionsSchema.safeParse({ ipAllowList: "office wifi", ipDenyList: "" }).success).toBe(false);
+  });
+});
+
+describe("defaultsSummary", () => {
+  it("says each default in words, with the server's value where none is set", () => {
+    const summary = defaultsSummary(settings, "Library, no folder");
+
+    expect(summary["new-videos"]).toContainEqual({ label: "Visibility", value: "Private" });
+    expect(summary.ai).toContainEqual({ label: "Makes", value: "Transcript and captions, chapters, summary" });
+    expect(summary.ai).toContainEqual({ label: "Translates captions into", value: "Spanish, French" });
+    expect(summary.retention).toContainEqual({ label: "Original files", value: "Kept forever" });
+    expect(summary.retention).toContainEqual({ label: "Playback tokens", value: "Last 30 minutes" });
+    expect(summary.live).toContainEqual({ label: "Viewers can go back", value: "10 minutes" });
+  });
+
+  it("starts the list of what AI makes with a capital, whatever comes first", () => {
+    const summary = defaultsSummary({ ...settings, aiCaptions: false, aiSummary: false }, "Talks");
+
+    expect(summary.ai).toContainEqual({ label: "Makes", value: "Chapters" });
+    expect(summary["new-videos"]).toContainEqual({ label: "Folder", value: "Talks" });
   });
 });

@@ -45,17 +45,20 @@ describe("usageRange", () => {
   });
 });
 
+const THIS_MONTH = { period: "this-month", page: 1, size: 20 } as const;
+
 describe("Usage page (MKT-20)", () => {
   test("shows storage, transcoded and played time and the days anything was used", async () => {
     const api = installFakeApi().on("GET", USAGE, reply(REPORT));
-    const onPeriodChange = vi.fn();
-    const { user } = await renderInApp(<UsagePage period="this-month" onPeriodChange={onPeriodChange} />);
+    const onSearchChange = vi.fn();
+    const { user } = await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={onSearchChange} />);
 
     expect(await screen.findByText("12.5 GB-days")).toBeVisible();
     expect(screen.getAllByText("5.0 GB").length).toBeGreaterThan(0);
     expect(screen.getByText("2 h 00 min")).toBeVisible();
     expect(screen.getByText("45 min")).toBeVisible();
     expect(screen.getByText("1,234")).toBeVisible();
+    expect(screen.getByText("Dec 1–3")).toBeVisible();
     // The day with nothing used is left out.
     expect(within(screen.getByRole("table", { name: "Usage per day" })).getAllByRole("row")).toHaveLength(3);
 
@@ -63,7 +66,7 @@ describe("Usage page (MKT-20)", () => {
     expect(request?.query.get("from")).toMatch(/^\d{4}-\d{2}-01$/);
 
     await user.selectOptions(screen.getByLabelText("Period"), "Last month");
-    expect(onPeriodChange).toHaveBeenCalledWith("last-month");
+    expect(onSearchChange).toHaveBeenCalledWith({ period: "last-month", page: 1, size: 20 });
   });
 
   test("charts the chosen measure and exports the days as CSV", async () => {
@@ -74,11 +77,11 @@ describe("Usage page (MKT-20)", () => {
       return "blob:usage";
     };
     URL.revokeObjectURL = () => undefined;
-    const { user } = await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+    const { user } = await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={vi.fn()} />);
 
-    expect(await screen.findByRole("list", { name: "Played per day" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Minutes played per day" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Storage" }));
-    expect(screen.getByRole("list", { name: "Storage per day" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "GB stored per day" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Export CSV" }));
     expect(await saved?.text()).toContain("2026-12-03,5368709120,3600,2100,1200");
@@ -101,19 +104,19 @@ describe("Usage page (MKT-20)", () => {
         })),
       }),
     );
-    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
-    expect(await screen.findByText("Nothing was used in this period.")).toBeVisible();
-    expect(screen.getByText("0 GB-days")).toBeVisible();
+    await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={vi.fn()} />);
+    expect(await screen.findByText("Nothing was used in this period")).toBeVisible();
+    expect(screen.getByText("Measured every hour")).toBeVisible();
   });
 
-  test("shows no quotas when none is set", async () => {
+  test("shows no limits when none is set", async () => {
     installFakeApi().on("GET", USAGE, reply(REPORT));
-    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+    await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={vi.fn()} />);
     expect(await screen.findByText("12.5 GB-days")).toBeVisible();
-    expect(screen.queryByText("Quotas")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Limits" })).toBeNull();
   });
 
-  test("shows each quota with what is used of it, and says when one is reached", async () => {
+  test("shows each limit with what is used of it, and says when one is reached", async () => {
     installFakeApi().on(
       "GET",
       USAGE,
@@ -128,21 +131,39 @@ describe("Usage page (MKT-20)", () => {
         },
       }),
     );
-    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
-    expect(await screen.findByText("Quotas")).toBeVisible();
+    await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "Limits" })).toBeVisible();
     expect(screen.getByText("5.0 GB of 10.0 GB")).toBeVisible();
-    expect(screen.getByText("12 h 00 min of 100 h")).toBeVisible();
-    expect(screen.getByLabelText("Storage quota")).toBeVisible();
-    // 2 h of a 120-minute quota: reached, so new transcodes wait.
+    expect(screen.getByText("12 h 00 min of 100 h 00 min")).toBeVisible();
+    expect(screen.getByRole("meter", { name: "Storage" })).toHaveAttribute("aria-valuenow", "50");
+    // 2 h of a 120-minute limit: reached, so new transcodes wait.
     expect(screen.getByText("2 h 00 min of 2 h 00 min")).toBeVisible();
-    expect(screen.getByText(/Quota reached\. New videos wait in the queue/)).toBeVisible();
+    expect(screen.getByText("The transcoding limit of this month is reached")).toBeVisible();
+    expect(screen.getByText(/New videos wait in the queue until/)).toBeVisible();
     expect(screen.queryByText(/New uploads are refused/)).toBeNull();
+  });
+
+  test("pages the days of a long period", async () => {
+    const daily = Array.from({ length: 25 }, (_, index) => ({
+      day: new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10),
+      storageBytes: 1024 ** 3,
+      encodedSeconds: 0,
+      deliveredSeconds: 60,
+      views: 1,
+    }));
+    installFakeApi().on("GET", USAGE, reply({ ...REPORT, daily }));
+    const onSearchChange = vi.fn();
+    const { user } = await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={onSearchChange} />);
+
+    expect(await screen.findByText("1–20 of 25 days")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(onSearchChange).toHaveBeenCalledWith({ period: "this-month", page: 2, size: 20 });
   });
 
   test("is only for owners and admins", async () => {
     const api = installFakeApi();
-    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />, { role: "member" });
-    expect(await screen.findByText("Only owners and admins can see the usage.")).toBeVisible();
+    await renderInApp(<UsagePage search={THIS_MONTH} onSearchChange={vi.fn()} />, { role: "member" });
+    expect(await screen.findByText("Owners and admins only")).toBeVisible();
     await waitFor(() => {
       expect(api.requestsTo("GET", USAGE)).toHaveLength(0);
     });

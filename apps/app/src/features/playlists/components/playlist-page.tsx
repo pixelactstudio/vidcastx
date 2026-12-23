@@ -3,20 +3,29 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  AlertTriangle,
+  ArrowUpRight,
+  ChevronUpDouble,
   ArrowDown,
   ArrowUp,
   DotsGrid,
-  LinkExternal01,
+  DotsVertical,
   Plus,
   Rows01,
+  Settings01,
   Trash01,
   XClose,
 } from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -28,10 +37,11 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
-import { RelativeDate } from "#app/components/relative-date";
+import { Section } from "#app/components/section";
+import { StatusBadge } from "#app/components/status-badge";
 import { Thumbnail } from "#app/components/thumbnail";
 import { env } from "#app/env";
-import { useActiveOrg } from "#app/features/organizations";
+import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import {
   useDeletePlaylist,
   useSetPlaylistVideos,
@@ -39,16 +49,15 @@ import {
 } from "#app/features/playlists/api/playlist-mutations";
 import { playlistQueryOptions } from "#app/features/playlists/api/playlist-queries";
 import { AddVideosDialog } from "#app/features/playlists/components/add-videos-dialog";
-import { PlaylistVisibilityBadge } from "#app/features/playlists/components/playlist-card";
 import { VisibilityField } from "#app/features/playlists/components/playlist-form-fields";
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { appendNew, moveItem } from "#app/features/playlists/utils/playlist-order";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
-import { VideoStatusBadge } from "#app/features/videos";
 import { ApiError } from "#app/lib/api-error";
-import { formatDuration, formatLength } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
-function DetailsCard({ playlist }: { playlist: PlaylistDetail }) {
+/** The title, description and visibility; "Save" waits until something differs. */
+function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
   const update = useUpdatePlaylist(playlist.id);
   const defaultValues: PlaylistValues = {
     title: playlist.title,
@@ -67,85 +76,101 @@ function DetailsCard({ playlist }: { playlist: PlaylistDetail }) {
     },
   });
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Details</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="flex flex-col gap-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
-          <form.AppField name="description">
-            {(field) => <field.TextField label="Description" multiline />}
-          </form.AppField>
-          <form.Field name="visibility">
-            {(field) => (
-              <VisibilityField id="playlist-visibility" value={field.state.value} onChange={field.handleChange} />
-            )}
-          </form.Field>
+    <form
+      className="flex flex-col gap-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
+      <form.AppField name="description">
+        {(field) => (
+          <field.TextField
+            label="Description, optional"
+            multiline
+            className="min-h-33.5"
+            placeholder="What is in this playlist?"
+          />
+        )}
+      </form.AppField>
+      <form.Field name="visibility">
+        {(field) => (
+          <VisibilityField
+            id="playlist-visibility"
+            value={field.state.value}
+            onChange={field.handleChange}
+            description="A public playlist shows only its public, ready videos."
+          />
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(dirty) => (
           <form.AppForm>
-            <form.SubmitButton className="self-start" pendingLabel="Saving...">
-              Save changes
+            <form.SubmitButton variant="outline" className="self-start" pendingLabel="Saving..." disabled={!dirty}>
+              Save
             </form.SubmitButton>
           </form.AppForm>
-        </form>
-      </CardContent>
-    </Card>
+        )}
+      </form.Subscribe>
+    </form>
   );
 }
 
-function VideoNotes({ video }: { video: PlaylistVideo }) {
-  if (video.trashed) return <Badge variant="destructive">In the trash</Badge>;
-  if (video.status !== "ready") return <VideoStatusBadge status={video.status} />;
-  if (video.visibility !== "public") return <Badge variant="secondary">Not public</Badge>;
-  return null;
-}
-
-/** Whether a public page would play the video. */
-function isShown(video: PlaylistVideo): boolean {
-  return !video.trashed && video.status === "ready" && video.visibility === "public";
+/** Why a public page would not play the video, when it would not. */
+function SkippedBadge({ video }: { video: PlaylistVideo }) {
+  switch (video.skipped) {
+    case "trashed": {
+      return <StatusBadge status="Deleted">In the trash</StatusBadge>;
+    }
+    case "taken_down": {
+      return <StatusBadge status="Taken down" />;
+    }
+    case "not_ready": {
+      return <StatusBadge status="Waiting">Not ready</StatusBadge>;
+    }
+    case "private": {
+      return <StatusBadge status="Private">Not public</StatusBadge>;
+    }
+    case null: {
+      return null;
+    }
+  }
 }
 
 interface VideoRowProps {
   video: PlaylistVideo;
   index: number;
   count: number;
+  canEdit: boolean;
   busy: boolean;
   /** Another row is dragged over this one: a line shows where it would land. */
   target: "above" | "below" | null;
+  dragged: boolean;
   onMove: (to: number) => void;
   onRemove: () => void;
   drag: Pick<ComponentProps<"li">, "onDragStart" | "onDragEnter" | "onDragOver" | "onDrop" | "onDragEnd">;
 }
 
-/** One video of the playlist: drag it by its row, or move it with the menu's keyboard-friendly buttons. */
-function VideoRow({ video, index, count, busy, target, onMove, onRemove, drag }: VideoRowProps) {
+/** One video of the playlist: drag it by its row, or move it from its menu. */
+function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove, onRemove, drag }: VideoRowProps) {
   return (
     <li
-      draggable={!busy}
+      draggable={canEdit && !busy}
       className={cn(
-        "hover:bg-secondary group relative flex items-center gap-3 border-b px-4 py-3 last:border-b-0",
-        target && "before:bg-primary before:absolute before:inset-x-0 before:h-0.5",
+        "border-border relative flex items-center gap-3 border-b py-3 last:border-b-0",
+        dragged && "opacity-50",
+        target && "before:bg-brand before:absolute before:inset-x-0 before:h-0.5",
         target === "above" && "before:-top-px",
         target === "below" && "before:-bottom-px",
       )}
-      {...drag}
+      {...(canEdit ? drag : {})}
     >
-      <DotsGrid aria-hidden className="text-quaternary size-4 shrink-0 cursor-grab" />
-      <span className="text-muted-foreground w-5 text-sm tabular-nums">{index + 1}</span>
-      <div className="relative">
-        <Thumbnail url={video.thumbnailUrl} className="w-22" />
-        <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-xs px-1 font-mono text-[11px] tabular-nums">
-          {formatDuration(video.duration)}
-        </span>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {canEdit ? <DotsGrid aria-hidden className="text-icon size-4 shrink-0 cursor-grab max-md:hidden" /> : null}
+      <span className="text-muted-foreground w-5 shrink-0 text-right text-sm tabular-nums">{index + 1}</span>
+      <Thumbnail url={video.thumbnailUrl} />
+      <div className="flex min-w-0 flex-1 flex-col">
         <Link
           to="/videos/$videoId"
           params={{ videoId: video.id }}
@@ -154,45 +179,58 @@ function VideoRow({ video, index, count, busy, target, onMove, onRemove, drag }:
         >
           {video.title}
         </Link>
-        <span className="text-quaternary truncate font-mono text-xs">{video.id}</span>
+        <span className="text-muted-foreground text-sm tabular-nums">
+          {video.duration === null ? "No length yet" : formatDuration(video.duration)}
+        </span>
       </div>
-      <VideoNotes video={video} />
-      <div className="flex shrink-0">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-quaternary opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label={`Move ${video.title} up`}
-          disabled={index === 0 || busy}
-          onClick={() => {
-            onMove(index - 1);
-          }}
-        >
-          <ArrowUp />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-quaternary opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label={`Move ${video.title} down`}
-          disabled={index === count - 1 || busy}
-          onClick={() => {
-            onMove(index + 1);
-          }}
-        >
-          <ArrowDown />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-quaternary"
-          aria-label={`Remove ${video.title} from the playlist`}
-          disabled={busy}
-          onClick={onRemove}
-        >
-          <XClose />
-        </Button>
-      </div>
+      <SkippedBadge video={video} />
+      {canEdit ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${video.title}`} />}
+          >
+            <DotsVertical />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem render={<Link to="/videos/$videoId" params={{ videoId: video.id }} />}>
+              <ArrowUpRight />
+              Open
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={index === 0 || busy}
+              onClick={() => {
+                onMove(index - 1);
+              }}
+            >
+              <ArrowUp />
+              Move up
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={index === count - 1 || busy}
+              onClick={() => {
+                onMove(index + 1);
+              }}
+            >
+              <ArrowDown />
+              Move down
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={index === 0 || busy}
+              onClick={() => {
+                onMove(0);
+              }}
+            >
+              <ChevronUpDouble />
+              Move to the top
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={busy} onClick={onRemove}>
+              <XClose />
+              Remove from the playlist
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </li>
   );
 }
@@ -206,6 +244,7 @@ function useRowDrag(onMove: (from: number, to: number) => void) {
     setOver(null);
   };
   return {
+    from,
     target: (index: number): "above" | "below" | null => {
       if (from === null || over !== index || from === index) return null;
       return index < from ? "above" : "below";
@@ -231,57 +270,71 @@ function useRowDrag(onMove: (from: number, to: number) => void) {
   };
 }
 
-function VideosCard({ playlist, onAdd }: { playlist: PlaylistDetail; onAdd: () => void }) {
+function VideosSection({
+  playlist,
+  canEdit,
+  onAdd,
+}: {
+  playlist: PlaylistDetail;
+  canEdit: boolean;
+  onAdd: () => void;
+}) {
   const setVideos = useSetPlaylistVideos(playlist.id);
   const ids = playlist.videos.map((video) => video.id);
   const move = (from: number, to: number) => {
     setVideos.mutate(moveItem(ids, from, to));
   };
   const drag = useRowDrag(move);
-  const hidden = playlist.visibility === "public" ? playlist.videos.filter((video) => !isShown(video)).length : 0;
 
-  return (
-    <Card className="gap-0 pb-0">
-      <CardHeader className="border-b pb-5">
-        <CardTitle>Videos</CardTitle>
-        <CardDescription>Drag to change the playing order.</CardDescription>
-      </CardHeader>
-      {hidden > 0 ? (
-        <p className="border-utility-yellow-200 bg-utility-yellow-50 text-utility-yellow-700 flex items-center gap-2 border-b px-4 py-2.5 text-sm font-medium">
-          <AlertTriangle aria-hidden className="size-4 shrink-0" />
-          {hidden === 1 ? "1 video is" : `${String(hidden)} videos are`} hidden on the public page and embed. A public
-          playlist plays only public, ready videos.
-        </p>
-      ) : null}
-      {playlist.videos.length === 0 ? (
-        <EmptyState bare icon={Rows01} title="No videos yet" description="Add videos to start the playlist.">
-          <Button variant="outline" onClick={onAdd}>
+  if (playlist.videos.length === 0) {
+    return (
+      <EmptyState
+        icon={Rows01}
+        title="No videos yet"
+        description={canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined}
+      >
+        {canEdit ? (
+          <Button onClick={onAdd}>
             <Plus />
-            Add the first video
+            Add videos
           </Button>
-        </EmptyState>
-      ) : (
-        <ol aria-label="Videos in playing order">
-          {playlist.videos.map((video, index) => (
-            <VideoRow
-              key={video.id}
-              video={video}
-              index={index}
-              count={ids.length}
-              busy={setVideos.isPending}
-              target={drag.target(index)}
-              drag={drag.props(index)}
-              onMove={(to) => {
-                move(index, to);
-              }}
-              onRemove={() => {
-                setVideos.mutate(ids.filter((id) => id !== video.id));
-              }}
-            />
-          ))}
-        </ol>
-      )}
-    </Card>
+        ) : null}
+      </EmptyState>
+    );
+  }
+  return (
+    <Section
+      className="gap-2"
+      title="Videos"
+      count={playlist.videos.length}
+      description={
+        canEdit
+          ? "They play in this order. The public page skips videos that are not public and ready."
+          : "They play in this order."
+      }
+    >
+      <ol aria-label="Videos in playing order">
+        {playlist.videos.map((video, index) => (
+          <VideoRow
+            key={video.id}
+            video={video}
+            index={index}
+            count={ids.length}
+            canEdit={canEdit}
+            busy={setVideos.isPending}
+            target={drag.target(index)}
+            dragged={drag.from === index}
+            drag={drag.props(index)}
+            onMove={(to) => {
+              move(index, to);
+            }}
+            onRemove={() => {
+              setVideos.mutate(ids.filter((id) => id !== video.id));
+            }}
+          />
+        ))}
+      </ol>
+    </Section>
   );
 }
 
@@ -306,37 +359,39 @@ function ShareCard({ playlist }: { playlist: PlaylistDetail }) {
       <CardContent className="flex flex-col gap-4">
         <CopyField id="playlist-link" label="Link" value={links.pageUrl} />
         <CopyField id="playlist-embed" label="Embed" value={links.iframe} />
+        <a
+          href={links.pageUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-secondary inline-flex w-fit items-center gap-1 text-sm font-semibold hover:underline"
+        >
+          View page
+          <ArrowUpRight className="size-4" aria-hidden />
+        </a>
       </CardContent>
     </Card>
   );
 }
 
-function DeleteCard({ playlist }: { playlist: PlaylistDetail }) {
+function DeleteButton({ playlist }: { playlist: PlaylistDetail }) {
   const remove = useDeletePlaylist(playlist.id);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   return (
-    <Card className="border-destructive/40">
-      <CardHeader>
-        <CardTitle className="text-destructive">Delete playlist</CardTitle>
-        <CardDescription>The playlist, its page and its embed go away. Its videos stay in the library.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button
-          variant="outline"
-          className="text-destructive hover:text-destructive"
-          onClick={() => {
-            setOpen(true);
-          }}
-        >
-          <Trash01 />
-          Delete playlist
-        </Button>
-      </CardContent>
+    <>
+      <Button
+        variant="ghost"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <Trash01 />
+        Delete
+      </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={`Delete ${playlist.title}?`}
+        title={`Delete “${playlist.title}”?`}
         description="The playlist, its page and its embed go away. Its videos stay in the library."
         confirmLabel="Delete playlist"
         destructive
@@ -350,90 +405,139 @@ function DeleteCard({ playlist }: { playlist: PlaylistDetail }) {
           });
         }}
       />
-    </Card>
+    </>
   );
 }
 
 /** One playlist: its videos in order, how to share it, and its details (MKT-25). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const { id: orgId } = useActiveOrg();
+  const canEdit = useCanEdit();
   const playlist = useQuery(playlistQueryOptions(orgId, playlistId));
   const setVideos = useSetPlaylistVideos(playlistId);
   const [adding, setAdding] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const crumbs = [{ label: "Playlists", to: "/playlists" as const }];
 
-  if (playlist.isPending) return <Skeleton className="h-64 w-full rounded-xl" />;
+  if (playlist.isPending) {
+    return (
+      <div role="status" aria-label="Loading the playlist" className="flex flex-col gap-6">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
   if (playlist.isError) {
     const notFound = playlist.error instanceof ApiError && playlist.error.status === 404;
+    if (!notFound) {
+      return (
+        <ErrorState
+          title="Could not load the playlist"
+          error={playlist.error}
+          onRetry={() => {
+            void playlist.refetch();
+          }}
+        />
+      );
+    }
     return (
-      <ErrorState
-        title={notFound ? "Playlist not found" : "Could not load the playlist"}
-        error={playlist.error}
-        onRetry={
-          notFound
-            ? undefined
-            : () => {
-                void playlist.refetch();
-              }
-        }
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader crumbs={crumbs} title="Playlist not found" />
+        <EmptyState
+          icon={Rows01}
+          title="There is no playlist at this address"
+          description="It was deleted, or it belongs to another organization."
+        >
+          <Link to="/playlists" className={buttonVariants()}>
+            All playlists
+          </Link>
+        </EmptyState>
+      </div>
     );
   }
 
   const data = playlist.data;
   const ids = data.videos.map((video) => video.id);
-  const length = data.videos.reduce((sum, video) => sum + (video.duration ?? 0), 0);
   const openPicker = () => {
     setAdding(true);
   };
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
-        crumbs={[{ label: "Playlists", to: "/playlists" }]}
+        crumbs={crumbs}
         title={data.title}
-        badges={<PlaylistVisibilityBadge visibility={data.visibility} />}
-        facts={
-          <span>
-            {data.videoCount} {data.videoCount === 1 ? "video" : "videos"}
-            {length > 0 ? ` · ${formatLength(length)}` : null} · Updated <RelativeDate value={data.updatedAt} />
-          </span>
-        }
+        badges={<StatusBadge status={data.visibility === "public" ? "Public" : "Private"} />}
         actions={
-          <>
-            {data.visibility === "public" ? (
-              <a
-                href={playlistLinks(env.VITE_APP_URL, data.playbackId, data.title).pageUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: "outline" })}
+          canEdit ? (
+            <>
+              <DeleteButton playlist={data} />
+              <Button
+                variant="outline"
+                className="lg:hidden"
+                onClick={() => {
+                  setDetailsOpen(true);
+                }}
               >
-                <LinkExternal01 />
-                View page
-              </a>
-            ) : null}
-            <Button onClick={openPicker}>
-              <Plus />
-              Add videos
-            </Button>
-          </>
+                <Settings01 />
+                Details
+              </Button>
+              {ids.length === 0 ? null : (
+                <Button onClick={openPicker}>
+                  <Plus />
+                  Add videos
+                </Button>
+              )}
+            </>
+          ) : undefined
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <VideosCard playlist={data} onAdd={openPicker} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <VideosSection playlist={data} canEdit={canEdit} onAdd={openPicker} />
         <div className="flex flex-col gap-6">
+          {canEdit ? (
+            <Card className="max-lg:hidden">
+              <CardHeader>
+                <CardTitle>Details</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <DetailsForm key={String(data.updatedAt)} playlist={data} />
+              </CardContent>
+            </Card>
+          ) : null}
+          {!canEdit && data.description ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>About</CardTitle>
+                <CardDescription>{data.description}</CardDescription>
+              </CardHeader>
+            </Card>
+          ) : null}
           <ShareCard playlist={data} />
-          <DetailsCard key={String(data.updatedAt)} playlist={data} />
-          <DeleteCard playlist={data} />
         </div>
       </div>
-      <AddVideosDialog
-        open={adding}
-        onOpenChange={setAdding}
-        existing={ids}
-        pending={setVideos.isPending}
-        onAdd={(added) => {
-          setVideos.mutate(appendNew(ids, added));
-        }}
-      />
+      {canEdit ? (
+        <>
+          <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Details</DialogTitle>
+              </DialogHeader>
+              <DialogBody>
+                <DetailsForm key={String(data.updatedAt)} playlist={data} />
+              </DialogBody>
+            </DialogContent>
+          </Dialog>
+          <AddVideosDialog
+            open={adding}
+            onOpenChange={setAdding}
+            existing={ids}
+            pending={setVideos.isPending}
+            onAdd={(added) => {
+              setVideos.mutate(appendNew(ids, added));
+            }}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

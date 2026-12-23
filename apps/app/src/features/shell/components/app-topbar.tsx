@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronDown, Menu02, Plus, SearchLg } from "@untitledui/icons";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -9,12 +9,20 @@ import type { CreateActions } from "#app/features/shell/context/create-actions-c
 import { BrandMark } from "#app/components/brand-mark";
 import { CrumbLink } from "#app/components/breadcrumbs";
 import { NewMenu } from "#app/features/shell/components/new-menu";
+import { isSettingsPath } from "#app/features/shell/constants/nav-items";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
 import { useCurrentPageCrumbs, backCrumb } from "#app/lib/page-crumbs";
 
+/** A settings page leads back to the list of them, and the list to the library. */
+function settingsBack(pathname: string) {
+  if (pathname === "/settings") return { label: "Library", to: "/library" } as const;
+  return isSettingsPath(pathname) ? ({ label: "Settings", to: "/settings" } as const) : undefined;
+}
+
 /** The start of the phone's top bar: the way back from a detail page, or the menu and the logo. */
 function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {
-  const back = backCrumb(useCurrentPageCrumbs());
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const back = backCrumb(useCurrentPageCrumbs()) ?? settingsBack(pathname);
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
       {back ? (

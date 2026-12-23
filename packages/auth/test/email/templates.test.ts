@@ -66,7 +66,7 @@ describe("invitationEmail", () => {
 
   it("says who invited you, where and as what", () => {
     expect(email.subject).toBe("Grace invited you to Acme on Vidcastx");
-    expect(email.text).toContain("Grace invited you to join Acme on Vidcastx as admin.");
+    expect(email.text).toContain("Grace invited you to join Acme on Vidcastx as an admin.");
     expect(email.text).toContain("https://app.example.com/accept-invitation/inv_123");
     expect(email.text).toContain("expires in 48 hours");
   });
@@ -117,23 +117,15 @@ describe("branding (CFGP-07)", () => {
     expect(email.text).toContain("Acme Inc. <support@acme.test>");
   });
 
-  it("has no logo or footer line by default", () => {
+  it("names the product in words, with no logo or footer line by default", () => {
     const plain = verificationEmail({ brand: BRAND, url: URL, expiresInSeconds: 60 });
     expect(plain.html).not.toContain("<img");
-    expect(plain.text.trimEnd().endsWith("Sent by Vidcastx.")).toBe(true);
+    expect(plain.text.trimEnd().endsWith("\n\nVidcastx")).toBe(true);
   });
 
-  it("names the web app and the organization under an email, in both bodies", () => {
-    const invitation = invitationEmail({
-      brand: { ...BRAND, appUrl: "https://video.acme.test" },
-      inviterName: "Grace",
-      organizationName: "Acme",
-      role: "member",
-      url: "https://video.acme.test/accept-invitation/inv_1",
-      expiresInSeconds: 3600,
-    });
-    expect(invitation.text).toContain("Sent by Vidcastx on video.acme.test for Acme.");
-    expect(invitation.html).toContain("Sent by Vidcastx on video.acme.test for Acme.");
+  it("puts the product name and the footer line under an email, in both bodies", () => {
+    expect(email.text.trimEnd().endsWith("Acme Video\nAcme Inc. <support@acme.test>")).toBe(true);
+    expect(email.html).toContain(">Acme Video</p>");
   });
 
   it("gives every email a plain-text body as well as the HTML one", () => {
@@ -148,6 +140,17 @@ describe("branding (CFGP-07)", () => {
       expect(content.text).not.toContain("<p");
       expect(content.html).toContain("<!doctype html>");
     }
+  });
+});
+
+describe("the link in full", () => {
+  const link = "Or paste this link into your browser:";
+
+  it("is printed only where the link works once", () => {
+    const oneTime = verificationEmail({ brand: BRAND, url: URL, expiresInSeconds: 60 });
+    const notice = passwordChangedEmail({ brand: BRAND, resetUrl: "https://app.example.com/forgot-password" });
+    expect(oneTime.html).toContain(link);
+    expect(notice.html).not.toContain(link);
   });
 });
 
@@ -171,13 +174,13 @@ describe("security notices (DATA-27)", () => {
       resetUrl: "https://app.example.com/forgot-password",
     });
     expect(email.subject).toBe("The email address of your Vidcastx account was changed");
-    expect(email.text).toContain("signs in with new@example.com");
+    expect(email.text).toContain("New address: new@example.com");
   });
 
   it("says when a deleted account is erased for good, with no action button", () => {
     const email = accountDeletionScheduledEmail({ brand: BRAND, deleteAt: new Date("2027-01-12T23:30:00Z") });
     expect(email.subject).toBe("Your Vidcastx account will be deleted");
-    expect(email.text).toContain("erased for good on January 12, 2027");
+    expect(email.text).toContain("Its data is erased for good on: 12 January 2027");
     expect(email.html).not.toContain("<a href");
   });
 
@@ -191,7 +194,7 @@ describe("security notices (DATA-27)", () => {
       appUrl: "https://app.example.com",
     });
     expect(email.subject).toBe("Your role in Acme is now admin");
-    expect(email.text).toContain("You were made admin of Acme on Vidcastx by Grace.");
+    expect(email.text).toContain("You were made an admin of Acme on Vidcastx by Grace.");
     expect(email.text).toContain("https://app.example.com");
   });
 });

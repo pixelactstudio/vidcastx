@@ -14,7 +14,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 interface EmptyStateProps {
   icon: Icon;
   title: string;
-  description?: string;
+  description?: ReactNode;
   children?: ReactNode;
   /** No border around it: inside a card or a panel that has one. */
   bare?: boolean;

@@ -23,8 +23,12 @@ export function SectionHeading({ title, count, description, actions, id, classNa
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 id={id} className="text-foreground flex items-baseline gap-2 text-base font-semibold">
+      {/* On a phone the count stands at the far end of the heading's line. */}
+      <div className={cn("flex min-w-0 flex-col gap-0.5", count !== undefined && "max-md:grow")}>
+        <h2
+          id={id}
+          className="text-foreground flex items-baseline gap-2 text-base font-semibold max-md:justify-between"
+        >
           {title}
           {count === undefined ? null : (
             <span className="text-muted-foreground font-normal tabular-nums">{count.toLocaleString("en-US")}</span>

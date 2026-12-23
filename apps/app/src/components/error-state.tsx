@@ -11,20 +11,21 @@ import {
   EmptyTitle,
 } from "@vidcastx/ui/components/empty";
 
-import { errorMessage } from "#app/lib/api-error";
+import { ApiError, errorMessage } from "#app/lib/api-error";
 
 interface ErrorStateProps {
   title?: string;
   error: unknown;
-  onRetry?: () => void;
-  /** Words in place of the error's own. */
+  /** Said when the failure has no reason to show: the server broke or never answered. */
   description?: string;
+  onRetry?: () => void;
   /** Another way on than asking again. */
   action?: ReactNode;
 }
 
 /** A failed load, with the reason and an optional retry. */
 export function ErrorState({ title = "Something went wrong", error, description, onRetry, action }: ErrorStateProps) {
+  const refused = error instanceof ApiError && error.status < 500;
   return (
     <Empty>
       <EmptyHeader>
@@ -32,7 +33,9 @@ export function ErrorState({ title = "Something went wrong", error, description,
           <AlertCircle />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description ?? errorMessage(error, "Unexpected error")}</EmptyDescription>
+        <EmptyDescription>
+          {description && !refused ? description : errorMessage(error, "Unexpected error")}
+        </EmptyDescription>
       </EmptyHeader>
       {action || onRetry ? (
         <EmptyContent>

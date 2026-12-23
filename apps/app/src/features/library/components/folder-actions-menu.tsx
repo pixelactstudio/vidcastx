@@ -16,12 +16,20 @@ import { useDeleteFolder, useRenameFolder, useUpdateFolder } from "#app/features
 import { FolderNameDialog } from "#app/features/library/components/folder-name-dialog";
 import { FolderSettingsDialog } from "#app/features/library/components/folder-settings-dialog";
 import { MoveDialog } from "#app/features/library/components/move-dialog";
+import { folderDeleteMessage } from "#app/features/library/utils/browse";
 import { useCanManage } from "#app/features/organizations";
 
 type FolderDialog = "rename" | "settings" | "move" | "delete" | null;
 
+interface FolderActionsMenuProps {
+  folder: FolderSummary;
+  /** The folder that holds this one; `null` at the top. */
+  parentName: string | null;
+  className?: string;
+}
+
 /** Everything that can be done to a folder: pin, settings, move, rename and (owners and admins) delete. */
-export function FolderActionsMenu({ folder, className }: { folder: FolderSummary; className?: string }) {
+export function FolderActionsMenu({ folder, parentName, className }: FolderActionsMenuProps) {
   const canManage = useCanManage();
   const [dialog, setDialog] = useState<FolderDialog>(null);
   const rename = useRenameFolder(folder.id);
@@ -43,7 +51,7 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon-sm" className={className} aria-label={`Actions for ${folder.name}`} />
+            <Button variant="ghost" size="icon-xs" className={className} aria-label={`Actions for ${folder.name}`} />
           }
         >
           <DotsVertical />
@@ -92,7 +100,7 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
       <MoveDialog
         {...dialogProps("move")}
         title="Move folder"
-        description={`Open the folder "${folder.name}" should go in, then choose Move here.`}
+        description={`Open the folder “${folder.name}” should go into.`}
         currentFolderId={folder.parentId}
         disabledId={folder.id}
         pending={move.isPending}
@@ -109,8 +117,8 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
       />
       <ConfirmDialog
         {...dialogProps("delete")}
-        title={`Delete "${folder.name}"?`}
-        description={`Its folders and videos are kept and move to ${folder.parentId ? "the folder it is in" : "the top of the library"}. Videos are not deleted.`}
+        title={`Delete “${folder.name}”?`}
+        description={folderDeleteMessage(folder, parentName)}
         confirmLabel="Delete folder"
         destructive
         pending={remove.isPending}

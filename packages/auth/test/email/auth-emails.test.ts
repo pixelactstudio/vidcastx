@@ -44,7 +44,7 @@ describe("security notices (DATA-27)", () => {
 
     await emails.sendRoleChanged({ user: { email: "ada@example.com" }, organizationName: "Acme", role: "member" });
 
-    expect(sender.sent[0]?.text).toContain("You were made member of Acme on Vidcastx.");
+    expect(sender.sent[0]?.text).toContain("You were made a member of Acme on Vidcastx.");
   });
 });
 

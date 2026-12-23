@@ -3,6 +3,7 @@ import { Eye, EyeOff } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Label } from "@vidcastx/ui/components/label";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import { CopyButton } from "#app/components/copy-button";
 
@@ -14,26 +15,47 @@ interface CopyFieldProps {
   secret?: "visible" | "hidden";
   /** A line of help under the field. */
   description?: string;
+  /** A long value takes a second line where it does not fit, instead of being cut off. */
+  wrap?: boolean;
 }
 
 /** A read-only machine value (ID, key, URL) in mono, with a copy button inside the field. */
-export function CopyField({ id, label, value, secret, description }: CopyFieldProps) {
+export function CopyField({ id, label, value, secret, description, wrap = false }: CopyFieldProps) {
   const [hidden, setHidden] = useState(secret === "hidden");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <div className="bg-secondary border-border focus-within:border-brand focus-within:ring-brand flex h-9 items-center gap-1 rounded-md border pr-1 pl-3 focus-within:ring-1 focus-within:ring-inset pointer-coarse:h-11">
-        <input
-          id={id}
-          type={hidden ? "password" : "text"}
-          readOnly
-          value={value}
-          aria-describedby={description ? `${id}-description` : undefined}
-          className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-        />
+      <div
+        className={cn(
+          "bg-secondary border-border focus-within:border-brand focus-within:ring-brand flex min-h-9 items-center gap-1 rounded-md border pr-1 pl-3 focus-within:ring-1 focus-within:ring-inset pointer-coarse:min-h-11",
+          !wrap && "h-9 pointer-coarse:h-11",
+        )}
+      >
+        {wrap ? (
+          <textarea
+            id={id}
+            readOnly
+            rows={1}
+            value={value}
+            aria-describedby={description ? `${id}-description` : undefined}
+            className="text-foreground field-sizing-content min-w-0 flex-1 resize-none bg-transparent py-1.5 font-mono text-sm break-all outline-none"
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+          />
+        ) : (
+          <input
+            id={id}
+            type={hidden ? "password" : "text"}
+            readOnly
+            value={value}
+            aria-describedby={description ? `${id}-description` : undefined}
+            className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+          />
+        )}
         {secret ? (
           <Button
             type="button"

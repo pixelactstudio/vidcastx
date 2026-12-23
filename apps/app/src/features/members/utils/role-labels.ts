@@ -7,10 +7,18 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
   owner: "Owner",
 };
 
+/** "Maya is now an admin". */
+export const ROLE_PHRASES: Record<OrgRole, string> = {
+  viewer: "a viewer",
+  member: "a member",
+  admin: "an admin",
+  owner: "an owner",
+};
+
 /** One line on what each role can do, shown where a role is chosen. */
 export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
-  viewer: "Watches and lists videos and live streams; changes nothing.",
-  member: "Sees the videos and live streams, uploads and edits videos, organizes folders.",
-  admin: "Also deletes videos, manages captions, webhooks and API keys, and invites and removes people.",
-  owner: "Also makes others owners and can delete the organization.",
+  viewer: "Watches videos and live streams. Changes nothing.",
+  member: "Uploads and edits videos, organizes folders.",
+  admin: "Also deletes videos and manages people, keys and settings.",
+  owner: "Also makes owners and can delete the organization.",
 };

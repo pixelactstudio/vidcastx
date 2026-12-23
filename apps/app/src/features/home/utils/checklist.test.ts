@@ -6,9 +6,9 @@ describe("setupSteps", () => {
   it("marks each step done from what the organization already has", () => {
     expect(setupSteps({ videos: 3, apiKeys: 0, webhooks: 1, members: 1, liveStreams: 2, systemIssues: null })).toEqual([
       { id: "upload", done: true },
+      { id: "invite", done: false },
       { id: "api-key", done: false },
       { id: "webhook", done: true },
-      { id: "invite", done: false },
       { id: "live", done: true },
     ]);
   });

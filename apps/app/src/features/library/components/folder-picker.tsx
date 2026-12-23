@@ -2,12 +2,13 @@ import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Folder } from "@untitledui/icons";
 
+import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { FolderSummary } from "#app/features/library/types";
-import { ErrorState } from "#app/components/error-state";
+import { FolderRow } from "#app/components/folder";
 import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
-import { folderCounts, ROOT_LABEL } from "#app/features/library/utils/browse";
+import { ROOT_LABEL } from "#app/features/library/utils/browse";
+import { sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg } from "#app/features/organizations";
 
 interface FolderPickerProps {
@@ -20,24 +21,25 @@ interface FolderPickerProps {
 
 /**
  * Navigate the folder tree level by level. The level on screen is the
- * selection: "Library / Marketing" means "Marketing".
+ * selection: "Library › Marketing" means "Marketing".
  */
 export function FolderPicker({ value, onChange, disabledId = null }: FolderPickerProps) {
   const { id: orgId } = useActiveOrg();
   const level = useQuery(folderLevelQueryOptions(orgId, value));
 
-  const folders = level.data ? [...level.data.pinnedFolders, ...level.data.folders] : [];
+  const folders = sortFolders(level.data ? [...level.data.pinnedFolders, ...level.data.folders] : []);
   const steps = [{ id: null, name: ROOT_LABEL }, ...(level.data?.ancestors ?? [])];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+    <div className="border-border overflow-hidden rounded-md border">
+      <div className="border-border flex flex-wrap items-center gap-1.5 border-b px-3 py-2 text-sm font-medium">
+        <Folder aria-hidden className="text-icon size-4 shrink-0" />
         {steps.map((step, index) => (
           <Fragment key={step.id ?? "root"}>
-            {index > 0 ? <ChevronRight aria-hidden className="text-quaternary size-4" /> : null}
+            {index > 0 ? <ChevronRight aria-hidden className="text-icon size-4" /> : null}
             <button
               type="button"
-              className="text-muted-foreground last:text-foreground hover:text-foreground focus-visible:ring-ring/40 rounded-xs outline-none focus-visible:ring-4"
+              className="text-muted-foreground last:text-foreground hover:text-foreground focus-visible:ring-ring rounded-xs outline-none focus-visible:ring-2"
               onClick={() => {
                 onChange(step.id);
               }}
@@ -47,55 +49,52 @@ export function FolderPicker({ value, onChange, disabledId = null }: FolderPicke
           </Fragment>
         ))}
       </div>
-      <div className="max-h-56 min-h-20 overflow-y-auto rounded-lg border">
-        {level.isPending ? <Skeleton className="h-20 w-full" /> : null}
-        {level.isError ? (
-          <ErrorState
-            title="Could not load folders"
-            error={level.error}
-            onRetry={() => {
-              void level.refetch();
-            }}
-          />
+      <div className="h-48 overflow-y-auto p-1">
+        {level.isPending ? (
+          <div role="status" aria-label="Loading folders" className="flex flex-col gap-2 p-2">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-5 w-2/5" />
+          </div>
         ) : null}
-        {level.data ? <FolderList folders={folders} disabledId={disabledId} onOpen={onChange} /> : null}
+        {level.isError ? (
+          <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-center">
+            <p className="text-muted-foreground text-sm">The folders could not be loaded</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                void level.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : null}
+        {level.data && folders.length === 0 ? (
+          <p className="text-muted-foreground flex h-full items-center justify-center text-sm">No folders in here</p>
+        ) : null}
+        {folders.length > 0 ? (
+          <ul>
+            {folders.map((folder) => (
+              <li key={folder.id}>
+                <FolderRow
+                  type="button"
+                  name={folder.name}
+                  color={folder.color}
+                  disabled={folder.id === disabledId}
+                  aria-label={folder.name}
+                  className="disabled:pointer-events-none disabled:opacity-50"
+                  onClick={() => {
+                    onChange(folder.id);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </div>
-  );
-}
-
-interface FolderListProps {
-  folders: FolderSummary[];
-  disabledId: string | null;
-  onOpen: (id: string) => void;
-}
-
-function FolderList({ folders, disabledId, onOpen }: FolderListProps) {
-  if (folders.length === 0) return <p className="text-muted-foreground p-4 text-sm">No folders here.</p>;
-  return (
-    <ul className="divide-y">
-      {folders.map((folder) => (
-        <li key={folder.id}>
-          <button
-            type="button"
-            disabled={folder.id === disabledId}
-            aria-label={folder.name}
-            className="hover:bg-secondary focus-visible:bg-secondary flex w-full items-center gap-2.5 px-3 py-2 text-left outline-none disabled:pointer-events-none disabled:opacity-50"
-            onClick={() => {
-              onOpen(folder.id);
-            }}
-          >
-            <Folder className="text-quaternary size-4 shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{folder.name}</span>
-              <span className="text-muted-foreground block text-xs">
-                {folder.id === disabledId ? "This folder" : folderCounts(folder)}
-              </span>
-            </span>
-            <ChevronRight aria-hidden className="text-quaternary size-4 shrink-0" />
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

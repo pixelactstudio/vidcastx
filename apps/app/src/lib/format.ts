@@ -15,11 +15,6 @@ export function formatViews(views: number): string {
   return `${views.toLocaleString("en-US")} ${views === 1 ? "view" : "views"}`;
 }
 
-/** `1.2k views`: a count for a card, where the exact number does not matter. */
-export function formatViewsShort(views: number): string {
-  return `${formatCompact(views)} ${views === 1 ? "view" : "views"}`;
-}
-
 /** `842`, `1.2k`, `48.2k`, `3.1M`. */
 export function formatCompact(value: number): string {
   return value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }).replace("K", "k");
@@ -75,6 +70,27 @@ export function formatDate(value: Date | string | null | undefined, timeZone: st
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
+}
+
+/** `Dec 4`, in the viewer's zone: a recent day, where the year goes without saying. */
+export function formatShortDate(value: Date | string, timeZone?: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
+}
+
+/** `11:08 AM`, in the viewer's zone. */
+export function formatTime(value: Date | string, timeZone?: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+}
+
+/** The time for a moment of today (`1:52 PM`), the date for any other (`Dec 8, 2026`), in the viewer's zone. */
+export function formatDayOrTime(value: Date | string, now: number): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toDateString() === new Date(now).toDateString() ? formatTime(date) : formatDate(date, undefined);
 }
 
 /** Date and time in the viewer's zone, e.g. `Dec 8, 2026, 3:04 PM`. Only for values shown after a client action. */

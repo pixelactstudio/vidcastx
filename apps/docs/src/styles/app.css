@@ -5,24 +5,111 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* The fonts ship with the site, so it renders the same with no network. */
+/*
+ * The dashboard's design tokens (`packages/ui/src/styles/globals.css`), under Fumadocs' names. #ff4d00 is for shapes
+ * (the mark, the focus ring), #d93d00 for the one main action.
+ */
 @theme {
+  /* The fonts ship with the site, so it renders the same with no network. */
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* The orange of the Vidcastx mark (#ff4d00), as the dashboard uses it. */
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #171717;
+  --color-fd-card: #fafafa;
+  --color-fd-card-foreground: #171717;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #171717;
+  --color-fd-muted: #f5f5f5;
+  --color-fd-muted-foreground: #525252;
+  --color-fd-secondary: #fafafa;
+  --color-fd-secondary-foreground: #404040;
+  --color-fd-accent: #f5f5f5;
+  --color-fd-accent-foreground: #171717;
+  --color-fd-border: #e5e5e5;
+  --color-fd-primary: #d93d00;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-ring: #ff4d00;
+  --color-fd-overlay: rgb(10 10 10 / 60%);
+
   --color-brand: #ff4d00;
-  --color-fd-primary: oklch(0.567 0.187 37.59);
-  --color-fd-primary-foreground: oklch(1 0 0);
-  --color-fd-ring: oklch(0.567 0.187 37.59);
-  --color-brand-soft: oklch(0.955 0.03 48);
+  --color-brand-text: #b13100;
+  --color-solid-hover: #b13100;
+  --color-raised: #ffffff;
+  --color-selected: #e5e5e5;
+  --color-input: #d4d4d4;
+  --color-success: #15803d;
 }
 
 .dark {
-  --color-fd-primary: oklch(0.668 0.224 36.99);
-  --color-fd-primary-foreground: oklch(0.173 0.045 51.09);
-  --color-fd-ring: oklch(0.668 0.224 36.99);
-  --color-brand-soft: oklch(0.269 0.081 41.77);
+  --color-fd-background: #111111;
+  --color-fd-foreground: #fafafa;
+  --color-fd-card: #0a0a0a;
+  --color-fd-card-foreground: #fafafa;
+  --color-fd-popover: #1c1c1c;
+  --color-fd-popover-foreground: #fafafa;
+  --color-fd-muted: #212121;
+  --color-fd-muted-foreground: #a3a3a3;
+  --color-fd-secondary: #0a0a0a;
+  --color-fd-secondary-foreground: #d4d4d4;
+  --color-fd-accent: #262626;
+  --color-fd-accent-foreground: #fafafa;
+  --color-fd-border: #262626;
+  --color-fd-primary: #d93d00;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-overlay: rgb(0 0 0 / 60%);
+
+  --color-brand-text: #ff7d43;
+  --color-raised: #1c1c1c;
+  --color-selected: #262626;
+  --color-input: #404040;
+  --color-success: #4ade80;
+}
+
+/* Fumadocs' neutral theme gives the dark sidebar colours of its own. */
+.dark #nd-sidebar {
+  --color-fd-muted: #212121;
+  --color-fd-secondary: #0a0a0a;
+  --color-fd-muted-foreground: #a3a3a3;
+}
+
+/* Orange says where you are on a bar or a line; the text of the chosen item stays the text colour. */
+#nd-sidebar [data-active="true"],
+#nd-sidebar-mobile [data-active="true"] {
+  background-color: var(--color-selected);
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+}
+
+#nd-sidebar [data-active="true"]::before,
+#nd-sidebar-mobile [data-active="true"]::before {
+  display: none;
+}
+
+/* The sidebar is denser than Fumadocs', with quiet group names. */
+#nd-sidebar [data-active],
+#nd-sidebar-mobile [data-active] {
+  padding-block: 0.375rem;
+}
+
+#nd-sidebar p,
+#nd-sidebar-mobile p {
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+#nd-docs-layout a.border-b-2 {
+  padding-block: 0.5rem 0.625rem;
+}
+
+#nd-docs-layout a.border-b-2.border-fd-primary,
+#nd-toc a[data-active="true"] {
+  color: var(--color-fd-foreground);
+}
+
+.prose a:not([data-card], .not-prose a) {
+  color: var(--color-brand-text);
 }
 
 html {
@@ -34,7 +121,7 @@ html > body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px !important;
 }
 
-/* Mermaid draws its own SVG; keep it inside the column and centred. */
+/* Mermaid draws its own SVG; keep it inside its frame and centred. */
 .mermaid-diagram svg {
   max-width: 100%;
   height: auto;

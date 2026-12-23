@@ -21,6 +21,7 @@ function item(id: string, title: string, position: number, overrides: Record<str
     position,
     thumbnailUrl: null,
     trashed: false,
+    skipped: null,
     ...overrides,
   };
 }
@@ -41,7 +42,7 @@ function detail(videos: ReturnType<typeof item>[], visibility = "public") {
 }
 
 const VIDEO_A = item("vid_a", "Welcome", 0);
-const VIDEO_B = item("vid_b", "Your first upload", 1, { visibility: "private" });
+const VIDEO_B = item("vid_b", "Your first upload", 1, { visibility: "private", skipped: "private" });
 
 describe("Playlist page", () => {
   test("moves a video down and saves the new order", async () => {
@@ -59,7 +60,8 @@ describe("Playlist page", () => {
       );
     const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
-    await user.click(await screen.findByRole("button", { name: "Move Welcome down" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Welcome" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move down" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PUT", VIDEOS).map((request) => request.body)).toEqual([{ videoIds: ["vid_b", "vid_a"] }]);
@@ -74,11 +76,23 @@ describe("Playlist page", () => {
       .on("PUT", VIDEOS, reply(detail([VIDEO_A])));
     const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
-    await user.click(await screen.findByRole("button", { name: "Remove Your first upload from the playlist" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Your first upload" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from the playlist" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PUT", VIDEOS).map((request) => request.body)).toEqual([{ videoIds: ["vid_a"] }]);
     });
+  });
+
+  test("gives a viewer the order and the links, and nothing to change", async () => {
+    installFakeApi().on("GET", DETAIL, reply(detail([VIDEO_A, VIDEO_B])));
+    await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS, role: "viewer" });
+
+    expect(await screen.findByText("They play in this order.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for Welcome" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add videos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Link")).toBeInTheDocument();
   });
 
   test("shows the link and embed of a public playlist only", async () => {

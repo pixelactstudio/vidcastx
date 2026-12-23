@@ -1,0 +1,26 @@
+import type { LtiPlatformList } from "#app/features/settings/api/lti-platforms";
+import { CopyField } from "#app/components/copy-field";
+import { SettingsSection } from "#app/components/settings-section";
+
+/** The tool's own addresses, to enter in the platform. */
+export function ToolSection({ tool }: { tool: LtiPlatformList["tool"] }) {
+  return (
+    <SettingsSection
+      title="Tool details"
+      description={
+        <>
+          <span className="max-md:hidden">
+            Enter these in the platform when you add Vidcastx as an LTI 1.3 tool: a developer key in Canvas, an external
+            tool in Moodle.
+          </span>
+          <span className="md:hidden">Enter these in the platform to add Vidcastx as a tool.</span>
+        </>
+      }
+    >
+      <CopyField id="lti-login-url" label="OIDC login URL" value={tool.loginUrl} wrap />
+      <CopyField id="lti-launch-url" label="Target link URI and redirect URI" value={tool.launchUrl} wrap />
+      <CopyField id="lti-deep-linking-url" label="Deep Linking URL" value={tool.deepLinkingUrl} wrap />
+      <CopyField id="lti-jwks-url" label="Public JWK set URL" value={tool.jwksUrl} wrap />
+    </SettingsSection>
+  );
+}

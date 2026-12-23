@@ -14,17 +14,32 @@ interface PageHeaderProps {
   facts?: ReactNode;
   /** Buttons, the primary one last. On a phone they take the full width; a menu trigger stays small. */
   actions?: ReactNode;
+  /** One small button that stays beside the title on a phone too. */
+  inlineActions?: boolean;
   /** A detail page's way back, shown above the title and as the phone's back arrow. */
   crumbs?: readonly PageCrumb[];
 }
 
 /** The head of every page. */
-export function PageHeader({ title, badges, description, facts, actions, crumbs }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  badges,
+  description,
+  facts,
+  actions,
+  inlineActions = false,
+  crumbs,
+}: PageHeaderProps) {
   return (
     <header className="flex flex-col gap-1">
-      {crumbs ? <Breadcrumbs items={crumbs} className="mb-0.5" /> : null}
-      {/* On a phone the facts of a detail page stand between the title and the buttons. */}
-      <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3", facts && "max-md:contents")}>
+      {crumbs ? <Breadcrumbs items={crumbs} /> : null}
+      {/* On a phone the buttons follow the description and the facts: the row lets them out to be ordered last. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-x-4 gap-y-3",
+          !inlineActions && "max-md:contents",
+        )}
+      >
         {/* Grows, so a long title wraps beside the actions; under 20rem they drop below it. */}
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
@@ -33,8 +48,8 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
         {actions ? (
           <div
             className={cn(
-              "flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
-              facts && "max-md:order-last max-md:mt-2",
+              "flex flex-wrap items-center gap-2",
+              !inlineActions && "max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
             )}
           >
             {actions}
