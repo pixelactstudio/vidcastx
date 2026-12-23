@@ -96,7 +96,12 @@ function EmbeddedVideo({ playback, token, startAt, options, handle, shareUrl }: 
         }}
       />
       {playback.live ? null : (
-        <FramedReportDialog playbackId={playback.playbackId} token={token} open={reporting} onOpenChange={setReporting} />
+        <FramedReportDialog
+          playbackId={playback.playbackId}
+          token={token}
+          open={reporting}
+          onOpenChange={setReporting}
+        />
       )}
     </>
   );
@@ -114,7 +119,9 @@ export function EmbedPage({ page, startAt, options = {}, onUnlock }: EmbedPagePr
   useEmbedBridge(handle, load.ok);
   const playerOptions = brandedPlayerOptions(options, branding);
   // Dark as the embed is, its buttons take the player's colour, which was chosen to be seen on the film.
-  const theme = <ViewerTheme primary={playerOptions.accentColor ?? branding?.accentColor} player={playerOptions.accentColor} />;
+  const theme = (
+    <ViewerTheme primary={playerOptions.accentColor ?? branding?.accentColor} player={playerOptions.accentColor} />
+  );
 
   if (load.ok) {
     const { watchUrl, embedUrl } = buildShareLinks(env.VITE_APP_URL, load.playback.playbackId);

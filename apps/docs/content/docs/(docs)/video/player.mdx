@@ -18,16 +18,16 @@ The Vidcastx web app serves two public pages for every playback ID: a watch page
 
 When there is nothing to play, the page says why:
 
-| Message                          | Cause                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `Video not found`                | Unknown playback ID, a video in the trash or one taken down (the API answers `404` for all of them).       |
-| `This video is private`          | A `signed` video opened without a token.                                                                   |
-| `This link has expired`          | The token is expired or invalid.                                                                           |
-| `This video is protected`        | A password-protected video: the page shows the password form ([Viewer access](/docs/video/viewer-access)). |
-| `Sign in to watch`               | A members-only video opened by someone signed out: the page offers **Sign in**.                            |
-| `This video is for members only` | A members-only video opened by someone signed in to another organization: **Sign in with another account**. |
-| `This video is not ready to play yet` | A public video that is still being processed.                                                         |
-| `Could not load the video`       | The API could not be reached or answered with an error.                                                    |
+| Message                               | Cause                                                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Video not found`                     | Unknown playback ID, a video in the trash or one taken down (the API answers `404` for all of them).        |
+| `This video is private`               | A `signed` video opened without a token.                                                                    |
+| `This link has expired`               | The token is expired or invalid.                                                                            |
+| `This video is protected`             | A password-protected video: the page shows the password form ([Viewer access](/docs/video/viewer-access)).  |
+| `Sign in to watch`                    | A members-only video opened by someone signed out: the page offers **Sign in**.                             |
+| `This video is for members only`      | A members-only video opened by someone signed in to another organization: **Sign in with another account**. |
+| `This video is not ready to play yet` | A public video that is still being processed.                                                               |
+| `Could not load the video`            | The API could not be reached or answered with an error.                                                     |
 
 A video or organization can turn the watch page off; it then answers "not found" ([Turn pages off](/docs/video/viewer-access#turn-pages-off)).
 

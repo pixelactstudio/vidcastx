@@ -102,7 +102,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `chapterchange`              | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange`            | A live stream changed state: `event.state`.                                                                                                                                                   |
 | `calltoaction`               | The viewer clicked a call to action's button: `event.id`, `event.placement` (`overlay` or `end`), `event.url`. The link opens in a new tab.                                                   |
-| `menuaction`                 | The viewer picked a `menu-action` or `menu-links` row; `event.label` says which.                                                                                                                                 |
+| `menuaction`                 | The viewer picked a `menu-action` or `menu-links` row; `event.label` says which.                                                                                                              |
 | `resumechoice`               | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there.                                                                            |
 | `error`                      | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 

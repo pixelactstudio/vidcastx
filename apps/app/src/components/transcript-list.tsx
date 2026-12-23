@@ -95,7 +95,10 @@ export function TranscriptList({
               className={cn(
                 "hover:bg-accent focus-visible:ring-ring flex w-full items-baseline gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 index === active
-                  ? cn("text-foreground", neutral ? "bg-selected hover:bg-selected" : "bg-brand-subtle hover:bg-brand-subtle")
+                  ? cn(
+                      "text-foreground",
+                      neutral ? "bg-selected hover:bg-selected" : "bg-brand-subtle hover:bg-brand-subtle",
+                    )
                   : "text-secondary-foreground",
               )}
               onClick={() => {

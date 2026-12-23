@@ -27,15 +27,7 @@ interface VideoAboutProps {
 }
 
 /** Under a public player: the title, what is known about the video and what a viewer can do with it. */
-export function VideoAbout({
-  title,
-  facts,
-  actions,
-  description,
-  tags = [],
-  downloads = [],
-  footer,
-}: VideoAboutProps) {
+export function VideoAbout({ title, facts, actions, description, tags = [], downloads = [], footer }: VideoAboutProps) {
   const shown = facts.filter((fact) => fact !== null && fact !== undefined);
   return (
     <div className="flex flex-col gap-3 max-md:gap-4">

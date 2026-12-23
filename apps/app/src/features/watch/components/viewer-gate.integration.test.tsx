@@ -74,12 +74,9 @@ describe("Viewer gate", () => {
 
   test("sends a viewer of a members-only video to sign in and back", async () => {
     installFakeApi();
-    await renderInApp(
-      <ViewerGate failure="sign-in" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={vi.fn()} />,
-      {
-        paths: ["/sign-in"],
-      },
-    );
+    await renderInApp(<ViewerGate failure="sign-in" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={vi.fn()} />, {
+      paths: ["/sign-in"],
+    });
 
     const link = screen.getByRole("link", { name: "Sign in" });
     expect(link).toHaveAttribute("href", "/sign-in?redirect=%2Fv%2Fpb_abc");

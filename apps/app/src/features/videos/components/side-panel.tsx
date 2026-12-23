@@ -241,14 +241,20 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
   const body = () => {
     if (!ready) {
       return view.video.takenDownAt ? (
-        <PanelMessage title="Not shown" text="Chapters, summary and transcript come back when you reinstate the video." />
+        <PanelMessage
+          title="Not shown"
+          text="Chapters, summary and transcript come back when you reinstate the video."
+        />
       ) : (
         <PanelMessage title="Not ready yet" text="Chapters, summary and transcript appear once the video is ready." />
       );
     }
     if (insights.isError) {
       return (
-        <PanelMessage title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
+        <PanelMessage
+          title="The transcript could not be loaded"
+          text="The server did not answer. The film still plays."
+        >
           <Button
             variant="outline"
             size="sm"

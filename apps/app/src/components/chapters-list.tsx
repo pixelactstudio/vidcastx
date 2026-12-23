@@ -46,7 +46,10 @@ export function ChaptersList({ chapters, currentTime, onSeek, thumbnail, neutral
             ) : null}
             <span className={cn("flex min-w-0", thumbnail ? "flex-col gap-0.5" : "flex-row-reverse justify-end gap-3")}>
               <span
-                className={cn("text-foreground wrap-anywhere", index === active && neutral ? "font-semibold" : "font-medium")}
+                className={cn(
+                  "text-foreground wrap-anywhere",
+                  index === active && neutral ? "font-semibold" : "font-medium",
+                )}
               >
                 {chapter.title}
               </span>
