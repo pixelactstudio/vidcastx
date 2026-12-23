@@ -1,259 +1,99 @@
+import type { MemberRow } from "#app/features/members/api/member-queries";
+import type { MemberActions } from "#app/features/members/components/members-list";
+import type { MembersSearch } from "#app/features/members/validator/member-schema";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DotsHorizontal, Lock01, Trash01, UserPlus01 } from "@untitledui/icons";
+import { UserPlus01 } from "@untitledui/icons";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
-import { Input } from "@vidcastx/ui/components/input";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
-import type { FolderAccessEntry } from "#app/features/members/api/folder-access";
-import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
-import { ErrorState } from "#app/components/error-state";
-import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { folderAccessQueryOptions, useSetFolderAccess } from "#app/features/members/api/folder-access";
 import { useChangeMemberRole, useInviteMember, useRemoveMember } from "#app/features/members/api/member-mutations";
-import { membersQueryOptions, twoFactorStatusQueryOptions } from "#app/features/members/api/member-queries";
+import {
+  invitationsQueryOptions,
+  memberListQueryOptions,
+  membersQueryOptions,
+} from "#app/features/members/api/member-queries";
+import { ChangeRoleDialog } from "#app/features/members/components/change-role-dialog";
 import { FolderAccessDialog } from "#app/features/members/components/folder-access-dialog";
+import { InvitationsTab } from "#app/features/members/components/invitations-tab";
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";
-import { PendingInvitations } from "#app/features/members/components/pending-invitations";
-import { folderLimitLabel } from "#app/features/members/utils/folder-label";
-import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
+import { MembersTab } from "#app/features/members/components/members-tab";
 import { useActiveOrg } from "#app/features/organizations";
-import { initialsOf } from "#app/lib/initials";
-import { assignableRoles, canManageMembers, canModifyMember, ORG_ROLES, parseOrgRole } from "#app/lib/permissions";
+import { assignableRoles, canManageMembers } from "#app/lib/permissions";
 
-type MemberRow = NonNullable<ReturnType<typeof useMembersData>["data"]>[number];
-
-function useMembersData() {
-  const { id: orgId } = useActiveOrg();
-  return useQuery(membersQueryOptions(orgId));
+function Count({ value }: { value: number | undefined }) {
+  return value ? (
+    <Badge variant="outline" className="tabular-nums">
+      {value.toLocaleString("en-US")}
+    </Badge>
+  ) : null;
 }
 
-function RoleCell({ member, actorRole, editable }: { member: MemberRow; actorRole: OrgRole; editable: boolean }) {
-  const changeRole = useChangeMemberRole();
-  const role = parseOrgRole(member.role) ?? "member";
-  if (!editable) return <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>;
-
-  return (
-    <NativeSelect
-      size="sm"
-      aria-label={`Role of ${member.user.name}`}
-      value={role}
-      disabled={changeRole.isPending}
-      onChange={(event) => {
-        const chosen = assignableRoles(actorRole).find((candidate) => candidate === event.target.value);
-        if (chosen) changeRole.mutate({ memberId: member.id, role: chosen });
-      }}
-    >
-      {assignableRoles(actorRole).map((option) => (
-        <NativeSelectOption key={option} value={option}>
-          {ROLE_LABELS[option]}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
-  );
-}
-
-function FolderAccessCell({
-  entry,
-  onEdit,
-}: {
-  entry: FolderAccessEntry | undefined;
-  onEdit: ((entry: FolderAccessEntry) => void) | undefined;
-}) {
-  if (!entry) return <span className="text-muted-foreground text-sm">Everything</span>;
-  const names = entry.folders.map((folder) => folder.name);
-  const label = folderLimitLabel(entry.restricted ? names : null);
-  if (!onEdit) return <span className="text-muted-foreground text-sm">{label}</span>;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="max-w-full justify-start truncate"
-      aria-label={`Folder access of ${entry.name}`}
-      title={entry.restricted ? names.join(", ") : undefined}
-      onClick={() => {
-        onEdit(entry);
-      }}
-    >
-      {entry.restricted ? <Lock01 aria-hidden /> : null}
-      <span className="truncate">{label}</span>
-    </Button>
-  );
-}
-
-function TwoFactorBadge({ enabled }: { enabled: boolean | undefined }) {
-  if (enabled === undefined) return null;
-  return enabled ? <Badge variant="success">On</Badge> : <Badge variant="warning">Off</Badge>;
-}
-
-function MembersTable({
-  members,
-  actorRole,
-  currentUserId,
-  onRemove,
-  folderAccess,
-  twoFactor,
-  onEditFolders,
-}: {
-  members: MemberRow[];
-  actorRole: OrgRole;
-  currentUserId: string;
-  onRemove: (member: MemberRow) => void;
-  /** Folder access by user id, for managers; undefined hides the column. */
-  folderAccess: Map<string, FolderAccessEntry> | undefined;
-  /** Whether each member has two-factor on, by user id, for managers; undefined hides the column. */
-  twoFactor: ReadonlyMap<string, boolean> | undefined;
-  onEditFolders: (entry: FolderAccessEntry) => void;
-}) {
-  return (
-    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Member</TableHead>
-            <TableHead className="w-44">Role</TableHead>
-            {folderAccess ? <TableHead className="hidden w-48 md:table-cell">Folders</TableHead> : null}
-            {twoFactor ? <TableHead className="hidden w-28 lg:table-cell">Two-factor</TableHead> : null}
-            <TableHead className="hidden w-40 sm:table-cell">Joined</TableHead>
-            <TableHead className="w-0">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((member) => {
-            const isSelf = member.userId === currentUserId;
-            const targetRole = parseOrgRole(member.role) ?? "member";
-            const editable = canModifyMember({ actor: actorRole, target: targetRole, isSelf });
-            return (
-              <TableRow key={member.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      {member.user.image ? <AvatarImage src={member.user.image} alt="" /> : null}
-                      <AvatarFallback className="text-sm">
-                        {initialsOf(member.user.name || member.user.email)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {member.user.name}
-                        {isSelf ? <span className="text-muted-foreground font-normal"> (you)</span> : null}
-                      </p>
-                      <p className="text-muted-foreground truncate text-sm">{member.user.email}</p>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <RoleCell member={member} actorRole={actorRole} editable={editable} />
-                </TableCell>
-                {folderAccess ? (
-                  <TableCell className="hidden max-w-48 md:table-cell">
-                    <FolderAccessCell
-                      entry={folderAccess.get(member.userId)}
-                      onEdit={editable ? onEditFolders : undefined}
-                    />
-                  </TableCell>
-                ) : null}
-                {twoFactor ? (
-                  <TableCell className="hidden lg:table-cell">
-                    <TwoFactorBadge enabled={twoFactor.get(member.userId)} />
-                  </TableCell>
-                ) : null}
-                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  <LocalDate value={member.createdAt} />
-                </TableCell>
-                <TableCell className="text-right">
-                  {editable ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${member.user.name}`} />
-                        }
-                      >
-                        <DotsHorizontal />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={() => {
-                            onRemove(member);
-                          }}
-                        >
-                          <Trash01 />
-                          Remove from organization
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
-/** "14 people in Acme." once the list is in. */
-function peopleIn(count: number | undefined, organizationName: string): string {
-  if (count === undefined) return `Everyone in ${organizationName}.`;
-  return `${String(count)} ${count === 1 ? "person" : "people"} in ${organizationName}.`;
-}
-
-export function MembersPage({
-  currentUserId,
-  emailDelivery,
-}: {
+interface MembersPageProps {
   currentUserId: string;
   /** `log`: the server has no SMTP, so invitation emails reach nobody. */
   emailDelivery: "smtp" | "log";
-}) {
+  /** The tab, search, filter, order and page, kept in the address. */
+  search: MembersSearch;
+  onSearchChange: (next: MembersSearch) => void;
+}
+
+/** Who can work in the organization, what each person can do, and who is invited. */
+export function MembersPage({ currentUserId, emailDelivery, search, onSearchChange }: MembersPageProps) {
   const { id: orgId, name, role } = useActiveOrg();
-  const members = useMembersData();
-  const invite = useInviteMember();
-  const remove = useRemoveMember();
-  const [inviting, setInviting] = useState(false);
-  const [removing, setRemoving] = useState<MemberRow | null>(null);
   const canManage = canManageMembers(role);
+  const counts = useQuery(memberListQueryOptions(orgId, { page: 1, limit: 1 }));
+  const invitations = useQuery({ ...invitationsQueryOptions(orgId), enabled: canManage });
   const folderAccess = useQuery({ ...folderAccessQueryOptions(orgId), enabled: canManage });
+  const inviters = useQuery({ ...membersQueryOptions(orgId), enabled: canManage && search.tab === "invitations" });
+  const invite = useInviteMember();
+  const changeRole = useChangeMemberRole();
+  const remove = useRemoveMember();
   const setFolderAccess = useSetFolderAccess();
-  const [editingFolders, setEditingFolders] = useState<FolderAccessEntry | null>(null);
-  const twoFactor = useQuery({ ...twoFactorStatusQueryOptions(orgId), enabled: canManage });
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<OrgRole | "all">("all");
-  const needle = search.trim().toLowerCase();
-  const shown = members.data?.filter(
-    (member) =>
-      (roleFilter === "all" || member.role === roleFilter) &&
-      `${member.user.name} ${member.user.email}`.toLowerCase().includes(needle),
+  const [inviting, setInviting] = useState(false);
+  const [askingRole, setAskingRole] = useState<MemberRow | null>(null);
+  const [editingFolders, setEditingFolders] = useState<MemberRow | null>(null);
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
+  const folders = folderAccess.data?.folders ?? [];
+  const firstName = removing?.name.split(" ")[0] || removing?.name;
+
+  const actions: MemberActions = {
+    busy: changeRole.isPending,
+    changeRole: (member, next) => {
+      changeRole.mutate({ memberId: member.id, role: next, name: member.name });
+    },
+    askRole: setAskingRole,
+    editFolders: setEditingFolders,
+    remove: setRemoving,
+  };
+  const list = (
+    <MembersTab
+      search={search}
+      onSearchChange={onSearchChange}
+      viewer={{ userId: currentUserId, role, canManage }}
+      actions={actions}
+    />
   );
-  const inviters = new Map(members.data?.map((member) => [member.userId, member.user.name]));
-  const accessByUser = folderAccess.data
-    ? new Map(folderAccess.data.members.map((entry) => [entry.userId, entry]))
-    : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <>
       <PageHeader
         title="Members"
-        description={`${peopleIn(members.data?.length, name)} ${
-          canManage ? "Owners and admins manage members and invitations." : "Ask an admin to change roles."
-        }`}
+        description={
+          canManage ? (
+            <>
+              Who can work in {name}
+              <span className="max-md:hidden">, and what each person can do</span>.
+            </>
+          ) : (
+            `Everyone in ${name}. Ask an admin to change a role.`
+          )
+        }
         actions={
           canManage ? (
             <Button
@@ -262,100 +102,84 @@ export function MembersPage({
               }}
             >
               <UserPlus01 />
-              Invite member
+              Invite people
             </Button>
           ) : undefined
         }
       />
-
-      {members.isPending ? <Skeleton className="h-40 w-full" /> : null}
-      {members.isError ? (
-        <ErrorState
-          title="Could not load the members"
-          error={members.error}
-          onRetry={() => {
-            void members.refetch();
+      {canManage ? (
+        <Tabs
+          value={search.tab ?? "members"}
+          onValueChange={(next: unknown) => {
+            onSearchChange({ ...search, tab: next === "invitations" ? "invitations" : undefined });
           }}
-        />
-      ) : null}
-      {members.data ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Input
-              type="search"
-              aria-label="Search members"
-              placeholder="Search members"
-              className="max-w-72"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
+        >
+          <TabsList aria-label="Members">
+            <TabsTrigger value="members">
+              Members
+              <Count value={counts.data?.organizationTotal} />
+            </TabsTrigger>
+            <TabsTrigger value="invitations">
+              Invitations
+              <Count value={invitations.data?.length} />
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="members">{list}</TabsContent>
+          <TabsContent value="invitations">
+            <InvitationsTab
+              folders={folders}
+              emailDelivery={emailDelivery}
+              inviters={new Map(inviters.data?.map((member) => [member.userId, member.user.name]))}
             />
-            <NativeSelect
-              aria-label="Filter by role"
-              value={roleFilter}
-              onChange={(event) => {
-                setRoleFilter(parseOrgRole(event.target.value) ?? "all");
-              }}
-            >
-              <NativeSelectOption value="all">All roles</NativeSelectOption>
-              {ORG_ROLES.map((option) => (
-                <NativeSelectOption key={option} value={option}>
-                  {ROLE_LABELS[option]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-          {shown?.length === 0 ? <p className="text-muted-foreground text-sm">No member matches.</p> : null}
-          <MembersTable
-            members={shown ?? []}
-            actorRole={role}
-            currentUserId={currentUserId}
-            onRemove={setRemoving}
-            folderAccess={accessByUser}
-            twoFactor={
-              twoFactor.data
-                ? new Map(twoFactor.data.map((entry) => [entry.userId, entry.twoFactorEnabled]))
-                : undefined
-            }
-            onEditFolders={setEditingFolders}
-          />
-        </div>
-      ) : null}
-      {canManage && emailDelivery === "log" ? (
-        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
-          This server has no email set up, so invitations are not emailed. Copy each invitation&apos;s link and send it
-          yourself.
-        </p>
-      ) : null}
-      {canManage ? <PendingInvitations folders={folderAccess.data?.folders ?? []} inviters={inviters} /> : null}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        list
+      )}
 
       <InviteMemberDialog
         open={inviting}
         onOpenChange={setInviting}
         roles={assignableRoles(role)}
-        folders={folderAccess.data?.folders ?? []}
+        folders={folders}
         organizationName={name}
         onInvite={(input) => invite.mutateAsync(input)}
         emailDelivery={emailDelivery}
       />
+      <ChangeRoleDialog
+        member={askingRole}
+        roles={assignableRoles(role)}
+        onChange={actions.changeRole}
+        onClose={() => {
+          setAskingRole(null);
+        }}
+      />
       <FolderAccessDialog
-        entry={editingFolders}
-        folders={folderAccess.data?.folders ?? []}
-        onOpenChange={(open) => {
-          if (!open) setEditingFolders(null);
+        target={
+          editingFolders
+            ? {
+                userId: editingFolders.userId,
+                name: editingFolders.name,
+                restricted: editingFolders.folderRestricted ?? false,
+                folderIds: editingFolders.folders.map((folder) => folder.id),
+              }
+            : null
+        }
+        folders={folders}
+        onClose={() => {
+          setEditingFolders(null);
         }}
         onSave={(values) => setFolderAccess.mutateAsync({ userId: editingFolders?.userId ?? "", ...values })}
       />
       <ConfirmDialog
+        destructive
         open={removing !== null}
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
-        title={`Remove ${removing?.user.name ?? "this member"}?`}
-        description="They lose access to this organization at once. Videos they uploaded stay in the library."
-        confirmLabel="Remove member"
-        destructive
+        title={`Remove ${removing?.name ?? "this person"}?`}
+        description={`${firstName ?? "They"} loses access to the videos of ${name} at once. What ${firstName ?? "they"} uploaded stays.`}
+        confirmLabel="Remove from organization"
         pending={remove.isPending}
         onConfirm={() => {
           if (!removing) return;
@@ -366,6 +190,6 @@ export function MembersPage({
           });
         }}
       />
-    </div>
+    </>
   );
 }

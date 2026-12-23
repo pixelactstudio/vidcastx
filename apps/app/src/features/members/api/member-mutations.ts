@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { OrgRole } from "#app/lib/permissions";
+import { ROLE_PHRASES } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
 import { errorMessage, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
@@ -69,10 +70,10 @@ export function useChangeMemberRole() {
   const refresh = useRefreshMembers();
   const { id: orgId } = useActiveOrg();
   return useMutation({
-    mutationFn: async (input: { memberId: string; role: OrgRole }) =>
-      unwrapAuth(await auth.organization.updateMemberRole({ ...input, organizationId: orgId })),
-    onSuccess: async () => {
-      toast.success("Role updated");
+    mutationFn: async ({ memberId, role }: { memberId: string; role: OrgRole; name: string }) =>
+      unwrapAuth(await auth.organization.updateMemberRole({ memberId, role, organizationId: orgId })),
+    onSuccess: async (_member, { name, role }) => {
+      toast.success(`${name} is now ${ROLE_PHRASES[role]}`);
       await refresh();
     },
     onError: reportFailure("Could not change the role"),

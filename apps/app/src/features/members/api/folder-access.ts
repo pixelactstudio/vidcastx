@@ -33,6 +33,8 @@ export function useSetFolderAccess() {
         access.restricted ? `${access.name} now sees the chosen folders` : `${access.name} sees everything`,
       );
       await queryClient.invalidateQueries({ queryKey: folderAccessQueryOptions(orgId).queryKey });
+      // The list of people names each one's folders.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(orgId) });
     },
     onError: (error) => {
       console.error("Could not change the folder access", error);
