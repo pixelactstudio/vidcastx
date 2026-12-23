@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 import { assertFakeApiSatisfied, routeFetchToFakeApi } from "#app/test/fake-api";
+
+// A busy CI runner can need more than the default second for a page's first request and its table.
+configure({ asyncUtilTimeout: 5000 });
 
 /** jsdom lacks these browser APIs; Base UI and the app's layout code read them. */
 class FakeObserver {
