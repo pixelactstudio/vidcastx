@@ -105,7 +105,7 @@ export function StatusBadge({ status, quiet = false, size, children, className, 
       <span
         {...data}
         className={cn(
-          "bg-destructive-solid inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-primary-foreground text-xs font-medium",
+          "bg-destructive-solid text-primary-foreground inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
           className,
         )}
       >

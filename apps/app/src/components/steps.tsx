@@ -15,7 +15,7 @@ function Dot({ state }: { state: Step["state"] }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-5 shrink-0 items-center justify-center rounded-full text-primary-foreground",
+        "text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full",
         state === "done" && "bg-success-solid",
         state === "failed" && "bg-destructive-solid",
         state === "current" && "border-primary border-2",
