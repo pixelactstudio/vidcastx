@@ -21,7 +21,7 @@ export function NewMenu({ actions, trigger }: { actions: CreateActions; trigger:
       <DropdownMenuContent align="end" className="md:w-75">
         <DropdownMenuGroup>
           {/* The sheet on a phone has no button beside it to say what it is. */}
-          <DropdownMenuLabel className="md:hidden">New</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-foreground text-lg font-semibold md:hidden">New</DropdownMenuLabel>
           {CREATE_ITEMS.map((item) => (
             <DropdownMenuItem
               key={item.label}

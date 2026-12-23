@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "@untitledui/icons";
+import { DotsVertical, Plus } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -12,6 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { Spinner } from "@vidcastx/ui/components/spinner";
@@ -164,17 +170,22 @@ export function PlaybackIds({ videoId, canManage }: { videoId: string; canManage
     <Section
       title="Playback IDs"
       count={rows.length > FIRST_IDS ? rows.length : undefined}
-      description="One video can play under several IDs, each public or signed on its own."
+      description={
+        <span className="max-md:hidden">One video can play under several IDs, each public or signed on its own.</span>
+      }
       actions={
         canManage ? (
           <Button
             variant="outline"
+            aria-label="Add playback ID"
             onClick={() => {
               setAdding(true);
             }}
           >
             <Plus />
-            Add playback ID
+            <span>
+              Add<span className="max-md:hidden"> playback ID</span>
+            </span>
           </Button>
         ) : null
       }
@@ -205,7 +216,25 @@ export function PlaybackIds({ videoId, canManage }: { videoId: string; canManage
               end={
                 <>
                   <CopyButton value={item.id} label={`Copy ${item.id}`} iconOnly />
-                  {revokeButton(item)}
+                  {canManage && !item.default ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={<Button variant="ghost" size="icon" aria-label={`More for ${item.id}`} />}
+                      >
+                        <DotsVertical />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => {
+                            setRevoking(item);
+                          }}
+                        >
+                          Revoke
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
                 </>
               }
             />

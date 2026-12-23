@@ -222,11 +222,13 @@ interface SidePanelProps {
   onSeek: (seconds: number) => void;
   /** Absent for people who cannot correct captions, and while there is no track. */
   onEditCaptions?: (() => void) | undefined;
+  /** The caption editor just closed, so its button takes focus back. */
+  focusEditCaptions?: boolean;
   className?: string;
 }
 
 /** Transcript, chapters and summary beside the player. */
-export function SidePanel({ ready, insights, onEditCaptions, className, ...view }: SidePanelProps) {
+export function SidePanel({ ready, insights, onEditCaptions, focusEditCaptions, className, ...view }: SidePanelProps) {
   const [tab, setTab] = useState<PanelTab>("transcript");
   const [query, setQuery] = useState("");
   const data = ready ? insights.data : undefined;
@@ -301,6 +303,7 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
                   variant="outline"
                   size="sm"
                   className="md:text-muted-foreground md:border-transparent md:bg-transparent md:shadow-none pointer-coarse:h-11"
+                  autoFocus={focusEditCaptions}
                   onClick={onEditCaptions}
                 >
                   Edit captions

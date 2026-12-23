@@ -162,6 +162,8 @@ interface CaptionsListProps {
   canManage: boolean;
   /** The languages being translated; the list is asked again until they are here. */
   translating?: string[];
+  /** False where the server has no AI to translate with. */
+  canTranslate?: boolean;
   /** Opens the caption editor on a track. */
   onEdit: (language: string) => void;
 }
@@ -171,7 +173,8 @@ function reviewState(track: CaptionTrack) {
 }
 
 /** The video's caption tracks, one per language, with uploading and translating. */
-export function CaptionsList({ videoId, canManage, translating = [], onEdit }: CaptionsListProps) {
+export function CaptionsList(props: CaptionsListProps) {
+  const { videoId, canManage, translating = [], canTranslate = true, onEdit } = props;
   const { id: orgId } = useActiveOrg();
   const captions = useQuery(captionsQueryOptions(orgId, videoId, translating.length > 0));
   const remove = useDeleteCaptions(videoId);
@@ -243,22 +246,31 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
 
   return (
     <Section
-      title="Captions"
-      count={tracks.length > 0 ? tracks.length : undefined}
+      title={
+        // One piece, so the count stays beside the word on a phone too, where the buttons take the far end.
+        <span>
+          Captions
+          {tracks.length > 0 ? <span className="text-muted-foreground ml-2 font-normal">{tracks.length}</span> : null}
+        </span>
+      }
       actions={
-        canManage && tracks.length > 0 ? (
+        canManage && (tracks.length > 0 || captions.isLoadingError) ? (
           <>
+            {canTranslate ? (
+              <Button
+                variant="outline"
+                className="max-md:[&_svg]:hidden"
+                onClick={() => {
+                  setDialog("translate");
+                }}
+              >
+                <Translate01 />
+                Translate
+              </Button>
+            ) : null}
             <Button
               variant="outline"
-              onClick={() => {
-                setDialog("translate");
-              }}
-            >
-              <Translate01 />
-              Translate
-            </Button>
-            <Button
-              variant="outline"
+              className="max-md:[&_svg]:hidden"
               onClick={() => {
                 setDialog("upload");
               }}
@@ -274,6 +286,7 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       {captions.isLoadingError ? (
         <ErrorState
           title="The captions could not be loaded"
+          description="The server did not answer. Nothing is lost."
           error={captions.error}
           onRetry={() => {
             void captions.refetch();
@@ -308,9 +321,13 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
             <ListRow
               key={track.language}
               title={track.label}
-              badges={track.reviewed ? null : <StatusBadge status="Not reviewed" />}
               description={line([track.language, MADE_BY[track.source], ...flags(track)])}
-              end={actions(track)}
+              end={
+                <>
+                  {track.reviewed ? null : <StatusBadge status="Not reviewed" />}
+                  {actions(track)}
+                </>
+              }
             />
           )}
         />

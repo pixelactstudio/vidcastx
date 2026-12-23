@@ -103,7 +103,9 @@ function CallToActionForm({ videoId, existing, editing, onDone }: CallToActionFo
       </form.Field>
       <form.AppField name="text">{(field) => <field.TextField label="Message" />}</form.AppField>
       <div className="grid gap-5 md:grid-cols-2 md:gap-4">
-        <form.AppField name="buttonLabel">{(field) => <field.TextField label="Button" />}</form.AppField>
+        <form.AppField name="buttonLabel">
+          {(field) => <field.TextField label="Button" placeholder="Enroll" />}
+        </form.AppField>
         <form.AppField name="url">
           {(field) => <field.TextField label="Opens" placeholder="https://example.com/course" />}
         </form.AppField>
@@ -113,7 +115,7 @@ function CallToActionForm({ videoId, existing, editing, onDone }: CallToActionFo
           placement === "overlay" ? (
             <div className="grid gap-5 md:grid-cols-2 md:gap-4">
               <form.AppField name="start">
-                {(field) => <field.TextField label="Appears at" placeholder="1:30" />}
+                {(field) => <field.TextField label="Appears at" placeholder="0:30" />}
               </form.AppField>
               <form.AppField name="end">
                 {(field) => (

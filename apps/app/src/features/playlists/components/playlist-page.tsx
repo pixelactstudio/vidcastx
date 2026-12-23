@@ -11,7 +11,7 @@ import {
   DotsVertical,
   Plus,
   Rows01,
-  Settings01,
+  SearchMd,
   Trash01,
   XClose,
 } from "@untitledui/icons";
@@ -56,11 +56,10 @@ import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
 import { ApiError, isRefusal } from "#app/lib/api-error";
 import { formatDuration } from "#app/lib/format";
-
+import { useIsPhone } from "#app/lib/use-media-query";
 function detailsOf({ title, description, visibility }: PlaylistDetail): PlaylistValues {
   return { title, description: description ?? "", visibility };
 }
-
 /** The title, description and visibility; "Save" waits until something differs. */
 function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
   const update = useUpdatePlaylist(playlist.id);
@@ -120,7 +119,6 @@ function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
     </form>
   );
 }
-
 /** Why a public page would not play the video, when it would not. */
 function SkippedBadge({ video }: { video: PlaylistVideo }) {
   switch (video.skipped) {
@@ -141,7 +139,6 @@ function SkippedBadge({ video }: { video: PlaylistVideo }) {
     }
   }
 }
-
 interface VideoRowProps {
   video: PlaylistVideo;
   index: number;
@@ -155,9 +152,9 @@ interface VideoRowProps {
   onRemove: () => void;
   drag: Pick<ComponentProps<"li">, "onDragStart" | "onDragEnter" | "onDragOver" | "onDrop" | "onDragEnd">;
 }
-
 /** One video of the playlist: drag it by its row, or move it from its menu. */
 function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove, onRemove, drag }: VideoRowProps) {
+  const phone = useIsPhone();
   return (
     <li
       draggable={canEdit && !busy}
@@ -178,15 +175,20 @@ function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove,
           to="/videos/$videoId"
           params={{ videoId: video.id }}
           draggable={false}
-          className="truncate text-sm font-medium hover:underline"
+          className="truncate text-sm font-medium hover:underline max-md:line-clamp-2 max-md:whitespace-normal"
         >
           {video.title}
         </Link>
         <span className="text-muted-foreground text-sm tabular-nums">
           {video.duration === null ? "No length yet" : formatDuration(video.duration)}
         </span>
+        {phone && video.skipped ? (
+          <span className="mt-0.5 flex">
+            <SkippedBadge video={video} />
+          </span>
+        ) : null}
       </div>
-      <SkippedBadge video={video} />
+      {phone ? null : <SkippedBadge video={video} />}
       {canEdit ? (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -237,7 +239,6 @@ function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove,
     </li>
   );
 }
-
 /** Dragging one row over another: which moves, and where it would land. */
 function useRowDrag(onMove: (from: number, to: number) => void) {
   const [from, setFrom] = useState<number | null>(null);
@@ -272,7 +273,6 @@ function useRowDrag(onMove: (from: number, to: number) => void) {
     }),
   };
 }
-
 function VideosSection({
   playlist,
   canEdit,
@@ -289,23 +289,6 @@ function VideosSection({
     if (video) moveVideo.mutate({ videoId: video.id, position: to });
   };
   const drag = useRowDrag(move);
-
-  if (playlist.videos.length === 0) {
-    return (
-      <EmptyState
-        icon={Rows01}
-        title="No videos yet"
-        description={canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined}
-      >
-        {canEdit ? (
-          <Button onClick={onAdd}>
-            <Plus />
-            Add videos
-          </Button>
-        ) : null}
-      </EmptyState>
-    );
-  }
   return (
     <Section
       className="gap-2"
@@ -317,6 +300,17 @@ function VideosSection({
           : "They play in this order."
       }
     >
+      {playlist.videos.length === 0 ? (
+        <EmptyState
+          icon={Rows01}
+          title="No videos yet"
+          description={
+            canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined
+          }
+        >
+          {canEdit ? <Button onClick={onAdd}>Add videos</Button> : null}
+        </EmptyState>
+      ) : null}
       <ol aria-label="Videos in playing order">
         {playlist.videos.map((video, index) => (
           <VideoRow
@@ -341,11 +335,12 @@ function VideosSection({
     </Section>
   );
 }
-
+/** A card beside the videos; on a phone a plain part of the page. */
+const SHARE_CARD = "max-md:border-0 max-md:py-0 max-md:shadow-none max-md:*:px-0";
 function ShareCard({ playlist }: { playlist: PlaylistDetail }) {
   if (playlist.visibility !== "public") {
     return (
-      <Card>
+      <Card className={SHARE_CARD}>
         <CardHeader>
           <CardTitle>Share</CardTitle>
           <CardDescription>Make the playlist public to get its page and embed.</CardDescription>
@@ -355,7 +350,7 @@ function ShareCard({ playlist }: { playlist: PlaylistDetail }) {
   }
   const links = playlistLinks(env.VITE_APP_URL, playlist.playbackId, playlist.title);
   return (
-    <Card>
+    <Card className={SHARE_CARD}>
       <CardHeader>
         <CardTitle>Share</CardTitle>
         <CardDescription>The page and the embed play the videos one after another.</CardDescription>
@@ -376,7 +371,6 @@ function ShareCard({ playlist }: { playlist: PlaylistDetail }) {
     </Card>
   );
 }
-
 function DeleteButton({ playlist }: { playlist: PlaylistDetail }) {
   const remove = useDeletePlaylist(playlist.id);
   const navigate = useNavigate();
@@ -412,7 +406,6 @@ function DeleteButton({ playlist }: { playlist: PlaylistDetail }) {
     </>
   );
 }
-
 /** One playlist: its videos in order, how to share it, and its details (MKT-25). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const { id: orgId } = useActiveOrg();
@@ -421,8 +414,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const addVideos = useAddToPlaylist();
   const [adding, setAdding] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const phone = useIsPhone();
   const crumbs = [{ label: "Playlists", to: "/playlists" as const }];
-
   if (playlist.isPending) {
     return (
       <div role="status" aria-label="Loading the playlist" className="flex flex-col gap-6">
@@ -449,19 +442,19 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       <div className="flex flex-col gap-6">
         <PageHeader crumbs={crumbs} title="Playlist not found" />
         <EmptyState
-          icon={Rows01}
+          icon={SearchMd}
           title="There is no playlist at this address"
           description="It was deleted, or it belongs to another organization."
         >
-          <Link to="/playlists" className={buttonVariants()}>
+          <Link to="/playlists" className={buttonVariants({ variant: "outline" })}>
             All playlists
           </Link>
         </EmptyState>
       </div>
     );
   }
-
   const data = playlist.data;
+  const badge = <StatusBadge status={data.visibility === "public" ? "Public" : "Private"} />;
   const ids = data.videos.map((video) => video.id);
   const openPicker = () => {
     setAdding(true);
@@ -471,11 +464,13 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       <PageHeader
         crumbs={crumbs}
         title={data.title}
-        badges={<StatusBadge status={data.visibility === "public" ? "Public" : "Private"} />}
+        badges={phone && canEdit ? undefined : badge}
         actions={
           canEdit ? (
-            <>
-              <DeleteButton playlist={data} />
+            // On a phone the state and the two buttons share one row; deleting is in the details.
+            <div className="flex items-center gap-2 max-md:justify-end">
+              {phone ? <span className="mr-auto">{badge}</span> : null}
+              {phone ? null : <DeleteButton playlist={data} />}
               <Button
                 variant="outline"
                 className="lg:hidden"
@@ -483,7 +478,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                   setDetailsOpen(true);
                 }}
               >
-                <Settings01 />
                 Details
               </Button>
               {ids.length === 0 ? null : (
@@ -492,7 +486,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                   Add videos
                 </Button>
               )}
-            </>
+            </div>
           ) : undefined
         }
       />
@@ -530,6 +524,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
               </DialogHeader>
               <DialogBody>
                 <DetailsForm playlist={data} />
+                {phone ? <DeleteButton playlist={data} /> : null}
               </DialogBody>
             </DialogContent>
           </Dialog>

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Film01, Link01, SearchMd, Upload01 } from "@untitledui/icons";
+import { Film01, SearchMd, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Pagination } from "@vidcastx/ui/components/pagination";
@@ -48,7 +48,7 @@ function VideoSearch({ value, onApply }: { value: string | undefined; onApply: (
     <SearchInput
       label="Search titles"
       placeholder="Search titles"
-      className="w-auto max-w-50 min-w-36 flex-1 basis-36 max-md:max-w-none max-md:min-w-0"
+      className="w-auto max-w-50 min-w-34 flex-1 basis-34 max-md:max-w-none max-md:min-w-0"
       value={draft}
       onValueChange={(next) => {
         setDraft(next);
@@ -133,10 +133,15 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
                   setUploading("url");
                 }}
               >
-                <Link01 />
                 Import from URL
               </Button>
-              {uploadButton}
+              <Button
+                onClick={() => {
+                  setUploading("file");
+                }}
+              >
+                Upload
+              </Button>
             </>
           ) : null}
         </EmptyState>
@@ -150,16 +155,19 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
               }}
             />
           }
-          className="mt-2 -mb-2 max-md:[&>div:last-child]:hidden"
+          className="mt-2 -mb-2 flex-nowrap items-start max-md:[&>div:last-child]:hidden"
         >
-          <VideoSearch
-            value={filters.q}
-            onApply={(q) => {
-              onFiltersChange({ q, page: 1 });
-            }}
-          />
-          <FilterRow filters={filters} onFiltersChange={onFiltersChange} />
-          <FilterSheet filters={filters} onFiltersChange={onFiltersChange} total={list.data?.total} />
+          {/* The filters wrap among themselves: the view switch keeps the first line's end. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 max-[1360px]:gap-x-2">
+            <VideoSearch
+              value={filters.q}
+              onApply={(q) => {
+                onFiltersChange({ q, page: 1 });
+              }}
+            />
+            <FilterRow filters={filters} onFiltersChange={onFiltersChange} />
+            <FilterSheet filters={filters} onFiltersChange={onFiltersChange} total={list.data?.total} />
+          </div>
         </Toolbar>
       )}
 

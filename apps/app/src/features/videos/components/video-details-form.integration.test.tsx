@@ -1,8 +1,10 @@
+import { useState } from "react";
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { VideoDetail } from "#app/features/videos/types";
+import { DetailsTab } from "#app/features/videos/components/details-tab";
 import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
@@ -31,7 +33,24 @@ function save() {
   return screen.getByRole("button", { name: "Save changes" });
 }
 
+/** The tab as the video page holds it. A trashed video has no calls to action to fetch. */
+function Tab() {
+  const [editing, setEditing] = useState(false);
+  const video = videoDetail({ deletedAt: new Date("2026-12-01T10:00:00Z") });
+  return <DetailsTab video={video} editable editing={editing} onEditingChange={setEditing} />;
+}
+
 describe("Video details form", () => {
+  test("takes focus when it opens and gives it back to the button that opened it", async () => {
+    const { user } = await renderInApp(<Tab />);
+
+    await user.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(screen.getByRole("form", { name: "Edit details" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Edit details" })).toHaveFocus();
+  });
+
   test("starts with the video's own details and nothing to save", async () => {
     const { user, onDone } = await renderForm(videoDetail({ description: null }));
 

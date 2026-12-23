@@ -46,17 +46,20 @@ export function LibraryToolbar({
         onValueChange={onQueryChange}
         className="w-56"
       />
-      <FilterMenu
-        label="Status"
-        prefix="Status"
-        anyLabel="All statuses"
-        value={status === "all" ? undefined : status}
-        options={STATUS_OPTIONS}
-        onValueChange={(value) => {
-          onStatusChange(value ?? "all");
-        }}
-      />
-      <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onValueChange={onSortChange} />
+      {/* On a phone the two quiet buttons start at the page's edge, as words. */}
+      <div className="contents max-md:-ml-3.5 max-md:flex max-md:items-center">
+        <FilterMenu
+          label="Status"
+          prefix="Status"
+          anyLabel="All statuses"
+          value={status === "all" ? undefined : status}
+          options={STATUS_OPTIONS}
+          onValueChange={(value) => {
+            onStatusChange(value ?? "all");
+          }}
+        />
+        <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onValueChange={onSortChange} />
+      </div>
       {/* A phone has one layout. */}
       <div className="max-md:hidden">
         <ViewSwitch view={view} onViewChange={onViewChange} />
