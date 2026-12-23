@@ -88,7 +88,8 @@ export function AiProcessing({ videoId, insights, canManage }: AiProcessingProps
   const { instanceAdmin } = useActiveOrg();
   const off = insights.status === "disabled";
   const allowed = canRerunAi({ videoStatus: "ready", aiStatus: insights.status, canManage });
-  const cost = aiRunCostLabel(insights.stages);
+  // A run still going has no total yet.
+  const cost = insights.status === "processing" ? null : aiRunCostLabel(insights.stages);
 
   let action: ReactNode = null;
   if (canManage && !off) {

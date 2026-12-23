@@ -156,6 +156,15 @@ describe("Captions list", () => {
     expect(screen.queryByRole("button", { name: "Translate" })).toBeNull();
   });
 
+  test("offers no translation where the server has no AI", async () => {
+    installFakeApi().on("GET", CAPTIONS, reply({ captions: [track("en", "English", "uploaded")] }));
+    await renderInApp(<CaptionsList videoId="vid_1" canManage canTranslate={false} onEdit={vi.fn()} />);
+
+    await screen.findByRole("table", { name: "Caption tracks" });
+    expect(screen.getByRole("button", { name: "Upload" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Translate" })).toBeNull();
+  });
+
   test("asks for translations into the languages typed, one request for all of them", async () => {
     const api = installFakeApi()
       .on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }))

@@ -288,7 +288,13 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
               {detailsShown ? details : null}
               {tab === "captions" ? (
                 <div className="flex flex-col gap-8">
-                  <CaptionsList videoId={video.id} canManage={manage} translating={translating} onEdit={editCaptions} />
+                  <CaptionsList
+                    videoId={video.id}
+                    canManage={manage}
+                    translating={translating}
+                    canTranslate={insights.data?.status !== "disabled"}
+                    onEdit={editCaptions}
+                  />
                   {ready && insights.data ? (
                     <AiProcessing videoId={video.id} insights={insights.data} canManage={manage} />
                   ) : null}

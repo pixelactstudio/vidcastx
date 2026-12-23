@@ -162,6 +162,8 @@ interface CaptionsListProps {
   canManage: boolean;
   /** The languages being translated; the list is asked again until they are here. */
   translating?: string[];
+  /** False where the server has no AI to translate with. */
+  canTranslate?: boolean;
   /** Opens the caption editor on a track. */
   onEdit: (language: string) => void;
 }
@@ -171,7 +173,8 @@ function reviewState(track: CaptionTrack) {
 }
 
 /** The video's caption tracks, one per language, with uploading and translating. */
-export function CaptionsList({ videoId, canManage, translating = [], onEdit }: CaptionsListProps) {
+export function CaptionsList(props: CaptionsListProps) {
+  const { videoId, canManage, translating = [], canTranslate = true, onEdit } = props;
   const { id: orgId } = useActiveOrg();
   const captions = useQuery(captionsQueryOptions(orgId, videoId, translating.length > 0));
   const remove = useDeleteCaptions(videoId);
@@ -246,17 +249,19 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       title="Captions"
       count={tracks.length > 0 ? tracks.length : undefined}
       actions={
-        canManage && tracks.length > 0 ? (
+        canManage && (tracks.length > 0 || captions.isLoadingError) ? (
           <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDialog("translate");
-              }}
-            >
-              <Translate01 />
-              Translate
-            </Button>
+            {canTranslate ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDialog("translate");
+                }}
+              >
+                <Translate01 />
+                Translate
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               onClick={() => {
@@ -274,6 +279,7 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       {captions.isLoadingError ? (
         <ErrorState
           title="The captions could not be loaded"
+          description="The server did not answer. Nothing is lost."
           error={captions.error}
           onRetry={() => {
             void captions.refetch();
