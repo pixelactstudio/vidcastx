@@ -3,10 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   DotsVertical,
   Download01,
-  Edit03,
   MessageTextSquare01,
   Translate01,
-  Trash01,
   Upload01,
 } from "@untitledui/icons";
 
@@ -89,7 +87,6 @@ function TrackActions({ track, videoId, canManage, onEdit, onDelete }: TrackActi
       <DropdownMenuContent align="end" className="md:min-w-56">
         {canManage ? (
           <DropdownMenuItem onClick={onEdit}>
-            <Edit03 />
             Edit
           </DropdownMenuItem>
         ) : null}
@@ -98,7 +95,6 @@ function TrackActions({ track, videoId, canManage, onEdit, onDelete }: TrackActi
             download.mutate({ language: track.language, format: "vtt" });
           }}
         >
-          <Download01 />
           Download WebVTT
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -106,7 +102,6 @@ function TrackActions({ track, videoId, canManage, onEdit, onDelete }: TrackActi
             download.mutate({ language: track.language, format: "srt" });
           }}
         >
-          <Download01 />
           Download SubRip
         </DropdownMenuItem>
         {canManage ? (
@@ -146,7 +141,6 @@ function TrackActions({ track, videoId, canManage, onEdit, onDelete }: TrackActi
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
-              <Trash01 />
               Delete
             </DropdownMenuItem>
           </>
