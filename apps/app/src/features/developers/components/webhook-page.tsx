@@ -37,10 +37,10 @@ import {
   RotateSecretDialog,
   SigningSecretDialog,
 } from "#app/features/developers/components/webhook-dialogs";
-import { WebhooksOff, webhooksTurnedOff } from "#app/features/developers/components/webhooks-page";
+import { WebhooksOff } from "#app/features/developers/components/webhooks-page";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import { apiReferenceUrl, VERIFY_WEBHOOKS_PATH } from "#app/features/developers/utils/docs-url";
-import { coveredEvents, displayUrl, endpointStatus } from "#app/features/developers/utils/endpoint";
+import { coveredEvents, displayUrl, endpointStatus, webhooksTurnedOff } from "#app/features/developers/utils/endpoint";
 import { forgetNewSecret, peekNewSecret } from "#app/features/developers/utils/new-secret";
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDay, formatDayShort } from "#app/lib/format";

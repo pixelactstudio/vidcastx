@@ -20,6 +20,11 @@ export function coveredEvents(filters: readonly string[]): readonly WebhookEvent
   );
 }
 
+/** `WEBHOOKS_ENABLED=false` on the server: nothing broke, it simply has none. */
+export function webhooksTurnedOff(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "feature_off";
+}
+
 /** The API's refusal of an address, as the sentence under the field; null for any other failure. */
 export function urlProblem(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 400 || !error.message.startsWith("URL ")) return null;

@@ -20,9 +20,8 @@ import { ApiReferenceLink } from "#app/features/developers/components/api-refere
 import { ManagersOnly } from "#app/features/developers/components/developer-page";
 import { RowMenu } from "#app/features/developers/components/row-menu";
 import { DeleteWebhookDialog, RotateSecretDialog } from "#app/features/developers/components/webhook-dialogs";
-import { displayUrl, endpointStatus } from "#app/features/developers/utils/endpoint";
+import { displayUrl, endpointStatus, webhooksTurnedOff } from "#app/features/developers/utils/endpoint";
 import { useActiveOrg } from "#app/features/organizations";
-import { ApiError } from "#app/lib/api-error";
 import { formatDay } from "#app/lib/format";
 
 interface RowActions {
@@ -187,10 +186,6 @@ export function WebhooksOff() {
       description="The person who runs the server can turn them on."
     />
   );
-}
-
-export function webhooksTurnedOff(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "feature_off";
 }
 
 function WebhooksContent() {
