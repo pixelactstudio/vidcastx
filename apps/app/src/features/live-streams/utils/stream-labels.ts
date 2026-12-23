@@ -1,11 +1,11 @@
 import type { LiveSession } from "#app/features/live-streams/api/live-stream-queries";
-import { formatDate, formatDuration, formatShortDate, formatTime } from "#app/lib/format";
+import { formatDate, formatShortDate, formatTime } from "#app/lib/format";
 
 export function modeLabel(mode: "standard" | "passthrough"): string {
   return mode === "standard" ? "Standard" : "Passthrough";
 }
 
-export function visibilityLabel(visibility: "private" | "public"): string {
+export function visibilityLabel(visibility: "private" | "public"): "Public" | "Private" {
   return visibility === "public" ? "Public" : "Private";
 }
 
@@ -13,10 +13,6 @@ export function visibilityLabel(visibility: "private" | "public"): string {
 export function sessionSeconds(session: Pick<LiveSession, "startedAt" | "endedAt">, now: number): number {
   const end = session.endedAt === null ? now : new Date(session.endedAt).getTime();
   return Math.max(0, (end - new Date(session.startedAt).getTime()) / 1000);
-}
-
-export function sessionLength(session: Pick<LiveSession, "startedAt" | "endedAt">): string {
-  return session.endedAt === null ? "—" : formatDuration(sessionSeconds(session, 0));
 }
 
 function isSameDay(at: Date | string, now: number): boolean {

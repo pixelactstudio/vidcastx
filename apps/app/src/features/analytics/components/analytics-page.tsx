@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart01, Download01 } from "@untitledui/icons";
+import { Download01, Lock01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -119,7 +119,7 @@ export function AnalyticsPage({
       />
       {folderLimited ? (
         <EmptyState
-          icon={BarChart01}
+          icon={Lock01}
           title="You can see some folders only"
           description="These numbers cover the whole library. You find the numbers of a video on its own page."
         />

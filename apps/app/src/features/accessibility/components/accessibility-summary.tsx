@@ -32,7 +32,7 @@ export function AccessibilitySummary({ report }: { report: AccessibilityReport }
         Accessible means captions a person reviewed and a stated audio description: what WCAG 2.2 AA asks of recorded
         video.
       </p>
-      <div className="border-border grid gap-4 border-t pt-4 md:grid-cols-3 md:gap-8">
+      <div className="border-border grid gap-4 border-t pt-4 lg:grid-cols-3 lg:gap-8">
         <Share label="Reviewed captions" count={report.captions.reviewed} total={total} />
         <Share label="Transcript" count={report.transcript} total={total} />
         <Share label="Audio description stated" count={report.audioDescriptionStated} total={total} />

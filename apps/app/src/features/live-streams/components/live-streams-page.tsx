@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Signal01 } from "@untitledui/icons";
+import { Lock01, Plus, Signal01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { LoadMore } from "@vidcastx/ui/components/pagination";
@@ -187,7 +187,7 @@ export function LiveStreamsPage(props: LiveStreamsPageProps = {}) {
     <div className="flex flex-col gap-5">
       <PageHeader title="Live streams" description={DESCRIPTION} />
       <EmptyState
-        icon={Signal01}
+        icon={Lock01}
         title="You can see some folders only"
         description="Live streams need access to the whole library. Ask an owner or admin of this organization."
       />

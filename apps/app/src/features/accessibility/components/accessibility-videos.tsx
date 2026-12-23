@@ -91,13 +91,13 @@ function columns(canEdit: boolean): Column<AccessibilityVideo>[] {
     {
       key: "captions",
       header: "Captions",
-      className: "w-40 min-w-40",
+      className: "lg:w-40 lg:min-w-40",
       cell: (video) => <span className={done(video.captions === "reviewed")}>{CAPTIONS_LABELS[video.captions]}</span>,
     },
     {
       key: "audio-description",
       header: "Audio description",
-      className: "w-40 min-w-40",
+      className: "lg:w-40 lg:min-w-40",
       cell: (video) => (
         <span className={done(video.audioDescription !== null)}>{audioDescriptionLabel(video.audioDescription)}</span>
       ),

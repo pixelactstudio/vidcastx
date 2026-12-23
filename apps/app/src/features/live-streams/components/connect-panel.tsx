@@ -55,18 +55,21 @@ function ObsSettings({ server }: { server: string }) {
         <CopyButton size="default" label="Copy OBS settings" value={obsSettingsText({ server, obsStreamKey: null })} />
       }
     >
-      <Table aria-label="OBS settings" className="border-border border-t">
-        <TableBody>
-          {obsSettings({ server, obsStreamKey: null }).map((setting) => (
-            <TableRow key={setting.label}>
-              <TableCell className="text-muted-foreground h-10 w-40 align-top whitespace-normal max-md:w-32">
-                {setting.label}
-              </TableCell>
-              <TableCell className="text-foreground h-10 break-words whitespace-normal">{setting.value}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {/* The line is on a wrapper: the table itself reaches past the content. */}
+      <div className="border-border border-t">
+        <Table aria-label="OBS settings">
+          <TableBody>
+            {obsSettings({ server, obsStreamKey: null }).map((setting) => (
+              <TableRow key={setting.label}>
+                <TableCell className="text-muted-foreground h-10 w-40 whitespace-normal max-md:w-32">
+                  {setting.label}
+                </TableCell>
+                <TableCell className="text-foreground h-10 break-words whitespace-normal">{setting.value}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </Section>
   );
 }

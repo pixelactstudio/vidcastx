@@ -176,7 +176,6 @@ describe("Live streams page", () => {
     await waitFor(() => {
       expect(within(dialog).getByLabelText("Folder for recordings")).toHaveTextContent("Marketing");
     });
-    await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("radio", { name: /^Public/ }));
     await openSection(user, dialog, /^Delivery/);
     await user.click(within(dialog).getByRole("radio", { name: /^Passthrough/ }));

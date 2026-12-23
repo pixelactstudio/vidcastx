@@ -17,6 +17,9 @@ import { chartTicks, spread } from "#app/lib/chart-scale";
 const DAYS_BY_DAY = 90;
 const AXIS_LABELS = 5;
 
+/** Only the baseline of an empty chart is numbered. */
+const zeroOnly = (value: number) => (value === 0 ? "0" : "");
+
 /** Views day by day, or week by week for a long period, with the notes people left on the days. */
 export function OrganizationViewsCard({ report, canAnnotate }: { report: AnalyticsReport; canAnnotate: boolean }) {
   const weekly = report.days > DAYS_BY_DAY;
@@ -31,10 +34,10 @@ export function OrganizationViewsCard({ report, canAnnotate }: { report: Analyti
   }));
   const keys = series.map((point) => point.key);
   const axis = weekly
-    ? spread(keys.map(formatMonth), AXIS_LABELS)
+    ? spread(keys.map((key) => formatMonth(key)), AXIS_LABELS)
     : keys.length <= 7
-      ? keys.map(formatWeekdayShort)
-      : spread(keys.map(formatDay), AXIS_LABELS);
+      ? keys.map((key) => formatWeekdayShort(key))
+      : spread(keys.map((key) => formatDay(key)), AXIS_LABELS);
   const last = report.daily.at(-1);
   const title = weekly ? "Views per week" : "Views per day";
 
@@ -49,15 +52,24 @@ export function OrganizationViewsCard({ report, canAnnotate }: { report: Analyti
           </div>
         ) : null
       }
-      empty={report.daily.some((day) => day.views > 0) ? undefined : `No views in these ${String(report.days)} days`}
     >
-      <AreaChart
-        label={title}
-        points={points}
-        ticks={chartTicks(Math.max(0, ...points.map((point) => point.value)))}
-        formatTick={(value) => formatBig(value, 10_000)}
-        axis={axis}
-      />
+      {report.daily.some((day) => day.views > 0) ? (
+        <AreaChart
+          label={title}
+          points={points}
+          ticks={chartTicks(Math.max(0, ...points.map((point) => point.value)))}
+          formatTick={(value) => formatBig(value, 10_000)}
+          axis={axis}
+        />
+      ) : (
+        // The empty plot keeps its lines and dates, with the words across them.
+        <div className="relative">
+          <AreaChart label={title} points={[]} ticks={[0, 1, 2, 3, 4]} formatTick={zeroOnly} axis={axis} />
+          <p className="text-muted-foreground absolute inset-x-0 top-24 flex justify-center text-sm">
+            <span className="bg-background px-3">No views in these {report.days} days</span>
+          </p>
+        </div>
+      )}
     </ChartCard>
   );
 }

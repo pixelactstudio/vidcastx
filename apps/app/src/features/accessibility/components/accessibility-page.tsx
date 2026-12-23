@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle, Download01, Film01, Upload01 } from "@untitledui/icons";
+import { CheckCircle, Download01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { AccessibilityReport } from "#app/features/accessibility/api/accessibility-queries";
+import { AccessibilityIcon } from "#app/components/accessibility-icon";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -26,7 +27,7 @@ function NoReadyVideos() {
   return (
     <>
       <EmptyState
-        icon={Film01}
+        icon={AccessibilityIcon}
         title="No ready videos yet"
         description="As soon as a video is ready, this page shows what it needs to be accessible."
       >

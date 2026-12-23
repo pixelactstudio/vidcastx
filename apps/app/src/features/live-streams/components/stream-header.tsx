@@ -21,18 +21,21 @@ export function StreamActivity({ stream, now }: { stream: LiveStream; now: numbe
       </span>
     );
   }
-  if (!last) return null;
-  if (stream.status === "connected") return <span>Session started {formatTime(last.startedAt)}</span>;
+  if (stream.status === "connected") return last ? <span>Session started {formatTime(last.startedAt)}</span> : null;
   return (
     <>
-      <span className="tabular-nums">Live for {formatDuration(sessionSeconds(last, now))}</span>
-      <span aria-hidden className="max-md:hidden">
-        ·
-      </span>
-      <span className="max-md:hidden">Started {formatTime(last.startedAt)}</span>
+      {last ? (
+        <>
+          <span className="tabular-nums">Live for {formatDuration(sessionSeconds(last, now))}</span>
+          <span aria-hidden className="max-md:hidden">
+            ·
+          </span>
+          <span className="max-md:hidden">Started {formatTime(last.startedAt)}</span>
+        </>
+      ) : null}
       {stream.viewers === null ? null : (
         <>
-          <span aria-hidden>·</span>
+          {last ? <span aria-hidden>·</span> : null}
           <span className="tabular-nums">{stream.viewers.toLocaleString("en-US")} watching</span>
         </>
       )}

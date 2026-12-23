@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Signal01 } from "@untitledui/icons";
+import { SearchLg } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -11,6 +11,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import type { ConfirmableAction } from "#app/features/live-streams/utils/live-status";
 import type { StreamTab } from "#app/features/live-streams/utils/stream-tabs";
+import { Breadcrumbs } from "#app/components/breadcrumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { Notice } from "#app/components/notice";
@@ -166,15 +167,19 @@ function NotFound() {
   if (limits.isPending) return <PageSkeleton />;
   if (limits.error instanceof ApiError && limits.error.status === 404) return <LiveOffState />;
   return (
-    <EmptyState
-      icon={Signal01}
-      title="Live stream not found"
-      description="It was deleted, or it belongs to another organization."
-    >
-      <Link to="/live/streams" className={cn(buttonVariants({ variant: "outline" }))}>
-        All live streams
-      </Link>
-    </EmptyState>
+    <div className="flex flex-col gap-5">
+      <Breadcrumbs items={[{ label: "Live streams", to: "/live/streams" }]} />
+      <EmptyState
+        icon={SearchLg}
+        destructive
+        title="Live stream not found"
+        description="It was deleted, or it belongs to another organization."
+      >
+        <Link to="/live/streams" className={cn(buttonVariants({ variant: "outline" }))}>
+          All live streams
+        </Link>
+      </EmptyState>
+    </div>
   );
 }
 

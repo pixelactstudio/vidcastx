@@ -48,6 +48,10 @@ function PartsCard({
   );
 }
 
+function byViews<T extends { views: number }>(rows: readonly T[]): T[] {
+  return rows.toSorted((a, b) => b.views - a.views);
+}
+
 /** On what, from which sites and, where the server's proxy names them, from which countries people watched. */
 export function OrganizationBreakdowns({ report }: { report: AnalyticsReport }) {
   const share = (views: number) => (report.totals.views > 0 ? views / report.totals.views : 0);
@@ -58,7 +62,6 @@ export function OrganizationBreakdowns({ report }: { report: AnalyticsReport }) 
     second: watchSeconds === undefined ? undefined : formatPlayed(watchSeconds),
     share: share(views),
   });
-  const byViews = <T extends { views: number }>(rows: readonly T[]) => rows.toSorted((a, b) => b.views - a.views);
   const empty = `No views in these ${String(report.days)} days`;
   const heads = { value: "Views", second: "Watch time" };
 
