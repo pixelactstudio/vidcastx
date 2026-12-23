@@ -63,7 +63,8 @@ export function DataSettingsPage({ tab, onTabChange }: DataSettingsPageProps) {
 
   return (
     <>
-      <PageHeader tight
+      <PageHeader
+        tight
         title="Data"
         description={DESCRIPTION}
         actions={tab === "exports" ? <HeaderExport orgId={orgId} /> : undefined}

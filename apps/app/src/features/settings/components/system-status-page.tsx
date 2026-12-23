@@ -132,5 +132,7 @@ function OwnersOnly() {
 /** The instance's status page (WEB-32), for organization owners. */
 export function SystemStatusPage() {
   const { role } = useActiveOrg();
-  return <div className="flex w-full flex-col gap-4 md:gap-5">{role === "owner" ? <ServerStatus /> : <OwnersOnly />}</div>;
+  return (
+    <div className="flex w-full flex-col gap-4 md:gap-5">{role === "owner" ? <ServerStatus /> : <OwnersOnly />}</div>
+  );
 }

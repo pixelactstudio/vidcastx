@@ -17,10 +17,6 @@ export function RestrictedState({
     ? `of ${organization} to manage ${what}`
     : `of this organization if you need to manage ${what}`;
   return (
-    <EmptyState
-      icon={Lock01}
-      title="Owners and admins only"
-      description={`Ask an owner or admin ${need ?? ask}.`}
-    />
+    <EmptyState icon={Lock01} title="Owners and admins only" description={`Ask an owner or admin ${need ?? ask}.`} />
   );
 }
