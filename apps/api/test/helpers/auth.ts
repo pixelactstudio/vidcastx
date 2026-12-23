@@ -3,6 +3,7 @@ import { auth } from "@server/auth/server";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
+import { memberFolderAccess } from "@vidcastx/database/schema/folder-access-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 export type TestRole = "owner" | "admin" | "member" | "viewer";
@@ -54,6 +55,22 @@ export async function createSession(
   await db.insert(member).values({ id: generateId("mem"), organizationId: orgId, userId, role, createdAt: new Date() });
   const headers = await signIn(email);
   return { userId, orgId, role, headers };
+}
+
+/** A signed-in member (or viewer) of `orgId` who is limited to `folderIds`. */
+export async function createLimitedSession(
+  orgId: string,
+  folderIds: string[],
+  role: "member" | "viewer" = "member",
+): Promise<TestSession> {
+  const session = await createSession({ role, orgId });
+  await db.update(member).set({ folderRestricted: true }).where(eq(member.userId, session.userId));
+  if (folderIds.length > 0) {
+    await db
+      .insert(memberFolderAccess)
+      .values(folderIds.map((folderId) => ({ orgId, userId: session.userId, folderId })));
+  }
+  return session;
 }
 
 /** A signed-in user who belongs to no organization. */
