@@ -12,7 +12,7 @@ type Day = OrganizationUsage["daily"][number];
 
 const USAGE_PAGE_SIZES = [20, 50, 100] as const;
 
-const COLUMNS: readonly Column<Day>[] = [
+export const USAGE_COLUMNS: readonly Column<Day>[] = [
   { key: "day", header: "Day", cell: (day) => <span className="font-medium">{formatDay(day.day)}</span> },
   {
     key: "storage",
@@ -50,7 +50,7 @@ export function UsageDays({
     <>
       <DataTable
         label="Usage per day"
-        columns={COLUMNS}
+        columns={USAGE_COLUMNS}
         rows={rows}
         rowKey={(day) => isoDay(day.day)}
         phone={(day) => (

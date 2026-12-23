@@ -95,6 +95,7 @@ function UsageReport({ search, onSearchChange }: UsagePageProps) {
       <ErrorState
         title="The usage could not be loaded"
         error={usage.error}
+        note="Nothing is lost: it is counted all the time."
         onRetry={() => {
           void usage.refetch();
         }}
