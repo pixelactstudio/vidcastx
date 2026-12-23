@@ -34,6 +34,8 @@ export interface TranscodeArgsOptions {
   overlayFilter?: (variant: StreamVariant) => string;
   /** FFmpeg's key info file: encrypt every segment with AES-128 (MKT-04). */
   keyInfoPath?: string;
+  /** The master playlist's file name; default `master.m3u8`. */
+  masterName?: string;
 }
 
 /** Builds the full FFmpeg argument list for a multi-rendition HLS (ABR) transcode. */
@@ -67,7 +69,7 @@ export function buildTranscodeArgs(options: TranscodeArgsOptions): string[] {
     "-hls_segment_filename",
     path.join(outputDir, "%v_segment%03d.ts"),
     "-master_pl_name",
-    "master.m3u8",
+    options.masterName ?? "master.m3u8",
     "-var_stream_map",
     varStreamMap(variants, hasAudio),
     path.join(outputDir, "%v_playlist.m3u8"),

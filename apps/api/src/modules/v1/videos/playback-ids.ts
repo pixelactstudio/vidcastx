@@ -33,14 +33,28 @@ interface VideoIds {
 
 /** The video's own playback ID, as the list shows it. */
 function defaultId(video: VideoIds) {
-  return { id: video.playbackId, policy: video.playbackPolicy, createdAt: video.createdAt, default: true };
+  return {
+    id: video.playbackId,
+    policy: video.playbackPolicy,
+    label: null,
+    createdAt: video.createdAt,
+    default: true,
+  };
 }
+
+/** An extra ID's columns as the API shows them. */
+const SHOWN = {
+  id: videoPlaybackIds.id,
+  policy: videoPlaybackIds.policy,
+  label: videoPlaybackIds.label,
+  createdAt: videoPlaybackIds.createdAt,
+};
 
 export const PlaybackIdService = {
   /** The video's own playback ID first, then its extra ones that are not revoked, oldest first. */
   async list(video: VideoIds) {
     const extra = await db
-      .select({ id: videoPlaybackIds.id, policy: videoPlaybackIds.policy, createdAt: videoPlaybackIds.createdAt })
+      .select(SHOWN)
       .from(videoPlaybackIds)
       .where(and(eq(videoPlaybackIds.videoId, video.id), isNull(videoPlaybackIds.revokedAt)))
       .orderBy(asc(videoPlaybackIds.createdAt), asc(videoPlaybackIds.id));
@@ -64,7 +78,7 @@ export const PlaybackIdService = {
     return row?.policy ?? null;
   },
 
-  async create(video: VideoIds & { orgId: string }, policy: PlaybackPolicy) {
+  async create(video: VideoIds & { orgId: string }, policy: PlaybackPolicy, label: string | null) {
     const [active] = await db
       .select({ total: count() })
       .from(videoPlaybackIds)
@@ -72,8 +86,8 @@ export const PlaybackIdService = {
     if ((active?.total ?? 0) >= MAX_PLAYBACK_IDS_PER_VIDEO) return null;
     const [created] = await db
       .insert(videoPlaybackIds)
-      .values({ id: generateId("pb"), videoId: video.id, orgId: video.orgId, policy })
-      .returning({ id: videoPlaybackIds.id, policy: videoPlaybackIds.policy, createdAt: videoPlaybackIds.createdAt });
+      .values({ id: generateId("pb"), videoId: video.id, orgId: video.orgId, policy, label })
+      .returning(SHOWN);
     if (!created) throw new Error("Insert of playback ID returned no row");
     return { ...created, default: false };
   },
@@ -126,7 +140,7 @@ const playbackIdListController = new Elysia({ prefix: "/:id/playback-ids", name:
     async function createPlaybackId({ video, body, principal, status }) {
       if (!canEditVideo(principal, video)) return status(403, { error: EDIT_VIDEO_FORBIDDEN });
       if (video.deletedAt) return status(409, { error: "The video is in the trash" });
-      const created = await PlaybackIdService.create(video, body.policy);
+      const created = await PlaybackIdService.create(video, body.policy, body.label?.trim() || null);
       if (!created) {
         return status(409, {
           error: `The video already has ${String(MAX_PLAYBACK_IDS_PER_VIDEO)} playback IDs; revoke one first`,

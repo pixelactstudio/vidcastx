@@ -4,8 +4,8 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   cancelPendingTranscodeJob,
   removeFinishedTranscodeJobs,
-  transcodeProgress,
   transcodeQueue,
+  transcodeState,
   UnrecoverableError,
   Worker,
 } from "@vidcastx/queue";
@@ -36,24 +36,24 @@ describe("transcodeJobId", () => {
   });
 });
 
-describe("transcodeProgress (TX-19)", () => {
+describe("transcodeState (TX-19)", () => {
   it("reads the round's job progress, rounded and kept between 0 and 100", async () => {
     const job = await addRound(1);
-    expect(await transcodeProgress(VIDEO, 1)).toBe(0);
+    expect(await transcodeState(VIDEO, 1)).toMatchObject({ progress: 0, renditions: [] });
 
     await job.updateProgress(42.6);
-    expect(await transcodeProgress(VIDEO, 1)).toBe(43);
+    expect(await transcodeState(VIDEO, 1)).toMatchObject({ progress: 43 });
 
     await job.updateProgress(150);
-    expect(await transcodeProgress(VIDEO, 1)).toBe(100);
+    expect(await transcodeState(VIDEO, 1)).toMatchObject({ progress: 100, etaSeconds: null });
   });
 
   it("is null when the round has no job or its progress is not a number", async () => {
-    expect(await transcodeProgress(VIDEO, 0)).toBeNull();
+    expect(await transcodeState(VIDEO, 0)).toBeNull();
 
     const job = await addRound(0);
     await job.updateProgress({ stage: "probe" });
-    expect(await transcodeProgress(VIDEO, 0)).toBeNull();
+    expect(await transcodeState(VIDEO, 0)).toBeNull();
   });
 });
 

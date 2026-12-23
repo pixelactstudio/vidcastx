@@ -29,6 +29,7 @@ const ONLY_TRANSCODER = "Only the transcoder reports on videos";
  * - POST /internal/token — OAuth2 Client Credentials (rate-limited per socket IP)
  * - POST /internal/live/auth, /internal/live/events — MediaMTX ingest (./live.ts)
  * - PATCH /internal/videos/:id/status — Status updates (transcoder token only)
+ * - PUT /internal/videos/:id/transcode — What a running transcode found and did (transcoder token only)
  * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (transcoder token only)
  * - PUT /internal/videos/:id/static-renditions — Downloads a backfill job made (transcoder token only)
  * - PUT /internal/videos/:id/audio-tracks/:trackId — An uploaded audio track was packaged (transcoder token only)
@@ -139,6 +140,28 @@ export default new Elysia({
     },
     {
       body: InternalModel.updateProcessingStatus,
+      response: {
+        200: UpdateStatusResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+
+  // PUT /internal/videos/:id/transcode — details of a running transcode; the status stays as it is
+  .put(
+    "/videos/:id/transcode",
+    async function recordVideoTranscode({ params, body, machine, status }) {
+      if (machine !== TRANSCODER_WORKER_ID) return status(403, { error: ONLY_TRANSCODER });
+      const result = await VideoService.recordTranscode(params.id, body);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { success: true };
+    },
+    {
+      body: InternalModel.recordTranscode,
       response: {
         200: UpdateStatusResponse,
         400: ErrorResponse,

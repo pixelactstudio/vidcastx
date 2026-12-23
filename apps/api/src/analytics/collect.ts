@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ANALYTICS_DEVICES } from "@vidcastx/database/schema/analytics-schema";
 
+import { RETENTION_BUCKETS } from "@vidcastx/database/schema/analytics-schema";
 import { redis } from "@vidcastx/redis";
 
 export type AnalyticsDevice = (typeof ANALYTICS_DEVICES)[number];
@@ -76,10 +77,35 @@ function isDevice(value: string | undefined): value is AnalyticsDevice {
   return value === "desktop" || value === "mobile" || value === "tablet" || value === "tv" || value === "other";
 }
 
+/**
+ * A buffered counter of a side table: views by country, or viewers (and
+ * viewers again) of one part of a video.
+ */
+export interface PendingDetail {
+  kind: "country" | "retention" | "rewatch";
+  playbackId: string;
+  day: string;
+  /** The country, or the part's number. */
+  value: string;
+}
+
+export function pendingDetail({ kind, playbackId, day, value }: PendingDetail): string {
+  return [kind, playbackId, day, value].join("|");
+}
+
+/** The parts of a side table's counter name, or null for any other counter. */
+export function parsePendingDetail(name: string): PendingDetail | null {
+  const [kind, playbackId, day, value] = name.split("|");
+  if (kind !== "country" && kind !== "retention" && kind !== "rewatch") return null;
+  return playbackId && day && value ? { kind, playbackId, day, value } : null;
+}
+
 /** Where a report came from: the browser, and the site it was on or came from. */
 export interface ReportSource {
   userAgent: string;
   referrer?: string | undefined;
+  /** ISO country code, when a trusted proxy named it. */
+  country?: string | null | undefined;
 }
 
 function watchingKey(playbackId: string, viewerId: string): string {
@@ -106,6 +132,64 @@ export async function recordViewAnalytics(
     .hincrby(PENDING_KEY, pendingField({ metric: "views", ...base }), 1)
     .set(watchingKey(playbackId, viewerId), "1", "EX", WATCHING_SECONDS);
   if (firstToday !== null) pipeline.hincrby(PENDING_KEY, pendingField({ metric: "uniqueViewers", ...base }), 1);
+  if (source.country) {
+    pipeline.hincrby(PENDING_KEY, pendingDetail({ kind: "country", playbackId, day, value: source.country }), 1);
+  }
+  await pipeline.exec();
+}
+
+/** A stretch of a video, in seconds. */
+export interface PlayedStretch {
+  from: number;
+  to: number;
+}
+
+/** Reports that start this close to where the last one ended go on from it: players round their times. */
+const CONTIGUOUS_SECONDS = 2;
+
+/**
+ * What a report played: the `seconds` before its playhead.
+ * shortcut: a seek since the last report puts a few seconds in the wrong place; have players send ranges if curves need to be exact.
+ */
+export function playedStretch(position: number, seconds: number, lastPosition: number | null): PlayedStretch {
+  const from = Math.max(0, position - seconds);
+  const goesOn =
+    lastPosition !== null && Math.abs(from - lastPosition) <= CONTIGUOUS_SECONDS && lastPosition < position;
+  return { from: goesOn ? lastPosition : from, to: position };
+}
+
+/** The parts of a video of `duration` seconds whose middle was played. */
+export function retentionBuckets({ from, to }: PlayedStretch, duration: number): number[] {
+  if (duration <= 0) return [];
+  const length = duration / RETENTION_BUCKETS;
+  return Array.from({ length: RETENTION_BUCKETS }, (_, bucket) => bucket).filter((bucket) => {
+    const middle = (bucket + 0.5) * length;
+    return middle >= from && middle < to;
+  });
+}
+
+/** Adds the parts of the video a report played to its retention curve: once per visit, and once more when played again. */
+async function recordRetention(
+  playbackId: string,
+  report: { viewerId: string; seconds: number; position: number },
+  duration: number,
+  day: string,
+): Promise<void> {
+  const base = `analytics:retention:${playbackId}:${viewerTag(report.viewerId)}`;
+  const last = await redis.get(`${base}:at`);
+  const stretch = playedStretch(report.position, report.seconds, last === null ? null : Number(last));
+  const buckets = retentionBuckets(stretch, duration);
+  await redis.set(`${base}:at`, String(report.position), "EX", WATCHING_SECONDS);
+  if (buckets.length === 0) return;
+
+  const seen = await Promise.all(buckets.map(async (bucket) => redis.setbit(`${base}:seen`, bucket, 1)));
+  const again = buckets.filter((_, index) => seen[index] === 1);
+  const seenAgain = await Promise.all(again.map(async (bucket) => redis.setbit(`${base}:again`, bucket, 1)));
+  const pipeline = redis.multi().expire(`${base}:seen`, WATCHING_SECONDS).expire(`${base}:again`, WATCHING_SECONDS);
+  const count = (kind: "retention" | "rewatch", bucket: number) =>
+    pipeline.hincrby(PENDING_KEY, pendingDetail({ kind, playbackId, day, value: String(bucket) }), 1);
+  for (const [index, bucket] of buckets.entries()) if (seen[index] === 0) count("retention", bucket);
+  for (const [index, bucket] of again.entries()) if (seenAgain[index] === 0) count("rewatch", bucket);
   await pipeline.exec();
 }
 
@@ -114,6 +198,8 @@ export interface WatchReport {
   viewerId: string;
   seconds: number;
   ended?: boolean | undefined;
+  /** The playhead when it was sent. */
+  position?: number | undefined;
 }
 
 /**
@@ -125,7 +211,7 @@ export async function recordWatchAnalytics(
   playbackId: string,
   report: WatchReport,
   source: ReportSource,
-  completionWindowSeconds: number,
+  { completionWindowSeconds, duration }: { completionWindowSeconds: number; duration: number | null },
   now = new Date(),
 ): Promise<boolean> {
   const watching = watchingKey(playbackId, report.viewerId);
@@ -148,5 +234,9 @@ export async function recordWatchAnalytics(
     }
   }
   await pipeline.exec();
+  if (seconds > 0 && report.position !== undefined && duration !== null) {
+    const { viewerId, position } = report;
+    await recordRetention(playbackId, { viewerId, seconds, position }, duration, base.day);
+  }
   return true;
 }

@@ -1,12 +1,8 @@
-import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
 
-import { errorMessage } from "#app/lib/api-error";
-
-const COPIED_FLASH_MS = 1500;
+import { useCopy } from "#app/lib/use-copy";
 
 /** Copies `value` to the clipboard. */
 export function CopyButton({
@@ -21,20 +17,7 @@ export function CopyButton({
   iconOnly?: boolean;
   size?: "sm" | "default";
 }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-      }, COPIED_FLASH_MS);
-    } catch (error) {
-      console.error("could not copy to the clipboard", error);
-      toast.error(errorMessage(error, "Could not copy"));
-    }
-  }
+  const { copied, copy } = useCopy();
 
   if (iconOnly) {
     return (
@@ -45,7 +28,7 @@ export function CopyButton({
         aria-label={copied ? "Copied" : label}
         className="text-quaternary"
         onClick={() => {
-          void copy();
+          void copy(value);
         }}
       >
         {copied ? <Check className="text-success" /> : <Copy />}
@@ -59,7 +42,7 @@ export function CopyButton({
       variant="outline"
       size={size}
       onClick={() => {
-        void copy();
+        void copy(value);
       }}
     >
       {copied ? <Check /> : <Copy />}

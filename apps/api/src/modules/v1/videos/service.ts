@@ -1,7 +1,7 @@
 import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { SQL } from "@vidcastx/database";
-import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { EncodingPreset, Mp4Support, TranscodeInfo } from "@vidcastx/database/schema/video-schema";
 import { likePattern } from "@server/ai/search";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
@@ -34,7 +34,7 @@ import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { videoFileExtension } from "@vidcastx/media-formats";
-import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
+import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeLog, transcodeState } from "@vidcastx/queue";
 
 import type { ReplacedMedia } from "../media/replace";
 import type { MediaReport } from "../media/reports";
@@ -467,7 +467,10 @@ export const VideoService = {
     const nextCursor = rows.length > query.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 
     const hydrated = await Promise.all(
-      pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => presentVideo(video, refs)),
+      pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => ({
+        ...(await presentVideo(video, refs)),
+        ...(await VideoService.presentTranscode(video)),
+      })),
     );
 
     return {
@@ -568,6 +571,7 @@ export const VideoService = {
       keepSource: boolean;
       mp4Support: Mp4Support | null;
       maxResolution: number | null;
+      encodingPreset: EncodingPreset | null;
       posterTime: number | null;
       tags: string[];
       metadata: Record<string, string>;
@@ -759,6 +763,7 @@ export const VideoService = {
           playbackId: videos.playbackId,
           orgId: videos.orgId,
           replacesVideoId: videos.replacesVideoId,
+          customPoster: videos.customPoster,
         })
         .from(videos)
         .where(eq(videos.id, videoId))
@@ -783,7 +788,9 @@ export const VideoService = {
           ...(status === "ready" ? { readyAt: new Date() } : {}),
         })
         .where(eq(videos.id, videoId));
-      if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
+      // An uploaded poster stays; the transcoder's frame waits in storage for when it is removed.
+      const reported = existing.customPoster ? { ...data?.assets, thumbnailKey: undefined } : data?.assets;
+      if (reported) await VideoService.addProcessingAssets(videoId, reported, tx);
       if (status !== "ready") {
         // The webhook event commits with the change (AI-09). Heartbeats repeat
         // `processing`; only the first report is news.
@@ -826,17 +833,75 @@ export const VideoService = {
    * lookup is dropped, so `storyboardUrl` shows on the next request.
    */
   /**
-   * How far the video's running transcode is (0 to 100), read from its BullMQ
-   * job, where the worker reports it. Null when the queue cannot say: the
-   * video still shows as processing without a percentage.
+   * How the video's running transcode stands: its overall percentage, each
+   * rendition's and the time left, read from its BullMQ job, where the worker
+   * reports them, and which transcoder has it. The percentage is null when the
+   * queue cannot say: the video still shows as processing.
    */
-  async transcodeProgress(video: Pick<Video, "id" | "requeueCount">): Promise<number | null> {
-    const [progress, error] = await tryCatch(transcodeProgress(video.id, video.requeueCount));
-    if (error) {
-      console.error(`[VideoService] Could not read the transcode progress of ${video.id}`, error);
-      return null;
-    }
-    return progress;
+  async presentTranscode(video: Pick<Video, "id" | "requeueCount" | "status" | "transcodeInfo">) {
+    if (video.status !== "processing") return { progress: null, transcode: null };
+    const [state, error] = await tryCatch(transcodeState(video.id, video.requeueCount));
+    if (error) console.error(`[VideoService] Could not read the transcode progress of ${video.id}`, error);
+    const info = video.transcodeInfo;
+    return {
+      progress: state?.progress ?? null,
+      transcode: {
+        renditions: state?.renditions ?? [],
+        etaSeconds: state?.etaSeconds ?? null,
+        worker: info?.worker ?? null,
+        ffmpegVersion: info?.ffmpegVersion ?? null,
+        startedAt: info?.startedAt ?? null,
+      },
+    };
+  },
+
+  /** The transcoder's own notes on this video's jobs, oldest first; empty once a finished job left the queue. */
+  async transcodeLog(video: Pick<Video, "id" | "requeueCount">) {
+    const lines = await transcodeLog(video.id, video.requeueCount);
+    return lines.map((line) => {
+      const split = line.indexOf(" ");
+      return { at: line.slice(0, split), message: line.slice(split + 1) };
+    });
+  },
+
+  /**
+   * Record what a running transcode reported. `playbackKey` is the master
+   * playlist of the renditions uploaded so far: the video plays from then on,
+   * before it is `ready`. Only a video being processed takes a report.
+   */
+  async recordTranscode(
+    videoId: string,
+    { playbackKey, duration, ...info }: TranscodeInfo & { playbackKey?: string; duration?: number },
+  ) {
+    const outcome = await db.transaction(async (tx) => {
+      const [video] = await tx
+        .select({
+          status: videos.status,
+          orgId: videos.orgId,
+          playbackId: videos.playbackId,
+          transcodeInfo: videos.transcodeInfo,
+        })
+        .from(videos)
+        .where(eq(videos.id, videoId))
+        .for("update");
+      if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
+      if (!WORKER_ACTIVE_STATUSES.has(video.status)) {
+        return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not being processed` };
+      }
+      if (playbackKey !== undefined && misplacedAssetKey({ playbackKey }, video.orgId, videoId)) {
+        return { ok: false as const, code: 400 as const, error: "playbackKey is outside the video's folders" };
+      }
+      // A report naming the worker opens a new attempt; the later ones add to it.
+      const before = info.worker === undefined ? video.transcodeInfo : { startedAt: new Date().toISOString() };
+      await tx
+        .update(videos)
+        .set({ transcodeInfo: { ...before, ...info }, duration })
+        .where(eq(videos.id, videoId));
+      if (playbackKey !== undefined) await VideoService.addProcessingAssets(videoId, { playbackKey }, tx);
+      return { ok: true as const, playbackId: video.playbackId };
+    });
+    if (outcome.ok && playbackKey !== undefined) await invalidatePlayable(outcome.playbackId);
+    return outcome;
   },
 
   /**

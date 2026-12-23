@@ -20,14 +20,21 @@ export function TranscriptList({ segments, currentTime, onSeek }: TranscriptList
             type="button"
             aria-current={index === active ? "true" : undefined}
             className={cn(
-              "hover:bg-muted flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm",
-              index === active && "bg-muted",
+              "hover:bg-secondary focus-visible:ring-ring/40 flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-4",
+              index === active && "bg-secondary",
             )}
             onClick={() => {
               onSeek(segment.start);
             }}
           >
-            <span className="text-muted-foreground w-12 shrink-0 tabular-nums">{formatDuration(segment.start)}</span>
+            <span
+              className={cn(
+                "w-12 shrink-0 font-mono text-xs tabular-nums",
+                index === active ? "text-brand-secondary" : "text-muted-foreground",
+              )}
+            >
+              {formatDuration(segment.start)}
+            </span>
             <span>{segment.text}</span>
           </button>
         </li>

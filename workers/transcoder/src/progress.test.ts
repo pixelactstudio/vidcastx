@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
+import { downloadProgress, encodeProgress, transcodeProgress, uploadProgress } from "./progress";
 
 describe("job progress", () => {
   it("maps ffmpeg progress into the 10-90 band", () => {
@@ -31,5 +31,17 @@ describe("job progress", () => {
 
   it("starts the upload band exactly where transcoding ends", () => {
     expect(uploadProgress(0, 4)).toBe(transcodeProgress(100));
+  });
+
+  it("splits the transcode band between the passes and gives each rendition its own percentage", () => {
+    const passes = [
+      { names: ["720p"], share: 0.25 },
+      { names: ["1080p", "480p"], share: 0.75 },
+    ];
+    expect(encodeProgress(passes, 0, 40)).toEqual({ percent: 18, renditions: { "720p": 40, "1080p": 0, "480p": 0 } });
+    expect(encodeProgress(passes, 1, 100)).toEqual({
+      percent: 90,
+      renditions: { "720p": 100, "1080p": 100, "480p": 100 },
+    });
   });
 });

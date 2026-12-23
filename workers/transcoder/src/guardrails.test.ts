@@ -26,6 +26,7 @@ const probe: ProbeResult = {
   audioStreams: [{ index: 0, language: null, title: null, channels: 2, isDefault: true, role: "main" }],
   hdr: null,
   interlaced: false,
+  codec: "h264",
   streamCount: 2,
 };
 

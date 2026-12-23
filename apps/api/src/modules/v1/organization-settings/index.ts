@@ -26,6 +26,7 @@ function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnT
     playbackTokenTtlSeconds: row.playbackTokenTtlSeconds,
     defaultMp4Support: row.defaultMp4Support,
     maxResolution: row.maxResolution,
+    encodingPreset: row.encodingPreset,
     hevcEnabled: row.hevcEnabled,
     av1Enabled: row.av1Enabled,
     hlsEncryption: row.hlsEncryption,

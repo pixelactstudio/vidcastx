@@ -21,3 +21,29 @@ export function uploadProgress(uploaded: number, total: number): number {
   const fraction = total > 0 ? Math.min(uploaded / total, 1) : 1;
   return TRANSCODE_END + Math.floor(fraction * (UPLOAD_END - TRANSCODE_END));
 }
+
+/** What the job's progress holds: the overall percentage, and each H.264 rendition's own once they are planned. */
+export interface JobProgress {
+  percent: number;
+  renditions?: Record<string, number>;
+}
+
+/** One FFmpeg run of a transcode and its share of the encoding work. */
+export interface EncodePass {
+  /** The renditions it encodes, all at the same pace. */
+  names: string[];
+  /** 0 to 1; the passes of a transcode add up to 1. */
+  share: number;
+}
+
+/** The job's progress while pass `index` is `percent` done: the passes before it are finished, the ones after not begun. */
+export function encodeProgress(passes: readonly EncodePass[], index: number, percent: number): JobProgress {
+  const renditions: Record<string, number> = {};
+  let encoded = 0;
+  for (const [position, pass] of passes.entries()) {
+    const done = position < index ? 100 : position === index ? percent : 0;
+    encoded += pass.share * done;
+    for (const name of pass.names) renditions[name] = done;
+  }
+  return { percent: transcodeProgress(encoded), renditions };
+}

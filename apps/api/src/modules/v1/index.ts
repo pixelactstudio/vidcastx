@@ -3,7 +3,7 @@ import { Elysia } from "elysia";
 import { accessibilityController } from "./accessibility";
 import { adminController } from "./admin";
 import { aiController } from "./ai";
-import { organizationAnalyticsController } from "./analytics";
+import { analyticsAnnotationsController, organizationAnalyticsController } from "./analytics";
 import { apiKeyController } from "./api-keys";
 import { auditEventController } from "./audit-events";
 import { accountExportController, organizationExportController } from "./exports";
@@ -75,6 +75,7 @@ const v1Router = new Elysia({
   .use(retentionController)
   .use(watermarkController)
   .use(organizationAnalyticsController)
+  .use(analyticsAnnotationsController)
   .use(organizationUsageController)
   .use(adminOrganizationUsageController)
   .use(ltiPlatformController);

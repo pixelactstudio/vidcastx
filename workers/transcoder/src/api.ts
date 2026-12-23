@@ -153,3 +153,27 @@ export async function notifyApiAudioTrack(
     throw error;
   }
 }
+
+/** What a transcode found and does, reported while it runs: the studio shows it next to the progress. */
+export interface TranscodeReport {
+  worker?: string;
+  ffmpegVersion?: string;
+  source?: { codec: string | null; width: number; height: number; fps: number; bytes: number };
+  /** The H.264 renditions, tallest first. */
+  renditions?: string[];
+  duration?: number;
+  /** The master playlist, once the first rendition is uploaded: the video plays from here on. */
+  playbackKey?: string;
+}
+
+/** Report on a running transcode. Losing one costs a detail on a page, so it is sent once and never fails the job. */
+export async function notifyApiTranscode(videoId: string, report: TranscodeReport): Promise<void> {
+  try {
+    await m2mClient.request(`/api/internal/videos/${videoId}/transcode`, {
+      method: "PUT",
+      body: JSON.stringify(report),
+    });
+  } catch (error) {
+    logger.warn("could not report the transcode's details to the API", { videoId, error });
+  }
+}

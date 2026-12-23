@@ -37,6 +37,14 @@ function transcodeFolders(orgId: string, storageId: string): string[] {
 /** The assets a transcode makes; a replacement brings its own, caption files stay. */
 const TRANSCODE_ASSET_TYPES: AssetType[] = ["hls_playlist", "thumbnail", "preview_gif", "storyboard", "audio"];
 
+/** Point a video's poster at `storageKey`. */
+export async function setPosterKey(tx: Pick<Transaction, "insert">, videoId: string, storageKey: string) {
+  await tx
+    .insert(assets)
+    .values({ videoId, type: "thumbnail", storageKey })
+    .onConflictDoUpdate({ target: [assets.videoId, assets.type], set: { storageKey, updatedAt: new Date() } });
+}
+
 /** Move the replacement's HLS key onto the original, sealed again for the original's id. */
 async function moveHlsKey(tx: Transaction, replacementId: string, originalId: string): Promise<void> {
   await tx.delete(videoHlsKeys).where(eq(videoHlsKeys.videoId, originalId));
@@ -71,11 +79,15 @@ export async function swapReplacement(tx: Transaction, replacementId: string): P
   const oldAssets = await tx
     .delete(assets)
     .where(and(eq(assets.videoId, original.id), inArray(assets.type, TRANSCODE_ASSET_TYPES)))
-    .returning({ storageKey: assets.storageKey });
+    .returning({ type: assets.type, storageKey: assets.storageKey });
   await tx
     .update(assets)
     .set({ videoId: original.id, updatedAt: new Date() })
     .where(eq(assets.videoId, replacement.id));
+
+  // An uploaded poster outlives the file it was chosen for.
+  const poster = original.customPoster ? oldAssets.find((asset) => asset.type === "thumbnail") : undefined;
+  if (poster) await setPosterKey(tx, original.id, poster.storageKey);
 
   await tx.delete(audioTracks).where(and(eq(audioTracks.videoId, original.id), eq(audioTracks.source, "source")));
   await tx.update(audioTracks).set({ videoId: original.id }).where(eq(audioTracks.videoId, replacement.id));
@@ -95,6 +107,7 @@ export async function swapReplacement(tx: Transaction, replacementId: string): P
       aspectRatio: replacement.aspectRatio,
       hasVideo: replacement.hasVideo,
       extraCodecs: replacement.extraCodecs,
+      transcodeInfo: replacement.transcodeInfo,
       encrypted: replacement.encrypted,
       readyAt: sql`now()`,
       sourceDeletedAt: null,
@@ -103,7 +116,7 @@ export async function swapReplacement(tx: Transaction, replacementId: string): P
     .where(eq(videos.id, original.id));
   await tx.delete(videos).where(eq(videos.id, replacement.id));
 
-  const keys = oldAssets.map((asset) => asset.storageKey);
+  const keys = oldAssets.filter((asset) => asset !== poster).map((asset) => asset.storageKey);
   if (original.masterAccessUrl && !original.sourceDeletedAt) keys.push(original.masterAccessUrl);
   return { prefixes: transcodeFolders(original.orgId, storageOf(original)), keys };
 }

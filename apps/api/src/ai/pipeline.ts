@@ -223,12 +223,19 @@ export async function transcribeInChunks(
   let detected: string | null = null;
   const segments: TranscriptionResult["segments"] = [];
   const texts: string[] = [];
+  // Each chunk's confidence, weighted by its length.
+  let sureness = 0;
+  let judged = 0;
   for (const chunk of chunks) {
     const result = await provider.transcribe(chunk.bytes, "audio.mp3", {
       language: hint,
       durationSeconds: chunk.durationSeconds,
     });
     detected ??= result.language;
+    if (typeof result.confidence === "number") {
+      sureness += result.confidence * chunk.durationSeconds;
+      judged += chunk.durationSeconds;
+    }
     hint ??= result.language === "und" ? null : result.language;
     segments.push(
       ...result.segments.map((segment) => ({
@@ -245,6 +252,7 @@ export async function transcribeInChunks(
     text: texts.join(" "),
     segments,
     durationSeconds: last ? last.startSeconds + last.durationSeconds : null,
+    confidence: judged > 0 ? sureness / judged : null,
   };
 }
 
@@ -269,6 +277,7 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider, tuni
         status: "completed",
         provider: provider.name,
         durationProcessed: result.durationSeconds === null ? null : Math.round(result.durationSeconds),
+        confidence: typeof result.confidence === "number" ? Math.round(result.confidence * 100) : null,
       })
       .returning({ id: transcripts.id });
     if (!inserted) throw new Error(`Insert of the transcript of ${video.id} returned no row`);

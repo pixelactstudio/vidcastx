@@ -4,7 +4,7 @@ import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 import { organization } from "./auth-schema";
 import { folders } from "./folder-schema";
 import { liveStreamLatencyEnum } from "./live-stream-schema";
-import { MP4_SUPPORT_VALUES, visibilityEnum } from "./video-schema";
+import { ENCODING_PRESETS, MP4_SUPPORT_VALUES, visibilityEnum } from "./video-schema";
 
 /**
  * One organization's defaults for what it creates: new videos and live
@@ -63,6 +63,8 @@ export const organizationSettings = pgTable("organization_settings", {
   defaultMp4Support: text("default_mp4_support", { enum: MP4_SUPPORT_VALUES }),
   /** Tallest rendition (MKT-08): 720, 1080, 1440 or 2160. Null: the transcoder's `TRANSCODE_MAX_HEIGHT`. */
   maxResolution: integer("max_resolution"),
+  /** Quality tier of new transcodes. Null: `standard`. */
+  encodingPreset: text("encoding_preset", { enum: ENCODING_PRESETS }),
   /** Add HEVC renditions (fMP4, HDR kept) next to H.264 (MKT-08). */
   hevcEnabled: boolean("hevc_enabled").notNull().default(false),
   /** Add AV1 renditions next to H.264, when the transcoder's FFmpeg has an AV1 encoder (MKT-08). */

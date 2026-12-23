@@ -1,3 +1,4 @@
+import { MAX_CHAPTERS } from "@server/ai/edit";
 import { MAX_CUE_TEXT, MAX_CUES } from "@server/captions/cues";
 import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { createSelectSchema } from "drizzle-typebox";
@@ -14,6 +15,7 @@ import {
 import { shareLinks, videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
 import {
   AUDIO_DESCRIPTION_STATES,
+  ENCODING_PRESETS,
   MP4_SUPPORT_VALUES,
   PLAYBACK_POLICIES,
   REVIEW_STATUSES,
@@ -134,11 +136,32 @@ export const VideoResponse = t.Composite([
     maxResolution: t.Nullable(
       t.Integer({ description: "Tallest rendition in pixels; null follows the organization's default" }),
     ),
+    encodingPreset: t.Nullable(
+      t.UnionEnum(ENCODING_PRESETS, {
+        description: "Quality tier (`economy`, `standard`, `high`); null follows the organization's default",
+      }),
+    ),
+    source: t.Nullable(
+      t.Object(
+        {
+          codec: t.Nullable(t.String({ description: "As FFmpeg names it, e.g. `h264`, `hevc`, `prores`" })),
+          width: t.Integer({ description: "0 for an audio-only file" }),
+          height: t.Integer({ description: "0 for an audio-only file" }),
+          fps: t.Number(),
+          bytes: t.Number(),
+        },
+        { description: "The uploaded file, once a transcoder read it" },
+      ),
+    ),
+    renditions: t.Array(t.String(), {
+      description: "The H.264 renditions of the last transcode, tallest first, e.g. `1080p`, `720p60`",
+    }),
     codecs: t.Array(t.UnionEnum(EXTRA_CODECS), {
       description: "Codec ladders the master playlist carries beside H.264 (`hevc`, `av1`)",
     }),
     encrypted: t.Boolean({ description: "Whether the HLS segments are AES-128 encrypted" }),
     posterTime: t.Nullable(t.Number({ description: "Seconds into the video the poster is taken at; null: automatic" })),
+    customPoster: t.Boolean({ description: "The poster is an uploaded image, which transcodes keep" }),
     clipOf: t.Nullable(t.String({ description: "The video this one is a clip of; null when it is not a clip" })),
     clipStart: t.Nullable(t.Number()),
     clipEnd: t.Nullable(t.Number()),
@@ -157,6 +180,12 @@ export const Mp4SupportInput = t.Union([t.Literal("none"), t.Literal("capped-108
 /** A choice of `maxResolution`, as requests send it. */
 export const MaxResolutionInput = t.Union([t.Literal(720), t.Literal(1080), t.Literal(1440), t.Literal(2160)], {
   description: "Tallest rendition: 720, 1080, 1440 or 2160. A video is never upscaled.",
+});
+
+/** A choice of `encodingPreset`, as requests send it. */
+export const EncodingPresetInput = t.Union([t.Literal("economy"), t.Literal("standard"), t.Literal("high")], {
+  description:
+    "Quality tier: `economy` makes smaller files, `standard` follows the transcoder's settings, `high` spends about 40% more bits on detail. Applies the next time the video is transcoded or replaced.",
 });
 
 export const ExternalId = t.String({
@@ -265,6 +294,7 @@ export const UpdateVideoBody = t.Composite(
       ),
       mp4Support: t.Optional(t.Nullable(Mp4SupportInput)),
       maxResolution: t.Optional(t.Nullable(MaxResolutionInput)),
+      encodingPreset: t.Optional(t.Nullable(EncodingPresetInput)),
       posterTime: t.Optional(
         t.Nullable(
           t.Number({
@@ -428,6 +458,29 @@ export const MultipartAbortBody = t.Object({
   uploadId: t.String(),
 });
 
+/** How a running transcode stands. */
+const TranscodeFields = t.Object({
+  // Percent of the running transcode (0 to 100) while `processing`; null otherwise.
+  progress: t.Nullable(t.Integer({ minimum: 0, maximum: 100 })),
+  transcode: t.Nullable(
+    t.Object(
+      {
+        renditions: t.Array(t.Object({ name: t.String(), progress: t.Integer({ minimum: 0, maximum: 100 }) }), {
+          description: "The H.264 renditions being made, each with its own percentage",
+        }),
+        etaSeconds: t.Nullable(t.Integer({ description: "Seconds left at the pace so far; null while unknown" })),
+        worker: t.Nullable(t.String({ description: "The transcoder's host name" })),
+        ffmpegVersion: t.Nullable(t.String()),
+        startedAt: t.Nullable(t.String({ format: "date-time" })),
+      },
+      { description: "The running transcode while `processing`; null otherwise" },
+    ),
+  ),
+});
+
+/** A video as lists return it, with how far its transcode is. */
+const ListedVideoResponse = t.Composite([VideoResponse, TranscodeFields]);
+
 // List response
 export const VideoListResponse = t.Object({
   page: t.Numeric(),
@@ -437,7 +490,7 @@ export const VideoListResponse = t.Object({
     description: "Bytes every matching video keeps in object storage, as measured once an hour.",
   }),
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
-  videos: t.Array(VideoResponse),
+  videos: t.Array(ListedVideoResponse),
 });
 
 export const VideoTagsResponse = t.Object({
@@ -533,7 +586,14 @@ export const InsightsResponse = t.Object({
       language: t.Nullable(t.String()),
     }),
   ),
-  transcript: t.Nullable(t.Object({ language: t.String() })),
+  transcript: t.Nullable(
+    t.Object({
+      language: t.String(),
+      confidence: t.Nullable(
+        t.Integer({ description: "0 to 100: how sure speech-to-text was; null when the model does not say" }),
+      ),
+    }),
+  ),
   summary: t.Nullable(
     t.Object({
       short: t.String(),
@@ -621,10 +681,13 @@ export const AudioTrackResponse = t.Object({
 
 /** One video as `GET /v1/videos/:id` returns it: the video, how far its transcode is, its downloads and replacement. */
 export const VideoDetailResponse = t.Composite([
-  VideoResponse,
+  ListedVideoResponse,
   t.Object({
-    // Percent of the running transcode (0 to 100) while `processing`; null otherwise.
-    progress: t.Nullable(t.Integer({ minimum: 0, maximum: 100 })),
+    uploadedBy: t.Nullable(
+      t.String({ description: "Name of the person who uploaded it; null for an API key or a deleted account" }),
+    ),
+    takenDownBy: t.Nullable(t.String({ description: "Name of the person who took it down" })),
+    notifyWhenReady: t.Boolean({ description: "You asked for an email once this video is ready" }),
     staticRenditions: t.Array(StaticRenditionResponse),
     replacement: t.Nullable(
       t.Object(
@@ -858,7 +921,7 @@ export const DeleteCaptionsResponse = t.Object({
 const _playbackIdSelect = createSelectSchema(videoPlaybackIds);
 
 export const PlaybackIdResponse = t.Composite([
-  t.Pick(_playbackIdSelect, ["id", "policy", "createdAt"]),
+  t.Pick(_playbackIdSelect, ["id", "policy", "label", "createdAt"]),
   t.Object({
     default: t.Boolean({
       description: "True for the video's own playback ID, whose policy its visibility sets; it cannot be revoked.",
@@ -872,6 +935,41 @@ export const CreatePlaybackIdBody = t.Object({
   policy: t.UnionEnum(PLAYBACK_POLICIES, {
     description: "`public` plays with the ID alone; `signed` needs a playback token for this ID.",
   }),
+  label: t.Optional(t.String({ maxLength: 100, description: "Where the ID is used, to tell IDs apart" })),
+});
+
+export const TranscodeLogResponse = t.Object({
+  lines: t.Array(t.Object({ at: t.String({ description: "ISO 8601" }), message: t.String() })),
+});
+
+/** Largest poster image, in megabytes. */
+export const MAX_POSTER_MB = 5;
+
+export const PosterBody = t.Object({
+  image: t.File({
+    maxSize: MAX_POSTER_MB * 1024 * 1024,
+    description: `A JPEG, PNG or WebP image of at most ${String(MAX_POSTER_MB)} MB, sent as \`multipart/form-data\``,
+  }),
+});
+
+export const ChaptersBody = t.Object({
+  chapters: t.Array(
+    t.Object({
+      start: t.Number({ minimum: 0, description: "Seconds from the start" }),
+      title: t.String({ minLength: 1, maxLength: 200 }),
+    }),
+    { maxItems: MAX_CHAPTERS, description: "Every chapter, in any order; an empty list removes them" },
+  ),
+});
+
+export const SummaryBody = t.Object({
+  short: t.String({ maxLength: 500, description: "One or two sentences" }),
+  text: t.String({ minLength: 1, maxLength: 20_000 }),
+  keyPoints: t.Array(t.String({ minLength: 1, maxLength: 500 }), { maxItems: 50 }),
+});
+
+export const NotifyBody = t.Object({
+  enabled: t.Boolean({ description: "Email you once this video is ready" }),
 });
 
 export const PlaybackIdParams = t.Object({

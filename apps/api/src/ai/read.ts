@@ -106,7 +106,7 @@ export async function videoInsights(videoId: string) {
       aiCapabilities(aiConfig()).transcription,
     ),
     stages,
-    transcript: transcript ? { language: transcript.language } : null,
+    transcript: transcript ? { language: transcript.language, confidence: transcript.confidence } : null,
     summary: summary
       ? {
           short: summary.shortSummary ?? "",

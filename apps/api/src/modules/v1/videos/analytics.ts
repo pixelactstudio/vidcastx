@@ -19,12 +19,12 @@ export const videoAnalyticsController = new Elysia({ prefix: "/:id/analytics", n
   .get(
     "/",
     async function getVideoAnalytics({ video, query }) {
-      return videoAnalytics(video.id, query.days ?? 30);
+      return videoAnalytics(video, query.range ?? query.days ?? 30);
     },
     {
       detail: operation("Videos", "Get a video's viewer analytics", {
         description:
-          "Views, unique viewers, watch time and completions over the last `days` days (UTC): totals, one entry per day (zeros included), by device and by referring site (top 10). Players report them; numbers trail by up to 10 seconds. No address, viewer ID or country is kept.",
+          "Views, unique viewers, watch time and completions over the last `days` days (UTC): totals, one entry per day (zeros included), by device and by referring site (top 10), by country when the server's proxy names it, and the audience retention over the video. Pass `range=all` for everything since the first view. Players report them; numbers trail by up to 10 seconds. No address or viewer ID is kept.",
       }),
       query: AnalyticsQuery,
       response: { 200: VideoAnalyticsResponse, 400: ErrorResponse, 404: ErrorResponse },

@@ -11,17 +11,16 @@ export function mediaSettingsValues(video: VideoDetail): MediaSettingsValues {
   return {
     mp4Support: video.mp4Support ?? "",
     maxResolution: RESOLUTION_CHOICES.find((value) => Number(value) === video.maxResolution) ?? "",
-    posterTime: video.posterTime === null ? "" : String(video.posterTime),
+    encodingPreset: video.encodingPreset ?? "",
   };
 }
 
 /** What `PATCH /v1/videos/:id` gets from the form: `""` becomes `null` (the default). */
 export function mediaSettingsPatch(values: MediaSettingsValues): MediaSettingsPatch {
-  const posterTime = values.posterTime.trim();
   return {
     mp4Support: MP4_SUPPORT.find((value) => value === values.mp4Support) ?? null,
     maxResolution: MAX_RESOLUTIONS.find((height) => String(height) === values.maxResolution) ?? null,
-    posterTime: posterTime === "" ? null : Number(posterTime),
+    encodingPreset: values.encodingPreset === "" ? null : values.encodingPreset,
   };
 }
 

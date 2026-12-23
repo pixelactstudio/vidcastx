@@ -12,10 +12,10 @@ import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateFolder } from "#app/features/library/api/folder-mutations";
-import { folderQueryOptions } from "#app/features/library/api/library-queries";
 import { buildFolderPatch, settingsFromFolder } from "#app/features/library/utils/folder-settings";
 import { FOLDER_COLORS, FolderSettingsSchema } from "#app/features/library/validator/library-schema";
 import { useActiveOrg } from "#app/features/organizations";
+import { folderQueryOptions } from "#app/lib/folder-query";
 
 interface FolderSettingsDialogProps {
   open: boolean;

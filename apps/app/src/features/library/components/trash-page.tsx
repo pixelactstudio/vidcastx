@@ -14,7 +14,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { PurgeUrgency } from "#app/features/library/utils/trash";
+import type { PurgeUrgency } from "#app/lib/trash";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -25,10 +25,10 @@ import { useBulkVideoAction, useWholeTrashAction } from "#app/features/library/a
 import { Pager } from "#app/features/library/components/pager";
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel } from "#app/features/library/utils/browse";
-import { purgeLabel, purgeUrgency, trashRetentionDays } from "#app/features/library/utils/trash";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo, VideoThumbnail } from "#app/features/videos";
 import { formatBytes, formatDuration } from "#app/lib/format";
+import { purgeLabel, purgeUrgency, trashRetentionDays } from "#app/lib/trash";
 
 const PAGE_SIZE = 20;
 

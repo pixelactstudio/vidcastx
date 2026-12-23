@@ -100,6 +100,23 @@ const AudioTrackBodySchema = z.union([
   z.strictObject({ status: z.literal("failed"), errorReason: z.string() }),
 ]);
 
+const TranscodeBodySchema = z.strictObject({
+  worker: z.string().optional(),
+  ffmpegVersion: z.string().optional(),
+  source: z
+    .strictObject({
+      codec: z.string().nullable(),
+      width: z.number(),
+      height: z.number(),
+      fps: z.number(),
+      bytes: z.number(),
+    })
+    .optional(),
+  renditions: z.array(z.string()).optional(),
+  duration: z.number().optional(),
+  playbackKey: z.string().optional(),
+});
+
 interface StoryboardReport {
   videoId: string;
   storyboardKey: string;
@@ -116,6 +133,8 @@ class FakeApi {
   readonly staticRenditions: { videoId: string; body: z.infer<typeof StaticRenditionsBodySchema> }[] = [];
   /** `PUT /videos/:id/audio-tracks/:trackId` calls from audio track jobs. */
   readonly audioTracks: { videoId: string; trackId: string; body: z.infer<typeof AudioTrackBodySchema> }[] = [];
+  /** `PUT /videos/:id/transcode` calls: what running transcodes found and did. */
+  readonly transcodes: { videoId: string; body: z.infer<typeof TranscodeBodySchema> }[] = [];
   /** Answer a storyboard report with something other than 200; `undefined` lets it through. */
   answerStoryboard: (report: StoryboardReport) => Response | undefined = () => undefined;
   tokenRequests = 0;
@@ -159,6 +178,11 @@ class FakeApi {
         videoId: downloadsOf,
         body: StaticRenditionsBodySchema.parse(await request.json()),
       });
+      return Response.json({ ok: true });
+    }
+    const transcodeOf = /^\/api\/internal\/videos\/([^/]+)\/transcode$/.exec(pathname)?.[1];
+    if (request.method === "PUT" && transcodeOf !== undefined) {
+      this.transcodes.push({ videoId: transcodeOf, body: TranscodeBodySchema.parse(await request.json()) });
       return Response.json({ ok: true });
     }
     const track = /^\/api\/internal\/videos\/([^/]+)\/audio-tracks\/([^/]+)$/.exec(pathname);
@@ -307,6 +331,7 @@ async function runJob(
   );
   worker.on("progress", (_job, value) => {
     if (typeof value === "number") progress.push(value);
+    else if (typeof value === "object" && "percent" in value) progress.push(Number(value.percent));
   });
   let closed = false;
   const close = async (): Promise<void> => {
@@ -624,6 +649,30 @@ describe("a 720p clip with sound, seven seconds long", () => {
     expect(progress.length).toBeGreaterThan(2);
     expect(progress).toEqual(progress.toSorted((a, b) => a - b));
     expect(progress.at(-1)).toBe(100);
+  });
+});
+
+describe("a video long enough to play before its whole ladder is done", () => {
+  it("uploads 720p first, says so, and ends with the full ladder in one master playlist", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 1280, height: 720, frameRate: 25 });
+    const bytes = await readFile(clip);
+    const upload = await uploadSource(bytes);
+
+    await runJob(upload, { settings: (defaults) => ({ ...defaults, earlyPlaybackMinSeconds: 1 }) });
+
+    const reports = api.transcodes.filter((report) => report.videoId === upload.videoId).map((report) => report.body);
+    expect(reports[0]).toMatchObject({
+      worker: expect.any(String) as string,
+      source: { codec: "h264", width: 1280, height: 720, fps: 25, bytes: bytes.byteLength },
+    });
+    expect(reports[1]).toEqual({ renditions: ["720p", "480p", "360p"] });
+    expect(reports[2]).toEqual({ playbackKey: processedKey(upload, "master.m3u8"), duration: 2 });
+    const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
+    expect(variants.map((variant) => variant.uri)).toEqual([
+      "720p_playlist.m3u8",
+      "480p_playlist.m3u8",
+      "360p_playlist.m3u8",
+    ]);
   });
 });
 

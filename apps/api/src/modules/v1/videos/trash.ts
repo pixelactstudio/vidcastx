@@ -60,6 +60,8 @@ function videoPrefixes(video: Pick<DeletableVideo, "id" | "orgId" | "storageId">
       storyboardPrefix(video.orgId, storageId),
       downloadsPrefix(video.orgId, storageId),
       imagesPrefix(video.orgId, storageId),
+      // The transcoder's poster and any uploaded one.
+      `thumbnails/${video.orgId}/${storageId}.`,
     ]),
     `captions/${video.orgId}/${video.id}/`,
     audioTracksPrefix(video.orgId, video.id),

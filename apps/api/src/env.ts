@@ -102,6 +102,13 @@ export const env = createEnv({
       .regex(/^[A-Za-z0-9-]+$/, "A header name")
       .transform((name) => name.toLowerCase())
       .optional(),
+    // A header your proxy or CDN puts the client's country in (CF-IPCountry), two letters. Read only from a
+    // trusted peer. Unset: analytics by country and session locations stay empty.
+    CLIENT_COUNTRY_HEADER: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+$/, "A header name")
+      .transform((name) => name.toLowerCase())
+      .optional(),
     // Rate limits, shared by every API process through Redis.
     RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
     // A player reports watch time every 15 seconds: 4 a minute per viewer, many viewers behind one address.

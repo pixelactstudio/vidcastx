@@ -1,39 +1,60 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Globe, Lock } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
-import type { VideoViewerSettings } from "#app/features/videos/types";
+import type { RadioCardOption } from "#app/components/radio-cards";
+import type { VideoDetail, VideoViewerSettings } from "#app/features/videos/types";
 import type { Override, ViewerAccessValues } from "#app/features/videos/validator/viewer-settings-schema";
+import { ChipsInput } from "#app/components/chips-input";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { useUpdateViewerSettings } from "#app/features/videos/api/video-mutations";
+import { RadioCards } from "#app/components/radio-cards";
+import { useUpdateVideo, useUpdateViewerSettings } from "#app/features/videos/api/video-mutations";
 import { viewerSettingsQueryOptions } from "#app/features/videos/api/video-queries";
 import { viewerAccessPatch, viewerAccessValues } from "#app/features/videos/utils/viewer-settings";
 import { viewerAccessSchema } from "#app/features/videos/validator/viewer-settings-schema";
+import { formatList, parseList } from "#app/lib/list-input";
 
 interface ViewerAccessCardProps {
   orgId: string;
-  videoId: string;
-  /** Private videos only: a public one plays for anyone with its playback ID. */
-  isPrivate: boolean;
+  video: VideoDetail;
   /** Changing these needs an owner or admin. */
   canManage: boolean;
 }
 
-const ACCESS_LABELS: Record<ViewerAccessValues["access"], string> = {
-  token: "Only people with a signed link",
-  password: "Anyone with the password",
-  members: "Signed-in members of this organization",
-};
+const ACCESS_OPTIONS = [
+  { value: "token", label: "Only people with a signed link", hint: "Signed links and your server's tokens." },
+  { value: "password", label: "Anyone with the password", hint: "They type it on the watch page or embed." },
+  { value: "members", label: "Signed-in members of this organization" },
+] as const satisfies readonly RadioCardOption<ViewerAccessValues["access"]>[];
 
-function accessOf(value: string): ViewerAccessValues["access"] {
-  return value === "password" || value === "members" ? value : "token";
-}
+const VISIBILITIES = [
+  {
+    value: "public",
+    label: (
+      <>
+        <Globe />
+        Public
+      </>
+    ),
+  },
+  {
+    value: "private",
+    label: (
+      <>
+        <Lock />
+        Private
+      </>
+    ),
+  },
+] as const;
 
 function overrideOf(value: string): Override {
   return value === "on" || value === "off" ? value : "inherit";
@@ -99,13 +120,30 @@ function SwitchRow({
   );
 }
 
+/** Public or private, saved at once: everything below follows it. */
+function VisibilitySwitch({ video, canManage }: { video: VideoDetail; canManage: boolean }) {
+  const update = useUpdateVideo(video.id);
+  if (!canManage) return null;
+  return (
+    <SegmentedControl
+      aria-label="Visibility"
+      className="grid w-full grid-cols-2"
+      value={video.visibility}
+      options={VISIBILITIES}
+      onValueChange={(visibility) => {
+        if (visibility !== video.visibility && !update.isPending) update.mutate({ visibility });
+      }}
+    />
+  );
+}
+
 function ViewerAccessForm({
-  videoId,
+  video,
   settings,
-  isPrivate,
   canManage,
 }: { settings: VideoViewerSettings } & Omit<ViewerAccessCardProps, "orgId">) {
-  const update = useUpdateViewerSettings(videoId);
+  const isPrivate = video.visibility !== "public";
+  const update = useUpdateViewerSettings(video.id);
   const form = useAppForm({
     defaultValues: viewerAccessValues(settings),
     validators: { onSubmit: viewerAccessSchema(settings.hasPassword) },
@@ -133,28 +171,21 @@ function ViewerAccessForm({
       <fieldset disabled={!canManage} className="flex flex-col gap-4">
         <form.Field name="access">
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="viewer-access">Who can watch</FieldLabel>
-              <NativeSelect
+            <div className="flex flex-col gap-1.5">
+              <RadioCards
                 id="viewer-access"
-                className="w-full"
+                label="Who can watch"
                 value={field.state.value}
-                onChange={(event) => {
-                  field.handleChange(accessOf(event.target.value));
-                }}
-              >
-                {Object.entries(ACCESS_LABELS).map(([value, label]) => (
-                  <NativeSelectOption key={value} value={value}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <FieldDescription>
-                {isPrivate
-                  ? "Signed links and your server's tokens always work. Password and members get a short-lived token on the watch page and embed."
-                  : "Applies while the video is private. Public videos play for anyone with the link."}
-              </FieldDescription>
-            </Field>
+                options={ACCESS_OPTIONS}
+                disabled={!canManage}
+                onChange={field.handleChange}
+              />
+              {isPrivate ? null : (
+                <p className="text-muted-foreground text-sm">
+                  Applies while the video is private. Public videos play for anyone with the link.
+                </p>
+              )}
+            </div>
           )}
         </form.Field>
         <form.Subscribe selector={(state) => state.values.access}>
@@ -219,16 +250,30 @@ function ViewerAccessForm({
         <form.Subscribe selector={(state) => state.values.ownDomains}>
           {(own) =>
             own ? (
-              <form.AppField name="embedDomains">
-                {(field) => (
-                  <field.TextField
-                    label="Allowed embed domains"
-                    multiline
-                    placeholder={"example.com\n*.example.com"}
-                    description="One host name per line. Only these sites can frame or play the video. Empty: any site."
-                  />
-                )}
-              </form.AppField>
+              <form.Field name="embedDomains">
+                {(field) => {
+                  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                  return (
+                    <Field data-invalid={invalid}>
+                      <FieldLabel htmlFor="embed-domains">Allowed embed domains</FieldLabel>
+                      <ChipsInput
+                        id="embed-domains"
+                        placeholder="example.com"
+                        disabled={!canManage}
+                        aria-invalid={invalid}
+                        value={parseList(field.state.value)}
+                        onChange={(next) => {
+                          field.handleChange(formatList(next));
+                        }}
+                      />
+                      <FieldDescription>
+                        Only these sites can frame the video; *.example.com covers subdomains. Empty: any site.
+                      </FieldDescription>
+                      {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                    </Field>
+                  );
+                }}
+              </form.Field>
             ) : null
           }
         </form.Subscribe>
@@ -290,15 +335,16 @@ function ViewerAccessForm({
 }
 
 /** Who may watch the video and where: password, members only, its pages, embed domains and networks. */
-export function ViewerAccessCard({ orgId, videoId, isPrivate, canManage }: ViewerAccessCardProps) {
-  const settings = useQuery(viewerSettingsQueryOptions(orgId, videoId));
+export function ViewerAccessCard({ orgId, video, canManage }: ViewerAccessCardProps) {
+  const settings = useQuery(viewerSettingsQueryOptions(orgId, video.id));
   return (
     <Card>
       <CardHeader>
         <CardTitle>Viewer access</CardTitle>
         <CardDescription>Who can watch this video, and on which sites and networks.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
+        <VisibilitySwitch video={video} canManage={canManage} />
         {settings.isPending ? <Skeleton className="h-40 w-full" /> : null}
         {settings.isError ? (
           <ErrorState
@@ -309,9 +355,7 @@ export function ViewerAccessCard({ orgId, videoId, isPrivate, canManage }: Viewe
             }}
           />
         ) : null}
-        {settings.data ? (
-          <ViewerAccessForm videoId={videoId} settings={settings.data} isPrivate={isPrivate} canManage={canManage} />
-        ) : null}
+        {settings.data ? <ViewerAccessForm video={video} settings={settings.data} canManage={canManage} /> : null}
       </CardContent>
     </Card>
   );

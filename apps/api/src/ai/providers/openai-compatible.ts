@@ -105,6 +105,25 @@ const ChatCompletionResponse = z.object({
   usage: z.object({ total_tokens: z.number(), completion_tokens: z.number().optional() }).nullable().optional(),
 });
 
+/**
+ * How sure Whisper was, 0 to 1: the likelihood behind each segment's
+ * average token log-probability, weighted by the segment's length. Null when
+ * the model reports none.
+ */
+export function confidenceOf(
+  segments: readonly { start: number; end: number; avg_logprob?: number | undefined }[],
+): number | null {
+  let weighted = 0;
+  let seconds = 0;
+  for (const segment of segments) {
+    const length = segment.end - segment.start;
+    if (segment.avg_logprob === undefined || length <= 0) continue;
+    weighted += Math.exp(Math.min(0, segment.avg_logprob)) * length;
+    seconds += length;
+  }
+  return seconds > 0 ? weighted / seconds : null;
+}
+
 function authHeaders(config: OpenAiCompatibleConfig): Record<string, string> {
   return config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {};
 }
@@ -162,6 +181,7 @@ export function createOpenAiTranscription(
         text: body.segments ? kept.map((s) => s.text).join(" ") : body.text.trim(),
         segments: kept,
         durationSeconds: duration,
+        confidence: confidenceOf(body.segments ?? []),
       };
     },
   };

@@ -56,12 +56,3 @@ export function folderLevelQueryOptions(orgId: string, folderId: string | null) 
       unwrap(await api.api.v1.folders.browse.get({ query: { ...(folderId ? { parentId: folderId } : {}), limit: 0 } })),
   });
 }
-
-/** One folder with every setting (the browse listing leaves out the description and default privacy). */
-export function folderQueryOptions(orgId: string, folderId: string, enabled = true) {
-  return queryOptions({
-    queryKey: [...queryKeys.library(orgId), "folder", folderId] as const,
-    queryFn: async () => unwrap(await api.api.v1.folders({ id: folderId }).get()),
-    enabled,
-  });
-}

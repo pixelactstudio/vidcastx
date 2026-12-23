@@ -34,7 +34,7 @@ describe("Media card", () => {
         rendition({}),
       ],
     });
-    await renderInApp(<MediaCard video={video} canManage={false} />);
+    await renderInApp(<MediaCard video={video} />);
 
     const downloads = within(screen.getByRole("list", { name: "Downloads" }));
     const [audio, mp4] = downloads.getAllByRole("listitem");
@@ -42,7 +42,6 @@ describe("Media card", () => {
     expect(mp4).toHaveTextContent(/Video \(MP4\).*1920×1080/);
     expect(downloads.getByRole("link", { name: "Download highest.mp4" })).toHaveAttribute("href", DOWNLOAD);
     expect(within(screen.getByRole("list", { name: "Encoding" })).getByText("HEVC")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Save media settings" })).not.toBeInTheDocument();
   });
 
   test("adds a playback token to a signed video's download links", async () => {
@@ -51,7 +50,7 @@ describe("Media card", () => {
       `${VIDEO}/playback-token`,
       reply({ token: "tok_abc", expiresAt: "2026-12-11T12:00:00.000Z" }),
     );
-    await renderInApp(<MediaCard video={videoDetail({ staticRenditions: [rendition({})] })} canManage={false} />);
+    await renderInApp(<MediaCard video={videoDetail({ staticRenditions: [rendition({})] })} />);
 
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "Download highest.mp4" })).toHaveAttribute(
@@ -61,51 +60,46 @@ describe("Media card", () => {
     });
   });
 
-  test("turns on downloads at 4K with a poster time", async () => {
+  test("turns on downloads at 4K in high quality", async () => {
     const api = installFakeApi().on("PATCH", VIDEO, reply(videoDetail()));
-    const { user } = await renderInApp(<MediaCard video={videoDetail()} canManage />);
+    const { user } = await renderInApp(<MediaCard video={videoDetail()} />);
 
     expect(screen.getByText("No downloads.")).toBeVisible();
-    await user.selectOptions(screen.getByLabelText("Downloads"), "capped-1080p");
+    await user.click(screen.getByRole("radio", { name: /^MP4 and M4A/ }));
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
-    await user.type(screen.getByLabelText("Poster time (seconds)"), "12.5");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Encoding" }), "high");
     await user.click(screen.getByRole("button", { name: "Save media settings" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", VIDEO).map((request) => request.body)).toEqual([
-        { mp4Support: "capped-1080p", maxResolution: 2160, posterTime: 12.5 },
+        { mp4Support: "capped-1080p", maxResolution: 2160, encodingPreset: "high" },
       ]);
     });
   });
 
-  test("sends null to follow the defaults again, and refuses a poster time that is not a number", async () => {
+  test("sends null to follow the defaults again", async () => {
     const api = installFakeApi().on("PATCH", VIDEO, reply(videoDetail()));
     const { user } = await renderInApp(
-      <MediaCard video={videoDetail({ mp4Support: "audio-only", maxResolution: 720, posterTime: 3 })} canManage />,
+      <MediaCard video={videoDetail({ mp4Support: "audio-only", maxResolution: 720, encodingPreset: "economy" })} />,
     );
 
-    expect(screen.getByLabelText("Downloads")).toHaveValue("audio-only");
+    expect(screen.getByRole("radio", { name: /^M4A audio only/ })).toBeChecked();
     expect(screen.getByLabelText("Highest resolution")).toHaveValue("720");
-    await user.clear(screen.getByLabelText("Poster time (seconds)"));
-    await user.type(screen.getByLabelText("Poster time (seconds)"), "soon");
-    await user.click(screen.getByRole("button", { name: "Save media settings" }));
-    expect(await screen.findByText("Enter seconds, such as 12 or 12.5, or leave it empty")).toBeVisible();
-
-    await user.clear(screen.getByLabelText("Poster time (seconds)"));
-    await user.selectOptions(screen.getByLabelText("Downloads"), "");
+    await user.click(screen.getByRole("radio", { name: /^Organization default/ }));
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Encoding" }), "");
     await user.click(screen.getByRole("button", { name: "Save media settings" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", VIDEO).map((request) => request.body)).toEqual([
-        { mp4Support: null, maxResolution: null, posterTime: null },
+        { mp4Support: null, maxResolution: null, encodingPreset: null },
       ]);
     });
   });
 
   test("marks an audio-only, encrypted video", async () => {
     installFakeApi();
-    await renderInApp(<MediaCard video={videoDetail({ hasVideo: false, encrypted: true })} canManage={false} />);
+    await renderInApp(<MediaCard video={videoDetail({ hasVideo: false, encrypted: true })} />);
 
     const encoding = within(screen.getByRole("list", { name: "Encoding" }));
     expect(encoding.getByText("Audio only")).toBeVisible();

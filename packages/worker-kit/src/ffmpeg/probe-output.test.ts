@@ -91,6 +91,7 @@ describe("parseProbeOutput", () => {
       audioStreams: [{ index: 0, language: null, title: null, channels: 6, isDefault: false, role: "main" }],
       hdr: null,
       interlaced: false,
+      codec: null,
       streamCount: 2,
     });
   });

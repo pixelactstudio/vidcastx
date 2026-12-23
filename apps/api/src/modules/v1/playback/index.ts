@@ -1,6 +1,6 @@
 import type { ObjectInfo } from "@vidcastx/storage";
 import { WHEP_SESSION_ID } from "@server/live/whep";
-import { requestClientIp } from "@server/modules/internal/client-ip";
+import { requestClientIp, requestCountry } from "@server/modules/internal/client-ip";
 import {
   PlaybackCallToAction,
   PlaybackPageResponse,
@@ -278,6 +278,7 @@ function playbackClient(incoming: Parameters<typeof requestClientIp>[0]): Playba
   return {
     ip: requestClientIp(incoming),
     userAgent: incoming.request.headers.get("user-agent") ?? "",
+    country: requestCountry(incoming),
   };
 }
 

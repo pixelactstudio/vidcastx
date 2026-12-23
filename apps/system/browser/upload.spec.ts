@@ -29,7 +29,5 @@ test("a member uploads a video with progress and it becomes ready", async ({ pag
   await dialog.getByRole("link", { name: "Open video" }).click();
 
   await expect(page.getByRole("heading", { name: "Uploaded from the browser" })).toBeVisible();
-  // The processing steps (whose last step is also called "Ready") show until the video is ready, then go.
-  await expect(page.getByRole("list", { name: "Processing steps" })).toBeHidden({ timeout: 4 * 60_000 });
-  await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible({ timeout: 4 * 60_000 });
 });

@@ -2,6 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
+import type { CaptionTrack } from "#app/features/videos/types";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
@@ -23,14 +24,39 @@ const TRACK = {
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
 
-function renderEditor(onClose = vi.fn()) {
+const TRACKS: CaptionTrack[] = [
+  {
+    language: "en",
+    label: "English",
+    source: "uploaded",
+    kind: "subtitles",
+    default: false,
+    forced: false,
+    reviewed: true,
+    reviewedAt: new Date("2026-12-01T10:00:00Z"),
+    reviewedBy: "usr_1",
+    url: "https://storage.test/en.vtt",
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    updatedAt: new Date("2026-12-01T10:00:00Z"),
+  },
+];
+
+function renderEditor() {
   return renderInApp(
-    <CaptionEditor orgId="org_1" videoId="vid_cc" language="en" currentTime={0} onSeek={vi.fn()} onClose={onClose} />,
+    <CaptionEditor
+      orgId="org_1"
+      videoId="vid_cc"
+      tracks={TRACKS}
+      language="en"
+      onLanguageChange={vi.fn()}
+      currentTime={0}
+      onSeek={vi.fn()}
+    />,
   );
 }
 
 describe("Caption editor", () => {
-  test("saves the edited cues and closes", async () => {
+  test("saves the edited cues and has nothing more to save", async () => {
     const api = installFakeApi()
       .on(
         "GET",
@@ -38,8 +64,7 @@ describe("Caption editor", () => {
         reply({ language: "en", label: "English", cues: [{ start: 1.2, end: 3.8, text: "Welcom back" }] }),
       )
       .on("PUT", CUES, reply(TRACK));
-    const onClose = vi.fn();
-    const { user } = await renderEditor(onClose);
+    const { user } = await renderEditor();
 
     const text = await screen.findByLabelText("Text of cue 1");
     await user.clear(text);
@@ -47,11 +72,32 @@ describe("Caption editor", () => {
     await user.click(screen.getByRole("button", { name: "Save captions" }));
 
     await waitFor(() => {
-      expect(onClose).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Save captions" })).toBeDisabled();
     });
     expect(api.requestsTo("PUT", CUES).map((request) => request.body)).toEqual([
       { cues: [{ start: 1.2, end: 3.8, text: "Welcome back" }] },
     ]);
+  });
+
+  test("finds a line by its words", async () => {
+    installFakeApi().on(
+      "GET",
+      CUES,
+      reply({
+        language: "en",
+        label: "English",
+        cues: [
+          { start: 0, end: 2, text: "Hello" },
+          { start: 2, end: 4, text: "Pricing next" },
+        ],
+      }),
+    );
+    const { user } = await renderEditor();
+
+    await user.type(await screen.findByLabelText("Find in captions"), "pric");
+
+    expect(screen.getByLabelText("Text of cue 2")).toHaveValue("Pricing next");
+    expect(screen.queryByLabelText("Text of cue 1")).not.toBeInTheDocument();
   });
 
   test("refuses a cue without text instead of saving it", async () => {

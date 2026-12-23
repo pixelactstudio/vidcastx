@@ -29,7 +29,7 @@ An install sends nothing to the Vidcastx project: no telemetry, no update checks
 
 ## What Vidcastx does for you
 
-- **Data minimisation.** Viewers of the watch page and embeds have no account. Analytics keep no IP address, no country and no cookie; see the [Data map](/docs/self-hosting/data-map).
+- **Data minimisation.** Viewers of the watch page and embeds have no account. Analytics keep no IP address and no cookie, and count views per country only when you set `CLIENT_COUNTRY_HEADER`; see the [Data map](/docs/self-hosting/data-map).
 - **Retention.** An hourly job deletes sessions, tokens, upload records, webhook deliveries and other rows past their window ([Retention settings](/docs/self-hosting/configuration#retention)). Each organization can also expire its videos, hold them, and search them for discovery ([Data](/docs/dashboard/data)).
 - **Encryption.** TLS in transit ([Domains and TLS](/docs/self-hosting/domains-and-tls)), the bucket encrypted at rest ([Encrypt at rest](/docs/self-hosting/storage#encrypt-at-rest)), webhook secrets and stream keys encrypted in the database ([Securing an install](/docs/self-hosting/security)).
 - **Access control.** Owner, Admin and Member roles per organization, org-scoped API keys with scopes, and a private bucket reached only through short-lived signed URLs.

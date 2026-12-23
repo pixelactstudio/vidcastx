@@ -1,5 +1,5 @@
 import type { StaticRenditionName } from "@vidcastx/database/schema/media-schema";
-import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { EncodingPreset, Mp4Support } from "@vidcastx/database/schema/video-schema";
 import type { ClipSource, TranscodeOutputOptions } from "@vidcastx/queue/types";
 
 import { eq } from "@vidcastx/database";
@@ -28,6 +28,7 @@ export function staticRenditionNamesFor(support: Mp4Support): StaticRenditionNam
 export interface VideoMediaSettings {
   mp4Support: Mp4Support | null;
   maxResolution: number | null;
+  encodingPreset: EncodingPreset | null;
   posterTime: number | null;
 }
 
@@ -38,9 +39,11 @@ export interface VideoMediaSettings {
  */
 export function transcodeOutputFor(video: VideoMediaSettings, media: OrgDefaults["media"]): TranscodeOutputOptions {
   const maxHeight = video.maxResolution ?? media.maxResolution;
+  const preset = video.encodingPreset ?? media.encodingPreset;
   const downloads = staticRenditionNamesFor(video.mp4Support ?? media.mp4Support);
   return {
     ...(maxHeight === null ? {} : { maxHeight }),
+    ...(preset === "standard" ? {} : { preset }),
     ...(media.codecs.length > 0 ? { codecs: media.codecs } : {}),
     ...(downloads.length > 0 ? { staticRenditions: downloads } : {}),
     ...(media.encrypt ? { encrypt: true } : {}),
@@ -72,6 +75,7 @@ export async function transcodeJobMedia(videoId: string): Promise<TranscodeJobMe
       orgId: videos.orgId,
       mp4Support: videos.mp4Support,
       maxResolution: videos.maxResolution,
+      encodingPreset: videos.encodingPreset,
       posterTime: videos.posterTime,
       clipOfId: videos.clipOfId,
       clipStart: videos.clipStart,

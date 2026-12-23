@@ -24,3 +24,9 @@ export type VideoViewerSettings = Treaty.Data<VideoItem["viewer-settings"]["get"
 export type VideoViewerSettingsPatch = NonNullable<Parameters<VideoItem["viewer-settings"]["patch"]>[0]>;
 /** One call to action of a video. */
 export type VideoCallToAction = VideoViewerSettings["callsToAction"][number];
+/** A signed link right after it was made: the only moment its token is known. */
+export interface MintedLink {
+  token: string;
+  playbackId: string;
+  expiresAt: Date | string;
+}

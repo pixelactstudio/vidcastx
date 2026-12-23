@@ -54,3 +54,22 @@ export async function ffmpegRuns(): Promise<boolean> {
     return false;
   }
 }
+
+/** The version in the first line of `ffmpeg -version`: `7.1` of `ffmpeg version 7.1-static https://…`. */
+export function parseFfmpegVersion(output: string): string | null {
+  return /^ffmpeg version n?(\d[\d.]*)/.exec(output)?.[1] ?? null;
+}
+
+let version: Promise<string | null> | undefined;
+
+/** This machine's FFmpeg version, asked once; null for a build that does not number itself. */
+export function ffmpegVersion(): Promise<string | null> {
+  version ??= run("ffmpeg", ["-version"]).then(
+    ({ stdout }) => parseFfmpegVersion(stdout),
+    (error: unknown) => {
+      version = undefined;
+      throw error;
+    },
+  );
+  return version;
+}

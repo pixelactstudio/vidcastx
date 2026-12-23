@@ -45,7 +45,7 @@ describe("Captions card", () => {
 
     const link = await screen.findByRole("link", { name: /English/ });
     expect(link).toHaveAttribute("href", "https://objects.example.test/en.vtt");
-    expect(screen.getByText("AI")).toBeVisible();
+    expect(screen.getByText("Auto-generated")).toBeVisible();
   });
 
   test("makes a track the default and marks it as closed captions (CFGO-05)", async () => {
@@ -79,7 +79,7 @@ describe("Captions card", () => {
     });
     await user.click(settings);
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Closed captions (SDH)" }));
-    expect(await screen.findByText("SDH")).toBeVisible();
+    expect(await screen.findByText(/SDH/, { selector: "li span" })).toBeVisible();
     expect(api.requestsTo("PATCH", `${CAPTIONS}/:language`).at(-1)?.body).toEqual({ kind: "captions" });
   });
 
@@ -90,10 +90,11 @@ describe("Captions card", () => {
     const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
     expect(await screen.findByText("No caption tracks yet.")).toBeVisible();
-    await user.type(screen.getByLabelText("Language"), "es");
+    await user.click(screen.getByRole("button", { name: "Upload .vtt" }));
+    await user.type(await screen.findByLabelText("Language"), "es");
     await chooseVtt();
     expect(await screen.findByText("captions.vtt")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", CAPTIONS)).toHaveLength(1);
@@ -108,14 +109,15 @@ describe("Captions card", () => {
     const api = installFakeApi().on("GET", CAPTIONS, reply({ captions: [] }));
     const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
+    await user.click(await screen.findByRole("button", { name: "Upload .vtt" }));
     await user.type(await screen.findByLabelText("Language"), "es");
-    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
     expect(await screen.findByText("Choose a WebVTT (.vtt) or SubRip (.srt) file")).toBeVisible();
 
     await user.clear(screen.getByLabelText("Language"));
     await user.type(screen.getByLabelText("Language"), "Spanish");
     await chooseVtt();
-    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
     expect(await screen.findByText("Use a language code such as en or pt-BR")).toBeVisible();
     expect(api.requestsTo("POST", CAPTIONS)).toHaveLength(0);
   });
@@ -126,7 +128,8 @@ describe("Captions card", () => {
       .on("DELETE", `${CAPTIONS}/:language`, reply({ status: "deleted", language: "en" }));
     const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
-    await user.click(await screen.findByRole("button", { name: "Delete English captions" }));
+    await user.click(await screen.findByRole("button", { name: "Settings of the English captions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete track" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
@@ -140,9 +143,8 @@ describe("Captions card", () => {
     await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage={false} />, { role: "member" });
 
     expect(await screen.findByText("Only owners and admins can upload, translate or delete captions.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Delete English captions" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Choose file" })).toBeNull();
-    expect(screen.queryByLabelText("Translate into")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload .vtt" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Translate" })).toBeNull();
   });
 
   test("asks for translations into the languages typed, one request for all of them", async () => {
@@ -151,8 +153,10 @@ describe("Captions card", () => {
       .on("POST", TRANSLATE, reply({ status: "queued", languages: ["es", "fr"] }));
     const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
+    await screen.findByRole("list", { name: "Caption tracks" });
+    await user.click(screen.getByRole("button", { name: "Translate" }));
     await user.type(await screen.findByLabelText("Translate into"), "es, fr es");
-    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+    await user.click(screen.getByRole("button", { name: "Translate 2 languages" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", TRANSLATE)).toHaveLength(1);
@@ -166,14 +170,17 @@ describe("Captions card", () => {
       .on("POST", TRANSLATE, failure(409, "AI translation is not configured on this server"));
     const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
 
-    await user.type(await screen.findByLabelText("Translate into"), "Spanish");
-    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+    await screen.findByRole("list", { name: "Caption tracks" });
+    await user.click(screen.getByRole("button", { name: "Translate" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("Translate into"), "Spanish");
+    await user.click(dialog.getByRole("button", { name: "Translate" }));
     expect(await screen.findByText("Use language codes such as es or pt-BR, separated by commas")).toBeVisible();
     expect(api.requestsTo("POST", TRANSLATE)).toHaveLength(0);
 
     await user.clear(screen.getByLabelText("Translate into"));
-    await user.type(screen.getByLabelText("Translate into"), "es");
-    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+    await user.click(dialog.getByRole("button", { name: "Spanish · es" }));
+    await user.click(dialog.getByRole("button", { name: "Translate" }));
     // The form shows it next to the field (the toast may show it too).
     expect(await screen.findAllByText("AI translation is not configured on this server")).not.toHaveLength(0);
   });
@@ -184,6 +191,6 @@ describe("Captions card", () => {
 
     expect(await screen.findByText("No caption tracks yet.")).toBeVisible();
     expect(screen.getByText("Translating…")).toBeVisible();
-    expect(screen.queryByLabelText("Translate into")).toBeNull();
+    expect(screen.getByRole("button", { name: "Translate" })).toBeDisabled();
   });
 });

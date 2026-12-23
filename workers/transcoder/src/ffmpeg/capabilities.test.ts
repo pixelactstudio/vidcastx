@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseFilterNames, toneMappingFor } from "./capabilities";
+import { parseFfmpegVersion, parseFilterNames, toneMappingFor } from "./capabilities";
 
 const LISTING = `Filters:
   T.. = Timeline support
@@ -28,5 +28,14 @@ describe("toneMappingFor (TX-04)", () => {
   it("falls back when either filter is missing", () => {
     expect(toneMappingFor(new Set(["tonemap", "scale"]))).toBe("none");
     expect(toneMappingFor(new Set(["zscale"]))).toBe("none");
+  });
+});
+
+describe("parseFfmpegVersion", () => {
+  it("reads release, distribution and git builds", () => {
+    expect(parseFfmpegVersion("ffmpeg version 7.1 Copyright (c) 2000-2024")).toBe("7.1");
+    expect(parseFfmpegVersion("ffmpeg version 6.1.1-3ubuntu5 Copyright")).toBe("6.1.1");
+    expect(parseFfmpegVersion("ffmpeg version n7.1.2-1 Copyright")).toBe("7.1.2");
+    expect(parseFfmpegVersion("ffmpeg version N-118000-gabc Copyright")).toBeNull();
   });
 });
