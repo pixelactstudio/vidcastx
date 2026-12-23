@@ -231,12 +231,12 @@ export function WebhookDeliveries({ endpoint, filters, onChange }: { endpoint: W
   const deliveries = log.data?.pages.flatMap((page) => page.deliveries) ?? [];
   const maxAttempts = endpoint.maxAttempts;
   const filtered = filters.status !== undefined || filters.eventType !== undefined;
-  const none = log.isSuccess && deliveries.length === 0;
+  const none = log.data !== undefined && deliveries.length === 0;
   // Nothing was ever sent: there is nothing to filter or read again.
   const untouched = none && !filtered;
 
   function body() {
-    if (log.isError) {
+    if (log.isLoadingError) {
       return (
         <ErrorState
           title="Could not load the deliveries"

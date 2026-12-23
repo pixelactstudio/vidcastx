@@ -35,7 +35,3 @@ export const DIRECT_UPLOAD_STATES = {
 export function canCancelDirectUpload(upload: { status: DirectUploadStatus; expiresAt: Date | string }, now: number) {
   return upload.status === "waiting" && new Date(upload.expiresAt).getTime() > now;
 }
-
-export function isDirectUploadStatus(value: string): value is DirectUploadStatus {
-  return DIRECT_UPLOAD_STATUSES.some((status) => status === value);
-}

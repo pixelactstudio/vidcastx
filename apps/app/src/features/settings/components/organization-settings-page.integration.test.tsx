@@ -131,6 +131,17 @@ describe("Organization settings page", () => {
     expect(screen.getByRole("button", { name: "Leave organization" })).toBeVisible();
   });
 
+  test("offers no way out to someone who is here through the parent", async () => {
+    fakeOrganizationServer();
+    await renderInApp(<OrganizationSettingsPage />, {
+      role: "admin",
+      parent: { id: "org_parent", name: "Acme Group" },
+    });
+
+    expect(screen.getByText("You are an admin, through Acme Group")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Leave organization" })).not.toBeInTheDocument();
+  });
+
   test("keeps the only owner from leaving", async () => {
     fakeOrganizationServer().on(
       "GET",

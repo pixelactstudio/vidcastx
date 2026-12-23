@@ -150,6 +150,8 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
   const devicesRef = useRef<Devices>(NO_DEVICES);
   const mediaRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<WhipSession | null>(null);
+  /** Counts up when going live starts or is called off: an attempt that is no longer the last one ends itself. */
+  const attemptRef = useRef(0);
 
   const fail = useCallback((cause: unknown) => {
     console.error("[broadcast] Failed", cause);
@@ -158,6 +160,7 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
   }, []);
 
   const endSession = useCallback(async () => {
+    attemptRef.current += 1;
     const session = sessionRef.current;
     sessionRef.current = null;
     await session?.stop();
@@ -214,6 +217,8 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
         setCaptured(result);
         setMicrophoneOn(true);
         setCameraOn(true);
+        // Still connecting with what was just released: that attempt must not go live behind a "ready" page.
+        if (sessionRef.current === null) await endSession();
         setPhase(sessionRef.current === null ? "ready" : "live");
         // Replace what is being sent without reconnecting.
         await replaceSentTracks(sessionRef.current, result.media);
@@ -223,7 +228,7 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
         fail(error_);
       }
     },
-    [fail, watchScreen],
+    [endSession, fail, watchScreen],
   );
 
   const goLive = useCallback(
@@ -232,8 +237,17 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
       if (stream === null) return;
       setError(null);
       setPhase("connecting");
+      attemptRef.current += 1;
+      const attempt = attemptRef.current;
+      const calledOff = () => attemptRef.current !== attempt;
       try {
-        const session = await publishWhip(stream, { ...(await requestTarget()), maxVideoBitrate });
+        const target = await requestTarget();
+        if (calledOff()) return;
+        const session = await publishWhip(stream, { ...target, maxVideoBitrate });
+        if (calledOff()) {
+          await session.stop();
+          return;
+        }
         sessionRef.current = session;
         session.peerConnection.addEventListener("connectionstatechange", () => {
           if (sessionRef.current !== session) return;
@@ -246,7 +260,8 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
         });
         if (session.peerConnection.connectionState === "connected") setPhase("live");
       } catch (error_) {
-        fail(error_);
+        if (calledOff()) console.error("[broadcast] An attempt that was called off failed", error_);
+        else fail(error_);
       }
     },
     [requestTarget, endSession, fail],
@@ -269,11 +284,10 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
 
   useEffect(
     () => () => {
-      void sessionRef.current?.stop();
-      sessionRef.current = null;
+      void endSession();
       releaseAll();
     },
-    [releaseAll],
+    [endSession, releaseAll],
   );
 
   return { captured, phase, error, microphoneOn, cameraOn, capture, goLive, stop, toggleMicrophone, toggleCamera };

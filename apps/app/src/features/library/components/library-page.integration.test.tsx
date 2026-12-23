@@ -2,8 +2,12 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import type { FolderSummary } from "#app/features/library/types";
+import type { FakeApi, FakeReply } from "#app/test/fake-api";
 import { LibraryPage } from "#app/features/library/components/library-page";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { useUpdateVideo } from "#app/features/videos/api/video-mutations";
+import { deferred } from "#app/test/deferred";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
@@ -100,6 +104,154 @@ function fakeFailures() {
       }),
     )
     .on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_b" }));
+}
+
+function subfolder(name: string): FolderSummary {
+  return {
+    id: `fld_${name}`,
+    name,
+    color: "#64748b",
+    coverImageUrl: null,
+    visibility: "private",
+    pinned: false,
+    parentId: null,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    updatedAt: new Date("2026-12-01T10:00:00Z"),
+    videoCount: 0,
+    totalVideoCount: 0,
+    subfolderCount: 0,
+  };
+}
+
+/** A root folder with these folders and videos; the API filters the videos only. */
+function fakeRoot(folders: string[], titles: string[]) {
+  return installFakeApi().on("GET", BROWSE, ({ query }) => {
+    const videos = titles.filter((title) => title.toLowerCase().includes(query.get("q") ?? ""));
+    return reply({
+      folder: null,
+      ancestors: [],
+      folders: folders.map((name) => subfolder(name)),
+      pinnedFolders: [],
+      pinnedVideos: [],
+      videos: videos.map((title) => videoDetail({ id: `vid_${title}`, title })),
+      nextCursor: null,
+      videoCount: videos.length,
+    });
+  });
+}
+
+describe("Library page, filtering by name", () => {
+  test("keeps the focus in the field in a folder that has only folders", async () => {
+    const api = fakeRoot(["Marketing", "Sales"], []);
+    const { user } = await renderLibrary();
+    const field = await screen.findByRole("searchbox", { name: "Filter by name" });
+
+    await user.click(field);
+    await user.keyboard("mark");
+
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("mark");
+    expect(screen.getByText("Marketing")).toBeVisible();
+    expect(screen.queryByText("Sales")).not.toBeInTheDocument();
+
+    await user.keyboard("zz");
+    await waitFor(() => {
+      expect(api.requestsTo("GET", BROWSE).some((request) => request.query.get("q") === "markzz")).toBe(true);
+    });
+    expect(await screen.findByText("Nothing here matches “markzz”")).toBeVisible();
+    expect(field).toHaveFocus();
+  });
+
+  test("does not call a folder empty while the answer to a cleared filter is on its way", async () => {
+    fakeRoot([], ["Keynote"]);
+    const { user } = await renderLibrary();
+    const field = await screen.findByRole("searchbox", { name: "Filter by name" });
+    await user.type(field, "zzz");
+    await waitFor(() => {
+      expect(screen.queryByText("Keynote")).not.toBeInTheDocument();
+    });
+
+    await user.clear(field);
+
+    expect(screen.queryByText("Your library is empty")).not.toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(await screen.findByText("Keynote")).toBeVisible();
+  });
+});
+
+/** Holds the answer to every change of a video until `answer` is called. */
+function holdChanges(api: FakeApi) {
+  const held = deferred<FakeReply>();
+  api.on("PATCH", "/api/v1/videos/:id", async () => held.promise);
+  return held.resolve;
+}
+
+describe("Library page, changing a video of the loaded list", () => {
+  test("pins a video on the second page: asks the API, and shows the pin before it answers", async () => {
+    const api = fakeLibrary();
+    holdChanges(api);
+    const { user } = await renderLibrary();
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Third clip" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+
+    expect(await screen.findByLabelText("Pinned")).toBeInTheDocument();
+    expect(screen.getByText("First clip")).toBeInTheDocument();
+    expect(api.requestsTo("PATCH", "/api/v1/videos/:id")).toMatchObject([
+      { path: "/api/v1/videos/vid_Thirdclip0", body: { pinned: true } },
+    ]);
+  });
+
+  test("takes the pin back when the API refuses it", async () => {
+    const api = fakeLibrary();
+    const answer = holdChanges(api);
+    const { user } = await renderLibrary();
+    await user.click(await screen.findByRole("button", { name: "Actions for First clip" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+    expect(await screen.findByLabelText("Pinned")).toBeInTheDocument();
+
+    answer(failure(403, "You cannot change this video"));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Pinned")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("First clip")).toBeInTheDocument();
+  });
+
+  test("saves a video's details while the library is still in the cache", async () => {
+    const api = fakeLibrary().on("PATCH", "/api/v1/videos/:id", reply({ status: "updated" }));
+    const { user } = await renderInApp(
+      <>
+        <LibraryPage folderId={null} view="grid" onViewChange={vi.fn()} sort="newest" onSortChange={vi.fn()} />
+        <SaveTitle />
+      </>,
+      { paths: ROUTES },
+    );
+    await screen.findByText("First clip");
+
+    await user.click(screen.getByRole("button", { name: "Save title" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/:id").map((request) => request.body)).toEqual([
+        { title: "Keynote", visibility: "public" },
+      ]);
+    });
+  });
+});
+
+/** Saves the way the video's page does. */
+function SaveTitle() {
+  const update = useUpdateVideo("vid_Firstclip0");
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        update.mutate({ title: "Keynote", visibility: "public" });
+      }}
+    >
+      Save title
+    </button>
+  );
 }
 
 describe("Library page, by what the viewer may do", () => {

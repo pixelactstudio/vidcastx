@@ -15,8 +15,8 @@ export function SettingRow({
   description?: ReactNode;
   /** The control's id, so its title names it. */
   htmlFor?: string;
-  /** The control. */
-  children: ReactNode;
+  /** The control; none for something only said. */
+  children?: ReactNode;
   align?: "start" | "center";
   className?: string;
 }) {

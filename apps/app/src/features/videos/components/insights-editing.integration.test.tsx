@@ -47,6 +47,29 @@ describe("editing what the AI wrote", () => {
     ]);
   });
 
+  test("saves the time typed last when Enter submits the chapters", async () => {
+    const api = installFakeApi().on("PUT", `${VIDEO}/chapters`, reply({ status: "updated", videoId: "vid_1" }));
+    const { user } = await renderInApp(
+      <ChaptersEditor
+        videoId="vid_1"
+        chapters={[{ start: 0, title: "Intro" }]}
+        duration={120}
+        currentTime={0}
+        onDone={vi.fn()}
+      />,
+    );
+
+    const start = screen.getByLabelText("Start of chapter 1");
+    await user.clear(start);
+    await user.type(start, "0:12{Enter}");
+
+    await waitFor(() => {
+      expect(api.requestsTo("PUT", `${VIDEO}/chapters`).map((request) => request.body)).toEqual([
+        { chapters: [{ start: 12, title: "Intro" }] },
+      ]);
+    });
+  });
+
   test("saves the summary with one key point per line", async () => {
     const api = installFakeApi().on("PUT", `${VIDEO}/summary`, reply({ status: "updated", videoId: "vid_1" }));
     const { user } = await renderInApp(

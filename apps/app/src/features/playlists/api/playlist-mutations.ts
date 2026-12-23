@@ -66,15 +66,15 @@ export function useDeletePlaylist(playlistId: string) {
   });
 }
 
-/** Replaces the playlist's videos, in order: reordering, adding several and removing all go through it. */
-export function useSetPlaylistVideos(playlistId: string) {
+/** Takes one video out; what somebody else added meanwhile stays. */
+export function useRemovePlaylistVideo(playlistId: string) {
   const store = useStorePlaylist();
   return useMutation({
-    mutationFn: async (videoIds: string[]) => unwrap(await playlists({ id: playlistId }).videos.put({ videoIds })),
+    mutationFn: async (videoId: string) => unwrap(await playlists({ id: playlistId }).videos({ videoId }).delete()),
     onSuccess: async (playlist) => {
       await store(playlist);
     },
-    onError: reportFailure("Could not change the playlist's videos"),
+    onError: reportFailure("Could not remove the video"),
   });
 }
 

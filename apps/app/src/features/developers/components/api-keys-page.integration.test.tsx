@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
@@ -96,6 +96,18 @@ function accessFor(dialog: Awaited<ReturnType<typeof startKey>>, resource: strin
 }
 
 describe("API keys page", () => {
+  test("keeps the keys on screen when a refresh fails", async () => {
+    const { api } = fakeKeyServer([apiKey()]);
+    const { queryClient } = await renderInApp(<ApiKeysPage />);
+    expect((await row(/CI pipeline/)).getByText("CI pipeline")).toBeVisible();
+
+    api.on("GET", "/api/v1/api-keys", failure(503, "Try later"));
+    await act(() => queryClient.refetchQueries());
+
+    expect((await row(/CI pipeline/)).getByText("CI pipeline")).toBeVisible();
+    expect(screen.queryByText("Could not load the API keys")).not.toBeInTheDocument();
+  });
+
   test("lists each key by name and prefix, with when it was last used", async () => {
     fakeKeyServer([apiKey(), apiKey({ id: "key_old", name: "Staging", lastUsedAt: new Date("2026-12-05T10:00:00Z") })]);
     await renderInApp(<ApiKeysPage />);

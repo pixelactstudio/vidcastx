@@ -1,7 +1,11 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
-import { pollWhileProcessing, STATUS_POLL_INTERVAL_MS } from "#app/features/videos/utils/video-status";
+import {
+  pollWhileProcessing,
+  pollWhileUnfinished,
+  STATUS_POLL_INTERVAL_MS,
+} from "#app/features/videos/utils/video-status";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
 import { publicApi } from "#app/lib/public-api";
@@ -21,7 +25,7 @@ export function videoQueryOptions(orgId: string, videoId: string) {
       const status: VideoStatus | undefined = query.state.data?.status;
       // A replacement on its way (MKT-44) swaps in when it is ready, so keep asking meanwhile.
       const replacement: VideoStatus | undefined = query.state.data?.replacement?.status;
-      return pollWhileProcessing([status, replacement].filter((value): value is VideoStatus => value !== undefined));
+      return pollWhileUnfinished([status, replacement].filter((value): value is VideoStatus => value !== undefined));
     },
   });
 }

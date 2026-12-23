@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, FilterLines, XClose } from "@untitledui/icons";
 import { z } from "zod";
@@ -96,11 +96,14 @@ function TagSearch({
   onValueChange: (value: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Clearing takes its own button away: the filter's button that comes back in its place gets the focus.
+  const [cleared, setCleared] = useState(false);
   if (value) {
     return (
       <Applied
         label={`Tag: ${value}`}
         onClear={() => {
+          setCleared(true);
           onValueChange(undefined);
         }}
       />
@@ -108,7 +111,7 @@ function TagSearch({
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
+      <PopoverTrigger autoFocus={cleared} render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
         Any tag
         <ChevronDown />
       </PopoverTrigger>
@@ -196,11 +199,14 @@ function ExternalIdFilter({
   onValueChange: (value: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Clearing takes its own button away: the filter's button that comes back in its place gets the focus.
+  const [cleared, setCleared] = useState(false);
   if (value) {
     return (
       <Applied
         label={`External ID: ${value}`}
         onClear={() => {
+          setCleared(true);
           onValueChange(undefined);
         }}
       />
@@ -208,7 +214,7 @@ function ExternalIdFilter({
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
+      <PopoverTrigger autoFocus={cleared} render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
         External ID
         <ChevronDown />
       </PopoverTrigger>
@@ -228,11 +234,17 @@ function ExternalIdFilter({
 /** The filters in a row, from a tablet up. */
 export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
   const tagOptions = useTagOptions(filters.tag);
+  const row = useRef<HTMLDivElement>(null);
   const apply = (change: Partial<AllVideosFilters>) => {
     onFiltersChange({ ...change, page: 1 });
   };
+  /** For a button that goes away with what it clears: the focus moves to the first filter. */
+  const clear = (change: Partial<AllVideosFilters>) => {
+    apply(change);
+    row.current?.querySelector("button")?.focus();
+  };
   return (
-    <div className="max-md:hidden">
+    <div ref={row} className="max-md:hidden">
       <ToolbarFilters>
         <FilterMenu
           label="Status"
@@ -301,7 +313,7 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
           <Applied
             label={REVIEW_LABELS[filters.review]}
             onClear={() => {
-              apply({ review: undefined });
+              clear({ review: undefined });
             }}
           />
         ) : null}
@@ -310,7 +322,7 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
             variant="link"
             className="ml-2"
             onClick={() => {
-              apply(NO_FILTERS);
+              clear(NO_FILTERS);
             }}
           >
             Clear filters

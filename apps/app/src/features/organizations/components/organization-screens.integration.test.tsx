@@ -16,7 +16,7 @@ const SCHOOLS: OrganizationSummary = {
   slug: "acme-schools",
   role: "member",
   viaParent: false,
-  parentName: "Acme",
+  parent: { id: "org_acme", name: "Acme" },
   suspended: false,
 };
 
@@ -82,5 +82,21 @@ describe("Blocked organization", () => {
     expect(screen.getByRole("heading", { name: "Organization suspended" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Create an organization" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+  });
+
+  test("forgets what the person was shown when they sign out", async () => {
+    installFakeApi().on("POST", "/api/auth/sign-out", reply({ success: true }));
+    const { user, router, queryClient } = await renderInApp(
+      <BlockedOrganizationScreen reason="org_suspended" organizationName="Acme" others={[]} />,
+      { paths: PATHS },
+    );
+    queryClient.setQueryData(["org", "org_test", "library"], ["secret"]);
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in");
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
   });
 });

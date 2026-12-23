@@ -96,7 +96,10 @@ export const HomeResponse = t.Object({
         }),
       ),
     }),
-    { description: "Live streams with an encoder. Null when live streaming is off or you are limited to some folders" },
+    {
+      description:
+        "Live streams with an encoder. Null when live streaming is off, you are limited to some folders, or the API key lacks `live:read`",
+    },
   ),
 });
 

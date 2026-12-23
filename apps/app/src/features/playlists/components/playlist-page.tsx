@@ -43,33 +43,36 @@ import { Thumbnail } from "#app/components/thumbnail";
 import { env } from "#app/env";
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import {
+  useAddToPlaylist,
   useDeletePlaylist,
-  useSetPlaylistVideos,
+  useMovePlaylistVideo,
+  useRemovePlaylistVideo,
   useUpdatePlaylist,
 } from "#app/features/playlists/api/playlist-mutations";
 import { playlistQueryOptions } from "#app/features/playlists/api/playlist-queries";
 import { AddVideosDialog } from "#app/features/playlists/components/add-videos-dialog";
 import { VisibilityField } from "#app/features/playlists/components/playlist-form-fields";
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
-import { appendNew, moveItem } from "#app/features/playlists/utils/playlist-order";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
-import { ApiError } from "#app/lib/api-error";
+import { ApiError, isRefusal } from "#app/lib/api-error";
 import { formatDuration } from "#app/lib/format";
+
+function detailsOf({ title, description, visibility }: PlaylistDetail): PlaylistValues {
+  return { title, description: description ?? "", visibility };
+}
 
 /** The title, description and visibility; "Save" waits until something differs. */
 function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
   const update = useUpdatePlaylist(playlist.id);
-  const defaultValues: PlaylistValues = {
-    title: playlist.title,
-    description: playlist.description ?? "",
-    visibility: playlist.visibility,
-  };
   const form = useAppForm({
-    defaultValues,
+    // A form nobody has touched follows the playlist; a half-typed one stays when its videos change.
+    defaultValues: detailsOf(playlist),
     validators: { onSubmit: PlaylistSchema },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, formApi }) => {
       try {
-        await update.mutateAsync(playlistBody(value));
+        const saved = await update.mutateAsync(playlistBody(value));
+        // What was typed while it was being saved is still to be saved.
+        if (formApi.state.values === value) formApi.reset(detailsOf(saved));
       } catch (error) {
         console.error("could not save the playlist", error);
       }
@@ -279,10 +282,11 @@ function VideosSection({
   canEdit: boolean;
   onAdd: () => void;
 }) {
-  const setVideos = useSetPlaylistVideos(playlist.id);
-  const ids = playlist.videos.map((video) => video.id);
+  const moveVideo = useMovePlaylistVideo(playlist.id);
+  const removeVideo = useRemovePlaylistVideo(playlist.id);
   const move = (from: number, to: number) => {
-    setVideos.mutate(moveItem(ids, from, to));
+    const video = playlist.videos[from];
+    if (video) moveVideo.mutate({ videoId: video.id, position: to });
   };
   const drag = useRowDrag(move);
 
@@ -319,9 +323,9 @@ function VideosSection({
             key={video.id}
             video={video}
             index={index}
-            count={ids.length}
+            count={playlist.videos.length}
             canEdit={canEdit}
-            busy={setVideos.isPending}
+            busy={moveVideo.isPending || removeVideo.isPending}
             target={drag.target(index)}
             dragged={drag.from === index}
             drag={drag.props(index)}
@@ -329,7 +333,7 @@ function VideosSection({
               move(index, to);
             }}
             onRemove={() => {
-              setVideos.mutate(ids.filter((id) => id !== video.id));
+              removeVideo.mutate(video.id);
             }}
           />
         ))}
@@ -414,7 +418,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanEdit();
   const playlist = useQuery(playlistQueryOptions(orgId, playlistId));
-  const setVideos = useSetPlaylistVideos(playlistId);
+  const addVideos = useAddToPlaylist();
   const [adding, setAdding] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const crumbs = [{ label: "Playlists", to: "/playlists" as const }];
@@ -427,7 +431,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       </div>
     );
   }
-  if (playlist.isError) {
+  // A refresh that failed leaves the playlist on screen; that it is gone does not.
+  if (playlist.isLoadingError || isRefusal(playlist.error)) {
     const notFound = playlist.error instanceof ApiError && playlist.error.status === 404;
     if (!notFound) {
       return (
@@ -500,7 +505,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                 <CardTitle>Details</CardTitle>
               </CardHeader>
               <CardContent>
-                <DetailsForm key={String(data.updatedAt)} playlist={data} />
+                {/* Under 1024px the card is hidden and the dialog has the form: one at a time, as they share field IDs. */}
+                {detailsOpen ? null : <DetailsForm playlist={data} />}
               </CardContent>
             </Card>
           ) : null}
@@ -523,7 +529,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                 <DialogTitle>Details</DialogTitle>
               </DialogHeader>
               <DialogBody>
-                <DetailsForm key={String(data.updatedAt)} playlist={data} />
+                <DetailsForm playlist={data} />
               </DialogBody>
             </DialogContent>
           </Dialog>
@@ -531,9 +537,9 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             open={adding}
             onOpenChange={setAdding}
             existing={ids}
-            pending={setVideos.isPending}
-            onAdd={(added) => {
-              setVideos.mutate(appendNew(ids, added));
+            pending={addVideos.isPending}
+            onAdd={(videoIds) => {
+              addVideos.mutate({ playlistId, videoIds });
             }}
           />
         </>

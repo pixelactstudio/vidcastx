@@ -17,6 +17,7 @@ import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
 import { ORG_ROLES } from "#app/lib/permissions";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
+import { useExistingPage } from "#app/lib/use-existing-page";
 
 const PAGE_SIZES = [20, 50, 100] as const;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -45,6 +46,14 @@ export function MembersTab({ search, onSearchChange, viewer, actions }: MembersT
       sort: search.sort,
     }),
     placeholderData: keepPreviousData,
+  });
+  useExistingPage({
+    page,
+    size,
+    total: list.isPlaceholderData ? undefined : list.data?.total,
+    onPageChange: (last) => {
+      onSearchChange({ ...search, page: last === 1 ? undefined : last });
+    },
   });
   // Any change to what is listed starts again at the first page.
   const narrow = (next: Partial<MembersSearch>) => {
@@ -76,7 +85,7 @@ export function MembersTab({ search, onSearchChange, viewer, actions }: MembersT
           }}
         />
       </Toolbar>
-      {list.isError ? (
+      {list.isLoadingError ? (
         <ErrorState
           title="The members could not be loaded"
           error={list.error}

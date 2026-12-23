@@ -200,7 +200,7 @@ function ApiKeysContent() {
         }
       />
 
-      {keys.isError ? (
+      {keys.isLoadingError ? (
         <ErrorState
           title="Could not load the API keys"
           error={keys.error}

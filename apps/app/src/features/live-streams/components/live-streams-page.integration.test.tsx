@@ -164,6 +164,29 @@ describe("Live streams page", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
+  test("keeps the streams on screen when more of them could not be loaded", async () => {
+    installFakeApi().on("GET", "/api/v1/live-streams", ({ query }) =>
+      query.get("cursor") === "next"
+        ? failure(503, "Try later")
+        : reply({ ...list([liveStream({ name: "Town hall" })]), total: 2, nextCursor: "next" }),
+    );
+    const { user, queryClient } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
+    await screen.findAllByText("Town hall");
+
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    await waitFor(() => {
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map((query) => query.state.status),
+      ).toContain("error");
+    });
+    expect(screen.getAllByText("Town hall").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Could not load the live streams")).not.toBeInTheDocument();
+  });
+
   test("creates a stream with every setting, shows its key once, then opens its page", async () => {
     const api = fakeLiveServer([]);
     const { user, router } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });

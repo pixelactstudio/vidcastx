@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { asc, eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-schema";
 import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { useTestApp } from "./helpers/app";
@@ -79,6 +82,34 @@ describe("playlists", () => {
 
     const listed = await call("GET", `/playlists?videoId=${a.id}`, { headers: owner.headers });
     expect(await listed.json()).toMatchObject({ playlists: [{ id: playlist.id, videoCount: 2, containsVideo: true }] });
+  });
+
+  it("gives every video its own position when several people change the playlist at once", async () => {
+    const { orgId, headers } = await createSession();
+    const videos = await Promise.all(Array.from({ length: 10 }, async () => insertVideo(orgId, { status: "ready" })));
+    const [moved, removed, ...added] = videos.map((video) => video.id);
+    if (!moved || !removed) throw new Error("no videos");
+    const created = await call("POST", "/playlists", {
+      headers,
+      body: { title: "Course", videoIds: [moved, removed] },
+    });
+    const path = `/playlists/${(await json<PlaylistBody>(created)).id}/videos`;
+
+    const responses = await Promise.all([
+      ...added.map(async (videoId) => call("POST", path, { headers, body: { videoId } })),
+      call("PATCH", `${path}/${moved}`, { headers, body: { position: 5 } }),
+      call("DELETE", `${path}/${removed}`, { headers }),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual(responses.map(() => 200));
+    const rows = await db
+      .select({ videoId: playlistItems.videoId, position: playlistItems.position })
+      .from(playlistItems)
+      .innerJoin(playlists, eq(playlists.id, playlistItems.playlistId))
+      .where(eq(playlists.orgId, orgId))
+      .orderBy(asc(playlistItems.position));
+    expect(rows.map((row) => row.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(rows.map((row) => row.videoId).toSorted()).toEqual([moved, ...added].toSorted());
   });
 
   it("lists each playlist with its length and its first poster", async () => {

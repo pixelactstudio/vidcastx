@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countLabel, FOLDER_ID_PATTERN, folderCounts, folderDeleteMessage, pinnedFirst } from "./browse";
-
-describe("pinnedFirst", () => {
-  it("puts pinned items ahead of the rest and keeps each group's order", () => {
-    const pinned = [{ id: "p1", pinned: true }];
-    const rest = [
-      { id: "a", pinned: false },
-      { id: "b", pinned: false },
-    ];
-    expect(pinnedFirst(pinned, rest).map((item) => item.id)).toEqual(["p1", "a", "b"]);
-  });
-});
+import { countLabel, FOLDER_ID_PATTERN, folderCounts, folderDeleteMessage } from "./browse";
 
 describe("FOLDER_ID_PATTERN", () => {
   it("accepts folder ids and rejects other ids", () => {

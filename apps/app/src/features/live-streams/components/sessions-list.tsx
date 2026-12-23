@@ -106,7 +106,7 @@ export function SessionsList({ stream, now }: { stream: LiveStream; now: number 
   // A full page means the stream went live more often than what is shown.
   const full = sessions.data?.length === limit;
 
-  if (sessions.isError) {
+  if (sessions.isLoadingError) {
     return (
       <ErrorState
         title="Could not load the sessions"

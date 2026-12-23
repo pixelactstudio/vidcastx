@@ -61,15 +61,6 @@ export function buildShareLinks(appUrl: string, playbackId: string, video: Share
   return { watchUrl, embedUrl, iframe, responsiveIframe };
 }
 
-/** The web-component snippet: the player's script tag and a `<vidcastx-player>` pointed at the API. */
-export function buildPlayerSnippet(apiUrl: string, playbackId: string): string {
-  const api = trimTrailingSlashes(apiUrl);
-  return [
-    `<script src="${PLAYER_SCRIPT_URL}"></script>`,
-    `<vidcastx-player playback-id="${encodeURIComponent(playbackId)}" api-url="${api}"></vidcastx-player>`,
-  ].join("\n");
-}
-
 /** How an embedded player starts. */
 export interface EmbedOptions {
   autoplay?: boolean;

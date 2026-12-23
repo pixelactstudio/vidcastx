@@ -134,4 +134,18 @@ describe("GET /api/v1/home", () => {
     expect(theirs.liveNow).toBeNull();
     expect(theirs.inProgress.items.map((video) => video.id)).toEqual([inFolder.id]);
   });
+
+  it("shows live streams only to an API key that may read them", async () => {
+    const owner = await createSession();
+    await insertLiveStream(owner.orgId, { status: "active" });
+    const homeWith = async (scopes: ("videos:read" | "live:read")[]) => {
+      const { data: key } = await api.v1["api-keys"].post({ name: "Dashboard", scopes }, { headers: owner.headers });
+      if (!key) throw new Error("no API key");
+      const { data } = await api.v1.home.get({ headers: { authorization: `Bearer ${key.secret}` } });
+      return data;
+    };
+
+    expect(await homeWith(["videos:read"])).toMatchObject({ inProgress: { count: 0 }, liveNow: null });
+    expect(await homeWith(["videos:read", "live:read"])).toMatchObject({ liveNow: { count: 1 } });
+  });
 });

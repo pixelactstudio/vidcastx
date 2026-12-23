@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronDown, Film01, Folder, Plus, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
@@ -44,10 +44,9 @@ import {
   useUpload,
   validateUploadFile,
 } from "#app/features/uploads";
-import { useImportVideo } from "#app/features/videos";
+import { useImportVideo, useInvalidateVideos } from "#app/features/videos";
 import { errorMessage } from "#app/lib/api-error";
 import { formatBytes } from "#app/lib/format";
-import { queryKeys } from "#app/lib/query-keys";
 
 interface UploadDialogProps {
   open: boolean;
@@ -434,8 +433,7 @@ export function UploadDialog({
   initialSource = "file",
   defaultVisibility = "private",
 }: UploadDialogProps) {
-  const queryClient = useQueryClient();
-  const { id: orgId } = useActiveOrg();
+  const invalidateVideos = useInvalidateVideos();
   const importVideo = useImportVideo();
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [imported, setImported] = useState<{ id: string; title: string } | null>(null);
@@ -443,8 +441,8 @@ export function UploadDialog({
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function refreshLibrary() {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
+  function refreshVideos() {
+    void invalidateVideos();
   }
 
   function uploadFiles(value: UploadFormValues) {
@@ -457,7 +455,7 @@ export function UploadDialog({
           folderId: value.folderId,
           visibility: value.visibility,
           ...optionalVideoFields(value),
-          onSettled: refreshLibrary,
+          onSettled: refreshVideos,
         }),
       );
       return;
@@ -468,7 +466,7 @@ export function UploadDialog({
         title: titleFromFilename(file.name),
         folderId: value.folderId,
         visibility: value.visibility,
-        onSettled: refreshLibrary,
+        onSettled: refreshVideos,
       });
     }
     toast.success(`Uploading ${String(value.files.length)} videos`, {

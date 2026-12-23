@@ -31,3 +31,8 @@ export const STATUS_POLL_INTERVAL_MS = 4000;
 export function pollWhileProcessing(statuses: readonly VideoStatus[] | undefined): number | false {
   return statuses?.some((status) => isInFlight(status)) ? STATUS_POLL_INTERVAL_MS : false;
 }
+
+/** The same for the video on screen, which also waits for a draft's file to reach the server. */
+export function pollWhileUnfinished(statuses: readonly VideoStatus[]): number | false {
+  return statuses.includes("draft") ? STATUS_POLL_INTERVAL_MS : pollWhileProcessing(statuses);
+}

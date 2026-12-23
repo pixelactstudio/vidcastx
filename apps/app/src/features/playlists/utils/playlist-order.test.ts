@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appendNew, clampIndex, moveItem, nextIndex } from "./playlist-order";
-
-describe("moveItem", () => {
-  it("moves an item up and down", () => {
-    expect(moveItem(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
-    expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
-  });
-
-  it("leaves the list alone for a move off either end", () => {
-    expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
-    expect(moveItem(["a", "b"], 1, 2)).toEqual(["a", "b"]);
-  });
-});
+import { appendNew, clampIndex, nextIndex } from "./playlist-order";
 
 describe("appendNew", () => {
   it("adds only what is missing, once", () => {

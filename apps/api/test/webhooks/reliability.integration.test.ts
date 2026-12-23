@@ -234,6 +234,18 @@ describe("endpoint health (AI-10)", () => {
     const { data } = await api.v1.webhooks({ id: endpoint.id }).patch({ enabled: true }, { headers: owner.headers });
     expect(data).toMatchObject({ enabled: true, failingSince: null, disabledReason: null, consecutiveFailures: 0 });
   });
+
+  it("keeps the health record of an endpoint that was already on", async () => {
+    const owner = await createSession();
+    const failingSince = daysAgo(4);
+    const endpoint = await insertEndpoint({ orgId: owner.orgId, failingSince, consecutiveFailures: 12 });
+
+    const { data } = await api.v1
+      .webhooks({ id: endpoint.id })
+      .patch({ enabled: true, description: "Orders" }, { headers: owner.headers });
+
+    expect(data).toMatchObject({ description: "Orders", failingSince, consecutiveFailures: 12 });
+  });
 });
 
 describe("the delivery relay (AI-09)", () => {

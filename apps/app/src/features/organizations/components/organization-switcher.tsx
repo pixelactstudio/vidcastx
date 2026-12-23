@@ -96,12 +96,12 @@ export function OrganizationSwitcher({ rail = false }: { rail?: boolean }) {
         <CommandGroup heading={searchable || phone ? undefined : "Organizations"} className="p-0">
           {active.organizations.map((organization) => {
             const current = organization.id === active.id;
-            const second = current ? role : organization.parentName ? `in ${organization.parentName}` : null;
+            const second = current ? role : organization.parent ? `in ${organization.parent.name}` : null;
             return (
               <CommandItem
                 key={organization.id}
                 value={`${organization.name} ${organization.id}`}
-                keywords={organization.parentName ? [organization.parentName] : undefined}
+                keywords={organization.parent ? [organization.parent.name] : undefined}
                 aria-current={current ? "true" : undefined}
                 className="min-h-10"
                 onSelect={() => {
