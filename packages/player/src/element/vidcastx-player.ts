@@ -1,16 +1,14 @@
 import "@videojs/html/video/player";
-import "@videojs/html/video/skin";
 import "@videojs/html/live-video/player";
-import "@videojs/html/live-video/skin";
 import "@videojs/html/media/hlsjs-video";
 import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
-import type { AudioEngine } from "../core/audio-tracks";
 import type { CallToAction } from "../core/calls-to-action";
 import type { EndScreen } from "../core/end-screen";
 import type { LiveRecording, LiveView } from "../core/live";
+import type { PlayerMessage } from "../core/message";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
@@ -18,12 +16,12 @@ import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
 import type { WatchMeter } from "../core/watch-meter";
 import type { WhepSession } from "../core/whep";
-import type { VidcastxAudioMenuElement } from "./audio-menu";
-import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
+import type { IconName } from "./icons";
+import type { MenuChoice } from "./menu";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
-import { audioMenuLabels } from "../core/audio-tracks";
+import type { SkinParts, VidcastxSkinElement } from "./skin";
 import { endCallToAction, overlayAt } from "../core/calls-to-action";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endScreen } from "../core/end-screen";
@@ -39,6 +37,7 @@ import {
   reconnectDelay,
   shouldStartLive,
 } from "../core/live";
+import { messageText } from "../core/message";
 import {
   cssAspectRatio,
   FAILURE_MESSAGES,
@@ -59,8 +58,10 @@ import {
 } from "../core/options";
 import { playbackEndpoints } from "../core/playback-api";
 import { pickResume, sourceKey } from "../core/resume";
+import { AUTO, OFF, settingsFor } from "../core/settings";
 import { parseStartTime } from "../core/start-time";
-import { chapterIndexAt, playerTracks } from "../core/tracks";
+import { textOn } from "../core/text-on";
+import { chapterIndexAt, formatTimestamp, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId, pageViewerId } from "../core/viewer-id";
 import { createWatchMeter, watchUrl } from "../core/watch-meter";
@@ -70,13 +71,23 @@ import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxMenuActionEvent,
   VidcastxNextEvent,
   VidcastxProgressEvent,
   VidcastxQualityChangeEvent,
+  VidcastxResumeChoiceEvent,
   VidcastxTimeUpdateEvent,
 } from "./events";
-import { liveEdgeStart, playerStore, seekableRanges } from "./player-store";
-import { adoptStyles, PLAYER_CSS } from "./styles";
+import { iconMarkup } from "./icons";
+import {
+  isPictureInPicture,
+  liveEdgeStart,
+  playerStore,
+  seekableRanges,
+  settingsState,
+  storeAction,
+} from "./player-store";
+import { adoptStyles, CUE_CSS, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
 
@@ -93,16 +104,33 @@ const OPTION_ATTRIBUTES = [
   "preload",
   "max-resolution",
   "playback-rate",
+  "menu-action",
+  "resume-time",
+  "no-title",
 ] as const;
 /** Tracking options: read when a video loads. */
 const TRACKING_ATTRIBUTES = ["disable-tracking", "disable-viewer-id"] as const;
 /** Media events the element passes on as they are. */
 const FORWARDED_EVENTS = ["seeking", "seeked", "ratechange", "volumechange", "waiting", "playing"] as const;
-/** Hides the skin's controls (inside its shadow root) for `no-controls`. */
-const NO_CONTROLS_CSS = "media-controls, media-title { display: none !important; }";
-const NO_CONTROLS_STYLE_ID = "vidcastx-no-controls";
+/** The picture of each live screen. */
+const LIVE_ICONS: Record<keyof typeof LIVE_MESSAGES, IconName> = {
+  waiting: "broadcast",
+  reconnecting: "offline",
+  ended: "broadcast",
+  disabled: "broadcast",
+};
+/** The picture of each failure's screen. */
+const FAILURE_ICONS: Record<PlaybackFailure, IconName> = {
+  "not-found": "film",
+  "needs-token": "lock",
+  "bad-token": "clock",
+  "not-ready": "film",
+  unavailable: "alert",
+};
+/** Failures that asking again can get past. */
+const RETRYABLE: ReadonlySet<PlayerErrorCode> = new Set(["not-found", "not-ready", "unavailable", "playback"]);
 
-/** The Video.js preset the element renders: the on-demand player, or the live one (live button, no timeline). */
+/** The Video.js preset the element renders: the on-demand player, or the live one (live button, no duration). */
 type PlayerKind = "video" | "live";
 
 /**
@@ -121,6 +149,59 @@ type MetadataResult =
   | { kind: "ok"; metadata: PlaybackMetadata }
   | { kind: "failed"; failure: PlaybackFailure }
   | { kind: "aborted" };
+
+/** What a screen over the video says, and what its button does. */
+interface Screen {
+  icon: IconName;
+  message: PlayerMessage;
+  action?: { label: string; icon?: IconName; run: () => void };
+}
+
+/** Static markup of `./icons` as an element. */
+function icon(name: IconName): Element {
+  const holder = document.createElement("template");
+  holder.innerHTML = iconMarkup(name);
+  const element = holder.content.firstElementChild;
+  if (!element) throw new TypeError(`vidcastx-player: there is no icon ${name}`);
+  return element;
+}
+
+function textElement<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text: string,
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function button(className: string, text: string, onClick: () => void, iconName?: IconName): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = className;
+  if (iconName) element.append(icon(iconName));
+  if (text !== "") element.append(textElement("span", "button-text", text));
+  element.addEventListener("click", onClick);
+  return element;
+}
+
+function renderScreen(container: HTMLElement, { icon: name, message, action }: Screen): void {
+  const words = textElement("div", "screen-words", "");
+  words.append(textElement("p", "screen-title", message.title));
+  if (message.text !== undefined) words.append(textElement("p", "screen-text", message.text));
+  const parts: Element[] = [icon(name), words];
+  if (action) parts.push(button("button screen-action", action.label, action.run, action.icon));
+  container.replaceChildren(...parts);
+}
+
+function hiddenElement(className: string): HTMLDivElement {
+  const element = document.createElement("div");
+  element.className = className;
+  element.hidden = true;
+  return element;
+}
 
 function chapterOf(chapters: readonly ChapterCue[], index: number): PlayerChapter | null {
   const cue = chapters[index];
@@ -152,11 +233,13 @@ function isAbort(error: unknown): boolean {
  * `<vidcastx-player playback-id="pb_…" api-url="https://api.example.com" token="…">`
  *
  * Loads a video's playback metadata from a Vidcastx API and plays its HLS
- * stream in a Video.js v10 player: hls.js wherever Media Source Extensions
- * work, the browser's own HLS elsewhere (iOS). Chapters mark the timeline
- * and open from a menu, the storyboard previews frames while scrubbing, and
- * the settings menu carries captions, quality and speed. Counts one view
- * when playback starts.
+ * stream with Video.js v10: hls.js wherever Media Source Extensions work,
+ * the browser's own HLS elsewhere (iOS). The controls are the player's own
+ * skin (`./skin`): chapters mark the timeline and open from their name in
+ * the bar, the storyboard previews frames while scrubbing, and the settings
+ * menu carries captions, audio, quality and speed. Its size picks the layout
+ * (from 512 px, compact, and small under 360 px). Counts one view when
+ * playback starts.
  *
  * A live stream's playback ID plays in live mode: a live badge that goes
  * back to the live edge, no duration, a waiting screen until the stream
@@ -173,7 +256,9 @@ function isAbort(error: unknown): boolean {
  * `start-time` (`90`, `1:30`, `1m30s`), `end-time` (pauses there), `autoplay`,
  * `muted`, `loop`, `poster` (overrides the video's poster), `default-captions`
  * (a language such as `en`, or `off`), `accent-color` (hex), `no-controls`,
- * `preload` (`none`, `metadata`, `auto`), `max-resolution` (such as `720`),
+ * `no-title`, `menu-action` (the label of one more settings row, which fires
+ * `menuaction`), `resume-time` (offers to continue there; `resumechoice`
+ * says what the viewer chose), `preload` (`none`, `metadata`, `auto`), `max-resolution` (such as `720`),
  * `playback-rate` (the speed to start at), `disable-tracking` (counts no view)
  * and `disable-viewer-id` (counts the view without storing a viewer ID).
  * `end-screen` shows Replay when the video ends; `next-playback-id` (with
@@ -186,7 +271,8 @@ function isAbort(error: unknown): boolean {
  * Events: `play`, `pause`, `ended`, `timeupdate`, `seeking`, `seeked`,
  * `ratechange`, `volumechange`, `waiting` (buffering), `playing`,
  * `qualitychange`, `milestone` (25, 50, 75 and 100 percent), `chapterchange`,
- * `error`, `livestatechange`, `next`, `calltoaction`.
+ * `error`, `livestatechange`, `next`, `calltoaction`, `menuaction`,
+ * `resumechoice`.
  */
 export class VidcastxPlayerElement extends HTMLElement {
   static readonly tagName = "vidcastx-player";
@@ -199,8 +285,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #kind: PlayerKind | null = null;
   #store: PlayerStore | null = null;
   #media: HlsJsVideoElement | null = null;
-  #menu: VidcastxChaptersElement | null = null;
-  #audioMenu: VidcastxAudioMenuElement | null = null;
+  #skin: VidcastxSkinElement | null = null;
+  #parts: SkinParts | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
   /** Replay and "Up next" after a video ends (`end-screen`, `next-playback-id`). */
@@ -211,6 +297,12 @@ export class VidcastxPlayerElement extends HTMLElement {
   #ctaShown: string | null = null;
   /** Overlays the viewer closed, which stay closed for this video. */
   #ctaDismissed = new Set<string>();
+  /** "You stopped at 3:21", for `resume-time`. */
+  #resumePrompt: HTMLElement | null = null;
+  /** Whether the viewer answered the prompt, or started the video without it. */
+  #resumeAnswered = false;
+  /** Shown in place of the video while it plays in picture in picture. */
+  #pipScreen: HTMLElement | null = null;
   /** Start playing as soon as the next video loads (the viewer picked it on the end screen). */
   #playWhenLoaded = false;
   /** The DVR seek bar (live streams only). */
@@ -294,6 +386,9 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#applyStartTime();
     } else if (name === "poster") {
       this.#syncPoster();
+    } else if (name === "resume-time") {
+      this.#resumeAnswered = false;
+      this.#syncResumePrompt();
     } else if (isOptionAttribute(name)) {
       this.#syncOption(name);
     } else if (isMediaFlag(name)) {
@@ -494,48 +589,51 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#built = built;
     this.#kind = kind;
 
-    const player = document.createElement(kind === "live" ? "live-video-player" : "video-player");
-    const skin = document.createElement(kind === "live" ? "live-video-skin" : "video-skin");
+    const live = kind === "live";
+    const player = document.createElement(live ? "live-video-player" : "video-player");
+    const skin = document.createElement("vidcastx-skin");
+    const parts = skin.setup(live);
     const media = document.createElement("hlsjs-video");
     media.setAttribute("playsinline", "");
     // A live stream buffers in full from the start: with the default `metadata`, hls.js loads one
     // segment and then waits for `play()` (see `#playLive` for when the player calls it).
-    if (kind === "live") media.setAttribute("preload", "auto");
+    if (live) media.setAttribute("preload", "auto");
     else this.#syncPreload(media);
-    const menu = document.createElement("vidcastx-chapters");
-    const audioMenu = document.createElement("vidcastx-audio-menu");
-    // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
-    const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
-    skin.append(media, menu, audioMenu, ...(dvr ? [dvr] : []));
+    // Only a live stream has the DVR bar; it stays hidden unless the stream has a DVR window.
+    const dvr = live ? document.createElement("vidcastx-dvr-bar") : null;
+    dvr?.setAttribute("slot", "dvr");
+    skin.append(media, ...(dvr ? [dvr] : []));
+    if (media.shadowRoot) adoptStyles(media.shadowRoot, CUE_CSS);
     player.append(skin);
 
-    const message = document.createElement("div");
-    message.className = "vidcastx-message";
+    const message = hiddenElement("screen vidcastx-message");
     message.setAttribute("role", "alert");
-    message.hidden = true;
-    const liveScreen = document.createElement("div");
-    liveScreen.className = "vidcastx-live-screen";
+    const liveScreen = hiddenElement("screen vidcastx-live-screen");
     liveScreen.setAttribute("role", "status");
-    liveScreen.hidden = true;
-    const endScreenElement = document.createElement("div");
-    endScreenElement.className = "vidcastx-end-screen";
-    endScreenElement.hidden = true;
-    const ctaOverlay = document.createElement("div");
-    ctaOverlay.className = "vidcastx-cta";
-    ctaOverlay.hidden = true;
-    this.replaceChildren(player, message, liveScreen, endScreenElement, ctaOverlay);
+    const endScreenElement = hiddenElement("screen end vidcastx-end-screen");
+    const pipScreen = hiddenElement("screen vidcastx-pip-screen");
+    const ctaOverlay = hiddenElement("card vidcastx-cta");
+    const resumePrompt = hiddenElement("card vidcastx-resume");
+    resumePrompt.setAttribute("role", "group");
+    resumePrompt.setAttribute("aria-label", "Resume");
+    for (const layer of [ctaOverlay, resumePrompt, endScreenElement, pipScreen, liveScreen, message]) skin.layer(layer);
+    this.replaceChildren(player);
 
     this.#player = player;
+    this.#skin = skin;
+    this.#parts = parts;
     this.#media = media;
-    this.#menu = menu;
-    this.#audioMenu = audioMenu;
     this.#message = message;
     this.#liveScreen = liveScreen;
     this.#endScreen = endScreenElement;
+    this.#pipScreen = pipScreen;
     this.#ctaOverlay = ctaOverlay;
+    this.#resumePrompt = resumePrompt;
     this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
     this.#syncAccentColor();
+    this.#syncControls();
+    this.#syncTitle();
 
     const on = (target: EventTarget, type: string, listener: (event: Event) => void) => {
       target.addEventListener(type, listener, { signal });
@@ -575,11 +673,6 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#applyStartTime();
       this.#applyPlaybackRate();
       this.#applyCaptions();
-      this.#syncAudioTracks();
-      this.#syncControls();
-    });
-    on(audioMenu, "vidcastx-audio-select", (event) => {
-      if (event instanceof CustomEvent) this.#selectAudioTrack(event.detail);
     });
     on(media, "seeked", () => {
       const end = parseStartTime(this.endTime);
@@ -606,13 +699,6 @@ export class VidcastxPlayerElement extends HTMLElement {
     on(media, "error", () => {
       this.#onMediaError();
     });
-    menu.addEventListener(
-      "vidcastx-chapter-select",
-      (event) => {
-        this.seekTo(event.detail.startTime);
-      },
-      { signal },
-    );
     dvr?.addEventListener(
       "vidcastx-dvr-seek",
       (event) => {
@@ -620,6 +706,18 @@ export class VidcastxPlayerElement extends HTMLElement {
       },
       { signal },
     );
+    on(parts.settingsButton, "click", () => {
+      parts.menu.toggle("settings", parts.settingsButton);
+    });
+    const { chapter } = parts;
+    if (chapter) {
+      on(chapter.button, "click", () => {
+        this.#openChapters(parts, chapter.button);
+      });
+    }
+    parts.menu.onSelect = (choice) => {
+      this.#onMenuChoice(choice);
+    };
 
     const store = playerStore(player);
     this.#store = store;
@@ -627,24 +725,18 @@ export class VidcastxPlayerElement extends HTMLElement {
       console.error("vidcastx-player: <video-player> has no store, so chapters and thumbnails are off");
       return;
     }
-    const syncMenuVisibility = () => {
-      menu.toggleAttribute("data-hidden", !store.controlsVisible && !menu.open);
-      audioMenu.toggleAttribute("data-hidden", !store.controlsVisible && !audioMenu.open);
-    };
-    const lockControlsWhileOpen = (open: boolean) => {
+    parts.menu.onOpenChange = (open) => {
       this.#releaseControls?.();
       this.#releaseControls = open ? store.requestControlsLock() : null;
-      syncMenuVisibility();
+      parts.shield.hidden = !open;
     };
-    menu.onOpenChange = lockControlsWhileOpen;
-    audioMenu.onOpenChange = lockControlsWhileOpen;
-    const unsubscribe = store.subscribe(() => {
-      syncMenuVisibility();
+    const sync = () => {
+      this.#syncMenu();
+      this.#syncPictureInPicture();
       this.#syncDvr();
-    });
-    signal.addEventListener("abort", unsubscribe, { once: true });
-    syncMenuVisibility();
-    this.#syncDvr();
+    };
+    signal.addEventListener("abort", store.subscribe(sync), { once: true });
+    sync();
   }
 
   #teardown(): void {
@@ -668,23 +760,28 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#closeWebRtc();
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
+    if (this.#parts) {
+      this.#parts.menu.close();
+      this.#parts.menu.onOpenChange = null;
+      this.#parts.menu.onSelect = null;
+    }
     this.#releaseControls?.();
     this.#releaseControls = null;
     this.#built?.abort();
     this.#built = null;
-    if (this.#menu) this.#menu.onOpenChange = null;
-    if (this.#audioMenu) this.#audioMenu.onOpenChange = null;
     this.replaceChildren();
     this.#player = null;
+    this.#skin = null;
+    this.#parts = null;
     this.#store = null;
     this.#media = null;
-    this.#menu = null;
-    this.#audioMenu = null;
     this.#message = null;
     this.#liveScreen = null;
     this.#endScreen = null;
+    this.#pipScreen = null;
     this.#ctaOverlay = null;
     this.#ctaShown = null;
+    this.#resumePrompt = null;
     this.#dvr = null;
   }
 
@@ -719,7 +816,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       console.error("vidcastx-player: unusable attributes", error);
-      this.#report("invalid-attributes", error.message);
+      this.#report("invalid-attributes", { title: "Could not load the video", text: error.message }, error.message);
       return;
     }
 
@@ -788,8 +885,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #show(metadata: PlaybackMetadata, viewsUrl: string, resume: ResumePoint | null = null): void {
     this.#ensureBuilt("video");
     const media = this.#media;
-    const menu = this.#menu;
-    if (!media || !menu) return;
+    if (!media) return;
     this.#present(metadata);
 
     if (!metadata.playbackUrl) {
@@ -806,8 +902,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#tracks.push(store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }));
     }
     this.#chapters = tracks.chapters;
-    menu.setChapters(tracks.chapters);
-    this.#audioMenu?.toggleAttribute("data-below-chapters", tracks.chapters.length > 0);
+    this.#syncMenu();
 
     this.#reportView = resume ? resume.reportView : this.#viewBeacon(viewsUrl);
     this.#watchMeter = this.#meter(viewsUrl);
@@ -815,6 +910,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#pendingStart = resume ? resume.time : parseStartTime(this.startTime);
     this.#loadedSource = resume?.source ?? sourceKey(this.apiUrl, this.playbackId);
     this.#hideMessage();
+    this.#syncResumePrompt();
     const cap = autoResolution(parseMaxResolution(this.getAttribute("max-resolution")));
     media.source = { src: metadata.playbackUrl, type: HLS_MIME_TYPE, ...(cap ? { maxAutoResolution: cap } : {}) };
     if (resume?.playing) this.#playOnceLoaded(media);
@@ -983,8 +1079,11 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   #setTransport(transport: LiveTransport | null): void {
-    if (transport === null) delete this.dataset.transport;
-    else this.dataset.transport = transport;
+    // The skin's live dot is red over WebRTC too, which has no seekable window to tell by.
+    for (const element of this.#skin ? [this, this.#skin] : [this]) {
+      if (transport === null) delete element.dataset.transport;
+      else element.dataset.transport = transport;
+    }
     this.#syncDvr();
   }
 
@@ -1146,7 +1245,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (this.#reconnects >= MAX_RECONNECT_ATTEMPTS) {
       console.error("vidcastx-player: the live stream could not be played", this.#media?.error);
       this.#stopLive();
-      this.#report("playback", "The live stream could not be played.");
+      this.#report("playback", { title: "The live stream could not be played" });
       return;
     }
     const delay = reconnectDelay(this.#reconnects);
@@ -1194,7 +1293,6 @@ export class VidcastxPlayerElement extends HTMLElement {
     const media = this.#media;
     const store = this.#store;
     if (!dvr || !media) return;
-    if (store) dvr.toggleAttribute("data-hidden", !store.controlsVisible);
     const onAir = this.#liveState === "live" || this.#liveState === "reconnecting";
     if (onAir && this.#whep) {
       // WebRTC has no past: the bar shows the window with the viewer at live, to go back from there.
@@ -1211,9 +1309,15 @@ export class VidcastxPlayerElement extends HTMLElement {
   #setLiveState(state: PlayerLiveState | null): void {
     const screen = this.#liveScreen;
     if (screen) {
-      const message = state === null || state === "live" || state === "recording" ? null : LIVE_MESSAGES[state];
-      screen.hidden = message === null;
-      screen.textContent = message ?? "";
+      const shown = state === null || state === "live" || state === "recording" ? null : state;
+      screen.hidden = shown === null;
+      screen.toggleAttribute("data-over", shown === "reconnecting");
+      // Left alone while it says the same: a poll repeats the state, and the screen is announced.
+      if (screen.dataset.state !== (shown ?? "")) {
+        screen.dataset.state = shown ?? "";
+        if (shown) renderScreen(screen, { icon: LIVE_ICONS[shown], message: LIVE_MESSAGES[shown] });
+        else screen.replaceChildren();
+      }
     }
     this.#syncDvr();
     if (this.#liveState === state) return;
@@ -1248,35 +1352,126 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#viewerWasPlaying = false;
     this.#stayOnHls = false;
     this.#stopLive();
-    this.#menu?.setChapters([]);
-    this.#audioMenu?.setTracks([], -1);
+    this.#parts?.menu.close();
+    this.#syncMenu();
     if (this.#media?.source) this.#media.source = null;
     this.#hideMessage();
     this.#hideEndScreen();
     this.#ctaDismissed = new Set();
     this.#showOverlay(null);
+    this.#resumeAnswered = false;
+    this.#syncResumePrompt();
   }
 
-  // ─── Audio tracks ─────────────────────────────────────────────────
+  // ─── Menu ───────────────────────────────────────────────────────────
 
-  /** The stream's audio renditions in the audio menu, once hls.js has read the master playlist. */
-  #syncAudioTracks(): void {
-    const audioMenu = this.#audioMenu;
-    if (!audioMenu) return;
-    const engine: AudioEngine | null = this.#media?.engine ?? null;
-    if (!engine) {
-      // The browser's own HLS (Safari) switches audio in its own controls.
-      audioMenu.setTracks([], -1);
+  /** The settings, the chapters and the chapter's name in the bar, as they are now. */
+  #syncMenu(): void {
+    const parts = this.#parts;
+    const store = this.#store;
+    if (!parts || !store) return;
+    const state = settingsState(store);
+    // A live stream plays at the speed it arrives.
+    const settings = settingsFor(this.#isLive() ? { ...state, playbackRate: null } : state);
+    const action = this.getAttribute("menu-action");
+    parts.settingsButton.hidden = settings.length === 0 && action === null;
+    const chapter = this.#chapters[this.#chapterIndex];
+    if (parts.chapter) {
+      parts.chapter.row.hidden = !chapter;
+      if (chapter && parts.chapter.name.textContent !== chapter.text) {
+        parts.chapter.name.textContent = chapter.text;
+        parts.chapter.button.setAttribute("aria-label", `Chapters: ${chapter.text}`);
+      }
+    }
+    parts.menu.update({ settings, chapters: this.#chapters, chapter: this.#chapterIndex, action });
+  }
+
+  /** The chapters open over the chapter's name, inside the player. */
+  #openChapters(parts: SkinParts, trigger: HTMLButtonElement): void {
+    const container = parts.container.getBoundingClientRect();
+    const left = trigger.getBoundingClientRect().left - container.left;
+    const room = container.width - 316;
+    parts.menu.style.setProperty("--menu-left", `${String(Math.max(16, Math.min(left, room)))}px`);
+    parts.menu.toggle("chapters", trigger);
+  }
+
+  #onMenuChoice(choice: MenuChoice): void {
+    if (choice.kind === "chapter") {
+      this.seekTo(choice.startTime);
       return;
     }
-    audioMenu.setTracks(audioMenuLabels(engine.audioTracks), engine.audioTrack);
+    if (choice.kind === "action") {
+      this.dispatchEvent(new VidcastxMenuActionEvent());
+      return;
+    }
+    const store = this.#store;
+    if (!store) return;
+    const { key, value } = choice;
+    if (key === "captions") storeAction(store, "selectSubtitlesTrack", value === OFF ? null : value);
+    else if (key === "audio") storeAction(store, "selectAudioTrack", value);
+    else if (key === "quality") storeAction(store, "selectVideoRendition", value === AUTO ? AUTO : value);
+    else storeAction(store, "setPlaybackRate", Number(value));
   }
 
-  /** Plays the audio rendition the viewer picked. */
-  #selectAudioTrack(detail: unknown): void {
-    const engine: AudioEngine | null = this.#media?.engine ?? null;
-    if (!engine || typeof detail !== "object" || detail === null || !("index" in detail)) return;
-    if (typeof detail.index === "number") engine.audioTrack = detail.index;
+  // ─── Picture in picture ─────────────────────────────────────────────
+
+  #syncPictureInPicture(): void {
+    const screen = this.#pipScreen;
+    const store = this.#store;
+    if (!screen || !store) return;
+    const shown = isPictureInPicture(store);
+    if (screen.hidden === !shown) return;
+    screen.hidden = !shown;
+    if (!shown) {
+      screen.replaceChildren();
+      return;
+    }
+    renderScreen(screen, {
+      icon: "pip",
+      message: { title: "Playing in picture in picture" },
+      action: {
+        label: "Bring it back",
+        run: () => {
+          storeAction(store, "exitPictureInPicture");
+        },
+      },
+    });
+  }
+
+  // ─── Resume prompt ──────────────────────────────────────────────────
+
+  /** Offers to continue at `resume-time`, until the viewer answers or starts the video. */
+  #syncResumePrompt(): void {
+    const prompt = this.#resumePrompt;
+    if (!prompt) return;
+    const time = parseStartTime(this.getAttribute("resume-time"));
+    const shown = !this.#resumeAnswered && this.#metadata !== null && !this.#isLive() && time !== null && time > 0;
+    prompt.hidden = !shown;
+    if (!shown) {
+      prompt.replaceChildren();
+      return;
+    }
+    const answer = (resume: boolean) => {
+      this.#resumeAnswered = true;
+      this.#syncResumePrompt();
+      this.dispatchEvent(new VidcastxResumeChoiceEvent(resume, time));
+      if (resume) this.seekTo(time);
+    };
+    const close = button(
+      "icon-button",
+      "",
+      () => {
+        answer(false);
+      },
+      "close",
+    );
+    close.setAttribute("aria-label", "Start from the beginning");
+    const actions = textElement("div", "card-actions", "");
+    const resume = button("button", "Resume", () => {
+      answer(true);
+    });
+    actions.append(resume, close);
+    prompt.replaceChildren(textElement("span", "resume-words", `You stopped at ${formatTimestamp(time)}`), actions);
   }
 
   // ─── End screen ─────────────────────────────────────────────────────
@@ -1293,9 +1488,11 @@ export class VidcastxPlayerElement extends HTMLElement {
     const cta = this.#isLive() || this.loop ? null : endCallToAction(this.#metadata?.callsToAction ?? []);
     if ((!screen && !cta) || !container) return;
     this.#showOverlay(null);
-    const buttons = this.#endScreenButtons(screen ?? { next: null });
-    container.replaceChildren(...(cta ? [this.#callToActionBlock(cta)] : []), ...buttons);
+    const actions = textElement("div", "end-actions", "");
+    actions.append(...this.#endScreenButtons(screen ?? { next: null }));
+    container.replaceChildren(...(cta ? [this.#callToActionBlock(cta)] : []), actions);
     container.hidden = false;
+    this.#colorCallToAction(container);
   }
 
   // ─── Calls to action ────────────────────────────────────────────────
@@ -1322,6 +1519,14 @@ export class VidcastxPlayerElement extends HTMLElement {
     return block;
   }
 
+  /** Black or white on the button, whichever reads better on the colour the page gave it. */
+  #colorCallToAction(container: HTMLElement): void {
+    const link = container.querySelector<HTMLAnchorElement>(".vidcastx-cta-link");
+    if (!link) return;
+    const color = textOn(getComputedStyle(link).backgroundColor);
+    if (color) link.style.setProperty("--on-button", color);
+  }
+
   /** Shows the overlay due at the playhead, unless the viewer closed it or the end screen is up. */
   #syncCallToAction(time: number): void {
     const ctas = this.#metadata?.callsToAction ?? [];
@@ -1340,41 +1545,47 @@ export class VidcastxPlayerElement extends HTMLElement {
       container.replaceChildren();
       return;
     }
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "vidcastx-cta-close";
+    const close = button(
+      "icon-button vidcastx-cta-close",
+      "",
+      () => {
+        this.#ctaDismissed.add(cta.id);
+        this.#showOverlay(null);
+      },
+      "close",
+    );
     close.setAttribute("aria-label", "Close");
-    close.textContent = "×";
-    close.addEventListener("click", () => {
-      this.#ctaDismissed.add(cta.id);
-      this.#showOverlay(null);
-    });
-    container.replaceChildren(this.#callToActionBlock(cta), close);
+    const actions = textElement("div", "card-actions", "");
+    actions.append(close);
+    const block = this.#callToActionBlock(cta);
+    container.replaceChildren(block, actions);
     container.hidden = false;
+    this.#colorCallToAction(container);
   }
 
   #endScreenButtons(screen: EndScreen): HTMLButtonElement[] {
-    const replay = document.createElement("button");
-    replay.type = "button";
-    replay.className = "vidcastx-end-replay";
-    replay.textContent = "Replay";
-    replay.addEventListener("click", () => {
-      this.seekTo(0);
-    });
+    const replay = button(
+      "end-button vidcastx-end-replay",
+      "Replay",
+      () => {
+        this.seekTo(0);
+      },
+      "replay",
+    );
     const next = screen.next;
     if (!next) return [replay];
 
-    const up = document.createElement("button");
-    up.type = "button";
-    up.className = "vidcastx-end-next";
-    const label = document.createElement("span");
-    label.textContent = "Up next";
-    const title = document.createElement("strong");
-    title.textContent = next.title;
-    up.append(label, title);
-    up.addEventListener("click", () => {
-      this.#playNext(next.playbackId);
-    });
+    const up = button(
+      "end-button end-next vidcastx-end-next",
+      "",
+      () => {
+        this.#playNext(next.playbackId);
+      },
+      "play-outline",
+    );
+    const words = textElement("span", "end-next-words", "");
+    words.append(textElement("span", "end-next-label", "Up next"), textElement("strong", "end-next-title", next.title));
+    up.append(words);
     return [replay, up];
   }
 
@@ -1411,6 +1622,8 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   #onPlay(): void {
     this.#hideEndScreen();
+    this.#resumeAnswered = true;
+    this.#syncResumePrompt();
     this.#viewerWasPlaying = true;
     void this.#reportView?.();
     this.dispatchEvent(new Event("play"));
@@ -1432,7 +1645,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     const index = chapterIndexAt(this.#chapters, media.currentTime);
     if (index === this.#chapterIndex) return;
     this.#chapterIndex = index;
-    this.#menu?.setCurrent(index);
+    this.#syncMenu();
     this.dispatchEvent(new VidcastxChapterChangeEvent(chapterOf(this.#chapters, index)));
   }
 
@@ -1486,7 +1699,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     console.error("vidcastx-player: the video could not be played", media.error);
-    this.dispatchEvent(new VidcastxErrorEvent("playback", "The video could not be played."));
+    this.#report("playback", { title: "The video could not be played" });
   }
 
   // ─── Options ────────────────────────────────────────────────────────
@@ -1520,6 +1733,18 @@ export class VidcastxPlayerElement extends HTMLElement {
       }
       case "playback-rate": {
         this.#applyPlaybackRate();
+        break;
+      }
+      case "menu-action": {
+        this.#syncMenu();
+        break;
+      }
+      case "resume-time": {
+        // Handled with its own reset in `attributeChangedCallback`.
+        break;
+      }
+      case "no-title": {
+        this.#syncTitle();
         break;
       }
     }
@@ -1559,20 +1784,14 @@ export class VidcastxPlayerElement extends HTMLElement {
     else this.style.removeProperty("--media-accent-color");
   }
 
-  /** Hides or shows the skin's controls for `no-controls`; the skin renders them in its own shadow root. */
+  /** Takes the controls off the picture, or puts them back, for `no-controls`. */
   #syncControls(): void {
-    const root = this.#player?.querySelector("video-skin, live-video-skin")?.shadowRoot;
-    if (!root) return;
-    const existing = root.querySelector(`#${NO_CONTROLS_STYLE_ID}`);
-    const hide = this.hasAttribute("no-controls");
-    if (hide && !existing) {
-      const style = document.createElement("style");
-      style.id = NO_CONTROLS_STYLE_ID;
-      style.textContent = NO_CONTROLS_CSS;
-      root.append(style);
-    } else if (!hide) {
-      existing?.remove();
-    }
+    if (this.hasAttribute("no-controls")) this.#parts?.menu.close();
+    this.#parts?.container.toggleAttribute("data-no-controls", this.hasAttribute("no-controls"));
+  }
+
+  #syncTitle(): void {
+    this.#skin?.toggleAttribute("no-title", this.hasAttribute("no-title"));
   }
 
   #applyPlaybackRate(): void {
@@ -1585,6 +1804,13 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Turns on the caption track `default-captions` asks for, once per video (the viewer can change it after). */
   #applyCaptions(): void {
+    // Chrome turns on a second track if one shows before its own queued selection has run: go after it.
+    setTimeout(() => {
+      this.#showPreferredCaptions();
+    });
+  }
+
+  #showPreferredCaptions(): void {
     const media = this.#media;
     const tracks = media ? nativeVideo(media)?.textTracks : undefined;
     if (!tracks || this.#captionsApplied) return;
@@ -1642,18 +1868,36 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#report(failure, FAILURE_MESSAGES[failure]);
   }
 
-  #report(code: PlayerErrorCode, message: string): void {
-    if (this.#message) {
-      this.#message.textContent = message;
-      this.#message.hidden = false;
+  /**
+   * The screen and the `error` event of one failure. `detail` is what the event says when that is
+   * more than the screen's own words.
+   */
+  #report(code: PlayerErrorCode, message: PlayerMessage, detail = messageText(message)): void {
+    const screen = this.#message;
+    if (screen) {
+      const icon = code === "invalid-attributes" || code === "playback" ? "alert" : FAILURE_ICONS[code];
+      const action = RETRYABLE.has(code)
+        ? {
+            label: "Try again",
+            icon: "retry" as const,
+            run: () => {
+              this.#store?.dismissError();
+              this.reload();
+            },
+          }
+        : undefined;
+      renderScreen(screen, { icon, message, ...(action ? { action } : {}) });
+      // The last frame stays behind a failure that came while playing.
+      screen.toggleAttribute("data-over", code === "playback");
+      screen.hidden = false;
     }
-    this.dispatchEvent(new VidcastxErrorEvent(code, message));
+    this.dispatchEvent(new VidcastxErrorEvent(code, detail));
   }
 
   #hideMessage(): void {
     if (!this.#message) return;
     this.#message.hidden = true;
-    this.#message.textContent = "";
+    this.#message.replaceChildren();
   }
 
   /** Sets an attribute, or removes it for anything but a string (frameworks may assign `undefined`). */

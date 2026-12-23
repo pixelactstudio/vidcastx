@@ -37,6 +37,18 @@
         --media-accent-color: #e11d48;
         --media-border-radius: 1rem;
       }
+      .sizes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+      .compact {
+        width: 390px;
+      }
+      .small {
+        width: 300px;
+      }
       ol.log {
         max-height: 10rem;
         overflow-y: auto;
@@ -65,8 +77,16 @@
 
     <section>
       <h2>Public video</h2>
-      <vidcastx-player id="public-player"></vidcastx-player>
+      <vidcastx-player id="public-player" menu-action="Report this video" resume-time="21" end-screen></vidcastx-player>
       <ol class="log" id="public-log"></ol>
+    </section>
+
+    <section>
+      <h2>The public video as a phone and a small embed show it</h2>
+      <div class="sizes">
+        <div class="compact"><vidcastx-player id="compact-player"></vidcastx-player></div>
+        <div class="small"><vidcastx-player id="small-player"></vidcastx-player></div>
+      </div>
     </section>
 
     <section>

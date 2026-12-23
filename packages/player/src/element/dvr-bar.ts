@@ -24,7 +24,7 @@ function spokenBehind(bar: DvrBar): string {
 }
 
 /**
- * The DVR bar of a live stream in `<vidcastx-player>`: a slider over the
+ * The DVR bar of a live stream in `<vidcastx-player>`, where a video's timeline is: a slider over the
  * times the viewer can seek back to (its start moves forward as the stream's
  * window slides) and how far behind live the playhead is. Picking a time
  * fires `vidcastx-dvr-seek`; going back to live is the skin's live button.

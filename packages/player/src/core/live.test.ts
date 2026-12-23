@@ -125,7 +125,7 @@ describe("isLiveStatus", () => {
 describe("LIVE_MESSAGES", () => {
   it("has a message for every screen", () => {
     for (const kind of ["waiting", "reconnecting", "ended", "disabled"] as const) {
-      expect(LIVE_MESSAGES[kind]).not.toBe("");
+      expect(LIVE_MESSAGES[kind].title).not.toBe("");
     }
   });
 });

@@ -125,3 +125,24 @@ export class VidcastxCallToActionEvent extends Event {
     this.url = url;
   }
 }
+
+/** `menuaction`: the viewer picked the host's own row of the settings menu (`menu-action`). */
+export class VidcastxMenuActionEvent extends Event {
+  constructor() {
+    super("menuaction");
+  }
+}
+
+/** `resumechoice`: the viewer answered the resume prompt (`resume-time`). */
+export class VidcastxResumeChoiceEvent extends Event {
+  /** True for "Resume" (the player then plays from `time`), false for starting over. */
+  readonly resume: boolean;
+  /** Seconds: where the prompt offered to continue. */
+  readonly time: number;
+
+  constructor(resume: boolean, time: number) {
+    super("resumechoice");
+    this.resume = resume;
+    this.time = time;
+  }
+}
