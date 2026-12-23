@@ -16,7 +16,6 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { Fact, FactId, FactList } from "#app/components/facts";
 import { PageHeader } from "#app/components/page-header";
-import { PagePending } from "#app/components/page-pending";
 import { Section } from "#app/components/section";
 import { StatusBadge } from "#app/components/status-badge";
 import { Steps } from "#app/components/steps";
@@ -37,6 +36,7 @@ import {
 import { apiReferenceUrl, VERIFY_WEBHOOKS_PATH } from "#app/features/developers/utils/docs-url";
 import { endpointCrumb } from "#app/features/developers/utils/endpoint";
 import { jsonTokens } from "#app/features/developers/utils/json-tokens";
+import { WebhookPending } from "#app/features/developers/components/webhook-pending";
 import { useActiveOrg } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
 import { formatDateTime } from "#app/lib/format";
@@ -293,7 +293,7 @@ function DeliveryContent({ webhookId, deliveryId }: { webhookId: string; deliver
   const endpoint = useQuery(webhookQueryOptions(orgId, webhookId));
   const delivery = useQuery(deliveryQueryOptions(orgId, webhookId, deliveryId));
 
-  if (endpoint.isPending || delivery.isPending) return <PagePending />;
+  if (endpoint.isPending || delivery.isPending) return <WebhookPending />;
   if (endpoint.data === undefined) {
     return (
       <EndpointFailure

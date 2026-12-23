@@ -19,7 +19,6 @@ import { ErrorState } from "#app/components/error-state";
 import { Fact, FactId, FactList } from "#app/components/facts";
 import { Notice } from "#app/components/notice";
 import { PageHeader } from "#app/components/page-header";
-import { PagePending } from "#app/components/page-pending";
 import { Section } from "#app/components/section";
 import { StatusBadge } from "#app/components/status-badge";
 import { env } from "#app/env";
@@ -42,6 +41,7 @@ import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-
 import { apiReferenceUrl, VERIFY_WEBHOOKS_PATH } from "#app/features/developers/utils/docs-url";
 import { coveredEvents, displayUrl, endpointStatus, webhooksTurnedOff } from "#app/features/developers/utils/endpoint";
 import { forgetNewSecret, peekNewSecret } from "#app/features/developers/utils/new-secret";
+import { WebhookPending } from "#app/features/developers/components/webhook-pending";
 import { useActiveOrg } from "#app/features/organizations";
 import { formatDay, formatDayShort } from "#app/lib/format";
 
@@ -412,7 +412,7 @@ function EndpointContent(props: WebhookPageProps) {
   const { id: orgId } = useActiveOrg();
   const endpoint = useQuery(webhookQueryOptions(orgId, props.webhookId));
 
-  if (endpoint.isPending) return <PagePending />;
+  if (endpoint.isPending) return <WebhookPending />;
   if (endpoint.data === undefined) {
     return (
       <EndpointFailure

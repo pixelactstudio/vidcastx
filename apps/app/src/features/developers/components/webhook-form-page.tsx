@@ -9,7 +9,6 @@ import type { WebhookBody, WebhookFormValues } from "#app/features/developers/ut
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
-import { PagePending } from "#app/components/page-pending";
 import { RadioCards } from "#app/components/radio-cards";
 import { SaveBar } from "#app/components/save-bar";
 import { SettingRow } from "#app/components/setting-row";
@@ -24,6 +23,7 @@ import { endpointCrumb, urlProblem } from "#app/features/developers/utils/endpoi
 import { keepNewSecret } from "#app/features/developers/utils/new-secret";
 import { emptyWebhookForm, toWebhookBody, webhookFormFromEndpoint } from "#app/features/developers/utils/webhook-form";
 import { WebhookFormSchema } from "#app/features/developers/validator/developers-schema";
+import { WebhookPending } from "#app/features/developers/components/webhook-pending";
 import { useActiveOrg } from "#app/features/organizations";
 
 const FORM_ID = "webhook-form";
@@ -223,7 +223,7 @@ function EditWebhookContent({ webhookId }: { webhookId: string }) {
   const { id: orgId } = useActiveOrg();
   const endpoint = useQuery(webhookQueryOptions(orgId, webhookId));
 
-  if (endpoint.isPending) return <PagePending />;
+  if (endpoint.isPending) return <WebhookPending />;
   if (endpoint.data === undefined) {
     return (
       <EndpointFailure
