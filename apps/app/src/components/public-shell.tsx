@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ViewerTheme } from "#app/components/viewer-theme";
 import { env } from "#app/env";
@@ -13,9 +14,28 @@ interface PublicShellProps {
   children: ReactNode;
 }
 
+/** The organization's logo, or its initials where there is none or it does not load. */
 function BrandMark({ brandName, logoUrl }: Pick<PublicShellProps, "brandName" | "logoUrl">) {
-  if (logoUrl) {
-    return <img src={logoUrl} alt="" className="h-8 w-auto max-w-32 object-contain" referrerPolicy="no-referrer" />;
+  const [broken, setBroken] = useState<string | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    // It may have failed before React was listening: asking again reports the failure again.
+    if (logoUrl && image.current?.complete && image.current.naturalWidth === 0) image.current.src = logoUrl;
+  }, [logoUrl]);
+
+  if (logoUrl && broken !== logoUrl) {
+    return (
+      <img
+        ref={image}
+        src={logoUrl}
+        alt=""
+        className="h-8 w-auto max-w-32 object-contain"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          setBroken(logoUrl);
+        }}
+      />
+    );
   }
   if (!brandName) return null;
   return (
