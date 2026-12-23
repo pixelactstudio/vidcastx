@@ -111,6 +111,7 @@ function UsageReport({ search, onSearchChange }: UsagePageProps) {
         actions={
           <>
             <NativeSelect
+              className="max-md:[&_select]:h-11 max-md:[&_select]:text-base"
               aria-label="Period"
               value={search.period}
               onChange={(event) => {
