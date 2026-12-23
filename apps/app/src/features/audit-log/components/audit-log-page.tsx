@@ -63,6 +63,7 @@ function AuditLog() {
         <ErrorState
           title="The audit log could not be loaded"
           error={events.error}
+          note="Nothing is lost."
           onRetry={() => {
             void events.refetch();
           }}
@@ -102,7 +103,7 @@ function AuditLog() {
           {events.hasNextPage ? (
             <Button
               variant="outline"
-              className="max-md:w-full"
+              className="max-md:h-11 max-md:w-full max-md:text-base"
               disabled={events.isFetchingNextPage}
               onClick={() => {
                 void events.fetchNextPage();
