@@ -43,7 +43,7 @@ Enter the **Endpoint URL** and, if you like, a **Description**. Leave **Enabled*
 </Step>
 <Step>
 
-To receive only some events, turn on **Only send selected events** and tick them. With it off, every event is sent, including event types added in later versions.
+To receive only some events, choose **Selected events** and tick them. With **All events**, every event is sent, including event types added in later versions.
 
 </Step>
 <Step>
@@ -175,11 +175,11 @@ Each attempt is signed again with a fresh timestamp, so a retry passes the 5-min
 
 Vidcastx keeps a row for every delivery: one per event and endpoint. Read it to see what was sent, what your server answered, and when the next attempt is due.
 
-In the dashboard, click **Deliveries** on an endpoint. The table shows each delivery's event, status (**Pending**, **Delivered** or **Failed**), attempts, last response and time, and refreshes every 10 seconds. Click a row to see the event ID, when it was delivered, the next attempt and the payload, with **Copy payload**. The dialog shows the latest 50 deliveries, and **Show older deliveries** loads up to 100.
+In the dashboard, open an endpoint. Its page lists each delivery's event, status (**Pending**, **Delivered** or **Failed**), last response, attempts and time, 50 at first with **Load more** for older ones, and refreshes every 10 seconds. Click a delivery to see its attempts, the response, the payload, the event ID and when it was delivered.
 
-![The Deliveries dialog with a pending video.ready delivery after 6 attempts, its last error a DNS lookup failure.](/images/dashboard/webhook-deliveries.webp)
+![The delivery log with a pending video.ready delivery after 6 attempts, its last error a DNS lookup failure.](/images/dashboard/webhook-deliveries.webp)
 
-![An expanded delivery showing the event ID, Delivered: Not yet, the next attempt time and the JSON payload with a Copy payload button.](/images/dashboard/webhook-delivery-payload.webp)
+![A delivery showing the event ID, Delivered: Not yet, the next attempt time and the JSON payload with a copy button.](/images/dashboard/webhook-delivery-payload.webp)
 
 With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. See [List deliveries](/docs/api-reference/webhooks/list-deliveries). It takes these query parameters:
 
@@ -214,7 +214,7 @@ Deleting an endpoint deletes its delivery log. Settled deliveries are deleted af
 
 ### Recover a failed delivery
 
-Send any delivery again: in the dashboard, click **Resend** on its row in **Deliveries**, or with the API:
+Send any delivery again: in the dashboard, open it and click **Resend**, or with the API:
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/deliveries/whd_K2mQ8vTz5NcR1xLp7WbHa/retry \
@@ -244,7 +244,7 @@ It resends each event whose delivery to this endpoint failed since `since` (leav
 
 ## Endpoint health
 
-When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows **Failing since** on the endpoint. The API returns the same as `consecutiveFailures` and `failingSince`; `GET /api/v1/webhooks/{id}` adds `successRate24h`, `retrying`, `failedEvents` (what `retry-failed` would send again), `lastFailure` and `turnsOffAt`. The first delivery that succeeds clears both.
+When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows the endpoint as **Failing** and since when. The API returns the same as `consecutiveFailures` and `failingSince`; `GET /api/v1/webhooks/{id}` adds `successRate24h`, `retrying`, `failedEvents` (what `retry-failed` would send again), `lastFailure`, `turnsOffAt`, `turnsOffAfterDays`, `maxAttempts` and `deliveryLogDays`. The first delivery that succeeds clears both.
 
 An endpoint that keeps failing for 5 days is turned off: `enabled` becomes false, `disabledReason` says why, and the owners and admins get a second email. Fix the endpoint, turn it on again (which clears the reason), and [resend what it missed](#recover-a-failed-delivery). A self-hosted server sets the number of days with `WEBHOOK_AUTO_DISABLE_DAYS`; `0` never turns an endpoint off.
 

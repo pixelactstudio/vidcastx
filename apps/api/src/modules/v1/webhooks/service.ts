@@ -250,6 +250,9 @@ export const WebhookService = {
       failedEvents: failed.rows[0]?.count ?? 0,
       lastFailure: failure,
       turnsOffAt: turnsOffAt(endpoint),
+      turnsOffAfterDays: webhookSettings.autoDisableDays,
+      deliveryLogDays: webhookSettings.deliveryLogDays,
+      maxAttempts: WEBHOOK_MAX_ATTEMPTS,
       previousSecretExpiresAt: secret?.expiresAt ?? null,
     };
   },

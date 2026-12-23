@@ -21,6 +21,8 @@ interface TextFieldProps {
   className?: string;
   /** `lg` is the 44px field of the pages before sign-in. */
   size?: "default" | "lg";
+  /** A refusal that came from the server, shown like a validation error. */
+  error?: string;
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. A password can be shown. */
@@ -31,10 +33,12 @@ export function TextField({
   multiline = false,
   size,
   className,
+  error,
   ...inputProps
 }: TextFieldProps) {
   const field = useFieldContext<string>();
-  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const unfit = field.state.meta.isTouched && !field.state.meta.isValid;
+  const invalid = unfit || error !== undefined;
   // Under the large fields, help and errors are the size of the text around them.
   const hintClass = size === "lg" ? "text-sm" : undefined;
   const common = {
@@ -97,7 +101,8 @@ export function TextField({
         </div>
       )}
       {/* An error takes the place of the help. */}
-      {invalid ? <FieldError className={hintClass} errors={field.state.meta.errors} /> : null}
+      {unfit ? <FieldError className={hintClass} errors={field.state.meta.errors} /> : null}
+      {!unfit && error !== undefined ? <FieldError className={hintClass}>{error}</FieldError> : null}
       {!invalid && description ? <FieldDescription className={hintClass}>{description}</FieldDescription> : null}
     </Field>
   );

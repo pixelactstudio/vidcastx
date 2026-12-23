@@ -21,4 +21,3 @@ export { VideoActionsMenu } from "./components/video-actions-menu";
 export { PhoneVideoRow } from "./components/phone-video-row";
 export { useUploadFiles } from "./hooks/use-upload-files";
 export type { UploadSource } from "./validator/library-schema";
-export { Pager } from "./components/pager";

@@ -98,7 +98,12 @@ describe("redelivering webhook events (AI-03)", () => {
       .values({ endpointId, eventId: arrived.eventId, eventType: "video.ready", payload: {}, status: "succeeded" });
     const endpoint = api.v1.webhooks({ id: endpointId });
 
-    expect((await endpoint.get({ headers: owner.headers })).data).toMatchObject({ failedEvents: 1 });
+    expect((await endpoint.get({ headers: owner.headers })).data).toMatchObject({
+      failedEvents: 1,
+      maxAttempts: 31,
+      turnsOffAfterDays: webhookSettings.autoDisableDays,
+      deliveryLogDays: 30,
+    });
     const { data } = await endpoint.deliveries["retry-failed"].post(undefined, { headers: owner.headers });
     expect(data?.queued).toBe(1);
     expect((await endpoint.get({ headers: owner.headers })).data).toMatchObject({ failedEvents: 0 });
