@@ -1,7 +1,8 @@
 import { useId } from "react";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
+
+import { MarkedInput } from "#app/components/invalid-mark";
 
 /** A short number with its unit beside it. The value stays text, so "" can mean "not set". */
 export function UnitField({
@@ -30,11 +31,12 @@ export function UnitField({
     <Field data-invalid={invalid}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div className="flex items-center gap-3">
-        <Input
+        <MarkedInput
           id={id}
           inputMode="numeric"
           autoComplete="off"
-          className="w-24 tabular-nums"
+          wrapperClassName="w-24"
+          className="tabular-nums"
           placeholder={placeholder}
           aria-invalid={invalid}
           aria-describedby={`${id}-help`}

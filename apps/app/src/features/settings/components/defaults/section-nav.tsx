@@ -67,7 +67,7 @@ export function SectionMenu() {
             }}
           >
             {sections.map((section) => (
-              <DropdownMenuRadioItem key={section.id} value={section.id} closeOnClick>
+              <DropdownMenuRadioItem key={section.id} value={section.id}>
                 {section.label}
                 {section.mark ? <span className="text-muted-foreground ml-auto text-xs">{section.mark}</span> : null}
               </DropdownMenuRadioItem>

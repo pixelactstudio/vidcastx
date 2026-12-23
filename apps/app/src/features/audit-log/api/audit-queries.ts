@@ -1,9 +1,9 @@
 import type { Treaty } from "@elysiajs/eden";
 import { infiniteQueryOptions, useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 /** One audit record as the API returns it. */
@@ -63,9 +63,6 @@ export function useExportAuditEvents() {
     onSuccess: (csv) => {
       saveCsv(csv);
     },
-    onError: (error) => {
-      console.error("Could not export the audit log", error);
-      toast.error(errorMessage(error, "Could not export the audit log"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not export the audit log"),
   });
 }

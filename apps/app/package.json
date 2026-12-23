@@ -2,6 +2,9 @@
   "name": "app",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "pnpm with-env vite dev --port 4000",
     "build": "SKIP_ENV_VALIDATION=1 vite build",

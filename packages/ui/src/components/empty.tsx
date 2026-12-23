@@ -8,7 +8,7 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty"
       className={cn(
-        "border-border flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border px-6 py-16 text-center text-balance",
+        "border-border flex w-full min-w-0 flex-col items-center justify-center gap-4 rounded-xl border px-6 py-16 text-center text-balance",
         className,
       )}
       {...props}

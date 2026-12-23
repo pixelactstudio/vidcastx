@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { reportFailure, useInvalidateVideos } from "#app/features/videos/api/video-mutations";
+import { useInvalidateVideos } from "#app/features/videos/api/video-mutations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 /** A chapter as the editor sends it: where it starts, in seconds, and its name. */
 export interface ChapterInput {

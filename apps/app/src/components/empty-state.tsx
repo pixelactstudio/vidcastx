@@ -13,7 +13,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 interface EmptyStateProps {
   icon: Icon;
-  title: string;
+  /** An `h1` when the box is all there is on the page. */
+  title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
   /** No border around it: inside a card or a panel that has one. */

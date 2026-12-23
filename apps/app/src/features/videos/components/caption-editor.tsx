@@ -371,7 +371,7 @@ export function CaptionEditor({
         ) : null}
       </div>
       {cues.isPending ? <Skeleton className="m-3 h-40" /> : null}
-      {cues.isError ? (
+      {cues.isLoadingError ? (
         <ErrorState
           title="The captions could not be loaded"
           error={cues.error}

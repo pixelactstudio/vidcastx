@@ -2,7 +2,8 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 type WatermarkPatch = Parameters<typeof api.api.v1.organization.watermark.patch>[0];
@@ -27,9 +28,6 @@ export function useUpdateWatermark(orgId: string) {
         description: "They apply to the next video that is processed.",
       });
     },
-    onError: (error) => {
-      console.error("Could not save the watermark", error);
-      toast.error(errorMessage(error, "Could not save the watermark"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not save the watermark"),
   });
 }

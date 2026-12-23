@@ -22,7 +22,7 @@ function JobLogLines({ video }: { video: VideoDetail }) {
   const { id: orgId } = useActiveOrg();
   const log = useQuery(transcodeLogQueryOptions(orgId, video.id, isInFlight(video.status)));
   if (log.isPending) return <Skeleton className="h-48 w-full" />;
-  if (log.isError) {
+  if (log.isLoadingError) {
     return (
       <ErrorState
         title="Could not load the job log"

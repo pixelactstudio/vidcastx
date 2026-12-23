@@ -45,7 +45,7 @@ export function RoleMenu({
           }}
         >
           {roles.map((option) => (
-            <DropdownMenuRadioItem key={option} value={option} closeOnClick>
+            <DropdownMenuRadioItem key={option} value={option}>
               {ROLE_LABELS[option]}
             </DropdownMenuRadioItem>
           ))}

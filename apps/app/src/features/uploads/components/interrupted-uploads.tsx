@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { PauseCircle } from "@untitledui/icons";
-import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -8,7 +7,7 @@ import type { ResumableUpload } from "#app/features/uploads/utils/upload-resume"
 import { resumeFromFile } from "#app/features/uploads/api/resume-from-file";
 import { discardInterrupted } from "#app/features/uploads/api/upload-manager";
 import { ACCEPT_ATTRIBUTE } from "#app/features/uploads/utils/upload-request";
-import { errorMessage } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   const input = useRef<HTMLInputElement>(null);
@@ -25,8 +24,7 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
     try {
       await discardInterrupted(upload);
     } catch (error) {
-      console.error(`could not discard the upload of ${upload.videoId}`, error);
-      toast.error(errorMessage(error, "The upload could not be discarded"), { duration: Infinity });
+      reportFailure("Could not discard the upload")(error);
     } finally {
       setBusy(false);
     }

@@ -8,7 +8,8 @@ import type { ListedVideoPatch } from "#app/lib/library-cache";
 import { useActiveOrg } from "#app/features/organizations";
 import { viewerSettingsQueryOptions } from "#app/features/videos/api/video-queries";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { patchListedVideo } from "#app/lib/library-cache";
 import { queryKeys } from "#app/lib/query-keys";
 
@@ -76,16 +77,6 @@ function useOptimisticListing() {
 /** What the library keeps of a folder: the pages loaded so far. */
 type BrowseData = InfiniteData<Treaty.Data<typeof api.api.v1.folders.browse.get>>;
 type ListingSnapshot = [QueryKey, BrowseData | undefined][];
-
-export function reportFailure(message: string, retry?: () => void) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), {
-      duration: Infinity,
-      ...(retry ? { action: { label: "Try again", onClick: retry } } : {}),
-    });
-  };
-}
 
 export function useUpdateVideo(videoId: string) {
   const invalidate = useInvalidateVideos();

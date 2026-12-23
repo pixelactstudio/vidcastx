@@ -9,6 +9,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import { SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { resendVerificationEmail } from "#app/features/auth/api/auth-actions";
+import { failureToast } from "#app/lib/error-notice";
 
 /** Shown after sign-up (and when sign-in is refused for an unverified email). */
 export function CheckEmail({ email }: { email: string }) {
@@ -19,7 +20,7 @@ export function CheckEmail({ email }: { email: string }) {
     const result = await resendVerificationEmail(email);
     setSending(false);
     if (result.ok) toast.success("Verification email sent");
-    else toast.error(result.message, { duration: Infinity });
+    else failureToast("Could not send the verification email", result.message);
   }
 
   return (

@@ -6,3 +6,8 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* The player asks for "Geist", and the app's copy is the variable font under another name. */
+:root {
+  --media-font-family: var(--font-sans);
+}

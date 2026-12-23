@@ -2,11 +2,12 @@ import type { OrganizationSettings } from "#app/features/settings/utils/organiza
 import { useAppForm } from "#app/components/form/use-app-form";
 import { RadioCards } from "#app/components/radio-cards";
 import { SettingsSection } from "#app/components/settings-section";
-import { FolderSelect } from "#app/features/settings/components/defaults/folder-select";
+import { FolderSelect } from "#app/features/library";
 import { SavePart } from "#app/features/settings/components/shared/save-part";
 import { SectionForm } from "#app/features/settings/components/shared/section-form";
 import { SwitchRow } from "#app/features/settings/components/shared/switch-row";
 import { defaultsSection } from "#app/features/settings/constants/defaults-sections";
+import { NO_FOLDER } from "#app/features/settings/hooks/use-folder-name";
 import { useSaveSettings } from "#app/features/settings/hooks/use-save-settings";
 import { videoPatch, videoValues } from "#app/features/settings/utils/organization-defaults";
 import { formSave, formStatus } from "#app/features/settings/utils/save-form";
@@ -54,6 +55,7 @@ export function NewVideosSection({ settings }: { settings: OrganizationSettings 
             <FolderSelect
               label="Folder"
               description="Used when an upload does not name a folder."
+              noFolderLabel={NO_FOLDER}
               value={field.state.value}
               onChange={field.handleChange}
             />

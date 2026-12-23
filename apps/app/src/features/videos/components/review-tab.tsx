@@ -78,7 +78,7 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
       className="gap-6"
     >
       {review.isPending ? <Skeleton className="h-28 w-full" /> : null}
-      {review.isError ? (
+      {review.isLoadingError ? (
         <ErrorState
           title="The review could not be loaded"
           error={review.error}

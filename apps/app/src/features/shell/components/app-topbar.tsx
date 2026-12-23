@@ -15,7 +15,7 @@ import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-s
 import { useCurrentPageCrumbs, backCrumb } from "#app/lib/page-crumbs";
 
 /** A settings page leads back to the list of them, and the list to the library. */
-function settingsBack(pathname: string) {
+function settingsBack(pathname: string): ReturnType<typeof backCrumb> {
   if (pathname === "/settings") return { label: "Library", to: "/library" } as const;
   return isSettingsPath(pathname) ? ({ label: "Settings", to: "/settings" } as const) : undefined;
 }
@@ -35,14 +35,14 @@ function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {
           >
             <ArrowLeft className="size-5" />
           </CrumbLink>
-          <span className="text-foreground truncate text-base font-semibold">{back.label}</span>
+          <span className="text-foreground truncate text-base font-semibold">{back.shortLabel ?? back.label}</span>
         </>
       ) : (
         <>
           <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={onOpenNav}>
             <Menu02 />
           </Button>
-          <Link to="/home" aria-label={`${env.VITE_PRODUCT_NAME} home`} className="rounded-md">
+          <Link to="/home" aria-label={`${env.VITE_PRODUCT_NAME} home`} className="flex rounded-md">
             <BrandMark />
           </Link>
         </>

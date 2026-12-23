@@ -21,7 +21,6 @@ import { FilterMenu } from "#app/components/toolbar";
 import { useCancelDirectUpload } from "#app/features/developers/api/upload-mutations";
 import { DIRECT_UPLOADS_PAGE_SIZE, directUploadsQueryOptions } from "#app/features/developers/api/upload-queries";
 import { ApiReferenceLink } from "#app/features/developers/components/api-reference-link";
-import { DeveloperColumn } from "#app/features/developers/components/developer-page";
 import { RowMenu } from "#app/features/developers/components/row-menu";
 import {
   canCancelDirectUpload,
@@ -185,14 +184,14 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
   // Folder-limited people cannot see uploads at all: they belong to the whole library.
   if (uploads.error instanceof ApiError && uploads.error.code === "full_library_required") {
     return (
-      <DeveloperColumn>
+      <>
         <PageHeader title="Direct uploads" />
         <EmptyState
           icon={Lock01}
           title="You can only open some folders"
           description="Direct uploads need access to the whole library. Ask an owner or admin of this organization if you need it."
         />
-      </DeveloperColumn>
+      </>
     );
   }
 
@@ -203,7 +202,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
   const first = (page - 1) * DIRECT_UPLOADS_PAGE_SIZE + 1;
 
   return (
-    <DeveloperColumn>
+    <>
       <PageHeader
         title="Direct uploads"
         description="Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to Vidcastx."
@@ -309,6 +308,6 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
           });
         }}
       />
-    </DeveloperColumn>
+    </>
   );
 }

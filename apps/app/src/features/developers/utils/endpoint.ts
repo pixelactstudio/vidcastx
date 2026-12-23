@@ -1,10 +1,16 @@
 import type { WebhookEventType } from "#app/features/developers/constants/webhook-events";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import { ApiError } from "#app/lib/api-error";
 
 /** An endpoint's address as its page is titled: without the scheme. */
 export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, "");
+}
+
+/** The endpoint's step in a page's trail: the phone's back title has room for the host only. */
+export function endpointCrumb({ id, url }: { id: string; url: string }): PageCrumb {
+  return { label: displayUrl(url), shortLabel: new URL(url).host, to: "/developers/webhooks", webhook: id };
 }
 
 export function endpointStatus(endpoint: { enabled: boolean; failingSince: Date | string | null }) {

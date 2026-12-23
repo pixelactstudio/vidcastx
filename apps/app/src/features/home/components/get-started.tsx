@@ -39,7 +39,7 @@ const STEP_LINKS = {
   system: "/settings/system",
   invite: "/members",
   "api-key": "/developers/api-keys",
-  webhook: "/developers/webhooks",
+  webhook: "/developers/webhooks/new",
 } as const;
 
 /** A button on a wide screen; on a phone the whole row does it and a chevron says so. */

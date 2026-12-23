@@ -93,7 +93,7 @@ export function TwoFactorRequirementSection({ ownAccountHasIt }: { ownAccountHas
   return (
     <SettingsSection title="Two-factor sign-in" description="Asks everyone for a code from an authenticator app.">
       {settings.isPending ? <RowsSkeleton rows={1} /> : null}
-      {settings.isError ? (
+      {settings.isLoadingError ? (
         <LoadError
           title="The setting could not be loaded"
           error={settings.error}

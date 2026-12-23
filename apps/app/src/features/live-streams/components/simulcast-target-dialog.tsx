@@ -17,6 +17,7 @@ import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-q
 import type { SimulcastTargetFormValues } from "#app/features/live-streams/validator/simulcast-schema";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { InvalidMark } from "#app/components/invalid-mark";
 import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live-streams/utils/simulcast-form";
 import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
 
@@ -107,6 +108,11 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
                         field.handleChange(event.target.value);
                       }}
                     />
+                    {invalid ? (
+                      <InputGroupAddon align="inline-end">
+                        <InvalidMark />
+                      </InputGroupAddon>
+                    ) : null}
                   </InputGroup>
                   <FieldDescription id={`${field.name}-help`}>{keyHelp(target)}</FieldDescription>
                   {invalid ? <FieldError errors={field.state.meta.errors} /> : null}

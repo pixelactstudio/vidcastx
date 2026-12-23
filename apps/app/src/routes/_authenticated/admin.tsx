@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AdminPage } from "#app/features/admin";
 import { getOrganizationContext } from "#app/features/organizations";
 import { InstanceShell } from "#app/features/shell";
+import { pageHead } from "#app/lib/page-title";
 
 const AdminSearchSchema = z.object({
   section: z.enum(["accounts", "organizations", "domains"]).optional().catch(undefined),
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { instanceAdmin } = await getOrganizationContext();
     if (!instanceAdmin) throw notFound();
   },
-  head: () => ({ meta: [{ title: "Instance administration · Vidcastx" }] }),
+  head: () => pageHead("Instance administration"),
   component: AdminRoute,
 });
 

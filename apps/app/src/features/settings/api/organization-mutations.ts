@@ -3,15 +3,9 @@ import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
-import { errorMessage, unwrapAuth } from "#app/lib/api-error";
+import { unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
+import { reportFailure } from "#app/lib/error-notice";
 
 /** Renames the organization or changes its slug; the shell shows the name, so the route data reloads. */
 export function useUpdateOrganization() {
@@ -45,14 +39,8 @@ export function useLeaveOrganization() {
       unwrapAuth(await auth.organization.leave({ organizationId }));
       await moveOn(organizations.filter((organization) => organization.id !== organizationId));
     },
-    // The API's reason is the useful part: the only owner cannot leave, say.
-    onError: (error) => {
-      console.error("Could not leave the organization", error);
-      toast.error("Could not leave the organization", {
-        description: errorMessage(error, "Try again."),
-        duration: Infinity,
-      });
-    },
+    // The reason is the useful part: the only owner cannot leave, say.
+    onError: reportFailure("Could not leave the organization"),
   });
 }
 

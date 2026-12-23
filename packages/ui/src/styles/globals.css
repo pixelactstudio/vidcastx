@@ -249,7 +249,7 @@
   --elevation-xl: 0 20px 24px -4px rgb(0 0 0 / 8%), 0 8px 8px -4px rgb(0 0 0 / 3%), 0 3px 3px -1.5px rgb(0 0 0 / 4%);
   --elevation-3xl: 0 32px 64px -12px rgb(0 0 0 / 14%), 0 5px 5px -2.5px rgb(0 0 0 / 4%);
 
-  --chart-1: #ff4d00;
+  --chart-1: #d93d00;
   --chart-2: #a3a3a3;
   --chart-3: #d93d00;
   --chart-4: #737373;
@@ -510,11 +510,12 @@
 
 /* A hairline above and below a scrolling part, shown only where content is hidden. For surfaces that are `raised`. */
 @utility scroll-hairlines {
+  /* The lines sit 1px inside, wholly under the covers: on the edge they bled through when centred on half a pixel. */
   background:
-    linear-gradient(var(--raised) 0 0) top / 100% 1px no-repeat local,
-    linear-gradient(var(--raised) 0 0) bottom / 100% 1px no-repeat local,
-    linear-gradient(var(--border) 0 0) top / 100% 1px no-repeat,
-    linear-gradient(var(--border) 0 0) bottom / 100% 1px no-repeat;
+    linear-gradient(var(--raised) 0 0) top / 100% 3px no-repeat local,
+    linear-gradient(var(--raised) 0 0) bottom / 100% 3px no-repeat local,
+    linear-gradient(var(--border) 0 0) left top 1px / 100% 1px no-repeat,
+    linear-gradient(var(--border) 0 0) left bottom 1px / 100% 1px no-repeat;
 }
 
 @layer base {

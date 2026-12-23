@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { AccountSettingsPage } from "#app/features/settings";
 import { getAuthConfig } from "#app/lib/auth.functions";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/account")({
   loader: () => getAuthConfig(),
-  head: () => ({ meta: [{ title: "Account settings · Vidcastx" }] }),
+  head: () => pageHead("Account settings"),
   component: AccountSettingsRoute,
 });
 

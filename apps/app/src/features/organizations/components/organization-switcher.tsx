@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Check, ChevronSelectorVertical, Plus } from "@untitledui/icons";
-import { toast } from "sonner";
 
 import {
   Command,
@@ -24,6 +23,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import { switchOrganization } from "#app/features/organizations/api/organization-actions";
 import { useActiveOrg } from "#app/features/organizations/hooks/use-active-org";
+import { failureToast } from "#app/lib/error-notice";
 import { useIsPhone } from "#app/lib/use-media-query";
 
 /** From this many organizations on, the menu has a search field. */
@@ -60,7 +60,7 @@ export function OrganizationSwitcher({ rail = false }: { rail?: boolean }) {
     const result = await switchOrganization(organizationId);
     setSwitching(false);
     if (!result.ok) {
-      toast.error(result.message, { duration: Infinity });
+      failureToast("Could not switch organization", result.message);
       return;
     }
     await router.invalidate();

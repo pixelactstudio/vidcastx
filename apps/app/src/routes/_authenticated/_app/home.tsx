@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { HomePage } from "#app/features/home";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/home")({
-  head: () => ({ meta: [{ title: "Home · Vidcastx" }] }),
+  head: () => pageHead("Home"),
   component: HomeRoute,
 });
 

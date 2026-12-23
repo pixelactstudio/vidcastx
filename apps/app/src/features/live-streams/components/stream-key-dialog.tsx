@@ -25,6 +25,7 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
       warningTitle="You see the stream key only now"
       warning="Anyone with it can stream here. Store it somewhere safe. If it is lost or leaked, reset it."
       warningFirst
+      className="md:w-140"
       actions={
         stream ? (
           <CopyButton

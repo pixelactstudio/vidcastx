@@ -41,7 +41,7 @@ export function SigningInSection({ userId, email, emailVerified, providers }: Si
   return (
     <SettingsSection title="Signing in" description="The ways into your account. The last one must stay.">
       {accounts.isPending ? <RowsSkeleton /> : null}
-      {accounts.isError ? (
+      {accounts.isLoadingError ? (
         <LoadError
           title="The ways to sign in could not be loaded"
           note="You stay signed in."

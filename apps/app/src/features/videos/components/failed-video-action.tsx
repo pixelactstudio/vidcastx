@@ -1,11 +1,11 @@
 import type { ChangeEvent } from "react";
 import { useRef } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
 
 import { ACCEPT_ATTRIBUTE, startReplacementUpload, validateUploadFile } from "#app/features/uploads";
 import { useInvalidateVideos, useRetryVideo } from "#app/features/videos/api/video-mutations";
+import { failureToast } from "#app/lib/error-notice";
 
 /** Failures on our side: the file is fine, so it can be processed again. Every other one needs another file. */
 const RETRYABLE = new Set(["insufficient_storage", "timed_out", "storage_error"]);
@@ -29,7 +29,7 @@ export function FailedVideoAction({ video }: FailedVideoActionProps) {
     if (!file) return;
     const refusal = validateUploadFile(file);
     if (refusal) {
-      toast.error(refusal, { duration: Infinity });
+      failureToast("Could not replace the file", refusal);
       return;
     }
     startReplacementUpload({

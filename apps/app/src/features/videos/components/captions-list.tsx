@@ -271,7 +271,7 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       }
     >
       <TranslatingNotice languages={translating} />
-      {captions.isError ? (
+      {captions.isLoadingError ? (
         <ErrorState
           title="The captions could not be loaded"
           error={captions.error}

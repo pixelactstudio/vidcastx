@@ -29,7 +29,7 @@ export function RouteNotFound() {
   return (
     // The wrapper keeps the box at its own height: it would otherwise fill the page.
     <div>
-      <EmptyState icon={Compass03} title={TITLE} description={DESCRIPTION}>
+      <EmptyState icon={Compass03} title={<h1>{TITLE}</h1>} description={DESCRIPTION}>
         <Link to="/" className={cn(buttonVariants({ variant: "outline" }))}>
           Go home
         </Link>

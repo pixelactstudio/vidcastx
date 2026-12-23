@@ -4,20 +4,14 @@ import { toast } from "sonner";
 import { buildCreateFolderBody } from "#app/features/library/utils/folder-request";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 function useRefreshLibrary() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
-}
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
 }
 
 export function useCreateFolder(parentId: string | null) {

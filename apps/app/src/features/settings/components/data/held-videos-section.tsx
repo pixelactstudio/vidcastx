@@ -35,7 +35,7 @@ export function HeldVideosSection() {
       description={`These cannot be deleted for good until ${isOwner ? "you lift" : "an owner lifts"} the hold.`}
     >
       {holds.isPending ? <RowsSkeleton /> : null}
-      {holds.isError ? (
+      {holds.isLoadingError ? (
         <LoadError
           title="The videos on hold could not be loaded"
           error={holds.error}

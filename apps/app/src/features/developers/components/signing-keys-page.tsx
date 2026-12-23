@@ -293,7 +293,7 @@ function SigningKeysContent() {
         }}
       />
       <SecretDialog
-        wide
+        className="md:w-180"
         open={created !== null}
         title="Your new private key"
         description="Sign playback tokens with it (RS256). Anyone with this key can play every private video."

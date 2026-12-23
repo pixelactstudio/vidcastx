@@ -9,17 +9,11 @@ import type {
 import { liveStreamQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 const liveStreams = api.api.v1["live-streams"];
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
 
 /** After a change: put the stream the API returned in the cache and refresh everything else about streams. */
 function useStoreStream() {

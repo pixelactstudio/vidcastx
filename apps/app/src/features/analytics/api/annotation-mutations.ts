@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 function useAnnotationChange<T>(change: (input: T) => Promise<unknown>, failed: string) {
@@ -14,10 +14,7 @@ function useAnnotationChange<T>(change: (input: T) => Promise<unknown>, failed: 
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.analytics(orgId) });
     },
-    onError: (error) => {
-      console.error(failed, error);
-      toast.error(errorMessage(error, failed), { duration: Infinity });
-    },
+    onError: reportFailure(failed),
   });
 }
 

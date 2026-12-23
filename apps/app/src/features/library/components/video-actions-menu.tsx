@@ -20,6 +20,7 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { MoveVideoDialog } from "#app/features/library/components/move-video-dialog";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo, useTrashVideo } from "#app/features/videos";
+import { failureToast } from "#app/lib/error-notice";
 import { trashRetentionDays } from "#app/lib/trash";
 import { useIsPhone } from "#app/lib/use-media-query";
 
@@ -33,7 +34,7 @@ async function copyVideoId(videoId: string) {
     toast.success("Video ID copied");
   } catch (error) {
     console.error("could not copy the video id", error);
-    toast.error("Could not copy to the clipboard", { duration: Infinity });
+    failureToast("Could not copy to the clipboard");
   }
 }
 

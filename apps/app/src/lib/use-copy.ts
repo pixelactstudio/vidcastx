@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { toast } from "sonner";
 
-import { errorMessage } from "#app/lib/api-error";
+import { failureToast } from "#app/lib/error-notice";
 
 const COPIED_FLASH_MS = 1500;
 
@@ -20,7 +19,7 @@ export function useCopy() {
       return true;
     } catch (error) {
       console.error("could not copy to the clipboard", error);
-      toast.error(errorMessage(error, "Could not copy"), { duration: Infinity });
+      failureToast("Could not copy to the clipboard");
       return false;
     }
   }

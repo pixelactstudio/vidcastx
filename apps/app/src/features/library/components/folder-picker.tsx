@@ -57,7 +57,7 @@ export function FolderPicker({ value, onChange, disabledId = null }: FolderPicke
             <Skeleton className="h-5 w-2/5" />
           </div>
         ) : null}
-        {level.isError ? (
+        {level.isLoadingError ? (
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-muted-foreground text-sm">The folders could not be loaded</p>
             <Button

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Building02, Plus } from "@untitledui/icons";
-import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -22,6 +21,7 @@ import {
 import { ChildOrganizationDialog } from "#app/features/organizations/components/child-organization-dialog";
 import { ChildOrganizationList } from "#app/features/organizations/components/child-organization-list";
 import { useActiveOrg, useCanManage } from "#app/features/organizations/hooks/use-active-org";
+import { failureToast } from "#app/lib/error-notice";
 
 function Description() {
   return (
@@ -47,7 +47,7 @@ function useOpenOrganization() {
   return async (id: string) => {
     const result = await switchOrganization(id);
     if (!result.ok) {
-      toast.error(result.message, { duration: Infinity });
+      failureToast("Could not switch organization", result.message);
       return;
     }
     await router.invalidate();

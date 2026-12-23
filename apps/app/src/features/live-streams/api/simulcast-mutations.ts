@@ -5,14 +5,8 @@ import type { SimulcastTargetBody, SimulcastTargetPatch } from "#app/features/li
 import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 function useInvalidateTargets(liveStreamId: string) {
   const queryClient = useQueryClient();

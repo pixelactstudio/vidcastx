@@ -179,7 +179,7 @@ export function PlaybackIds({ videoId, canManage }: { videoId: string; canManage
         ) : null
       }
     >
-      {ids.isError ? (
+      {ids.isLoadingError ? (
         <ErrorState
           title="Could not load the playback IDs"
           error={ids.error}

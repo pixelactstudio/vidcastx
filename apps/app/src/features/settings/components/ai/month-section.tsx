@@ -85,7 +85,7 @@ export function MonthSection({ canEdit }: { canEdit: boolean }) {
   const { id: orgId } = useActiveOrg();
   const usage = useQuery(aiUsageQueryOptions(orgId));
   if (usage.isPending) return <RowsSkeleton />;
-  if (usage.isError) {
+  if (usage.isLoadingError) {
     return (
       <LoadError
         title="This month's usage could not be loaded"

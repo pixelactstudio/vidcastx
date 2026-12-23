@@ -3,11 +3,19 @@ import { describe, expect, it } from "vitest";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import { ApiError } from "#app/lib/api-error";
 
-import { coveredEvents, displayUrl, endpointStatus, urlProblem } from "./endpoint";
+import { coveredEvents, displayUrl, endpointCrumb, endpointStatus, urlProblem } from "./endpoint";
 
 describe("an endpoint", () => {
   it("is titled by its address without the scheme", () => {
     expect(displayUrl("https://app.example.com/hooks")).toBe("app.example.com/hooks");
+  });
+
+  it("leads back under its host alone where there is little room", () => {
+    expect(endpointCrumb({ id: "wh_1", url: "https://app.example.com/hooks" })).toMatchObject({
+      label: "app.example.com/hooks",
+      shortLabel: "app.example.com",
+      webhook: "wh_1",
+    });
   });
 
   it("is off, failing or fine", () => {

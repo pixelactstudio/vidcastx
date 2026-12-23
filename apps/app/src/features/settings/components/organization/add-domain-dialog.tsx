@@ -8,13 +8,13 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { OrganizationDomainValues } from "#app/features/settings/validator/settings-schema";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { MarkedInput } from "#app/components/invalid-mark";
 import { useActiveOrg } from "#app/features/organizations";
 import { useAddOrganizationDomain } from "#app/features/settings/api/organization-domains";
 import { OrganizationDomainSchema } from "#app/features/settings/validator/settings-schema";
@@ -53,7 +53,7 @@ function AddDomainForm({ onDone }: { onDone: () => void }) {
           return (
             <Field data-invalid={invalid}>
               <FieldLabel htmlFor="new-domain">Domain</FieldLabel>
-              <Input
+              <MarkedInput
                 id="new-domain"
                 placeholder="example.com"
                 autoComplete="off"

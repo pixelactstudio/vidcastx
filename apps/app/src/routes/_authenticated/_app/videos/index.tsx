@@ -12,6 +12,7 @@ import {
   VIDEO_TYPES,
 } from "#app/features/library";
 import { VIDEO_STATUSES } from "#app/features/videos";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/videos/")({
   // A mangled parameter falls back to its default rather than showing an error page.
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/_app/videos/")({
     access: z.enum(ACCESS_FILTERS).optional().catch(undefined),
     view: z.enum(LIBRARY_VIEWS).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "All videos · Vidcastx" }] }),
+  head: () => pageHead("All videos"),
   component: AllVideosRoute,
 });
 

@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/co
 import { fieldSurface } from "@vidcastx/ui/components/input";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import { InvalidMark } from "#app/components/invalid-mark";
 import { MAX_TRANSLATION_LANGUAGES } from "#app/features/settings/constants/limits";
 import { languageLabel, languageOptions } from "#app/features/settings/utils/language-name";
 
@@ -40,6 +41,7 @@ export function LanguagePicker({
           <span className={cn("min-w-0 flex-1", value.length === 0 && "text-placeholder")}>
             {value.length === 0 ? "Choose languages" : value.map((tag) => languageLabel(tag)).join(", ")}
           </span>
+          {errors.length > 0 ? <InvalidMark /> : null}
           <ChevronDown className="text-icon size-4 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width)">

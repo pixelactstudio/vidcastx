@@ -2,6 +2,7 @@ import { createFileRoute, retainSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { FOLDER_ID_PATTERN, LIBRARY_SORTS, LIBRARY_VIEWS, LibraryPage } from "#app/features/library";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/library")({
   // A mangled parameter falls back to its default rather than showing an error page.
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/_app/library")({
   }),
   // Opening another folder keeps the chosen view and order.
   search: { middlewares: [retainSearchParams(["view", "sort"])] },
-  head: () => ({ meta: [{ title: "Library · Vidcastx" }] }),
+  head: () => pageHead("Library"),
   component: LibraryRoute,
 });
 

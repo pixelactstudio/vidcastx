@@ -6,6 +6,7 @@ import type { VideoTab } from "#app/features/videos";
 import { MoveVideoDialog } from "#app/features/library";
 import { PlaylistsSubmenu } from "#app/features/playlists";
 import { VIDEO_TABS, VideoPage } from "#app/features/videos";
+import { pageHead } from "#app/lib/page-title";
 import { parseStartTime } from "#app/lib/start-time";
 
 export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
       .optional(),
     tab: z.enum(VIDEO_TABS).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "Video · Vidcastx" }] }),
+  head: () => pageHead("Video"),
   component: VideoRoute,
 });
 

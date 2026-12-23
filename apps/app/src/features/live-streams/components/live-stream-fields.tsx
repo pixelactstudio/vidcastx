@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { LiveStreamFormApi } from "#app/features/live-streams/hooks/use-live-stream-form";
+import { MarkedInput } from "#app/components/invalid-mark";
 import { RadioCards } from "#app/components/radio-cards";
 import { FolderSelect } from "#app/features/library";
 import { CAPTION_LANGUAGES } from "#app/features/live-streams/validator/live-stream-schema";
@@ -52,13 +52,14 @@ function UnitField({
     <Field data-invalid={invalid}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div className="flex items-center gap-2">
-        <Input
+        <MarkedInput
           id={id}
           type="number"
           inputMode="numeric"
           min={0}
           max={max}
-          className="w-24 tabular-nums pointer-coarse:h-11"
+          wrapperClassName="w-24"
+          className="tabular-nums pointer-coarse:h-11"
           aria-invalid={invalid}
           aria-describedby={`${id}-unit ${id}-description`}
           value={numberValue(value)}

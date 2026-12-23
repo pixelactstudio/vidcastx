@@ -52,7 +52,7 @@ export function OrganizationDefaultsPage() {
         }
       />
       {settings.isPending ? <RowsSkeleton rows={6} /> : null}
-      {settings.isError ? (
+      {settings.isLoadingError ? (
         <ErrorState
           title="The settings could not be loaded"
           error={settings.error}

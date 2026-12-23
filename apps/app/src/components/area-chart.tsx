@@ -126,7 +126,7 @@ export function AreaChart({
                 <span
                   key={point.key}
                   className={cn(
-                    "bg-chart-3 absolute bottom-0 max-w-8 -translate-x-1/2 rounded-t-sm",
+                    "bg-chart-1 absolute bottom-0 max-w-8 -translate-x-1/2 rounded-t-sm",
                     active !== null && active !== index && "opacity-50",
                   )}
                   style={{

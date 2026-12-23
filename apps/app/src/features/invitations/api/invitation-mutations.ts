@@ -1,15 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 
-import { errorMessage, unwrapAuth } from "#app/lib/api-error";
+import { unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
+import { reportFailure } from "#app/lib/error-notice";
 
 /** Accepting also makes the organization the session's active one. */
 export function useAcceptInvitation() {

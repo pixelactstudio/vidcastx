@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronRight } from "@untitledui/icons";
-import { toast } from "sonner";
 
 import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
 import { switchOrganization } from "#app/features/organizations/api/organization-actions";
+import { failureToast } from "#app/lib/error-notice";
 import { DEFAULT_REDIRECT } from "#app/lib/redirect";
 
 /** Lists organizations so one can be made active. */
@@ -18,7 +18,7 @@ export function OrganizationPicker({ organizations }: { organizations: Organizat
     setPendingId(organizationId);
     const result = await switchOrganization(organizationId);
     if (!result.ok) {
-      toast.error(result.message, { duration: Infinity });
+      failureToast("Could not switch organization", result.message);
       setPendingId(null);
       return;
     }

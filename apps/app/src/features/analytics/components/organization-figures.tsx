@@ -8,9 +8,9 @@ import {
   formatBig,
   formatChange,
   formatCount,
-  formatDay,
   formatPerView,
   formatPlayed,
+  formatRange,
   formatRate,
   formatRateChange,
   formatWatchTime,
@@ -61,7 +61,7 @@ export function OrganizationFigures({ report }: { report: AnalyticsReport }) {
   const { totals, previousTotals: previous, daily } = report;
   const [first] = daily;
   const last = daily.at(-1);
-  const period = first && last ? `${formatDay(first.day)} to ${formatDay(last.day)}` : null;
+  const period = first && last ? formatRange(first.day, last.day) : null;
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">

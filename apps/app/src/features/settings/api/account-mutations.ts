@@ -6,16 +6,10 @@ import { z } from "zod";
 import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { env } from "#app/env";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap, unwrapAuth } from "#app/lib/api-error";
+import { unwrap, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
 
 /** For a failure the dialog that asked shows under its field. */
 function logFailure(message: string) {

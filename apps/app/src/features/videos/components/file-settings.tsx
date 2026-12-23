@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { FieldError } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Spinner } from "@vidcastx/ui/components/spinner";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -12,6 +11,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { VideoDetail } from "#app/features/videos/types";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { MarkedInput } from "#app/components/invalid-mark";
 import { SaveBar } from "#app/components/save-bar";
 import { Section } from "#app/components/section";
 import { SettingRow } from "#app/components/setting-row";
@@ -272,7 +272,7 @@ export function FileSettings({ video, canManage, onDirtyChange }: FileSettingsPr
                   className={ROW}
                 >
                   <div className={cn("flex flex-col gap-1.5", CONTROL)}>
-                    <Input
+                    <MarkedInput
                       id="video-poster-time"
                       placeholder="Automatic"
                       className="tabular-nums"

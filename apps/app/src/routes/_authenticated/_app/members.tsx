@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { MembersPage, MembersSearchSchema } from "#app/features/members";
 import { getAuthConfig } from "#app/lib/auth.functions";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/members")({
   validateSearch: MembersSearchSchema,
   loader: () => getAuthConfig(),
-  head: () => ({ meta: [{ title: "Members · Vidcastx" }] }),
+  head: () => pageHead("Members"),
   component: MembersRoute,
 });
 

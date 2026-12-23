@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { DeliveryPage } from "#app/features/developers";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/developers/webhooks/$webhookId_/deliveries/$deliveryId")({
-  head: () => ({ meta: [{ title: "Delivery · Vidcastx" }] }),
+  head: () => pageHead("Delivery"),
   component: DeliveryRoute,
 });
 

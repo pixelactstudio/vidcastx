@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { WebhookPage } from "#app/features/developers";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/developers/webhooks/$webhookId")({
   validateSearch: z.object({
     status: z.enum(["pending", "succeeded", "failed"]).optional().catch(undefined),
     event: z.string().max(100).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "Webhook · Vidcastx" }] }),
+  head: () => pageHead("Webhook"),
   component: WebhookRoute,
 });
 

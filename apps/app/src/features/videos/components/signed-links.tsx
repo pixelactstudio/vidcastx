@@ -98,7 +98,7 @@ export function SignedLinks({ video }: { video: VideoDetail }) {
         </>
       }
     >
-      {links.isError ? (
+      {links.isLoadingError ? (
         <ErrorState
           title="Could not load the share links"
           error={links.error}

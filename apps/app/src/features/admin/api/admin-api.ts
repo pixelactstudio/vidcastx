@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
+import { failureToast } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 type AdminApi = (typeof api.api.v1)["admin"];
@@ -78,7 +79,7 @@ function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, { done, 
     },
     onError: (error) => {
       console.error(failed, error);
-      if (!asked) toast.error(errorMessage(error, failed), { duration: Infinity });
+      if (!asked) failureToast(failed, errorMessage(error, ""));
     },
   });
 }

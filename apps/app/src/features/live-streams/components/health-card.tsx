@@ -139,7 +139,7 @@ function LiveHealth({ stream }: { stream: LiveStream }) {
   const [last, setLast] = useState(measured);
   if (measured && measured !== last) setLast(measured);
 
-  if (health.isError) {
+  if (health.isLoadingError) {
     return (
       <HealthFrame>
         <p className="text-muted-foreground">Health is unavailable right now. The stream itself is not affected.</p>

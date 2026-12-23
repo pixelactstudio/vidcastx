@@ -28,8 +28,8 @@ interface SecretDialogProps {
   /** The secret itself, in copy fields or a code block. */
   children: ReactNode;
   onClose: () => void;
-  /** 720 wide, for a key in a code block. */
-  wide?: boolean;
+  /** A width other than a form's 520, such as `md:w-180` for a key in a code block. */
+  className?: string;
 }
 
 /**
@@ -47,7 +47,7 @@ export function SecretDialog({
   confirmLabel = "I have saved it",
   children,
   onClose,
-  wide = false,
+  className,
 }: SecretDialogProps) {
   const notice = warningTitle ? (
     <Notice kind="warning" title={warningTitle}>
@@ -56,7 +56,7 @@ export function SecretDialog({
   ) : null;
   return (
     <AlertDialog open={open}>
-      <AlertDialogContent size="default" showCloseButton={false} className={wide ? "md:w-180" : undefined}>
+      <AlertDialogContent size="default" showCloseButton={false} className={className}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 type FolderAccessData = Treaty.Data<(typeof api.api.v1)["folder-access"]["get"]>;
@@ -33,9 +34,6 @@ export function useSetFolderAccess() {
       // The list of people names each one's folders.
       await queryClient.invalidateQueries({ queryKey: queryKeys.members(orgId) });
     },
-    onError: (error) => {
-      console.error("Could not change the folder access", error);
-      toast.error(errorMessage(error, "Could not change the folder access"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not change the folder access"),
   });
 }

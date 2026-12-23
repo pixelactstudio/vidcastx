@@ -2,7 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 /** How long a download's hidden frame stays, so the browser has started the file. */
 const FRAME_LIFETIME_MS = 60_000;
@@ -52,9 +53,6 @@ export function useDownloadVideos() {
         );
       }
     },
-    onError: (error) => {
-      console.error("could not download the videos", error);
-      toast.error(errorMessage(error, "Could not download the videos"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not download the videos"),
   });
 }

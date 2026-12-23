@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import type { AiSettingsPatch } from "#app/features/settings/utils/ai-settings";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 export function aiSettingsQueryOptions(orgId: string) {
@@ -35,9 +36,6 @@ export function useUpdateAiSettings() {
       toast.success("AI settings saved", { id: "ai-settings-saved" });
       await queryClient.invalidateQueries({ queryKey: [...queryKeys.ai(orgId), "usage"] });
     },
-    onError: (error) => {
-      console.error("Could not save the AI settings", error);
-      toast.error(errorMessage(error, "Could not save the AI settings"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not save the AI settings"),
   });
 }

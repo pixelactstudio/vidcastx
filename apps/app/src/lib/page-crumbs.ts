@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 /** One step of a detail page's trail, e.g. `Library › Customer stories`. */
 export interface PageCrumb {
   label: string;
+  /** For the phone's back title, when the label is too long for it. */
+  shortLabel?: string;
   /** The list it leads back to. */
   to?: "/library" | "/playlists" | "/live/streams" | "/settings" | "/developers/webhooks";
   /** With `/library`: the folder it opens. */

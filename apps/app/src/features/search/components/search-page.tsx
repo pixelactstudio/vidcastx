@@ -13,6 +13,7 @@ import type { SearchChoices } from "#app/features/search/api/search-queries";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { InvalidMark } from "#app/components/invalid-mark";
 import { PageHeader } from "#app/components/page-header";
 import { FilterMenu } from "#app/components/toolbar";
 import { useActiveOrg } from "#app/features/organizations";
@@ -89,6 +90,11 @@ function SearchBox({ q, scope, match }: SearchPageProps) {
                     field.handleChange(event.target.value);
                   }}
                 />
+                {invalid ? (
+                  <InputGroupAddon align="inline-end">
+                    <InvalidMark />
+                  </InputGroupAddon>
+                ) : null}
               </InputGroup>
               {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
             </div>
@@ -155,7 +161,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
   const search = useQuery(searchQueryOptions(orgId, q, limit, { scope, match }));
 
   if (search.isPending) return <ResultsSkeleton />;
-  if (search.isError) {
+  if (search.isLoadingError) {
     return (
       <ErrorState
         title="The search did not work"

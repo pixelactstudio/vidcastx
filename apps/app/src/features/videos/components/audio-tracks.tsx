@@ -169,7 +169,7 @@ export function AudioTracks({ video, canManage }: AudioTracksProps) {
         ) : null
       }
     >
-      {tracks.isError ? (
+      {tracks.isLoadingError ? (
         <ErrorState
           title="The audio tracks could not be loaded"
           description="The server did not answer. Nothing is lost."

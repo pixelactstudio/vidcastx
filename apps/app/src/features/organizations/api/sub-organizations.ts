@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { useActiveOrg } from "#app/features/organizations/hooks/use-active-org";
 import { uniqueSlug } from "#app/features/organizations/utils/slug";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 /** A child organization of the active one (MKT-21). */
@@ -19,13 +20,6 @@ export function childOrganizationsQueryOptions(orgId: string) {
     queryKey: [...queryKeys.access(orgId), "children"] as const,
     queryFn: async () => unwrap(await api.api.v1.organization.children.get()).organizations,
   });
-}
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
 }
 
 /** Refreshes the list and the app shell, whose organization switcher lists the children too. */

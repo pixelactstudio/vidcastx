@@ -1,8 +1,9 @@
 import { useId } from "react";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { cn } from "@vidcastx/ui/lib/utils";
+
+import { MarkedInput } from "#app/components/invalid-mark";
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -47,11 +48,11 @@ export function ColorField({
             }}
           />
         </label>
-        <Input
+        <MarkedInput
           id={id}
           autoComplete="off"
           placeholder="#3B82F6"
-          className="w-40"
+          wrapperClassName="w-40"
           aria-invalid={invalid}
           aria-describedby={`${id}-help`}
           value={value}

@@ -266,7 +266,8 @@ export function VideoHeader({ video, crumbs, waiting, copyable, onDialog, playli
   return (
     <PageHeader
       crumbs={crumbs}
-      title={<span className="wrap-anywhere">{video.title}</span>}
+      title={video.title}
+      wrapTitle
       badges={<Badges video={video} />}
       facts={<Facts video={video} />}
       actions={actions}
