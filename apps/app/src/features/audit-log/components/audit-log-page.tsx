@@ -122,11 +122,11 @@ function AuditLog() {
       <PageHeader
         title="Audit log"
         description={<Description />}
+        actionsFromMd
         actions={
           untouched ? undefined : (
             <Button
               variant="outline"
-              className="max-md:hidden"
               disabled={exportCsv.isPending}
               onClick={() => {
                 exportCsv.mutate(applied.filters);
