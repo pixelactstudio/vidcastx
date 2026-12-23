@@ -9,8 +9,8 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Progress } from "@vidcastx/ui/components/progress";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { VideoDetail } from "#app/features/videos/types";
 import type { Step } from "#app/components/steps";
+import type { VideoDetail } from "#app/features/videos/types";
 import { AppPlayer } from "#app/components/app-player";
 import { LocalDate } from "#app/components/local-date";
 import { Steps } from "#app/components/steps";
@@ -259,9 +259,7 @@ function WorkingPlace({ video }: { video: VideoDetail }) {
     <Place
       title={placeTitle(video)}
       text={
-        waiting
-          ? "Another video of this organization goes first."
-          : "This page updates by itself. You can leave it."
+        waiting ? "Another video of this organization goes first." : "This page updates by itself. You can leave it."
       }
     >
       {video.status === "processing" ? (
@@ -288,7 +286,9 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
   const token = useQuery(playbackTokenQueryOptions(orgId, video.id, signed));
 
   if (signed && token.isPending) {
-    return <Place icon={Loading01} title="Getting permission to play" text="This film is private. It takes a moment." />;
+    return (
+      <Place icon={Loading01} title="Getting permission to play" text="This film is private. It takes a moment." />
+    );
   }
   if (signed && token.isError) {
     return (
@@ -345,7 +345,9 @@ export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
 
   return (
     // On a phone the player stays under the top bar while the page scrolls.
-    <div className={cn("flex min-w-0 flex-col gap-3", playable && "max-md:sticky max-md:top-14 max-md:z-10", className)}>
+    <div
+      className={cn("flex min-w-0 flex-col gap-3", playable && "max-md:sticky max-md:top-14 max-md:z-10", className)}
+    >
       {video.deletedAt ? <TrashedPlace video={video} canManage={canManage} /> : null}
       {video.takenDownAt && !video.deletedAt ? <TakenDownPlace video={video} canManage={canManage} /> : null}
       {playable ? <Player {...props} /> : null}

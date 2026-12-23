@@ -43,7 +43,7 @@ function Cue({ cue, index, playing, onEdit }: CueProps) {
       <span className="text-muted-foreground tabular-nums">
         {formatClock(cue.start)} – {formatClock(cue.end)}
       </span>
-      <span className="text-secondary-foreground whitespace-pre-line wrap-anywhere">{cue.text}</span>
+      <span className="text-secondary-foreground wrap-anywhere whitespace-pre-line">{cue.text}</span>
     </button>
   );
 }
@@ -264,7 +264,12 @@ function CueEditor({
             <Plus />
             Add cue
           </Button>
-          <Button type="button" className="pointer-coarse:h-11" disabled={(!dirty && reviewed) || save.isPending} onClick={submit}>
+          <Button
+            type="button"
+            className="pointer-coarse:h-11"
+            disabled={(!dirty && reviewed) || save.isPending}
+            onClick={submit}
+          >
             {save.isPending ? <Spinner /> : null}
             Save captions
           </Button>
@@ -300,7 +305,10 @@ export function CaptionEditor({
   });
 
   return (
-    <section aria-label="Edit captions" className={cn(panelPlacement(true), "border-border rounded-xl border", className)}>
+    <section
+      aria-label="Edit captions"
+      className={cn(panelPlacement(true), "border-border rounded-xl border", className)}
+    >
       <div className="border-border flex flex-col gap-2 border-b p-3">
         <div className="flex items-center gap-1 pl-3">
           <h2 className="text-foreground min-w-0 flex-1 text-base font-semibold">Edit captions</h2>

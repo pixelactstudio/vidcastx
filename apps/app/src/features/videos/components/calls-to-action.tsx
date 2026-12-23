@@ -238,12 +238,7 @@ export function CallsToAction({ videoId, editable }: { videoId: string; editable
           rowKey={(cta) => cta.id}
           loading={settings.isPending ? 2 : undefined}
           phone={(cta) => (
-            <ListRow
-              key={cta.id}
-              title={name(cta)}
-              description={`${shown(cta)} · ${opens(cta)}`}
-              end={trash(cta)}
-            />
+            <ListRow key={cta.id} title={name(cta)} description={`${shown(cta)} · ${opens(cta)}`} end={trash(cta)} />
           )}
         />
       ) : null}

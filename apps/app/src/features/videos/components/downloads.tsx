@@ -65,9 +65,8 @@ function DownloadControl({ rendition, token }: { rendition: StaticRendition; tok
 export function Downloads({ video, canManage }: { video: VideoDetail; canManage: boolean }) {
   const { id: orgId } = useActiveOrg();
   const hasReady = video.staticRenditions.some((rendition) => rendition.status === "ready");
-  const token = useQuery(
-    playbackTokenQueryOptions(orgId, video.id, hasReady && video.playbackPolicy === "signed"),
-  ).data?.token;
+  const token = useQuery(playbackTokenQueryOptions(orgId, video.id, hasReady && video.playbackPolicy === "signed")).data
+    ?.token;
 
   const columns: Column<StaticRendition>[] = [
     {

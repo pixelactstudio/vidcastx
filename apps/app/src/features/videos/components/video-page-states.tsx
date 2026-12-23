@@ -18,7 +18,13 @@ const LINE_WIDTHS = ["w-full", "w-11/12", "w-full", "w-10/12", "w-full", "w-11/1
 
 /** A tab's name while its page is still coming: the same place, nothing to press. */
 function StillTab({ label, open, className }: { label: string; open: boolean; className?: string }) {
-  return <span className={cn("shrink-0 text-sm font-semibold", open ? "text-foreground" : "text-muted-foreground", className)}>{label}</span>;
+  return (
+    <span
+      className={cn("shrink-0 text-sm font-semibold", open ? "text-foreground" : "text-muted-foreground", className)}
+    >
+      {label}
+    </span>
+  );
 }
 
 /** The page while it loads, with the measures of the loaded one. */
@@ -30,7 +36,10 @@ export function VideoPageLoading() {
         <Skeleton className="h-6 w-80" />
         <Skeleton className="mb-1 h-2.5 w-65" />
       </div>
-      <div aria-hidden className="max-xl:contents xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-5">
+      <div
+        aria-hidden
+        className="max-xl:contents xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-5"
+      >
         <Skeleton className="aspect-video w-full rounded-xl max-md:order-first max-md:-mx-4 max-md:-mt-5 max-md:w-auto max-md:rounded-none xl:col-start-1" />
         <div className="flex min-w-0 flex-col gap-5 max-md:order-3 xl:col-start-1">
           <div className="flex h-8 gap-4 overflow-hidden shadow-[inset_0_-1px_0_var(--border)] md:gap-5">
@@ -39,7 +48,10 @@ export function VideoPageLoading() {
                 key={tab}
                 label={VIDEO_TAB_LABELS[tab]}
                 open={tab === "details"}
-                className={cn(tab === "details" && "border-sidebar-primary border-b-2", tab === "transcript" && "xl:hidden")}
+                className={cn(
+                  tab === "details" && "border-sidebar-primary border-b-2",
+                  tab === "transcript" && "xl:hidden",
+                )}
               />
             ))}
           </div>
@@ -60,7 +72,12 @@ export function VideoPageLoading() {
         <div className={cn(panelPlacement(true), "max-xl:hidden")}>
           <div className="border-border flex gap-1 border-b p-3 pb-2">
             {PANEL_NAMES.map((name, index) => (
-              <StillTab key={name} label={name} open={index === 0} className={cn("flex h-9 items-center rounded-md px-3", index === 0 && "bg-accent")} />
+              <StillTab
+                key={name}
+                label={name}
+                open={index === 0}
+                className={cn("flex h-9 items-center rounded-md px-3", index === 0 && "bg-accent")}
+              />
             ))}
           </div>
           <div className="flex flex-col gap-8 p-6 pt-5">

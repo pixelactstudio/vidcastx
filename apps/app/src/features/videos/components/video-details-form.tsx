@@ -153,9 +153,7 @@ export function VideoDetailsForm({ video, onDone }: { video: VideoDetail; onDone
         )}
       </form.AppField>
       <form.AppField name="passthrough">
-        {(field) => (
-          <field.TextField label="Passthrough (optional)" multiline description="Up to 1,000 characters." />
-        )}
+        {(field) => <field.TextField label="Passthrough (optional)" multiline description="Up to 1,000 characters." />}
       </form.AppField>
       <form.AppField name="metadata">
         {(field) => (

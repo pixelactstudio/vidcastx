@@ -190,7 +190,7 @@ function AccessForm({
         <form.Field name="access">
           {(field) => (
             // The group's name reads as the section's title.
-            <div className="[&>div>label:first-child]:text-base [&>div>label:first-child]:font-semibold [&>div]:gap-4">
+            <div className="[&>div]:gap-4 [&>div>label:first-child]:text-base [&>div>label:first-child]:font-semibold">
               <RadioCards
                 id="viewer-access"
                 label="Who can watch"

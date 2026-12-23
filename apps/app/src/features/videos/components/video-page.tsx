@@ -235,9 +235,7 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
   );
   const crumbs = [
     { label: "Library", to: "/library" as const },
-    ...(video.folderId && folderName
-      ? [{ label: folderName, to: "/library" as const, folder: video.folderId }]
-      : []),
+    ...(video.folderId && folderName ? [{ label: folderName, to: "/library" as const, folder: video.folderId }] : []),
   ];
 
   return (

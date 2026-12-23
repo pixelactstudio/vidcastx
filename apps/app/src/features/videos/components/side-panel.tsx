@@ -193,7 +193,9 @@ function ChaptersView({ video, insights, canEdit, currentTime, onSeek }: ViewPro
       <Message
         title="No chapters yet"
         text={
-          insights.status === "disabled" ? "AI is not configured on this server." : "The AI writes them from the transcript."
+          insights.status === "disabled"
+            ? "AI is not configured on this server."
+            : "The AI writes them from the transcript."
         }
       >
         {canEdit ? <EditButton onClick={edit}>Add chapters</EditButton> : null}
@@ -243,7 +245,9 @@ function SummaryView({ video, insights, canEdit }: ViewProps) {
       <Message
         title="No summary yet"
         text={
-          insights.status === "disabled" ? "AI is not configured on this server." : "The AI writes it from the transcript."
+          insights.status === "disabled"
+            ? "AI is not configured on this server."
+            : "The AI writes it from the transcript."
         }
       >
         {canEdit ? <EditButton onClick={edit}>Write a summary</EditButton> : null}
@@ -329,7 +333,7 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
       <div className={cn("md:border-border flex flex-col gap-3 md:border-b md:px-3 md:pt-3", !searchable && "md:pb-2")}>
         <TabsList
           aria-label="What the video says"
-          className="bg-segment-track md:bg-transparent gap-0.5 rounded-lg p-0.5 shadow-none md:gap-1 md:rounded-none md:p-0"
+          className="bg-segment-track gap-0.5 rounded-lg p-0.5 shadow-none md:gap-1 md:rounded-none md:bg-transparent md:p-0"
         >
           {PANEL_TABS.map((item) => (
             <TabsTrigger

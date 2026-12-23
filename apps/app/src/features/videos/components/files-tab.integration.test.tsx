@@ -99,9 +99,7 @@ describe("File settings", () => {
 
   test("sends null to follow the default again", async () => {
     const api = fakeOrganization().on("PATCH", VIDEO, reply(videoDetail()));
-    const { user } = await renderInApp(
-      <FileSettings video={videoDetail({ encodingPreset: "economy" })} canManage />,
-    );
+    const { user } = await renderInApp(<FileSettings video={videoDetail({ encodingPreset: "economy" })} canManage />);
 
     await user.selectOptions(screen.getByLabelText("Encoding"), "");
     await user.click(screen.getByRole("button", { name: "Save changes" }));

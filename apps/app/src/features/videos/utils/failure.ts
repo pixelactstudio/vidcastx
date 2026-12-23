@@ -46,7 +46,11 @@ const FAILURES = {
     action: "retry",
   },
   timed_out: { title: "Processing took too long", text: "Your file is safe. Try again.", action: "retry" },
-  storage_error: { title: "The server could not reach its storage", text: "Your file is safe. Try again.", action: "retry" },
+  storage_error: {
+    title: "The server could not reach its storage",
+    text: "Your file is safe. Try again.",
+    action: "retry",
+  },
   recording_failed: {
     title: "The recording could not be saved",
     text: "Try again. If it fails again, upload the file.",

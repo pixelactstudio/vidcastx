@@ -96,7 +96,9 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
                   <span className="text-foreground font-medium">{event.actorName ?? "Someone"}</span>{" "}
                   {ACTION_LABELS[event.action]} · <LocalDate value={event.createdAt} />
                 </p>
-                {event.comment ? <p className="text-secondary-foreground whitespace-pre-wrap">{event.comment}</p> : null}
+                {event.comment ? (
+                  <p className="text-secondary-foreground whitespace-pre-wrap">{event.comment}</p>
+                ) : null}
               </div>
             </li>
           ))}
@@ -125,7 +127,9 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
                   aria-live="polite"
                   className={cn("text-xs", missing ? "text-destructive" : "text-muted-foreground")}
                 >
-                  {missing ? "Say what needs to change in a comment" : "To request changes, write what needs to change."}
+                  {missing
+                    ? "Say what needs to change in a comment"
+                    : "To request changes, write what needs to change."}
                 </p>
               ) : null}
               <div className="ml-auto flex flex-wrap gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:*:h-11">

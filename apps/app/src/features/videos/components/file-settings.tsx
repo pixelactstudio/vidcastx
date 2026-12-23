@@ -101,7 +101,11 @@ function PosterImageRow({ video }: { video: VideoDetail }) {
     <div className="flex flex-col gap-2">
       <SettingRow title="Poster image" description="An image of your own instead of a frame." className={ROW}>
         {video.thumbnailUrl ? (
-          <img src={video.thumbnailUrl} alt="Poster" className="bg-media-placeholder h-9 w-16 rounded-md object-cover" />
+          <img
+            src={video.thumbnailUrl}
+            alt="Poster"
+            className="bg-media-placeholder h-9 w-16 rounded-md object-cover"
+          />
         ) : null}
         <input
           ref={picker}
