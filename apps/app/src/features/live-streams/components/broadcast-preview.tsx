@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Mic, MicOff } from "lucide-react";
+import { Microphone01, MicrophoneOff01 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -9,7 +9,7 @@ const METER_BARS = 18;
 
 function MicMeter({ level, on }: { level: number; on: boolean }) {
   const lit = on ? Math.round(level * METER_BARS) : 0;
-  const Icon = on ? Mic : MicOff;
+  const Icon = on ? Microphone01 : MicrophoneOff01;
   return (
     <div
       role="meter"

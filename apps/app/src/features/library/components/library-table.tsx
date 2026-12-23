@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Folder as FolderIcon, Globe, Lock, Pin } from "lucide-react";
+import { Folder, Globe01, Lock01, Pin01 } from "@untitledui/icons";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
-import type { Selection } from "#app/features/library/hooks/use-selection";
 import type { FolderSummary, LibraryVideo } from "#app/features/library/types";
+import type { Selection } from "#app/lib/use-selection";
 import { LocalDate } from "#app/components/local-date";
+import { Thumbnail } from "#app/components/thumbnail";
 import { FolderActionsMenu } from "#app/features/library/components/folder-actions-menu";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { folderCounts } from "#app/features/library/utils/browse";
-import { VideoStatusBadge, VideoThumbnail } from "#app/features/videos";
+import { VideoStatusBadge } from "#app/features/videos";
 import { formatDuration } from "#app/lib/format";
 
 interface LibraryTableProps {
@@ -23,7 +24,7 @@ interface LibraryTableProps {
 }
 
 function AccessCell({ visibility }: { visibility: "public" | "private" }) {
-  const Icon = visibility === "public" ? Globe : Lock;
+  const Icon = visibility === "public" ? Globe01 : Lock01;
   return (
     <span className="inline-flex items-center gap-1.5">
       <Icon className="text-quaternary size-4" aria-hidden />
@@ -76,12 +77,12 @@ export function LibraryTable({ folders = [], videos, selection, footer }: Librar
                     className="bg-secondary flex aspect-video w-16 shrink-0 items-center justify-center rounded-md border"
                     style={{ color: folder.color }}
                   >
-                    <FolderIcon className="size-4" />
+                    <Folder className="size-4" />
                   </span>
                   <span className="min-w-0">
                     <span className="text-foreground flex items-center gap-1.5 font-medium">
                       <span className="truncate group-hover:underline">{folder.name}</span>
-                      {folder.pinned ? <Pin className="text-quaternary size-3" aria-label="Pinned" /> : null}
+                      {folder.pinned ? <Pin01 className="text-quaternary size-3" aria-label="Pinned" /> : null}
                     </span>
                     <span className="text-muted-foreground block text-xs">{folderCounts(folder)}</span>
                   </span>
@@ -121,10 +122,12 @@ export function LibraryTable({ folders = [], videos, selection, footer }: Librar
                     aria-label={video.title}
                     className="group flex items-center gap-3"
                   >
-                    <VideoThumbnail url={video.thumbnailUrl} className="w-16" />
+                    <Thumbnail url={video.thumbnailUrl} className="w-16" />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-foreground flex items-center gap-1.5 font-medium">
-                        {video.pinned ? <Pin className="text-quaternary size-3 shrink-0" aria-label="Pinned" /> : null}
+                        {video.pinned ? (
+                          <Pin01 className="text-quaternary size-3 shrink-0" aria-label="Pinned" />
+                        ) : null}
                         <span className="truncate group-hover:underline">{video.title}</span>
                       </span>
                       <span className="text-quaternary truncate font-mono text-xs">{video.id}</span>

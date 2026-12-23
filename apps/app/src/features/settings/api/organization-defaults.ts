@@ -20,7 +20,7 @@ export function useUpdateOrganizationSettings() {
     },
     onError: (error) => {
       console.error("Could not save the settings", error);
-      toast.error(errorMessage(error, "Could not save the settings"));
+      toast.error(errorMessage(error, "Could not save the settings"), { duration: Infinity });
     },
   });
 }

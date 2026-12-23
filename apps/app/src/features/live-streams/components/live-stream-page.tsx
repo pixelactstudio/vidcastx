@@ -20,7 +20,6 @@ import { useNow } from "#app/features/live-streams/hooks/use-now";
 import { isLiveStatus } from "#app/features/live-streams/utils/live-status";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 function PageSkeleton() {
   return (
@@ -43,7 +42,7 @@ function StreamTabs({ stream, now }: { stream: LiveStream; now: number }) {
 
   return (
     <Tabs defaultValue="overview" className="gap-6">
-      <TabsList variant="line" className="w-full justify-start overflow-x-auto">
+      <TabsList>
         <TabsTrigger value="overview" className="flex-none">
           Overview
         </TabsTrigger>
@@ -93,7 +92,6 @@ export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
   const { id: orgId } = useActiveOrg();
   const query = useQuery(liveStreamQueryOptions(orgId, liveStreamId));
   const now = useNow(query.data !== undefined && isLiveStatus(query.data.status));
-  usePageCrumbs(query.data ? [{ label: "Live streams", to: "/live/streams" }, { label: query.data.name }] : null);
 
   if (query.isPending) return <PageSkeleton />;
   if (query.isError) {

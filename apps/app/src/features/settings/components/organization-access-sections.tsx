@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Globe, Plus, RotateCw, Trash2, TriangleAlert } from "lucide-react";
+import { AlertTriangle, Globe01, Plus, RefreshCw01, Trash01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -43,7 +43,7 @@ function MissingTwoFactor() {
   if (!status.data || missing === 0) return null;
   return (
     <div className="bg-secondary flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
-      <TriangleAlert aria-hidden className="text-warning size-4 shrink-0" />
+      <AlertTriangle aria-hidden className="text-warning size-4 shrink-0" />
       <p className="text-muted-foreground min-w-0 flex-1">
         {missing} of {status.data.length} members haven&apos;t set up two-factor sign-in yet.
       </p>
@@ -165,7 +165,7 @@ function DomainRow({ domain, onRemove }: { domain: OrganizationDomain; onRemove:
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0">
       <div className="flex flex-wrap items-center gap-3">
-        <Globe aria-hidden className="text-quaternary size-4" />
+        <Globe01 aria-hidden className="text-quaternary size-4" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-sm font-medium">{domain.domain}</p>
           {domain.verified ? null : <p className="text-muted-foreground text-xs">Waiting for the TXT record</p>}
@@ -187,7 +187,7 @@ function DomainRow({ domain, onRemove }: { domain: OrganizationDomain; onRemove:
           ))}
         </NativeSelect>
         <Button size="icon-sm" variant="ghost" aria-label={`Remove ${domain.domain}`} onClick={onRemove}>
-          <Trash2 />
+          <Trash01 />
         </Button>
       </div>
       {domain.verified ? null : (
@@ -205,7 +205,7 @@ function DomainRow({ domain, onRemove }: { domain: OrganizationDomain; onRemove:
               verify.mutate(domain.id);
             }}
           >
-            <RotateCw />
+            <RefreshCw01 />
             Check now
           </Button>
         </>

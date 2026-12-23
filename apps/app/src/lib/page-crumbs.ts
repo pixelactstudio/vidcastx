@@ -1,12 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-/** One step of a page's own trail in the top bar, e.g. `Library › Customer stories`. */
+/** One step of a detail page's trail, e.g. `Library › Customer stories`. */
 export interface PageCrumb {
   label: string;
-  /** The list it leads back to; the last crumb is the page itself and needs none. */
+  /** The list it leads back to. */
   to?: "/library" | "/playlists" | "/live/streams";
   /** With `/library`: the folder it opens. */
   folder?: string;
+  /** With `/live/streams`: the stream it opens. */
+  liveStream?: string;
 }
 
 const NONE: readonly PageCrumb[] = [];
@@ -25,7 +27,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** The trail the page on screen asked for, or none: the top bar then names the page from its address. */
+/** The trail of the page on screen, or none: the phone's top bar turns it into its back arrow. */
 export function useCurrentPageCrumbs(): readonly PageCrumb[] {
   return useSyncExternalStore(
     subscribe,
@@ -34,9 +36,8 @@ export function useCurrentPageCrumbs(): readonly PageCrumb[] {
   );
 }
 
-/** Names the page in the top bar once its data is known (a folder, a video); `null` while it is not. */
-export function usePageCrumbs(crumbs: readonly PageCrumb[] | null): void {
-  const next = crumbs ?? NONE;
+/** Publishes a page's trail while it is on screen. */
+export function usePageCrumbs(next: readonly PageCrumb[]): void {
   useEffect(() => {
     // Every render builds a new array; only a different trail is published.
     if (JSON.stringify(next) !== JSON.stringify(current)) publish(next);
@@ -47,4 +48,13 @@ export function usePageCrumbs(crumbs: readonly PageCrumb[] | null): void {
     },
     [],
   );
+}
+
+export function hasTarget(crumb: PageCrumb): crumb is PageCrumb & { to: NonNullable<PageCrumb["to"]> } {
+  return crumb.to !== undefined;
+}
+
+/** The last crumb that leads somewhere: where the phone's back arrow goes. */
+export function backCrumb(crumbs: readonly PageCrumb[]) {
+  return crumbs.findLast((crumb) => hasTarget(crumb));
 }

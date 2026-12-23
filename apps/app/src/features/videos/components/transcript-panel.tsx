@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { MessageSquareText } from "lucide-react";
+import { MessageTextSquare01 } from "@untitledui/icons";
 
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
@@ -25,7 +25,7 @@ export function TranscriptPanel({ videoId, available, currentTime, onSeek }: Tra
     return (
       <EmptyState
         bare
-        icon={MessageSquareText}
+        icon={MessageTextSquare01}
         title="No transcript yet."
         description="It appears after AI processing, or when you upload captions."
       />

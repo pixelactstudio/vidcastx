@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, MoreHorizontal, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { DotsHorizontal, Lock01, Trash01, UserPlus01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -88,7 +88,7 @@ function FolderAccessCell({
         onEdit(entry);
       }}
     >
-      {entry.restricted ? <Lock aria-hidden /> : null}
+      {entry.restricted ? <Lock01 aria-hidden /> : null}
       <span className="truncate">{label}</span>
     </Button>
   );
@@ -184,16 +184,16 @@ function MembersTable({
                           <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${member.user.name}`} />
                         }
                       >
-                        <MoreHorizontal />
+                        <DotsHorizontal />
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-56">
+                      <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           variant="destructive"
                           onClick={() => {
                             onRemove(member);
                           }}
                         >
-                          <Trash2 />
+                          <Trash01 />
                           Remove from organization
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -261,7 +261,7 @@ export function MembersPage({
                 setInviting(true);
               }}
             >
-              <UserPlus />
+              <UserPlus01 />
               Invite member
             </Button>
           ) : undefined
@@ -352,7 +352,6 @@ export function MembersPage({
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
-        icon={UserMinus}
         title={`Remove ${removing?.user.name ?? "this member"}?`}
         description="They lose access to this organization at once. Videos they uploaded stay in the library."
         confirmLabel="Remove member"

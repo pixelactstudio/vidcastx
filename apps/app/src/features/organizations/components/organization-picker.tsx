@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
@@ -17,7 +17,7 @@ export function OrganizationPicker({ organizations }: { organizations: Organizat
     setPendingId(organizationId);
     const result = await switchOrganization(organizationId);
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       setPendingId(null);
       return;
     }

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Film, Play } from "lucide-react";
+import { Film01, Play } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 
@@ -30,7 +30,7 @@ function Poster({ url, duration }: { url: string | null | undefined; duration: n
         <img src={url} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
         <div className="text-muted-foreground flex size-full items-center justify-center">
-          <Film className="size-5" />
+          <Film01 className="size-5" />
         </div>
       )}
       {duration ? (

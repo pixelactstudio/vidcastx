@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Copy, Ellipsis, ExternalLink, Radio, Settings2 } from "lucide-react";
+import { Copy01, DotsHorizontal, LinkExternal01, Settings01, Signal01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -39,15 +39,15 @@ function RowMenu({ stream }: { stream: LiveStream }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${stream.name}`} />}>
-        <Ellipsis />
+        <DotsHorizontal />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end">
         <DropdownMenuItem render={<Link to="/live/$liveStreamId" params={{ liveStreamId: stream.id }} />}>
-          <Settings2 />
+          <Settings01 />
           Open
         </DropdownMenuItem>
         <DropdownMenuItem render={<a href={`/v/${stream.playbackId}`} target="_blank" rel="noreferrer" />}>
-          <ExternalLink />
+          <LinkExternal01 />
           Watch page
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -55,7 +55,7 @@ function RowMenu({ stream }: { stream: LiveStream }) {
             void copy(stream.id);
           }}
         >
-          <Copy />
+          <Copy01 />
           Copy stream ID
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -85,7 +85,7 @@ export function StreamsTable({ streams }: { streams: LiveStream[] }) {
               <TableCell>
                 <span className="flex items-center gap-3">
                   <span className="bg-muted text-quaternary flex aspect-video w-20 shrink-0 items-center justify-center rounded-md">
-                    <Radio aria-hidden className="size-4" />
+                    <Signal01 aria-hidden className="size-4" />
                   </span>
                   <span className="flex min-w-0 flex-col">
                     <Link

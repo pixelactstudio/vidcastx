@@ -1,0 +1,57 @@
+import type { CSSProperties, ReactNode } from "react";
+
+import { cn } from "@vidcastx/ui/lib/utils";
+
+import { CopyButton } from "#app/components/copy-button";
+
+/** Facts as a label column and values, e.g. the side column of a detail page. */
+export function FactList({
+  children,
+  labelWidth = 112,
+  className,
+}: {
+  children: ReactNode;
+  /** In pixels. */
+  labelWidth?: number;
+  className?: string;
+}) {
+  return (
+    // Custom properties are not part of CSSProperties.
+    <dl
+      className={cn("flex flex-col", className)}
+      style={{ "--fact-label": `${String(labelWidth)}px` } as CSSProperties}
+    >
+      {children}
+    </dl>
+  );
+}
+
+/** One fact of a `FactList`. */
+export function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-3 py-1.5">
+      <dt className="text-muted-foreground w-(--fact-label) shrink-0 text-sm">{label}</dt>
+      <dd className="text-foreground min-w-0 flex-1 text-sm wrap-anywhere">{children}</dd>
+    </div>
+  );
+}
+
+/** A machine value among facts: an ID or key in mono with a copy button. */
+export function FactId({ value, label }: { value: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      <code className="truncate font-mono text-xs">{value}</code>
+      <CopyButton value={value} label={label} iconOnly />
+    </span>
+  );
+}
+
+/** A label at the left, a value at the right, a hairline under: a `dt`/`dd` pair inside a `dl`. */
+export function DetailRow({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div className="border-border flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0">
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="text-foreground min-w-0 text-right text-sm wrap-anywhere">{children}</dd>
+    </div>
+  );
+}

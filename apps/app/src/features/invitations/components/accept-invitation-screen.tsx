@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { MailOpen, MailX, UserX } from "lucide-react";
+import { Mail01, SlashCircle01, UserX01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import { LocalDate } from "#app/components/local-date";
-import { Spinner } from "#app/components/spinner";
 import { AUTH_LINK, AuthLayout, signOut } from "#app/features/auth";
 import { useAcceptInvitation, useDeclineInvitation } from "#app/features/invitations/api/invitation-mutations";
 import { invitationQueryOptions } from "#app/features/invitations/api/invitation-queries";
@@ -33,7 +33,7 @@ function SignInFirst({ invitationId }: { invitationId: string }) {
   return (
     <AuthLayout
       boxed
-      icon={MailOpen}
+      icon={Mail01}
       title="You have been invited"
       description="Sign in, or create an account, with the email address the invitation was sent to. You will come straight back here to accept it."
     >
@@ -70,7 +70,7 @@ function useSwitchAccount() {
   return async () => {
     const result = await signOut();
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       return;
     }
     await router.invalidate();
@@ -173,7 +173,7 @@ function InvitationProblem({ error, email }: { error: Error; email: string | und
   return (
     <AuthLayout
       boxed
-      icon={text.signOutHelps ? UserX : MailX}
+      icon={text.signOutHelps ? UserX01 : SlashCircle01}
       tone="warning"
       title={text.title}
       description={text.description}

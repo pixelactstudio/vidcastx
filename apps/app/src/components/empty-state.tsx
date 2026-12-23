@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode } from "react";
 
 import {
@@ -12,17 +12,17 @@ import {
 import { cn } from "@vidcastx/ui/lib/utils";
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  icon: Icon;
   title: string;
   description?: string;
   children?: ReactNode;
-  /** No panel around it: for a state that fills the page, like a restricted one. */
+  /** No border around it: inside a card or a panel that has one. */
   bare?: boolean;
 }
 
 export function EmptyState({ icon: Icon, title, description, children, bare = false }: EmptyStateProps) {
   return (
-    <Empty className={cn("py-12", !bare && "bg-card rounded-xl border border-solid shadow-xs")}>
+    <Empty className={cn(bare && "border-0")}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon />

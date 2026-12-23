@@ -33,4 +33,13 @@ describe("isNavItemActive", () => {
     expect(isNavItemActive("/library", live)).toBe(false);
     expect(isNavItemActive("/home", { to: "/library" })).toBe(false);
   });
+
+  it("gives a video's own page to the library, not to the list of all videos", () => {
+    const library = { to: "/library", owns: ["/videos"] };
+    const all = { to: "/videos", exact: true };
+    expect(isNavItemActive("/videos/vid_123", library)).toBe(true);
+    expect(isNavItemActive("/videos/vid_123", all)).toBe(false);
+    expect(isNavItemActive("/videos", all)).toBe(true);
+    expect(isNavItemActive("/videos", library)).toBe(false);
+  });
 });

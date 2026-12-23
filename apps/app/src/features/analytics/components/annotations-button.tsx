@@ -1,13 +1,20 @@
 import { useState } from "react";
-import { MessageSquarePlus, Trash2 } from "lucide-react";
+import { MessagePlusSquare, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 
+import { DateField } from "#app/components/date-field";
 import type { AnalyticsReport } from "#app/features/analytics/api/analytics";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useAddAnnotation, useDeleteAnnotation } from "#app/features/analytics/api/annotation-mutations";
 import { dayKey, formatDay } from "#app/features/analytics/utils/analytics-format";
@@ -53,19 +60,19 @@ export function AnnotationsButton({ annotations, videoId, today }: AnnotationsBu
           setOpen(true);
         }}
       >
-        <MessageSquarePlus />
+        <MessagePlusSquare />
         Add note
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogIconHeader icon={MessageSquarePlus}>
+          <DialogHeader>
             <DialogTitle>Note on the chart</DialogTitle>
             <DialogDescription>
               {videoId
                 ? "Say what happened on a day, such as a newsletter. It shows on this video's chart."
                 : "Say what happened on a day, such as a newsletter. It shows on every chart of the organization."}
             </DialogDescription>
-          </DialogIconHeader>
+          </DialogHeader>
           <form
             className="flex flex-col gap-4"
             noValidate
@@ -80,15 +87,13 @@ export function AnnotationsButton({ annotations, videoId, today }: AnnotationsBu
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel htmlFor="annotation-day">Day</FieldLabel>
-                    <Input
+                    <DateField
                       id="annotation-day"
-                      type="date"
                       max={today}
+                      required
                       aria-invalid={invalid}
                       value={field.state.value}
-                      onChange={(event) => {
-                        field.handleChange(event.target.value);
-                      }}
+                      onValueChange={field.handleChange}
                     />
                     {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
                   </Field>
@@ -115,7 +120,7 @@ export function AnnotationsButton({ annotations, videoId, today }: AnnotationsBu
                         remove.mutate(note.id);
                       }}
                     >
-                      <Trash2 />
+                      <Trash01 />
                     </Button>
                   </li>
                 ))}

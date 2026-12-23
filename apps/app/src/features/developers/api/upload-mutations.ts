@@ -18,7 +18,7 @@ export function useCancelDirectUpload() {
     },
     onError: (error: unknown) => {
       console.error("Could not cancel the upload", error);
-      toast.error(errorMessage(error, "Could not cancel the upload"));
+      toast.error(errorMessage(error, "Could not cancel the upload"), { duration: Infinity });
     },
   });
 }

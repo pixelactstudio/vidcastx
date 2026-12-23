@@ -54,7 +54,7 @@ export function useDownloadVideos() {
     },
     onError: (error) => {
       console.error("could not download the videos", error);
-      toast.error(errorMessage(error, "Could not download the videos"));
+      toast.error(errorMessage(error, "Could not download the videos"), { duration: Infinity });
     },
   });
 }

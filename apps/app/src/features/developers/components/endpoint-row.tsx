@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, RotateCw, Trash2, Webhook } from "lucide-react";
+import { Code02, DotsHorizontal, Edit02, RefreshCw01, Trash01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -71,7 +71,7 @@ export function EndpointRow({
     <Card className={cn(selected && "border-primary")}>
       <CardContent className="flex flex-wrap items-center gap-4">
         <span className="bg-secondary text-secondary-foreground flex size-10 shrink-0 items-center justify-center rounded-lg border">
-          <Webhook className="size-5" aria-hidden />
+          <Code02 className="size-5" aria-hidden />
         </span>
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
           <p className="truncate font-mono text-sm font-medium" title={endpoint.url}>
@@ -110,20 +110,20 @@ export function EndpointRow({
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${endpoint.url}`} />}
             >
-              <MoreHorizontal />
+              <DotsHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onEdit}>
-                <Pencil />
+                <Edit02 />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onRotate}>
-                <RotateCw />
+                <RefreshCw01 />
                 Rotate secret
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
+                <Trash01 />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>

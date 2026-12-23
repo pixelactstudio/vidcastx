@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import { Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { useId, useState } from "react";
 
 import {
   AlertDialog,
@@ -9,58 +9,123 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogMedia,
   AlertDialogTitle,
 } from "@vidcastx/ui/components/alert-dialog";
+import { Button } from "@vidcastx/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
+import { Field, FieldLabel } from "@vidcastx/ui/components/field";
+import { Input } from "@vidcastx/ui/components/input";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
-import { Spinner } from "#app/components/spinner";
+import { DialogCancel } from "#app/components/dialog-parts";
 
 interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   /** Style the confirm button as destructive. */
   destructive?: boolean;
-  /** Defaults to a bin for destructive dialogs, and to no icon otherwise. */
-  icon?: LucideIcon;
   pending?: boolean;
   onConfirm: () => void;
+  /** What has to be typed to unlock the button: the name of what is about to go. */
+  phrase?: string;
+  /** More fields, such as a password. */
+  children?: ReactNode;
+  /** Whether those extra fields are complete. */
+  ready?: boolean;
 }
 
-/** Asks before something that cannot be undone. The caller closes it when the work is done. */
-export function ConfirmDialog({
+/** A question with a form of its own: the name typed out, or more fields, before an irreversible step. */
+function TypedConfirm({
   open,
   onOpenChange,
   title,
   description,
   confirmLabel,
-  destructive = false,
-  icon: Icon = destructive ? Trash2 : undefined,
-  pending = false,
+  cancelLabel,
+  destructive,
+  pending,
   onConfirm,
+  phrase,
+  children,
+  ready = true,
 }: ConfirmDialogProps) {
+  const [typed, setTyped] = useState("");
+  const id = useId();
+  const unlocked = ready && (phrase === undefined || typed.trim() === phrase);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setTyped("");
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (unlocked && !pending) onConfirm();
+          }}
+        >
+          {children}
+          {phrase === undefined ? null : (
+            <Field>
+              <FieldLabel htmlFor={id}>Type {phrase} to confirm</FieldLabel>
+              <Input
+                id={id}
+                autoComplete="off"
+                placeholder={phrase}
+                value={typed}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                }}
+              />
+            </Field>
+          )}
+          <DialogFooter>
+            <DialogCancel>{cancelLabel}</DialogCancel>
+            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={!unlocked || pending}>
+              {pending ? <Spinner /> : null}
+              {confirmLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Asks before something that cannot be undone. The caller closes it when the work is done. */
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  if (props.phrase !== undefined || props.children !== undefined) return <TypedConfirm {...props} />;
+  const { open, onOpenChange, title, description, confirmLabel, destructive, pending, onConfirm } = props;
+  const { cancelLabel = "Cancel" } = props;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          {Icon ? (
-            <AlertDialogMedia
-              className={
-                destructive
-                  ? "bg-utility-red-50 text-destructive ring-utility-red-50/60 mt-1 mr-1 ml-1 size-9 rounded-full border-0 shadow-none ring-6"
-                  : "size-10 rounded-lg"
-              }
-            >
-              <Icon className="size-5" />
-            </AlertDialogMedia>
-          ) : null}
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={pending} onClick={onConfirm}>
             {pending ? <Spinner /> : null}
             {confirmLabel}

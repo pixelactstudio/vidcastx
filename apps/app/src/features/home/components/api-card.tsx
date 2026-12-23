@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, CloudUpload, ExternalLink, KeyRound, Webhook } from "lucide-react";
+import { ChevronRight, Code02, Key01, LinkExternal01, UploadCloud01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -36,7 +36,7 @@ function Example() {
 }
 
 interface QuickLinkProps {
-  icon: LucideIcon;
+  icon: Icon;
   to: "/developers/api-keys" | "/developers/webhooks" | "/developers/uploads";
   label: string;
   hint: string;
@@ -80,7 +80,7 @@ export function ApiCard() {
               rel="noreferrer"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
-              <ExternalLink />
+              <LinkExternal01 />
               API reference
             </a>
           </CardAction>
@@ -90,7 +90,7 @@ export function ApiCard() {
         <Example />
         <div className="flex shrink-0 flex-col gap-2 xl:w-56">
           <QuickLink
-            icon={KeyRound}
+            icon={Key01}
             to="/developers/api-keys"
             label="API keys"
             hint={
@@ -102,7 +102,7 @@ export function ApiCard() {
             }
           />
           <QuickLink
-            icon={Webhook}
+            icon={Code02}
             to="/developers/webhooks"
             label="Webhooks"
             hint={
@@ -113,7 +113,7 @@ export function ApiCard() {
                   : `${String(endpoints)} ${endpoints === 1 ? "endpoint" : "endpoints"}`
             }
           />
-          <QuickLink icon={CloudUpload} to="/developers/uploads" label="Direct uploads" hint="Browser to bucket" />
+          <QuickLink icon={UploadCloud01} to="/developers/uploads" label="Direct uploads" hint="Browser to bucket" />
         </div>
       </CardContent>
     </Card>

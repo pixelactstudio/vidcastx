@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Languages } from "lucide-react";
+import { Translate01 } from "@untitledui/icons";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
@@ -57,7 +57,7 @@ export function WatchSidePanel({ playback, token, currentTime, onSeek }: WatchSi
           setPicked(String(next));
         }}
       >
-        <TabsList variant="line" className="mx-4 w-auto justify-start">
+        <TabsList className="mx-4 w-auto">
           {tabs.map((tab) => (
             <TabsTrigger key={tab} value={tab} className="flex-none">
               {tab}
@@ -90,7 +90,7 @@ export function WatchSidePanel({ playback, token, currentTime, onSeek }: WatchSi
       </Tabs>
       {captions.length > 0 ? (
         <p className="text-muted-foreground flex items-center gap-2 border-t px-4 py-3 text-sm">
-          <Languages className="size-4 shrink-0" aria-hidden />
+          <Translate01 className="size-4 shrink-0" aria-hidden />
           Captions: {captions.map((track) => track.label).join(", ")}
         </p>
       ) : null}

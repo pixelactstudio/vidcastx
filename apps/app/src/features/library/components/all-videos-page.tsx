@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Link2, SearchX, Upload, X } from "lucide-react";
+import { Film01, Link01, SearchMd, Upload01, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -17,7 +17,6 @@ import { FiltersPopover, FilterSelect, SearchField, ViewSwitch } from "#app/feat
 import { Pager } from "#app/features/library/components/pager";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { useSelection } from "#app/features/library/hooks/use-selection";
 import { activeFilters, NO_FILTERS } from "#app/features/library/utils/active-filters";
 import {
   ACCESS_FILTER_LABELS,
@@ -39,6 +38,7 @@ import {
   videoListQueryOptions,
   videoTagsQueryOptions,
 } from "#app/features/videos";
+import { useSelection } from "#app/lib/use-selection";
 
 interface AllVideosPageProps {
   filters: AllVideosFilters;
@@ -161,7 +161,7 @@ function FilterChips({ filters, onFiltersChange }: AllVideosPageProps) {
           }}
         >
           {filter.label}
-          <X className="text-quaternary size-3" aria-hidden />
+          <XClose className="text-quaternary size-3" aria-hidden />
         </button>
       ))}
       <Button
@@ -245,7 +245,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
                   setUploading({ open: true, source: "url" });
                 }}
               >
-                <Link2 />
+                <Link01 />
                 Import from URL
               </Button>
               <Button
@@ -253,7 +253,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
                   setUploading({ open: true, source: "file" });
                 }}
               >
-                <Upload />
+                <Upload01 />
                 Upload
               </Button>
             </>
@@ -297,7 +297,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
       ) : null}
       {list.data && videos.length === 0 ? (
         <EmptyState
-          icon={filtered ? SearchX : Clapperboard}
+          icon={filtered ? SearchMd : Film01}
           title={filtered ? "No videos match these filters" : "No videos yet"}
           description={filtered ? "Change or clear the filters to see more." : "Upload a video to see it here."}
         />

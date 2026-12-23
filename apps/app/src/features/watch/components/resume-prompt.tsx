@@ -1,4 +1,4 @@
-import { RotateCcw, X } from "lucide-react";
+import { RefreshCcw01, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -10,7 +10,7 @@ export function ResumePrompt({ at, onResume, onDismiss }: { at: number; onResume
     <div className="bg-muted flex items-center gap-2 rounded-md px-3 py-2 text-sm">
       <span>You stopped at {formatDuration(Math.floor(at))}.</span>
       <Button size="sm" variant="outline" onClick={onResume}>
-        <RotateCcw />
+        <RefreshCcw01 />
         Resume
       </Button>
       <Button
@@ -20,7 +20,7 @@ export function ResumePrompt({ at, onResume, onDismiss }: { at: number; onResume
         aria-label="Start from the beginning"
         onClick={onDismiss}
       >
-        <X />
+        <XClose />
       </Button>
     </div>
   );

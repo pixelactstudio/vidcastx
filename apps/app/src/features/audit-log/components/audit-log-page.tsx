@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Download, KeyRound, ListFilter, Search, Server } from "lucide-react";
+import { Download01, FilterLines, Key01, SearchLg, Server01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Input } from "@vidcastx/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
+import { DateField } from "#app/components/date-field";
 import type { AuditEvent, AuditFilters } from "#app/features/audit-log/api/audit-queries";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -102,7 +102,7 @@ function FilterBar({
       </NativeSelect>
       <InputGroup className="min-w-56 flex-1">
         <InputGroupAddon>
-          <Search />
+          <SearchLg />
         </InputGroupAddon>
         <InputGroupInput
           aria-label="Action"
@@ -130,13 +130,12 @@ function FilterBar({
         ))}
       </NativeSelect>
       {period === "date" ? (
-        <Input
-          type="date"
-          aria-label="Since"
-          className="w-auto"
+        <DateField
+          label="Since"
+          className="w-40"
           value={filters.since}
-          onChange={(event) => {
-            onChange({ ...filters, since: event.target.value });
+          onValueChange={(since) => {
+            onChange({ ...filters, since });
           }}
         />
       ) : null}
@@ -146,7 +145,7 @@ function FilterBar({
 
 function ActorIcon({ event, image }: { event: AuditEvent; image: string | null }) {
   if (event.actorType === "api_key" || event.actorType === "system") {
-    const Icon = event.actorType === "api_key" ? KeyRound : Server;
+    const Icon = event.actorType === "api_key" ? Key01 : Server01;
     return (
       <span
         aria-hidden
@@ -270,7 +269,7 @@ export function AuditLogPage() {
               exportCsv.mutate(applied);
             }}
           >
-            <Download />
+            <Download01 />
             Export CSV
           </Button>
         }
@@ -287,7 +286,7 @@ export function AuditLogPage() {
         />
       ) : null}
       {events.data && rows.length === 0 ? (
-        <EmptyState icon={ListFilter} title="No events" description="Nothing matches these filters yet.">
+        <EmptyState icon={FilterLines} title="No events" description="Nothing matches these filters yet.">
           {filters === NO_FILTERS ? null : (
             <Button
               variant="outline"

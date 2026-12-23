@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Clock } from "lucide-react";
+import { Clock } from "@untitledui/icons";
 
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";

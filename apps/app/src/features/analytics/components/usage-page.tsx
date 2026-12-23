@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -222,7 +222,7 @@ function UsageReport({ period, onPeriodChange }: UsagePageProps) {
                 if (usage.data) exportUsage(usage.data);
               }}
             >
-              <Download />
+              <Download01 />
               Export CSV
             </Button>
           </>

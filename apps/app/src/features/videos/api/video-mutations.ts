@@ -79,7 +79,7 @@ type ListingSnapshot = [QueryKey, BrowseData | undefined][];
 export function reportFailure(message: string) {
   return (error: unknown) => {
     console.error(message, error);
-    toast.error(errorMessage(error, message));
+    toast.error(errorMessage(error, message), { duration: Infinity });
   };
 }
 

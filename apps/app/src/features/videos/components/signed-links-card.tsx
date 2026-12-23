@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, Lock, Plus } from "lucide-react";
+import { Lock01, Plus } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -136,7 +136,7 @@ function ShareLinkList({ videoId }: { videoId: string }) {
       <ul className="divide-y">
         {links.data.map((link) => (
           <li key={link.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <Lock aria-hidden className="text-quaternary size-4 shrink-0" />
+            <Lock01 aria-hidden className="text-quaternary size-4 shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-sm font-medium">{linkName(link)}</span>
               <span className="text-muted-foreground text-xs">
@@ -166,7 +166,6 @@ function ShareLinkList({ videoId }: { videoId: string }) {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        icon={Ban}
         title={revoking === "all" ? "Revoke every link?" : "Revoke this link?"}
         description={
           revoking === "all"
