@@ -127,21 +127,23 @@ function ResultsSkeleton() {
 }
 
 /** What was matched, and the choices of how and where to look. */
-function ResultsLine({ q, scope, match, matched }: SearchPageProps & { matched: string }) {
+function ResultsLine({ q, scope, match, matched, meaning }: SearchPageProps & { matched: string; meaning: boolean }) {
   const go = useSearchNavigation();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-muted-foreground text-sm">{matched}</p>
       <div className="flex flex-wrap items-center gap-1">
-        <FilterMenu
-          label="How to match"
-          anyLabel="Words and meaning"
-          value={match}
-          options={MATCH_OPTIONS}
-          onValueChange={(next) => {
-            go({ q, scope, match: next });
-          }}
-        />
+        {meaning ? (
+          <FilterMenu
+            label="How to match"
+            anyLabel="Words and meaning"
+            value={match}
+            options={MATCH_OPTIONS}
+            onValueChange={(next) => {
+              go({ q, scope, match: next });
+            }}
+          />
+        ) : null}
         <FilterMenu
           label="Where to look"
           anyLabel="Everywhere"
@@ -184,6 +186,8 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
           scope={scope}
           match={match}
           matched={mode === "hybrid" ? "Matched by words and meaning" : "Matching titles, descriptions and transcripts"}
+          // Asked for meaning and answered with words: this server cannot match meaning, so there is nothing to choose.
+          meaning={mode === "hybrid" || match !== undefined}
         />
       </div>
       {results.length === 0 ? (
