@@ -14,18 +14,19 @@ The Vidcastx web app serves two public pages for every playback ID: a watch page
 
 ## Watch page
 
-`/v/{playbackId}` shows the player with the title, duration, upload date and description underneath, under the organization's logo and name ([branding](/docs/dashboard/defaults#branding)), else the install's product name (`PRODUCT_NAME`). Its buttons take the organization's accent colour and the player its player colour. When AI made chapters, it lists them, and a click jumps to one. For a public video, a share card offers the link, an `<iframe>` snippet (640 × 360) and a web component snippet. A link that carries a `?token=` gets no share card, since the token would travel with anything copied from it.
+`/v/{playbackId}` shows the player with the title, duration, upload date and description underneath, under the organization's logo and name ([branding](/docs/dashboard/defaults#branding)), else the install's product name (`PRODUCT_NAME`). Its main button takes the organization's accent colour and the player its player colour. A panel beside the player holds the transcript (with search and a download), the chapters and the AI summary, as far as the video has them; a click on a line or a chapter jumps there. For a public video, **Share** gives the link, from the current moment if wanted, and the embed code. A link that carries a `?token=` gets no **Share**, since the token would travel with anything copied from it.
 
 When there is nothing to play, the page says why:
 
 | Message                          | Cause                                                                                                      |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `Video not found`                | Unknown playback ID, a video still processing, or one in the trash (the API answers `404` for all three).  |
+| `Video not found`                | Unknown playback ID, a video in the trash or one taken down (the API answers `404` for all of them).       |
 | `This video is private`          | A `signed` video opened without a token.                                                                   |
 | `This link has expired`          | The token is expired or invalid.                                                                           |
 | `This video is protected`        | A password-protected video: the page shows the password form ([Viewer access](/docs/video/viewer-access)). |
 | `Sign in to watch`               | A members-only video opened by someone signed out: the page offers **Sign in**.                            |
-| `This video is for members only` | A members-only video opened by someone signed in to another organization.                                  |
+| `This video is for members only` | A members-only video opened by someone signed in to another organization: **Sign in with another account**. |
+| `This video is not ready to play yet` | A public video that is still being processed.                                                         |
 | `Could not load the video`       | The API could not be reached or answered with an error.                                                    |
 
 A video or organization can turn the watch page off; it then answers "not found" ([Turn pages off](/docs/video/viewer-access#turn-pages-off)).
@@ -45,7 +46,7 @@ These pages carry `noindex`. A page that plays is not marked `noindex`.
 ></iframe>
 ```
 
-The embed page is only the player, filling the frame. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, unless the video or its organization lists [allowed embed domains](/docs/video/viewer-access#allowed-embed-domains): then only those sites. It is marked `noindex` so search engines index the watch page instead. A password-protected video shows its password form inside the frame.
+The embed page is only the player, filling the frame, always in dark colours. Its settings menu carries **Copy link** and **Report this video**. It sends `Content-Security-Policy: frame-ancestors *`, so any site may frame it, unless the video or its organization lists [allowed embed domains](/docs/video/viewer-access#allowed-embed-domains): then only those sites. It is marked `noindex` so search engines index the watch page instead. A password-protected video shows its password form inside the frame.
 
 Both pages accept `token` (a [playback token](/docs/video/signed-playback) for a `signed` video, up to 4,096 characters) and the player options `start` (or `t`), `end`, `autoplay`, `muted`, `loop`, `controls`, `captions`, `color`, `preload`, `quality`, `speed` and `dnt`. [Embed the player](/docs/guides/embed-the-player#set-the-options) describes each one, and the embed's postMessage API for controlling it from the framing page.
 

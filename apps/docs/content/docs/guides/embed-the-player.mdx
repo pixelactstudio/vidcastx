@@ -14,7 +14,7 @@ You need a `ready` video and its playback ID (`pb_…`). A `public` video embeds
 
 ### Copy the embed code
 
-For a public video, open it in the web app: the **Share** card on the video's page shows the embed code. You can also write it yourself from the playback ID:
+For a public video, open it in the web app: **Share** on the video's page shows the embed code. You can also write it yourself from the playback ID:
 
 ```html
 <iframe
@@ -216,7 +216,7 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_3kTM
 
 The size fits the video's aspect ratio into 640 by 360 pixels, then scales down (never up) to `maxwidth` and `maxheight`. A link on another host, an unknown playback ID, a private video, or a video whose watch page or embed is turned off answers `404`, and a failed lookup `502`. `provider_name` is the organization's brand name when it has one. Answers are cacheable for 5 minutes.
 
-The watch page shows the video's chapters, transcript, AI summary, tags and view count to whoever may play it; the organization can hide the count (`showViewCount`). Its Share button and the embed's copy a link, also one that starts at the current moment.
+The watch page shows the video's chapters, transcript, AI summary, tags and view count to whoever may play it; the organization can hide the count (`showViewCount`). Its **Share** button and the embed's settings menu copy a link, also one that starts at the current moment.
 
 Public watch pages also announce themselves: they carry an oEmbed discovery link, Open Graph video tags and a Twitter player card, all pointing at the embed. Private videos get none of these, so a shared link with a token never unfurls into a player.
 
