@@ -50,7 +50,9 @@ export function AreaChart({
   const [active, setActive] = useState<number | null>(null);
   const top = ticks.at(-1) ?? 1;
   const last = Math.max(1, points.length - 1);
-  const xOf = (index: number) => index / last;
+  const bars = kind === "bars";
+  // A bar stands in the middle of its slot, a line runs from edge to edge.
+  const xOf = (index: number) => (bars ? (index + 0.5) / points.length : index / last);
   const yOf = (value: number) => 1 - Math.min(1, value / top);
   const path = (values: readonly number[]) =>
     values.map((value, index) => `${String(xOf(index) * 100)},${String(yOf(value) * 100)}`).join(" ");
@@ -73,7 +75,8 @@ export function AreaChart({
           className="relative h-52 min-w-0 flex-1"
           onPointerMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            const at = Math.round(((event.clientX - box.left) / box.width) * last);
+            const ratio = (event.clientX - box.left) / box.width;
+            const at = bars ? Math.floor(ratio * points.length) : Math.round(ratio * last);
             setActive(Math.min(points.length - 1, Math.max(0, at)));
           }}
           onPointerLeave={() => {
@@ -103,18 +106,7 @@ export function AreaChart({
                 className="stroke-icon"
               />
             ) : null}
-            {kind === "bars" ? (
-              points.map((point, index) => (
-                <rect
-                  key={point.key}
-                  x={xOf(index) * 100 - 30 / points.length}
-                  y={yOf(point.value) * 100}
-                  width={60 / points.length}
-                  height={100 - yOf(point.value) * 100}
-                  className="fill-chart-1"
-                />
-              ))
-            ) : (
+            {bars ? null : (
               <>
                 <polygon points={`0,100 ${line} 100,100`} className="fill-chart-1/10" />
                 <polyline
@@ -129,6 +121,19 @@ export function AreaChart({
               </>
             )}
           </svg>
+          {bars
+            ? points.map((point, index) => (
+                <span
+                  key={point.key}
+                  className="bg-chart-1 absolute bottom-0 -translate-x-1/2 rounded-t-sm"
+                  style={{
+                    left: percent(xOf(index)),
+                    height: percent(1 - yOf(point.value)),
+                    width: `min(2rem, ${String(65 / points.length)}%)`,
+                  }}
+                />
+              ))
+            : null}
           {marked.map(({ point, index }) => (
             <span
               key={point.key}
@@ -161,7 +166,12 @@ export function AreaChart({
           ) : null}
         </div>
       </div>
-      <figcaption className="text-muted-foreground flex justify-between pl-11 text-xs">
+      <figcaption
+        className={cn(
+          "text-muted-foreground flex pl-11 text-xs",
+          bars && axis.length === points.length ? "justify-around" : "justify-between",
+        )}
+      >
         {axis.map((text, index) => (
           <span key={`${String(index)}-${text}`}>{text}</span>
         ))}

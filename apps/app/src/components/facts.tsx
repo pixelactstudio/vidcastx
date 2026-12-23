@@ -8,17 +8,24 @@ import { CopyButton } from "#app/components/copy-button";
 export function FactList({
   children,
   labelWidth = 112,
+  lines = false,
   className,
 }: {
   children: ReactNode;
   /** In pixels. */
   labelWidth?: number;
+  /** A hairline between the facts, with more room around each. */
+  lines?: boolean;
   className?: string;
 }) {
   return (
     // Custom properties are not part of CSSProperties.
     <dl
-      className={cn("flex flex-col", className)}
+      className={cn(
+        "flex flex-col",
+        lines && "[&>div]:border-border [&>div]:border-b [&>div]:py-3 [&>div:last-child]:border-b-0",
+        className,
+      )}
       style={{ "--fact-label": `${String(labelWidth)}px` } as CSSProperties}
     >
       {children}

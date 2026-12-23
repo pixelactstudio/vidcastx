@@ -6,8 +6,14 @@ import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/or
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
 
+const SAVED = {
+  id: "settings-saved",
+  title: "Settings saved",
+  description: "They apply to the next video that is processed.",
+};
+
 /** Saves part of the settings; the cache takes the API's answer, so every section sees the new values. */
-export function useUpdateOrganizationSettings() {
+export function useUpdateOrganizationSettings(saved: { id: string; title: string; description?: string } = SAVED) {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return useMutation({
@@ -16,7 +22,7 @@ export function useUpdateOrganizationSettings() {
     mutationFn: async (patch: OrganizationSettingsPatch) => unwrap(await api.api.v1.organization.settings.patch(patch)),
     onSuccess: (settings) => {
       queryClient.setQueryData(organizationSettingsQueryOptions(orgId).queryKey, settings);
-      toast.success("Settings saved", { id: "settings-saved" });
+      toast.success(saved.title, { id: saved.id, description: saved.description });
     },
     onError: (error) => {
       console.error("Could not save the settings", error);

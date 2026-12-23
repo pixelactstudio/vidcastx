@@ -24,7 +24,12 @@ import type { NavItem } from "#app/features/shell/constants/nav-items";
 import { BrandMark } from "#app/components/brand-mark";
 import { env } from "#app/env";
 import { OrganizationSwitcher, useCanEdit, useCanManage } from "#app/features/organizations";
-import { SETTINGS_ENTRY, settingsGroupsFor, sidebarGroupsFor } from "#app/features/shell/constants/nav-items";
+import {
+  isSettingsPath,
+  SETTINGS_ENTRY,
+  settingsGroupsFor,
+  sidebarGroupsFor,
+} from "#app/features/shell/constants/nav-items";
 import { useNavCounts } from "#app/features/shell/hooks/use-nav-counts";
 import { isNavItemActive } from "#app/features/shell/utils/nav-active";
 
@@ -33,6 +38,8 @@ export interface SidebarProps {
   rail?: boolean;
   /** On the rail: opens the full sidebar over the page. */
   onExpand?: () => void;
+  /** In the phone's drawer, where "Settings" opens the list of the settings pages. */
+  phone?: boolean;
 }
 
 /** The logo, and whatever names the place you are in under it. */
@@ -97,18 +104,8 @@ function NavEntry({ item, pathname, count }: { item: NavItem; pathname: string; 
   );
 }
 
-/** Whether the settings area's sidebar takes the place of the app's. */
-function isSettingsPath(pathname: string): boolean {
-  return (
-    pathname.startsWith("/settings") ||
-    settingsGroupsFor({ canManage: true, canEdit: true }).some((group) =>
-      group.items.some((item) => isNavItemActive(pathname, item)),
-    )
-  );
-}
-
 /** The signed-in app's navigation: the app's own, or inside settings the settings area's. */
-export function AppSidebar({ rail = false, onExpand }: SidebarProps) {
+export function AppSidebar({ rail = false, onExpand, phone = false }: SidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const canManage = useCanManage();
   const canEdit = useCanEdit();
@@ -141,7 +138,9 @@ export function AppSidebar({ rail = false, onExpand }: SidebarProps) {
         </nav>
       </SidebarContent>
       <Footer rail={rail} onExpand={onExpand}>
-        {settings ? null : <NavEntry item={SETTINGS_ENTRY} pathname={pathname} />}
+        {settings ? null : (
+          <NavEntry item={phone ? { ...SETTINGS_ENTRY, to: "/settings" } : SETTINGS_ENTRY} pathname={pathname} />
+        )}
       </Footer>
     </Sidebar>
   );

@@ -77,7 +77,7 @@ export function usePlaceHolds(orgId: string) {
         ? unwrap(await api.api.v1.organization.discovery.holds.post(target))
         : unwrap(await api.api.v1.organization["legal-holds"].post(target)),
     onSuccess: async ({ changed }) => {
-      toast.success(`Legal hold placed on ${changedLabel(changed)}`);
+      toast.success(`${changedLabel(changed)} ${changed === 1 ? "is" : "are"} now on hold`);
       await refreshHolds(queryClient, orgId);
     },
     onError: reportError("place the legal hold"),
@@ -91,7 +91,7 @@ export function useReleaseHolds(orgId: string) {
     mutationFn: async (videoIds: string[]) =>
       unwrap(await api.api.v1.organization["legal-holds"].release.post({ videoIds })),
     onSuccess: async ({ changed }) => {
-      toast.success(`Legal hold lifted from ${changedLabel(changed)}`);
+      toast.success(`The hold on ${changedLabel(changed)} is lifted`);
       await refreshHolds(queryClient, orgId);
     },
     onError: reportError("lift the legal hold"),
@@ -104,7 +104,7 @@ export function useExportMatches(orgId: string) {
   return useMutation({
     mutationFn: async (query: string) => unwrap(await api.api.v1.organization.discovery.exports.post({ query })),
     onSuccess: async () => {
-      toast.success("Export started. We email you when it is ready.");
+      toast.success("Export started", { description: "We email you when it is ready." });
       await queryClient.invalidateQueries({ queryKey: organizationExportsQueryOptions(orgId).queryKey });
     },
     onError: reportError("start the export"),

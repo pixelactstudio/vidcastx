@@ -10,12 +10,15 @@ export function CopyButton({
   label = "Copy",
   iconOnly = false,
   size = "sm",
+  variant = "outline",
 }: {
   value: string;
   label?: string;
   /** A bare icon button, for inside a copy field or beside an ID. */
   iconOnly?: boolean;
   size?: "sm" | "default";
+  /** `link` is the bare text beside a heading, without an icon. */
+  variant?: "outline" | "link";
 }) {
   const { copied, copy } = useCopy();
   const run = () => {
@@ -31,8 +34,8 @@ export function CopyButton({
   }
 
   return (
-    <Button type="button" variant="outline" size={size} onClick={run}>
-      {copied ? <Check /> : <Copy01 />}
+    <Button type="button" variant={variant} size={size} onClick={run}>
+      {variant === "link" ? null : copied ? <Check /> : <Copy01 />}
       {copied ? "Copied" : label}
     </Button>
   );

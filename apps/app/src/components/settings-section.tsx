@@ -12,7 +12,10 @@ export function SettingsSection({
   description,
   children,
   className,
+  id: anchor,
 }: {
+  /** Of the section's element, for a link to it. */
+  id?: string;
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
@@ -21,9 +24,10 @@ export function SettingsSection({
   const id = useId();
   return (
     <section
+      id={anchor}
       aria-labelledby={id}
       className={cn(
-        "border-border flex flex-col gap-5 border-b py-8 first:pt-0 last:border-b-0 xl:flex-row xl:gap-16",
+        "border-border flex scroll-mt-20 flex-col gap-5 border-b py-8 first:pt-0 last:border-b-0 xl:flex-row xl:gap-16",
         className,
       )}
     >

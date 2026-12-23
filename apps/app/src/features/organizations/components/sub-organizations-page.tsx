@@ -1,19 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowUpRight, Building02, DotsHorizontal, Edit02, LayersThree01, Plus, Trash01 } from "@untitledui/icons";
+import { Building02, Plus } from "@untitledui/icons";
 import { toast } from "sonner";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
 import type { ChildOrganization } from "#app/features/organizations/api/sub-organizations";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -29,252 +20,148 @@ import {
   useRenameChildOrganization,
 } from "#app/features/organizations/api/sub-organizations";
 import { ChildOrganizationDialog } from "#app/features/organizations/components/child-organization-dialog";
+import { ChildOrganizationList } from "#app/features/organizations/components/child-organization-list";
 import { useActiveOrg, useCanManage } from "#app/features/organizations/hooks/use-active-org";
-import { formatBytes } from "#app/lib/format";
-import { initialsOf } from "#app/lib/initials";
 
-function ChildRow({
-  child,
-  onOpen,
-  onRename,
-  onDelete,
-}: {
-  child: ChildOrganization;
-  onOpen: () => void;
-  onRename: () => void;
-  onDelete: () => void;
-}) {
+function Description() {
   return (
-    <TableRow>
-      <TableCell>
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="bg-brand-subtle text-brand-secondary flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-semibold"
-          >
-            {initialsOf(child.name)}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-medium">{child.name}</p>
-            <p className="text-muted-foreground truncate font-mono text-xs">{child.slug}</p>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell className="hidden tabular-nums sm:table-cell">{child.memberCount}</TableCell>
-      <TableCell className="hidden tabular-nums sm:table-cell">{child.videoCount}</TableCell>
-      <TableCell className="hidden tabular-nums md:table-cell">
-        {child.storageBytes === null ? "—" : formatBytes(child.storageBytes)}
-      </TableCell>
-      <TableCell>
-        {child.suspended ? <Badge variant="warning">Suspended</Badge> : <Badge variant="success">Active</Badge>}
-      </TableCell>
-      <TableCell>
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={onOpen}>
-            Switch
-            <ArrowUpRight />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${child.name}`} />}
-            >
-              <DotsHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onRename}>
-                <Edit02 />
-                Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash01 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </TableCell>
-    </TableRow>
+    <>
+      <span className="max-md:hidden">
+        Separate organizations for teams or clients, each with its own library, members and keys. Your owners and admins
+        manage all of them.
+      </span>
+      <span className="md:hidden">Each has its own library, members and keys.</span>
+    </>
   );
 }
 
-function ChildrenTable({
-  items,
-  onOpen,
-  onRename,
-  onDelete,
-}: {
-  items: ChildOrganization[];
-  onOpen: (child: ChildOrganization) => void;
-  onRename: (child: ChildOrganization) => void;
-  onDelete: (child: ChildOrganization) => void;
-}) {
-  return (
-    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Organization</TableHead>
-            <TableHead className="hidden w-28 sm:table-cell">Members</TableHead>
-            <TableHead className="hidden w-28 sm:table-cell">Videos</TableHead>
-            <TableHead className="hidden w-28 md:table-cell">Storage</TableHead>
-            <TableHead className="w-28">Status</TableHead>
-            <TableHead className="w-0">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((child) => (
-            <ChildRow
-              key={child.id}
-              child={child}
-              onOpen={() => {
-                onOpen(child);
-              }}
-              onRename={() => {
-                onRename(child);
-              }}
-              onDelete={() => {
-                onDelete(child);
-              }}
-            />
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
+function losses(child: ChildOrganization): string {
+  const members = child.memberCount === 1 ? "member loses" : "members lose";
+  const videos = child.videoCount === 1 ? "video stops" : "videos stop";
+  return `Its ${child.memberCount.toLocaleString("en-US")} ${members} access at once and its ${child.videoCount.toLocaleString("en-US")} ${videos} playing. After 30 days everything in it is gone for good.`;
 }
 
-/**
- * Child organizations of the active one (MKT-21): each has its own library, members and keys, and
- * this organization's owners and admins act in it as admins.
- */
-export function SubOrganizationsPage() {
+/** Makes an organization the active one and goes to its home. */
+function useOpenOrganization() {
   const router = useRouter();
-  const { id: orgId, name, organizations } = useActiveOrg();
-  const canManage = useCanManage();
-  const parentName = organizations.find((organization) => organization.id === orgId)?.parentName ?? null;
-  const nested = parentName !== null;
-  const parent = organizations.find((organization) => organization.name === parentName);
-  const children = useQuery({ ...childOrganizationsQueryOptions(orgId), enabled: canManage && !nested });
-  const create = useCreateChildOrganization();
-  const rename = useRenameChildOrganization();
-  const remove = useDeleteChildOrganization();
-  const [creating, setCreating] = useState(false);
-  const [renaming, setRenaming] = useState<ChildOrganization | null>(null);
-  const [deleting, setDeleting] = useState<ChildOrganization | null>(null);
-
-  async function open(child: { id: string }) {
-    const result = await switchOrganization(child.id);
+  return async (id: string) => {
+    const result = await switchOrganization(id);
     if (!result.ok) {
       toast.error(result.message, { duration: Infinity });
       return;
     }
     await router.invalidate();
     router.history.push("/home");
-  }
+  };
+}
 
-  if (!canManage) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Child organizations" />
-        <RestrictedState what="child organizations" />
-      </div>
-    );
-  }
-
-  if (nested) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Child organizations" />
-        <EmptyState
-          icon={Building02}
-          title="This is already a child organization"
-          description="Child organizations go one level deep. Create new ones from the parent organization."
-        >
-          {parent ? (
-            <Button
-              variant="outline"
-              onClick={() => {
-                void open(parent);
-              }}
-            >
-              Open {parent.name}
-            </Button>
-          ) : null}
-        </EmptyState>
-      </div>
-    );
-  }
-
+/** A child cannot have children; say so and offer the way up. */
+function IsChild({ parentName }: { parentName: string }) {
+  const { name, organizations } = useActiveOrg();
+  const open = useOpenOrganization();
+  const parent = organizations.find((organization) => organization.name === parentName);
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <PageHeader
-        title="Child organizations"
-        description="Separate organizations for clients or teams. Your owners and admins manage each of them."
-        actions={
+    <>
+      <PageHeader title="Child organizations" description={<Description />} />
+      <EmptyState
+        icon={Building02}
+        title={`${name} is a child organization itself`}
+        description={`Child organizations go one level deep. Make new ones in ${parentName}.`}
+      >
+        {parent ? (
           <Button
+            variant="outline"
             onClick={() => {
-              setCreating(true);
+              void open(parent.id);
             }}
           >
-            <Plus />
-            Create child organization
+            Open {parent.name}
           </Button>
-        }
-      />
-      {children.isPending ? <Skeleton className="h-32 w-full" /> : null}
-      {children.isError ? (
+        ) : null}
+      </EmptyState>
+    </>
+  );
+}
+
+function Children() {
+  const { id: orgId, name } = useActiveOrg();
+  const open = useOpenOrganization();
+  const children = useQuery(childOrganizationsQueryOptions(orgId));
+  const create = useCreateChildOrganization();
+  const rename = useRenameChildOrganization();
+  const remove = useDeleteChildOrganization();
+  const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<ChildOrganization | null>(null);
+  const [deleting, setDeleting] = useState<ChildOrganization | null>(null);
+  const items = children.data ?? [];
+  const none = children.data !== undefined && items.length === 0;
+
+  const newButton = (
+    <Button
+      onClick={() => {
+        setCreating(true);
+      }}
+    >
+      <Plus />
+      New organization
+    </Button>
+  );
+
+  function body() {
+    if (children.isError && !children.data) {
+      return (
         <ErrorState
-          title="Could not load the child organizations"
+          title="The child organizations could not be loaded"
           error={children.error}
           onRetry={() => {
             void children.refetch();
           }}
         />
-      ) : null}
-      {children.data?.length === 0 ? (
+      );
+    }
+    if (none) {
+      return (
         <EmptyState
           icon={Building02}
           title="No child organizations yet"
-          description="Create one for each client or team that needs its own library. An API key of this organization reaches them with the Vidcastx-Organization header."
+          description={`Make one for each team or client that needs its own library. An API key of ${name} can work in them with the Vidcastx-Organization header.`}
         >
-          <Button
-            onClick={() => {
-              setCreating(true);
-            }}
-          >
-            <Plus />
-            Create a child organization
-          </Button>
+          {newButton}
         </EmptyState>
-      ) : null}
-      {children.data && children.data.length > 0 ? (
-        <ChildrenTable
-          items={children.data}
-          onOpen={(child) => {
-            void open(child);
-          }}
-          onRename={setRenaming}
-          onDelete={setDeleting}
-        />
-      ) : null}
-      {children.data && children.data.length > 0 ? (
-        <p className="bg-secondary text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-          <LayersThree01 aria-hidden className="size-4 shrink-0" />
-          Child organizations go one level deep. Each has its own videos, keys, webhooks and settings; {name}&apos;s
-          owners and admins manage them all.
-        </p>
-      ) : null}
+      );
+    }
+    return (
+      <ChildOrganizationList
+        items={items}
+        loading={children.isPending ? 3 : undefined}
+        onOpen={(child) => {
+          void open(child.id);
+        }}
+        onRename={setRenaming}
+        onDelete={setDeleting}
+      />
+    );
+  }
 
-      <ChildOrganizationDialog open={creating} onOpenChange={setCreating} onSave={(name) => create.mutateAsync(name)} />
+  return (
+    <>
+      <PageHeader title="Child organizations" description={<Description />} actions={none ? undefined : newButton} />
+      {body()}
+
+      <ChildOrganizationDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onSave={(value) => create.mutateAsync(value)}
+        parentName={name}
+      />
       <ChildOrganizationDialog
         open={renaming !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRenaming(null);
         }}
         renaming={renaming?.name ?? ""}
-        onSave={(name) => rename.mutateAsync({ id: renaming?.id ?? "", name })}
+        onSave={(value) => rename.mutateAsync({ id: renaming?.id ?? "", name: value })}
+        parentName={name}
       />
       <ConfirmDialog
         open={deleting !== null}
@@ -282,7 +169,7 @@ export function SubOrganizationsPage() {
           if (!isOpen) setDeleting(null);
         }}
         title={`Delete ${deleting?.name ?? "this organization"}?`}
-        description="Its members lose access at once, its videos stop playing, and everything in it is removed for good after 30 days."
+        description={deleting ? losses(deleting) : ""}
         confirmLabel="Delete organization"
         destructive
         pending={remove.isPending}
@@ -295,6 +182,30 @@ export function SubOrganizationsPage() {
           });
         }}
       />
-    </div>
+    </>
   );
+}
+
+/**
+ * Child organizations of the active one (MKT-21): each has its own library, members and keys, and
+ * this organization's owners and admins act in it as admins.
+ */
+export function SubOrganizationsPage() {
+  const { id: orgId, organizations } = useActiveOrg();
+  const canManage = useCanManage();
+  const parentName = organizations.find((organization) => organization.id === orgId)?.parentName ?? null;
+
+  function content() {
+    if (!canManage) {
+      return (
+        <>
+          <PageHeader title="Child organizations" description={<Description />} />
+          <RestrictedState what="child organizations" />
+        </>
+      );
+    }
+    return parentName === null ? <Children /> : <IsChild parentName={parentName} />;
+  }
+
+  return <div className="flex w-full flex-col gap-6">{content()}</div>;
 }

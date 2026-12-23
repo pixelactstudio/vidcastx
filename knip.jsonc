@@ -11,16 +11,11 @@
     ".agents/**",
     // Design v4 page blocks that the screen branches stacked on the foundation use. Remove each line once a page
     // imports the file; none may be left when the redesign is merged.
-    "apps/app/src/components/{chart-card,data-table,facts,figure-tile,folder,icon-tile,list-row,on-this-page}.tsx",
-    "apps/app/src/components/{save-bar,section,setting-row,settings-section,shares-card,steps,toolbar,usage-bar}.tsx",
+    "apps/app/src/components/{facts,folder,shares-card,steps}.tsx",
   ],
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {
-    "apps/app": {
-      // The QR code of the two-factor setup, drawn by the redesign of the entry pages. Remove once it imports it.
-      "ignoreDependencies": ["uqr"],
-    },
     "apps/api": {
       // Run by hand with Bun, and by the playback load job (apps/system/src/load.ts).
       "entry": ["scripts/playback-load.ts"],

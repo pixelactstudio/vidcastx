@@ -46,8 +46,9 @@ describe("Learning platforms page (MKT-26)", () => {
     expect(screen.getByText("No launch yet")).toBeVisible();
     expect(within(screen.getByRole("list", { name: "Learning platforms" })).getByText("Canvas")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Register" }));
-    expect(await screen.findByText("Give the platform a name")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Register a platform" }));
+    await user.click(await screen.findByRole("button", { name: "Register" }));
+    expect(await screen.findByText("Give the platform a name.")).toBeVisible();
     expect(api.requestsTo("POST", PLATFORMS)).toHaveLength(0);
 
     await user.type(screen.getByLabelText("Name"), "Moodle");
@@ -69,19 +70,38 @@ describe("Learning platforms page (MKT-26)", () => {
     });
     expect(await screen.findByText("Moodle")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Actions for Canvas" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Remove platform" }));
-    await user.click(await screen.findByRole("button", { name: "Remove platform" }));
+    await user.click(screen.getByRole("button", { name: "Remove Canvas" }));
+    const question = within(await screen.findByRole("alertdialog", { name: "Remove Canvas?" }));
+    await user.click(question.getByRole("button", { name: "Remove platform" }));
     await waitFor(() => {
       expect(screen.queryByText("Canvas")).toBeNull();
     });
     expect(api.requestsTo("DELETE", `${PLATFORMS}/ltp_canvas`)).toHaveLength(1);
   });
 
+  test("says why a platform was not registered, and keeps what was typed", async () => {
+    installFakeApi()
+      .on("GET", PLATFORMS, reply({ tool: TOOL, data: [] }))
+      .on("POST", PLATFORMS, reply({ error: "This issuer and client ID are already registered." }, 409));
+    const { user } = await renderInApp(<LtiPlatformsPage />);
+
+    expect(await screen.findByText(/^No platform is registered yet\./)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Register a platform" }));
+    await user.type(await screen.findByLabelText("Name"), "Canvas");
+    await user.type(screen.getByLabelText("Issuer"), CANVAS.issuer);
+    await user.type(screen.getByLabelText("Client ID"), CANVAS.clientId);
+    await user.type(screen.getByLabelText("Authentication request URL"), CANVAS.authLoginUrl);
+    await user.type(screen.getByLabelText("Platform JWK set URL"), CANVAS.jwksUrl);
+    await user.click(screen.getByRole("button", { name: "Register" }));
+
+    expect(await screen.findByText("This issuer and client ID are already registered.")).toBeVisible();
+    expect(screen.getByLabelText("Name")).toHaveValue("Canvas");
+  });
+
   test("is only for owners and admins", async () => {
     const api = installFakeApi();
     await renderInApp(<LtiPlatformsPage />, { role: "member" });
-    expect(await screen.findByText("Only owners and admins manage learning platforms.")).toBeVisible();
+    expect(await screen.findByText("Owners and admins only")).toBeVisible();
     expect(api.requestsTo("GET", PLATFORMS)).toHaveLength(0);
   });
 });

@@ -1,14 +1,19 @@
 import type { ReactNode, Ref } from "react";
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Folder, Rows01, Signal01 } from "@untitledui/icons";
+import { ChevronRight, Folder, Rows01, Settings01, Signal01 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { hasTarget, usePageCrumbs } from "#app/lib/page-crumbs";
 
-const SECTION_ICONS = { "/library": Folder, "/playlists": Rows01, "/live/streams": Signal01 } as const;
+const SECTION_ICONS = {
+  "/library": Folder,
+  "/playlists": Rows01,
+  "/live/streams": Signal01,
+  "/settings": Settings01,
+} as const;
 
 /** The way back a crumb stands for. Spreads the rest, so it can be a button's `render` element. */
 export function CrumbLink({

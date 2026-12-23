@@ -17,7 +17,7 @@ describe("ChangePasswordSchema", () => {
   it("refuses a confirmation that does not match, on the confirmation", () => {
     const result = ChangePasswordSchema.safeParse({ ...valid, confirmPassword: "other" });
     expect(result.error?.issues).toEqual([
-      expect.objectContaining({ path: ["confirmPassword"], message: "The passwords do not match" }),
+      expect.objectContaining({ path: ["confirmPassword"], message: "The passwords do not match." }),
     ]);
   });
 
@@ -32,7 +32,7 @@ describe("ChangePasswordSchema", () => {
 
   it("refuses a short new password", () => {
     const result = ChangePasswordSchema.safeParse({ ...valid, newPassword: "short", confirmPassword: "short" });
-    expect(result.error?.issues[0]?.message).toBe("Use at least 8 characters");
+    expect(result.error?.issues[0]?.message).toBe("Use at least 8 characters.");
   });
 });
 

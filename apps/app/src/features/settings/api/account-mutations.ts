@@ -17,6 +17,13 @@ function reportFailure(message: string) {
   };
 }
 
+/** For a failure the dialog that asked shows under its field. */
+function logFailure(message: string) {
+  return (error: unknown) => {
+    console.error(message, error);
+  };
+}
+
 function useRefreshAccount(userId: string) {
   const queryClient = useQueryClient();
   return async () => {
@@ -73,7 +80,9 @@ export function useChangeEmail(verified: boolean) {
       unwrapAuth(await auth.changeEmail({ newEmail, callbackURL: `${env.VITE_APP_URL}/settings/account` })),
     onSuccess: async (_result, newEmail) => {
       if (verified) {
-        toast.success(`Check ${newEmail} for a link. Your address changes once you open it.`);
+        toast.success("Check your new inbox", {
+          description: `${newEmail} gets a link. Open it to change your address.`,
+        });
         return;
       }
       toast.success("Email changed");
@@ -88,15 +97,11 @@ export function useChangePassword(userId: string) {
   return useMutation({
     mutationFn: async (input: { currentPassword: string; newPassword: string; revokeOtherSessions: boolean }) =>
       unwrapAuth(await auth.changePassword(input)),
-    onSuccess: async (_result, { revokeOtherSessions }) => {
-      toast.success(
-        revokeOtherSessions
-          ? "Password changed. Other devices were signed out."
-          : "Password changed. Other devices stay signed in.",
-      );
+    onSuccess: async () => {
+      toast.success("Password changed");
       await refresh();
     },
-    onError: reportFailure("Could not change the password"),
+    onError: logFailure("Could not change the password"),
   });
 }
 
@@ -136,10 +141,11 @@ export function useLinkSocial() {
 export function useUnlinkAccount(userId: string) {
   const refresh = useRefreshAccount(userId);
   return useMutation({
-    /** `accountId` is the account's own id from `listAccounts`, not the provider's id for the user. */
-    mutationFn: async (accountId: string) => unwrapAuth(await auth.unlinkAccount({ accountId })),
-    onSuccess: async () => {
-      toast.success("Account disconnected");
+    /** `id` is the account's own id from `listAccounts`, not the provider's id for the user. */
+    mutationFn: async ({ id }: { id: string; provider: string }) =>
+      unwrapAuth(await auth.unlinkAccount({ accountId: id })),
+    onSuccess: async (_result, { provider }) => {
+      toast.success(`${provider} disconnected`);
       await refresh();
     },
     onError: reportFailure("Could not disconnect the account"),
@@ -156,7 +162,7 @@ export function useDeleteAccount() {
     onSuccess: () => {
       window.location.assign("/sign-in");
     },
-    onError: reportFailure("Could not delete the account"),
+    onError: logFailure("Could not delete the account"),
   });
 }
 
@@ -178,25 +184,32 @@ function passwordBody(password: string): Record<string, string> {
   return password === "" ? {} : { password };
 }
 
+/** `inline` leaves a failure to the dialog, which shows it under its field; otherwise it is a toast. */
+interface TwoFactorFailure {
+  inline?: boolean;
+}
+
 /** Starts two-factor setup (DATA-09): nothing changes at sign-in until a code from the app is verified. */
-export function useStartTwoFactor() {
+export function useStartTwoFactor({ inline = false }: TwoFactorFailure = {}) {
+  const fail = inline ? logFailure : reportFailure;
   return useMutation({
     mutationFn: async (password: string): Promise<TwoFactorSetup> =>
       TwoFactorSetupSchema.parse(await twoFactorCall("/two-factor/enable", passwordBody(password))),
-    onError: reportFailure("Could not start two-factor setup"),
+    onError: fail("Could not start two-factor setup"),
   });
 }
 
 /** Confirms setup with a code from the app; from then on, sign-in asks for one. */
-export function useConfirmTwoFactor() {
+export function useConfirmTwoFactor({ inline = false }: TwoFactorFailure = {}) {
   const router = useRouter();
+  const fail = inline ? logFailure : reportFailure;
   return useMutation({
     mutationFn: async (code: string) => twoFactorCall("/two-factor/verify-totp", { code }),
     onSuccess: async () => {
       toast.success("Two-factor authentication is on");
       await router.invalidate();
     },
-    onError: reportFailure("That code did not work"),
+    onError: fail("That code did not work"),
   });
 }
 
@@ -206,7 +219,7 @@ export function useRegenerateBackupCodes() {
     mutationFn: async (password: string) =>
       BackupCodesSchema.parse(await twoFactorCall("/two-factor/generate-backup-codes", passwordBody(password)))
         .backupCodes,
-    onError: reportFailure("Could not create new backup codes"),
+    onError: logFailure("Could not create new backup codes"),
   });
 }
 
@@ -218,6 +231,6 @@ export function useDisableTwoFactor() {
       toast.success("Two-factor authentication is off");
       await router.invalidate();
     },
-    onError: reportFailure("Could not turn two-factor authentication off"),
+    onError: logFailure("Could not turn two-factor authentication off"),
   });
 }

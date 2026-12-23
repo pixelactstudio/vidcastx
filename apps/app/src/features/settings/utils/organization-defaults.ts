@@ -23,18 +23,6 @@ export type OrganizationSettingsPatch = NonNullable<Parameters<SettingsApi["patc
 const blankToNull = (value: string): string | null => (value.trim() === "" ? null : value.trim());
 const numberOrBlank = (value: number | null): string => (value === null ? "" : String(value));
 
-/** Distinct, trimmed tags of a comma-separated list. */
-export function parseLanguages(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
 export function videoValues(settings: OrganizationSettings): VideoDefaultsValues {
   return {
     defaultVisibility: settings.defaultVisibility,
@@ -93,7 +81,7 @@ export function aiValues(settings: OrganizationSettings): AiDefaultsValues {
     aiSummary: settings.aiSummary,
     aiTranslation: settings.aiTranslation,
     ownLanguages: settings.captionLanguages !== null,
-    captionLanguages: (settings.captionLanguages ?? settings.instanceDefaults.captionLanguages).join(", "),
+    captionLanguages: [...(settings.captionLanguages ?? settings.instanceDefaults.captionLanguages)],
   };
 }
 
@@ -104,7 +92,7 @@ export function aiPatch(values: AiDefaultsValues): OrganizationSettingsPatch {
     aiChapters: values.aiChapters,
     aiSummary: values.aiSummary,
     aiTranslation: values.aiTranslation,
-    captionLanguages: values.ownLanguages ? parseLanguages(values.captionLanguages) : null,
+    captionLanguages: values.ownLanguages ? values.captionLanguages : null,
   };
 }
 
