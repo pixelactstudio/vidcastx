@@ -181,10 +181,13 @@ export const VideoResponse = t.Composite([
  * A choice of `mp4Support`, as requests send it. Literals, not t.UnionEnum: Elysia fills an enum's
  * first value in as a default, so every update leaving it out would turn downloads off.
  */
-export const Mp4SupportInput = t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("audio-only")], {
-  description:
-    "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `audio-only`: the M4A only; `none`: no downloads",
-});
+export const Mp4SupportInput = t.Union(
+  [t.Literal("none"), t.Literal("capped-1080p"), t.Literal("video-only"), t.Literal("audio-only")],
+  {
+    description:
+      "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `video-only`: the MP4 only; `audio-only`: the M4A only; `none`: no downloads",
+  },
+);
 
 /** A choice of `maxResolution`, as requests send it. */
 export const MaxResolutionInput = t.Union([t.Literal(720), t.Literal(1080), t.Literal(1440), t.Literal(2160)], {

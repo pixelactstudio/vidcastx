@@ -59,9 +59,9 @@ export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 
 /**
  * Downloadable files of a video (MKT-07): `none`, `capped-1080p` (an MP4 of
- * at most 1080p and the audio as M4A) or `audio-only` (the M4A alone).
+ * at most 1080p and the audio as M4A), `video-only` (the MP4 alone) or `audio-only` (the M4A alone).
  */
-export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "audio-only"] as const;
+export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "video-only", "audio-only"] as const;
 export type Mp4Support = (typeof MP4_SUPPORT_VALUES)[number];
 
 /**

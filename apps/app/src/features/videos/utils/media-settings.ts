@@ -3,7 +3,7 @@ import type { VideoDetail } from "#app/features/videos/types";
 import type { MediaSettingsValues } from "#app/features/videos/validator/media-schema";
 import { formatClock, parseClock } from "#app/lib/clock";
 
-const MP4_SUPPORT = ["none", "capped-1080p", "audio-only"] as const;
+const MP4_SUPPORT = ["none", "capped-1080p", "video-only", "audio-only"] as const;
 const MAX_RESOLUTIONS = [720, 1080, 1440, 2160] as const;
 const RESOLUTION_CHOICES = ["720", "1080", "1440", "2160"] as const;
 

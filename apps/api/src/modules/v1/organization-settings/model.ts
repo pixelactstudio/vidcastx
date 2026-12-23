@@ -63,9 +63,9 @@ const fields = {
     }),
   ),
   defaultMp4Support: t.Nullable(
-    t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("audio-only")], {
+    t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("video-only"), t.Literal("audio-only")], {
       description:
-        "Downloads of videos that set no `mp4Support`: `capped-1080p` (an MP4 of at most 1080p and the audio as M4A), `audio-only` (the M4A alone) or `none`. `null`: `none`.",
+        "Downloads of videos that set no `mp4Support`: `capped-1080p` (an MP4 of at most 1080p and the audio as M4A), `video-only` (the MP4 alone), `audio-only` (the M4A alone) or `none`. `null`: `none`.",
     }),
   ),
   maxResolution: t.Nullable(

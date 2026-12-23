@@ -382,7 +382,7 @@ export function useGenerateStoryboard(videoId: string) {
 
 /** The media settings `PATCH /v1/videos/:id` takes; each applies to the next transcode or replacement. */
 export interface MediaSettingsPatch {
-  mp4Support?: "none" | "capped-1080p" | "audio-only" | null;
+  mp4Support?: "none" | "capped-1080p" | "video-only" | "audio-only" | null;
   encodingPreset?: "economy" | "standard" | "high" | null;
   maxResolution?: 720 | 1080 | 1440 | 2160 | null;
   posterTime?: number | null;

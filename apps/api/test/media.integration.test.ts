@@ -232,6 +232,17 @@ describe("downloads (MKT-07)", () => {
     expect(queued).toEqual([]);
   });
 
+  it("makes the MP4 alone, for a video and as an organization's default", async () => {
+    const session = await createSession();
+    const { video } = await readyVideo(storage(), session);
+    await api.v1.videos({ id: video.id }).patch({ mp4Support: "video-only" }, { headers: session.headers });
+    expect((await rowsOf(video.id)).map((row) => row.name)).toEqual(["highest.mp4"]);
+
+    const settings = api.v1.organization.settings;
+    const { data } = await settings.patch({ defaultMp4Support: "video-only" }, { headers: session.headers });
+    expect(data?.defaultMp4Support).toBe("video-only");
+  });
+
   it("keeps the downloads setting when an update leaves it out", async () => {
     const session = await createSession();
     const { video } = await readyVideo(storage(), session, { mp4Support: "capped-1080p" });
