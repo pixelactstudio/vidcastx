@@ -58,6 +58,18 @@ export function cuesFromWebVtt(vtt: string): EditableCue[] {
   });
 }
 
+/** A cue's words alone, on one line: no WebVTT tags (`<v Ada>`, `<i>`), escapes read. */
+export function spokenText(text: string): string {
+  return text
+    .replaceAll(/<[^<>]*>/g, "")
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
 export type CueCheck = { ok: true; cues: EditableCue[] } | { ok: false; error: string };
 
 /**

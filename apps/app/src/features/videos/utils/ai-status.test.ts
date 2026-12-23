@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiRunCostLabel, aiStageLabel, aiStatusLabel, canRerunAi, languageName } from "./ai-status";
+import { aiRunCostLabel, aiStageLabel, aiStatusLabel, canRerunAi, languageName, transcriptOrigin } from "./ai-status";
 
 describe("canRerunAi", () => {
   const base = { videoStatus: "ready", aiStatus: "completed", canManage: true } as const;
@@ -23,6 +23,18 @@ describe("canRerunAi", () => {
     expect(canRerunAi({ ...base, aiStatus: "pending" })).toBe(false);
     expect(canRerunAi({ ...base, aiStatus: "processing" })).toBe(false);
     expect(canRerunAi({ ...base, aiStatus: "disabled" })).toBe(false);
+  });
+});
+
+describe("transcriptOrigin", () => {
+  it("says what the transcript was made from", () => {
+    expect(transcriptOrigin({ source: "speech", language: "en", confidence: 96 })).toBe(
+      "Transcribed from English · 96% confidence",
+    );
+    expect(transcriptOrigin({ source: "speech", language: "en", confidence: null })).toBe("Transcribed from English");
+    expect(transcriptOrigin({ source: "captions", language: "en", confidence: null })).toBe(
+      "From the English captions",
+    );
   });
 });
 

@@ -623,6 +623,9 @@ export const InsightsResponse = t.Object({
   ),
   transcript: t.Nullable(
     t.Object({
+      source: t.Union([t.Literal("speech"), t.Literal("captions")], {
+        description: "`speech`: speech-to-text wrote it; `captions`: it is read from the uploaded captions",
+      }),
       language: t.String(),
       confidence: t.Nullable(
         t.Integer({ description: "0 to 100: how sure speech-to-text was; null when the model does not say" }),

@@ -195,7 +195,8 @@ const videoItemController = new Elysia({
     },
     {
       detail: operation("Videos", "Get a video's transcript", {
-        description: "The speech-to-text transcript, with segment start and end times in seconds.",
+        description:
+          "The speech-to-text transcript, with segment start and end times in seconds. A video without one but with uploaded captions gets it from those (the default track, else the oldest), a segment per cue.",
       }),
       response: { 200: TranscriptResponse, 404: ErrorResponse },
     },

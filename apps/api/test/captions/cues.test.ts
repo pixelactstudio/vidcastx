@@ -3,6 +3,7 @@ import {
   cuesFromWebVtt,
   formatCueTime,
   parseCueTime,
+  spokenText,
   srtFromCues,
   webVttFromCues,
   webVttFromSrt,
@@ -51,6 +52,16 @@ describe("cue editing", () => {
       { start: 3, end: 4, text: "Two\nlines" },
     ];
     expect(cuesFromWebVtt(webVttFromCues(cues))).toEqual(cues);
+  });
+});
+
+describe("spokenText", () => {
+  it("keeps the words and drops the markup", () => {
+    expect(spokenText("<v Ada>Hello <i>there</i>\n  you")).toBe("Hello there you");
+  });
+
+  it("reads escapes once", () => {
+    expect(spokenText("Salt &amp; pepper&nbsp;&lt;3 &amp;lt;")).toBe("Salt & pepper <3 &lt;");
   });
 });
 

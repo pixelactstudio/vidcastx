@@ -13,11 +13,18 @@ import { assets, videos } from "@vidcastx/database/schema/video-schema";
 /** Most rows the CSV export holds. */
 export const MAX_REPORT_ROWS = 50_000;
 
-/** A finished, not deleted transcript exists (raw names and the derived table: see `captionStatusSql`). */
+/**
+ * A finished, not deleted transcript exists, or uploaded captions stand in for it: `hasTranscript` in
+ * SQL (raw names and the derived tables: see `captionStatusSql`).
+ */
 function hasTranscriptSql() {
-  return sql<boolean>`EXISTS (${sql.raw(
+  const transcript = sql.raw(
     `SELECT 1 FROM (SELECT "video_id", "status", "deleted_at" FROM "transcript") tr WHERE tr."status" = 'completed' AND tr."deleted_at" IS NULL AND tr."video_id" = `,
-  )}${videos.id})`;
+  );
+  const captions = sql.raw(
+    `SELECT 1 FROM (SELECT "video_id", "forced", "source" FROM "caption_track") ct WHERE ct."source" = 'uploaded' AND ct."forced" = false AND ct."video_id" = `,
+  );
+  return sql<boolean>`(EXISTS (${transcript}${videos.id}) OR EXISTS (${captions}${videos.id}))`;
 }
 
 /** Whose report it is: an organization's, or only some folders of it for someone limited to them. */
