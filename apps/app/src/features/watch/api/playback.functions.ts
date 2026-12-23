@@ -59,8 +59,9 @@ export const loadViewerPage = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<ViewerPage> => {
     const { playbackId } = data;
     let token = data.token;
-    const settings = await fetchSettings(playbackId);
-    if (settings === "missing") return { playbackId, load: { ok: false, failure: "not-found" }, settings: null, token };
+    const found = await fetchSettings(playbackId);
+    // A video still being processed has no page settings yet; its metadata says so.
+    const settings = found === "missing" ? null : found;
 
     let member: MemberCheck | undefined;
     if (!token && settings?.access === "members") {

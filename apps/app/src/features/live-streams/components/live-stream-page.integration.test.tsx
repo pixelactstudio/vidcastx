@@ -42,6 +42,7 @@ function session(overrides: Partial<LiveSession> = {}): LiveSession {
     endReason: "disconnected",
     endMessage: null,
     recordingVideoId: "vid_recording",
+    recordingStatus: "ready",
     peakViewers: 188,
     ...overrides,
   };

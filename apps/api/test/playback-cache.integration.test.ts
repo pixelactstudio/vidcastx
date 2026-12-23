@@ -175,13 +175,13 @@ describe("playback cache", () => {
     const masterKey = `processed/${session.orgId}/${ready.id}/master.m3u8`;
     storage().putText(masterKey, MASTER);
     expect((await get(`${ready.playbackId}/master.m3u8`)).status).toBe(404);
-    expect((await get(failed.playbackId)).status).toBe(404);
+    expect(await (await get(failed.playbackId)).json()).toMatchObject({ code: "not_ready" });
 
     expect((await reportStatus(ready.id, { status: "ready", playbackKey: masterKey })).status).toBe(200);
     expect((await reportStatus(failed.id, { status: "failed" })).status).toBe(200);
 
     expect((await get(`${ready.playbackId}/master.m3u8`)).status).toBe(200);
-    expect((await get(failed.playbackId)).status).toBe(404);
+    expect(await (await get(failed.playbackId)).json()).toMatchObject({ code: "failed" });
   });
 
   it("serves the new playlists after a re-transcode writes over the old ones", async () => {

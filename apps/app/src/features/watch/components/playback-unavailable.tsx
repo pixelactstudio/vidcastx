@@ -8,6 +8,8 @@ const ICONS: Record<PlaybackFailure, Icon> = {
   "not-found": VideoRecorderOff,
   "needs-token": Lock01,
   "bad-token": Clock,
+  "not-ready": Clock,
+  failed: AlertTriangle,
   unavailable: AlertTriangle,
   password: Lock01,
   "sign-in": Users01,

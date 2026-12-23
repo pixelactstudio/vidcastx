@@ -8,9 +8,11 @@ import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxMenuActionEvent,
   VidcastxNextEvent,
   VidcastxProgressEvent,
   VidcastxQualityChangeEvent,
+  VidcastxResumeChoiceEvent,
   VidcastxTimeUpdateEvent,
 } from "./element/events";
 
@@ -52,6 +54,12 @@ export interface VidcastxPlayerOptions {
   nextTitle?: string | null;
   /** The playback token of the next video, when it is signed. */
   nextToken?: string | null;
+  /** Hides the title over the video (a page that shows it itself). */
+  noTitle?: boolean;
+  /** The label of one more row at the end of the settings menu, such as "Report this video". */
+  menuAction?: string | null;
+  /** Where the viewer stopped last time (seconds): the player offers to continue there. */
+  resumeTime?: number | null;
 }
 
 export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
@@ -69,7 +77,7 @@ export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
   /** Replaces the video's own poster. */
   poster?: string | null;
   className?: string;
-  /** Theme through CSS variables here, such as `--media-accent-color`. */
+  /** Theme through CSS variables here, such as `--vidcastx-button-color`. */
   style?: CSSProperties;
   onPlay?: () => void;
   onPause?: () => void;
@@ -90,6 +98,10 @@ export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
   onNext?: (next: { playbackId: string; preventDefault: () => void }) => void;
   /** The viewer clicked a call to action's button (its link opens in a new tab). */
   onCallToAction?: (cta: { id: string; placement: "overlay" | "end"; url: string }) => void;
+  /** The viewer picked the `menuAction` row. */
+  onMenuAction?: () => void;
+  /** The viewer answered the resume prompt; on "Resume" the player already plays from `time`. */
+  onResumeChoice?: (choice: { resume: boolean; time: number }) => void;
   ref?: Ref<VidcastxPlayerHandle>;
 }
 
@@ -106,6 +118,8 @@ type Handlers = Pick<
   | "onQualityChange"
   | "onNext"
   | "onCallToAction"
+  | "onMenuAction"
+  | "onResumeChoice"
 >;
 
 /** The element once its class is registered (before that it is a plain, method-less element). */
@@ -204,6 +218,22 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
     },
     { signal },
   );
+  element.addEventListener(
+    "menuaction",
+    (event) => {
+      if (event instanceof VidcastxMenuActionEvent) handlers.current.onMenuAction?.();
+    },
+    { signal },
+  );
+  element.addEventListener(
+    "resumechoice",
+    (event) => {
+      if (event instanceof VidcastxResumeChoiceEvent) {
+        handlers.current.onResumeChoice?.({ resume: event.resume, time: event.time });
+      }
+    },
+    { signal },
+  );
   return () => {
     controller.abort();
   };
@@ -229,6 +259,9 @@ function optionAttributes(options: VidcastxPlayerOptions): Record<string, string
     "next-playback-id": text(options.nextPlaybackId),
     "next-title": text(options.nextTitle),
     "next-token": text(options.nextToken),
+    "no-title": options.noTitle === true ? true : undefined,
+    "menu-action": text(options.menuAction),
+    "resume-time": text(options.resumeTime),
   };
 }
 
@@ -262,6 +295,9 @@ export function VidcastxPlayer({
   nextPlaybackId,
   nextTitle,
   nextToken,
+  noTitle,
+  menuAction,
+  resumeTime,
   ...handlers
 }: VidcastxPlayerProps) {
   const elementRef = useRef<VidcastxPlayerElement>(null);
@@ -324,6 +360,9 @@ export function VidcastxPlayer({
       nextPlaybackId,
       nextTitle,
       nextToken,
+      noTitle,
+      menuAction,
+      resumeTime,
     }),
   });
 }

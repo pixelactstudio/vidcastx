@@ -5,13 +5,15 @@ import { SUBSCRIBABLE_EVENT_TYPES } from "@server/webhooks/events";
 import { sealSecret } from "@server/webhooks/secret-store";
 import { webhookSettings } from "@server/webhooks/settings";
 import { checkWebhookUrl } from "@server/webhooks/url-guard";
-import { z } from "zod";
 
-import { and, count, desc, eq, gt, gte, inArray, lt, max, notExists, or, sql } from "@vidcastx/database";
+import { and, count, desc, eq, gt, gte, inArray, max, ne, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { WEBHOOK_MAX_ATTEMPTS } from "@vidcastx/queue/webhooks";
+import { WEBHOOK_MAX_ATTEMPTS, webhookFinalAttemptAt } from "@vidcastx/queue/webhooks";
+
+import { decodeListCursor, encodeListCursor } from "../videos/list-cursor";
+import { deliverySubject } from "./subject";
 
 const publicColumns = {
   id: webhooks.id,
@@ -41,6 +43,18 @@ const deliveryColumns = {
   durationMs: webhookDeliveries.durationMs,
   payload: webhookDeliveries.payload,
 };
+
+type DeliveryRow = Pick<typeof webhookDeliveries.$inferSelect, keyof typeof deliveryColumns>;
+
+/** A delivery with what the dashboard shows beside it: what its event is about, and its last attempt. */
+function presentDelivery(row: DeliveryRow) {
+  return {
+    ...row,
+    subject: deliverySubject(row.eventType, row.payload),
+    finalAttemptAt:
+      row.status === "pending" ? webhookFinalAttemptAt(row.nextAttemptAt ?? row.createdAt, row.attemptCount) : null,
+  };
+}
 
 function generateSecret(): string {
   return `whsec_${randomBytes(24).toString("base64url")}`;
@@ -74,24 +88,6 @@ function guardEvents(events: string[] | undefined): Failure | null {
 }
 
 const byOrg = (orgId: string, id: string) => and(eq(webhooks.id, id), eq(webhooks.orgId, orgId));
-
-/** Position in a delivery log: the last row's creation time and id, newest first. */
-const DeliveryCursor = z.tuple([z.iso.datetime(), z.string().min(1)]);
-
-function encodeDeliveryCursor(row: { createdAt: Date; id: string }): string {
-  return Buffer.from(JSON.stringify([row.createdAt.toISOString(), row.id])).toString("base64url");
-}
-
-function decodeDeliveryCursor(cursor: string): { createdAt: Date; id: string } | null {
-  try {
-    const parsed = DeliveryCursor.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")));
-    return parsed.success ? { createdAt: new Date(parsed.data[0]), id: parsed.data[1] } : null;
-  } catch (error) {
-    // Not JSON: a cursor the client made up. Treated like any other unreadable cursor.
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-}
 
 export interface DeliveryFilter {
   limit: number;
@@ -135,6 +131,54 @@ async function deliveryStats(endpointIds: string[]) {
       },
     ]),
   );
+}
+
+/**
+ * The failed deliveries of an endpoint whose event never arrived: neither delivered nor being
+ * delivered again. As `failed_delivery`, since `since` when given.
+ */
+function undelivered(endpointId: string, since: Date | undefined) {
+  return sql`
+    FROM ${webhookDeliveries} AS failed_delivery
+    WHERE failed_delivery.endpoint_id = ${endpointId}
+      AND failed_delivery.status = 'failed'
+      ${since ? sql`AND failed_delivery.created_at >= ${since.toISOString()}::timestamp` : sql``}
+      AND NOT EXISTS (
+        SELECT 1 FROM ${webhookDeliveries} AS later
+        WHERE later.endpoint_id = ${endpointId}
+          AND later.event_id = failed_delivery.event_id
+          AND later.status <> 'failed'
+      )`;
+}
+
+/** The last attempt of an endpoint that did not get a 2xx, while its delivery has not succeeded since. */
+async function lastFailure(endpointId: string) {
+  const [row] = await db
+    .select({
+      at: webhookDeliveries.updatedAt,
+      responseCode: webhookDeliveries.lastResponseCode,
+      error: webhookDeliveries.lastError,
+    })
+    .from(webhookDeliveries)
+    .where(
+      and(
+        eq(webhookDeliveries.endpointId, endpointId),
+        ne(webhookDeliveries.status, "succeeded"),
+        gt(webhookDeliveries.attemptCount, 0),
+      ),
+    )
+    .orderBy(desc(webhookDeliveries.updatedAt))
+    .limit(1);
+  return row ?? null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When a failing endpoint is turned off if nothing changes (see `recordEndpointFailure`). */
+function turnsOffAt(endpoint: { enabled: boolean; failingSince: Date | null }): Date | null {
+  const days = webhookSettings.autoDisableDays;
+  if (!endpoint.enabled || endpoint.failingSince === null || days === 0) return null;
+  return new Date(endpoint.failingSince.getTime() + days * DAY_MS);
 }
 
 /** Most failed deliveries one `retry-failed` call resends. */
@@ -188,6 +232,28 @@ export const WebhookService = {
     return endpoint ?? null;
   },
 
+  /** What the endpoint's own page adds: how its deliveries go, and what happens if they keep failing. */
+  async health(endpoint: { id: string; enabled: boolean; failingSince: Date | null }) {
+    const [stats, failed, failure, [secret]] = await Promise.all([
+      deliveryStats([endpoint.id]),
+      db.execute<{ count: number }>(
+        sql`SELECT count(DISTINCT failed_delivery.event_id)::int AS count ${undelivered(endpoint.id, undefined)}`,
+      ),
+      lastFailure(endpoint.id),
+      db
+        .select({ expiresAt: webhooks.previousSecretExpiresAt })
+        .from(webhooks)
+        .where(and(eq(webhooks.id, endpoint.id), gt(webhooks.previousSecretExpiresAt, new Date()))),
+    ]);
+    return {
+      ...(stats.get(endpoint.id) ?? NO_DELIVERIES),
+      failedEvents: failed.rows[0]?.count ?? 0,
+      lastFailure: failure,
+      turnsOffAt: turnsOffAt(endpoint),
+      previousSecretExpiresAt: secret?.expiresAt ?? null,
+    };
+  },
+
   async update(orgId: string, id: string, patch: Partial<EndpointInput>) {
     const rejected = (patch.url === undefined ? null : await guardUrl(patch.url)) ?? guardEvents(patch.events);
     if (rejected) return rejected;
@@ -211,7 +277,7 @@ export const WebhookService = {
    * Issue a new secret. With `overlapSeconds` the old one keeps signing
    * deliveries next to it for that long (AI-13); with 0 it stops at once.
    */
-  async rotateSecret(orgId: string, id: string, overlapSeconds = 0): Promise<string | null> {
+  async rotateSecret(orgId: string, id: string, overlapSeconds = 0) {
     const secret = generateSecret();
     const expiresAt = overlapSeconds > 0 ? new Date(Date.now() + overlapSeconds * 1000) : null;
     const updated = await db
@@ -223,14 +289,15 @@ export const WebhookService = {
       })
       .where(byOrg(orgId, id))
       .returning({ id: webhooks.id });
-    return updated.length > 0 ? secret : null;
+    return updated.length > 0 ? { secret, previousSecretExpiresAt: expiresAt } : null;
   },
 
   /** One page of the endpoint's delivery log, newest first, with the cursor of the next page (AI-15). */
   async listDeliveries(endpointId: string, filter: DeliveryFilter) {
-    const after = filter.cursor ? decodeDeliveryCursor(filter.cursor) : null;
+    const after = filter.cursor ? decodeListCursor(filter.cursor, "whd") : null;
     const rows = await db
-      .select(deliveryColumns)
+      // The cursor keeps the database's microseconds: a Date would round them off and skip rows.
+      .select({ ...deliveryColumns, cursorAt: sql<string>`${webhookDeliveries.createdAt}::text` })
       .from(webhookDeliveries)
       .where(
         and(
@@ -239,10 +306,7 @@ export const WebhookService = {
           filter.eventType ? eq(webhookDeliveries.eventType, filter.eventType) : undefined,
           filter.since ? gte(webhookDeliveries.createdAt, filter.since) : undefined,
           after
-            ? or(
-                lt(webhookDeliveries.createdAt, after.createdAt),
-                and(eq(webhookDeliveries.createdAt, after.createdAt), lt(webhookDeliveries.id, after.id)),
-              )
+            ? sql`(${webhookDeliveries.createdAt}, ${webhookDeliveries.id}) < (${after.at}::timestamp, ${after.id})`
             : undefined,
         ),
       )
@@ -251,8 +315,8 @@ export const WebhookService = {
     const page = rows.slice(0, filter.limit);
     const last = page.at(-1);
     return {
-      deliveries: page,
-      nextCursor: rows.length > filter.limit && last ? encodeDeliveryCursor(last) : null,
+      deliveries: page.map(({ cursorAt: _cursorAt, ...row }) => presentDelivery(row)),
+      nextCursor: rows.length > filter.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null,
       maxAttempts: WEBHOOK_MAX_ATTEMPTS,
     };
   },
@@ -263,7 +327,7 @@ export const WebhookService = {
       .from(webhookDeliveries)
       .where(and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.endpointId, endpointId)))
       .limit(1);
-    return delivery ?? null;
+    return delivery ? presentDelivery(delivery) : null;
   },
 
   /** Send one recorded delivery's event again, as a new delivery. Null when there is no such delivery. */
@@ -283,29 +347,15 @@ export const WebhookService = {
   },
 
   /**
-   * Resend every event whose delivery to this endpoint failed since
-   * `since`, unless it was delivered (or is being delivered) since.
+   * Resend every event whose delivery to this endpoint failed (since
+   * `since`, when given), unless it was delivered (or is being delivered) since.
    * Returns how many were queued.
    */
-  async retryFailed(endpointId: string, since: Date): Promise<number> {
-    const later = db
-      .select({ id: webhookDeliveries.id })
-      .from(webhookDeliveries)
-      .where(
-        and(
-          eq(webhookDeliveries.endpointId, endpointId),
-          sql`${webhookDeliveries.eventId} = "failed_delivery"."event_id"`,
-          sql`${webhookDeliveries.status} <> 'failed'`,
-        ),
-      );
+  async retryFailed(endpointId: string, since?: Date): Promise<number> {
     const failed = await db.execute<{ event_id: string; event_type: string; payload: unknown }>(sql`
       SELECT DISTINCT ON (failed_delivery.event_id)
         failed_delivery.event_id, failed_delivery.event_type, failed_delivery.payload
-      FROM ${webhookDeliveries} AS failed_delivery
-      WHERE failed_delivery.endpoint_id = ${endpointId}
-        AND failed_delivery.status = 'failed'
-        AND failed_delivery.created_at >= ${since.toISOString()}::timestamp
-        AND ${notExists(later)}
+      ${undelivered(endpointId, since)}
       ORDER BY failed_delivery.event_id, failed_delivery.created_at DESC
       LIMIT ${MAX_BULK_RETRY}`);
     const ids = await resendDeliveries(

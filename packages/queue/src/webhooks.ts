@@ -27,3 +27,13 @@ export const WEBHOOK_JOB_OPTIONS = {
 export function webhookRetryDelayMs(attempt: number, baseDelayMs: number = WEBHOOK_RETRY_BASE_DELAY_MS): number {
   return Math.min(baseDelayMs * 2 ** (attempt - 1), WEBHOOK_MAX_RETRY_DELAY_MS);
 }
+
+/**
+ * When a delivery that keeps failing is tried for the last time, given its next attempt and the
+ * attempts already made. An estimate: attempts can start later while the queue is busy.
+ */
+export function webhookFinalAttemptAt(nextAttemptAt: Date, attemptsMade: number): Date {
+  let at = nextAttemptAt.getTime();
+  for (let attempt = attemptsMade + 1; attempt < WEBHOOK_MAX_ATTEMPTS; attempt += 1) at += webhookRetryDelayMs(attempt);
+  return new Date(at);
+}

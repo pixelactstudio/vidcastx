@@ -123,6 +123,14 @@ function nothingListed(query: string): string {
   return `<div class="message"><span class="icon">${icon(20, SEARCH_SHAPES)}</span><h2>${heading}</h2><p>${text}</p></div>`;
 }
 
+interface PickerOptions {
+  session: string;
+  query: string;
+  videos: PickableVideo[];
+  /** How many videos match, of which `videos` are the newest. */
+  total: number;
+}
+
 /** The video picker a Deep Linking request opens: each video posts back with the session. */
 export function pickerPage(options: PickerOptions): string {
   const session = escapeHtml(options.session);

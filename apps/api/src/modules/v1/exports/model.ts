@@ -2,7 +2,7 @@ import { t } from "elysia";
 
 import { DATA_EXPORT_KINDS, DATA_EXPORT_STATUSES } from "@vidcastx/database/schema/export-schema";
 
-export const ErrorResponse = t.Object({ error: t.String() });
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";
 
 export const ExportResponse = t.Object({
   id: t.String(),

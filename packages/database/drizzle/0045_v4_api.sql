@@ -1,0 +1,2 @@
+CREATE INDEX "video_orgId_status_createdAt_id_idx" ON "video" USING btree ("org_id","status","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "video_pending_review_idx" ON "video" USING btree ("org_id") WHERE "video"."review_status" = 'pending';

@@ -1,3 +1,5 @@
+import type { PlayerMessage } from "./message";
+
 /** A live stream's status, as the playback API reports it. */
 export const LIVE_STATUSES = ["idle", "connected", "active", "disconnected", "disabled"] as const;
 export type LiveStatus = (typeof LIVE_STATUSES)[number];
@@ -75,11 +77,11 @@ export function liveView(metadata: LiveMetadata): LiveView {
 }
 
 /** What the player says on each screen it shows over a live stream (the `live` view shows none). */
-export const LIVE_MESSAGES: Readonly<Record<Exclude<LiveViewKind, "live">, string>> = {
-  waiting: "The stream has not started yet. It will play here as soon as it does.",
-  reconnecting: "The stream was interrupted. Reconnecting…",
-  ended: "The stream has ended.",
-  disabled: "This stream is not available.",
+export const LIVE_MESSAGES: Readonly<Record<Exclude<LiveViewKind, "live">, PlayerMessage>> = {
+  waiting: { title: "The stream has not started yet", text: "It will play here as soon as it does." },
+  reconnecting: { title: "The stream was interrupted", text: "Reconnecting…" },
+  ended: { title: "The stream has ended" },
+  disabled: { title: "This stream is not available" },
 };
 
 const SECOND = 1000;

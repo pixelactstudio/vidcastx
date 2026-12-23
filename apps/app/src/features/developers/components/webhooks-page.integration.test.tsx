@@ -42,6 +42,8 @@ function delivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
     lastResponseBody: null,
     lastError: null,
     nextAttemptAt: null,
+    finalAttemptAt: null,
+    subject: null,
     durationMs: null,
     deliveredAt: new Date("2026-12-08T09:00:00Z"),
     createdAt: new Date("2026-12-08T09:00:00Z"),

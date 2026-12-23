@@ -41,7 +41,7 @@ export const reviewController = new Elysia({ prefix: "/:id/review", name: "video
   .use(accessControl)
   .guard({ principal: true, params: VideoIdParam })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })

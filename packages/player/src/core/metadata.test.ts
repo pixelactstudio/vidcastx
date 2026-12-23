@@ -293,7 +293,7 @@ describe("failureForStatus", () => {
 
   it("has a message for every failure", () => {
     for (const failure of ["not-found", "needs-token", "bad-token", "not-ready", "unavailable"] as const) {
-      expect(FAILURE_MESSAGES[failure]).not.toBe("");
+      expect(FAILURE_MESSAGES[failure].title).not.toBe("");
     }
   });
 });

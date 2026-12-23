@@ -2,7 +2,7 @@ import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { webhookSettings } from "@server/webhooks/settings";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { eq } from "@vidcastx/database";
+import { eq, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
@@ -88,6 +88,22 @@ describe("redelivering webhook events (AI-03)", () => {
     expect(enqueued).toHaveLength(2);
   });
 
+  it("counts the events that never arrived, and resends them all without a time", async () => {
+    const owner = await createSession();
+    const endpointId = await endpointOf(owner);
+    await failedDelivery(endpointId, new Date("2026-01-01T00:00:00Z"));
+    const arrived = await failedDelivery(endpointId);
+    await db
+      .insert(webhookDeliveries)
+      .values({ endpointId, eventId: arrived.eventId, eventType: "video.ready", payload: {}, status: "succeeded" });
+    const endpoint = api.v1.webhooks({ id: endpointId });
+
+    expect((await endpoint.get({ headers: owner.headers })).data).toMatchObject({ failedEvents: 1 });
+    const { data } = await endpoint.deliveries["retry-failed"].post(undefined, { headers: owner.headers });
+    expect(data?.queued).toBe(1);
+    expect((await endpoint.get({ headers: owner.headers })).data).toMatchObject({ failedEvents: 0 });
+  });
+
   it("does not resend another organization's delivery", async () => {
     const owner = await createSession();
     const stranger = await createSession();
@@ -139,6 +155,29 @@ describe("the delivery log (AI-15)", () => {
     expect(seen).toHaveLength(5);
     expect(new Set(seen).size).toBe(5);
     expect(seen.at(-1)).toBe(old.id);
+  });
+
+  it("pages through deliveries created within the same millisecond", async () => {
+    const owner = await createSession();
+    const endpointId = await endpointOf(owner);
+    const ids: string[] = [];
+    for (const micros of ["100", "200", "300"]) {
+      const row = await failedDelivery(endpointId);
+      await db
+        .update(webhookDeliveries)
+        .set({ createdAt: sql`${`2026-12-01 10:00:00.000${micros}`}::timestamp` })
+        .where(eq(webhookDeliveries.id, row.id));
+      ids.unshift(row.id);
+    }
+    const log = api.v1.webhooks({ id: endpointId }).deliveries;
+    const seen: string[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const { data } = await log.get({ query: { limit: 1, ...(cursor ? { cursor } : {}) }, headers: owner.headers });
+      seen.push(...(data?.deliveries.map((d) => d.id) ?? []));
+      cursor = data?.nextCursor;
+    } while (cursor && seen.length < 5);
+    expect(seen).toEqual(ids);
   });
 
   it("returns one delivery by id", async () => {

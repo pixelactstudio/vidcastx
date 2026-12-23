@@ -116,7 +116,7 @@ const playbackIdListController = new Elysia({ prefix: "/:id/playback-ids", name:
   .use(accessControl)
   .guard({ principal: true, params: VideoIdParam })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -172,7 +172,7 @@ const playbackIdItemController = new Elysia({
   .use(accessControl)
   .guard({ principal: true, params: PlaybackIdParams })
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })

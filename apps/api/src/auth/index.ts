@@ -8,6 +8,7 @@ import {
   requestFingerprint,
   storeIdempotentResponse,
 } from "@server/lib/idempotency";
+import { REFUSAL_CODES } from "@server/lib/refusal";
 import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 
 import type { Principal, PrincipalResult } from "./principal";
@@ -157,7 +158,10 @@ export const accessControl = new Elysia({ name: "access-control" })
       const caller = await callerOf(request);
       return !caller || caller.folderIds === null
         ? undefined
-        : status(403, { error: "This needs access to the whole library; you are limited to some folders" });
+        : status(403, {
+            error: "This needs access to the whole library; you are limited to some folders",
+            code: REFUSAL_CODES.fullLibraryRequired,
+          });
     },
   })
   .macro("requireSession", {

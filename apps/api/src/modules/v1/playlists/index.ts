@@ -6,6 +6,7 @@ import {
   AddPlaylistVideoBody,
   CreatePlaylistBody,
   ErrorResponse,
+  MovePlaylistVideoBody,
   PlaylistDetail,
   PlaylistIdParam,
   PlaylistListQuery,
@@ -116,6 +117,24 @@ const playlistVideoController = new Elysia({ prefix: "/:id/videos/:videoId", nam
     if (!playlist) return status(404, { error: "Playlist not found" });
     return { playlist, editable: canEditPlaylist(principal, playlist) };
   })
+
+  .patch(
+    "/",
+    async function movePlaylistVideo({ playlist, editable, params, body, status }) {
+      if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
+      if (!(await PlaylistService.moveVideo(playlist, params.videoId, body.position))) {
+        return status(404, { error: "The video is not in this playlist" });
+      }
+      return PlaylistService.detail(playlist);
+    },
+    {
+      detail: operation("Playlists", "Move a video in a playlist", {
+        description: "Puts the video at `position`; the ones between its old and new place shift by one.",
+      }),
+      body: MovePlaylistVideoBody,
+      response: { 200: PlaylistDetail, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
 
   .delete(
     "/",

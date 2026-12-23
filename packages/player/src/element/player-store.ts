@@ -1,3 +1,4 @@
+import type { AudioTrackState, RenditionState, SettingsState, TextTrackState } from "../core/settings";
 import type { ChapterCue } from "../core/tracks";
 
 /** A text track the player added; removing it takes its cues off the timeline. */
@@ -65,4 +66,63 @@ export function seekableRanges(store: PlayerStore): (readonly [number, number])[
 export function liveEdgeStart(store: PlayerStore): number {
   const value: unknown = Reflect.get(store, "liveEdgeStart");
   return typeof value === "number" ? value : Number.NaN;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isTextTrack(value: unknown): value is TextTrackState {
+  return isRecord(value) && ["id", "kind", "label", "language", "mode"].every((key) => typeof value[key] === "string");
+}
+
+function isAudioTrack(value: unknown): value is AudioTrackState {
+  if (!isRecord(value) || typeof value.enabled !== "boolean") return false;
+  return ["id", "label", "language"].every((key) => typeof value[key] === "string");
+}
+
+function isRendition(value: unknown): value is RenditionState {
+  return isRecord(value) && typeof value.id === "string" && typeof value.selected === "boolean";
+}
+
+function listOf<T>(store: PlayerStore, key: string, guard: (value: unknown) => value is T): T[] {
+  const list: unknown = Reflect.get(store, key);
+  return Array.isArray(list) ? list.filter((entry: unknown) => guard(entry)) : [];
+}
+
+/** What the settings menu is built from: the store's tracks, renditions and speed. */
+export function settingsState(store: PlayerStore): SettingsState {
+  const active: unknown = Reflect.get(store, "activeVideoRendition");
+  const rate: unknown = Reflect.get(store, "playbackRate");
+  const canChangeRate = Reflect.get(store, "playbackRateAvailability") === "available";
+  return {
+    textTracks: listOf(store, "textTrackList", isTextTrack),
+    audioTracks: listOf(store, "audioTrackList", isAudioTrack),
+    renditions: listOf(store, "videoRenditionList", isRendition),
+    activeRendition: isRendition(active) ? active : null,
+    playbackRate: canChangeRate && typeof rate === "number" ? rate : null,
+  };
+}
+
+export function isPictureInPicture(store: PlayerStore): boolean {
+  return Reflect.get(store, "isPictureInPicture") === true;
+}
+
+type StoreAction =
+  | "selectSubtitlesTrack"
+  | "selectAudioTrack"
+  | "selectVideoRendition"
+  | "setPlaybackRate"
+  | "exitPictureInPicture";
+
+/** Calls one of the store's actions, when the player has the feature that provides it. */
+export function storeAction(store: PlayerStore, name: StoreAction, ...args: (string | number | null)[]): void {
+  const action: unknown = Reflect.get(store, name);
+  if (typeof action !== "function") return;
+  const result: unknown = Reflect.apply(action, store, args);
+  if (result instanceof Promise) {
+    result.catch((error: unknown) => {
+      console.warn(`vidcastx-player: ${name} failed`, error);
+    });
+  }
 }
