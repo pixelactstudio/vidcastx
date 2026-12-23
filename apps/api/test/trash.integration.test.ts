@@ -64,6 +64,18 @@ async function seedProcessedVideo(orgId: string) {
   return video;
 }
 
+describe("the trash list", () => {
+  it("presigns the poster of a public video, which the playback routes refuse once trashed", async () => {
+    const admin = await createSession({ role: "admin" });
+    const video = await seedProcessedVideo(admin.orgId);
+    await api.v1.videos({ id: video.id }).delete(undefined, { headers: admin.headers });
+
+    const { data } = await api.v1.videos.get({ query: { trashed: true }, headers: admin.headers });
+
+    expect(data?.videos[0]?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${admin.orgId}/${video.id}.jpg?signed=1`);
+  });
+});
+
 describe("DELETE /api/v1/videos/:id/permanent", () => {
   it("is forbidden for members", async () => {
     const session = await createSession({ role: "member" });
