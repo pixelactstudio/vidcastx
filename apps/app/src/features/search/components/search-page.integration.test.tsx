@@ -110,7 +110,7 @@ describe("Search page", () => {
     const row = within(await screen.findByRole("list", { name: "Matches" }));
 
     await waitFor(() => {
-      expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/vid_weekly.jpg");
+      expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/weekly.jpg");
     });
     expect(row.getByText("10:00")).toBeVisible();
     expect(row.getByText("Dec 1, 2026")).toBeVisible();

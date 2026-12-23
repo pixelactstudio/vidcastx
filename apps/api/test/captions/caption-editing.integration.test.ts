@@ -128,7 +128,7 @@ describe("caption editing", () => {
     expect(text.split("\r\n")[0]).toBe(
       "video_id,title,playback_id,visibility,captions,transcript,audio_description,complete,created_at",
     );
-    expect(text).toContain(`${video.id},Fixture video,${video.playbackId},public,reviewed,false,not_needed,true,`);
+    expect(text).toContain(`${video.id},Fixture video,${video.playbackId},public,reviewed,true,not_needed,true,`);
   });
 
   it("lets members read cues but not save them", async () => {

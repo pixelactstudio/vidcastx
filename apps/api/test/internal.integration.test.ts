@@ -30,6 +30,8 @@ async function statusOf(videoId: string) {
 
 const auth = () => ({ headers: { authorization: `Bearer ${token}` } });
 
+const sourceOf = (width: number, height: number) => ({ codec: "h264", width, height, fps: 30, bytes: 1000 });
+
 describe("POST /api/internal/token", () => {
   it("grants a bearer token for valid worker credentials", async () => {
     const { data, status } = await api.internal.token.post({
@@ -116,7 +118,6 @@ describe("PATCH /api/internal/videos/:id/status", () => {
   it("records the shape of the picture from the transcoder's look at the source", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing" });
-    const sourceOf = (width: number, height: number) => ({ codec: "h264", width, height, fps: 30, bytes: 1000 });
     const report = async (body: { worker?: string; source?: ReturnType<typeof sourceOf>; duration?: number }) =>
       api.internal.videos({ id: video.id }).transcode.put(body, auth());
     const shape = async () =>

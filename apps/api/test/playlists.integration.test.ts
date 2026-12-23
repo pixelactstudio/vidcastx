@@ -211,33 +211,33 @@ describe("playlist videos the public page skips", () => {
   });
 });
 
-describe("a playlist with videos outside someone's folders", () => {
-  /** A playlist the limited member made, of which they see `b` and `d` only. */
-  async function mixedPlaylist() {
-    const owner = await createSession();
-    const theirs = await insertFolder(owner.orgId);
-    const secret = await insertFolder(owner.orgId);
-    const member = await createLimitedSession(owner.orgId, [theirs.id]);
-    const insert = async (title: string, folderId: string | null) =>
-      insertVideo(owner.orgId, { title, folderId, status: "ready", duration: 10 });
-    const a = await insert("Secret A", secret.id);
-    const b = await insert("Open B", theirs.id);
-    const c = await insert("Secret C", null);
-    const d = await insert("Open D", theirs.id);
-    await insertAsset(a.id, "thumbnail", `thumbnails/${owner.orgId}/${a.id}.jpg`);
-    const created = await call("POST", "/playlists", { headers: member.headers, body: { title: "Course" } });
-    const { id } = await json<PlaylistBody>(created);
-    await call("PUT", `/playlists/${id}/videos`, {
-      headers: owner.headers,
-      body: { videoIds: [a.id, b.id, c.id, d.id] },
-    });
-    const order = async (session: typeof owner) => {
-      const response = await call("GET", `/playlists/${id}`, { headers: session.headers });
-      return (await json<PlaylistBody>(response)).videos.map((video) => video.id);
-    };
-    return { owner, member, path: `/playlists/${id}`, a, b, c, d, order };
-  }
+/** A playlist the limited member made, of which they see `b` and `d` only. */
+async function mixedPlaylist() {
+  const owner = await createSession();
+  const theirs = await insertFolder(owner.orgId);
+  const secret = await insertFolder(owner.orgId);
+  const member = await createLimitedSession(owner.orgId, [theirs.id]);
+  const insert = async (title: string, folderId: string | null) =>
+    insertVideo(owner.orgId, { title, folderId, status: "ready", duration: 10 });
+  const a = await insert("Secret A", secret.id);
+  const b = await insert("Open B", theirs.id);
+  const c = await insert("Secret C", null);
+  const d = await insert("Open D", theirs.id);
+  await insertAsset(a.id, "thumbnail", `thumbnails/${owner.orgId}/${a.id}.jpg`);
+  const created = await call("POST", "/playlists", { headers: member.headers, body: { title: "Course" } });
+  const { id } = await json<PlaylistBody>(created);
+  await call("PUT", `/playlists/${id}/videos`, {
+    headers: owner.headers,
+    body: { videoIds: [a.id, b.id, c.id, d.id] },
+  });
+  const order = async (session: typeof owner) => {
+    const response = await call("GET", `/playlists/${id}`, { headers: session.headers });
+    return (await json<PlaylistBody>(response)).videos.map((video) => video.id);
+  };
+  return { owner, member, path: `/playlists/${id}`, a, b, c, d, order };
+}
 
+describe("a playlist with videos outside someone's folders", () => {
   it("does not show them, in the playlist or in the list", async () => {
     const { member, path, a, b, d } = await mixedPlaylist();
 

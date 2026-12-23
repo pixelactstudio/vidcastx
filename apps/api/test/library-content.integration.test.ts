@@ -192,6 +192,17 @@ describe("review and scheduled publishing", () => {
   });
 });
 
+const showing = (count: number, drafts: number) => ({
+  list: { total: count },
+  drafts: { total: drafts },
+  tags: { tags: [{ tag: "launch", count }] },
+  root: { folders: [{ videoCount: count, totalVideoCount: count }] },
+  folder: { videoCount: count },
+  search: { results: Array.from({ length: count }, () => ({})) },
+  playlists: { playlists: [{ videoCount: count }] },
+  playlist: { videoCount: count },
+});
+
 describe("drafts", () => {
   it("are in lists, counts, tags, search and playlists only for people who can edit", async () => {
     const owner = await createSession();
@@ -220,16 +231,6 @@ describe("drafts", () => {
         playlist: await read(`/playlists/${playlistId}`),
       };
     };
-    const showing = (count: number, drafts: number) => ({
-      list: { total: count },
-      drafts: { total: drafts },
-      tags: { tags: [{ tag: "launch", count }] },
-      root: { folders: [{ videoCount: count, totalVideoCount: count }] },
-      folder: { videoCount: count },
-      search: { results: Array.from({ length: count }, () => ({})) },
-      playlists: { playlists: [{ videoCount: count }] },
-      playlist: { videoCount: count },
-    });
 
     const forViewer = await seenBy(viewer.headers);
     expect(forViewer).toMatchObject(showing(1, 0));

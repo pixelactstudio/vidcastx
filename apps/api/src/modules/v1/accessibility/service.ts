@@ -117,6 +117,9 @@ async function detailsOf(ids: string[]) {
   return new Map(entries);
 }
 
+/** How many rows meet `condition`. */
+const having = (condition: SQL) => sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
+
 export const AccessibilityService = {
   /** One page of the ready videos a filter keeps, newest or most viewed first. */
   async list(caller: ReportCaller, { filter, sort, page, limit }: AccessibilityListQuery) {
@@ -162,7 +165,6 @@ export const AccessibilityService = {
 
   /** How many ready videos are complete, and why the others are not. */
   async counts(caller: ReportCaller): Promise<AccessibilityCounts> {
-    const having = (condition: SQL) => sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
     const [counted] = await db
       .select({
         total: sql<number>`count(*)::int`,

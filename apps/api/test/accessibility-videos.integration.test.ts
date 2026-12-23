@@ -31,6 +31,15 @@ describe("GET /api/v1/accessibility/videos", () => {
   });
 });
 
+const track = (videoId: string, language: string, more: { reviewedAt?: Date; forced?: boolean } = {}) => ({
+  videoId,
+  language,
+  label: language,
+  source: "generated" as const,
+  storageKey: `captions/${videoId}/${language}.vtt`,
+  ...more,
+});
+
 describe("the accessibility list and report", () => {
   it("lists videos with no stated audio description, most viewed first", async () => {
     const owner = await createSession();
@@ -58,14 +67,6 @@ describe("the accessibility list and report", () => {
     const unread = await ready("not_needed");
     const forcedOnly = await ready(null);
     const queued = await insertVideo(owner.orgId, { status: "queued", audioDescription: "included" });
-    const track = (videoId: string, language: string, more: { reviewedAt?: Date; forced?: boolean } = {}) => ({
-      videoId,
-      language,
-      label: language,
-      source: "generated" as const,
-      storageKey: `captions/${videoId}/${language}.vtt`,
-      ...more,
-    });
     await db
       .insert(captionTracks)
       .values([
