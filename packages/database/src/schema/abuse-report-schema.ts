@@ -56,7 +56,7 @@ export const abuseReports = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    index("abuse_report_orgId_status_createdAt_idx").on(table.orgId, table.status, table.createdAt.desc()),
+    index("abuse_report_orgId_status_createdAt_idx").on(table.orgId, table.status, table.createdAt.desc().nullsFirst()),
     index("abuse_report_videoId_idx").on(table.videoId),
     index("abuse_report_resolvedBy_idx").on(table.resolvedBy),
   ],

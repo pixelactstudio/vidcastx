@@ -40,8 +40,8 @@ export const dataExports = pgTable(
   },
   (table) => [
     index("data_export_status_createdAt_idx").on(table.status, table.createdAt),
-    index("data_export_orgId_createdAt_idx").on(table.orgId, table.createdAt.desc()),
-    index("data_export_requestedBy_createdAt_idx").on(table.requestedBy, table.createdAt.desc()),
+    index("data_export_orgId_createdAt_idx").on(table.orgId, table.createdAt.desc().nullsFirst()),
+    index("data_export_requestedBy_createdAt_idx").on(table.requestedBy, table.createdAt.desc().nullsFirst()),
     index("data_export_expiresAt_idx").on(table.expiresAt),
   ],
 );
