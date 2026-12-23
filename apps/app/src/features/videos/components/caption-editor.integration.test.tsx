@@ -3,8 +3,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { CaptionTrack } from "#app/features/videos/types";
-import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import type { FakeReply } from "#app/test/fake-api";
+import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { deferred } from "#app/test/deferred";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
