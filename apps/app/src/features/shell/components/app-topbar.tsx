@@ -42,7 +42,7 @@ function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {
           <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={onOpenNav}>
             <Menu02 />
           </Button>
-          <Link to="/home" aria-label={`${env.VITE_PRODUCT_NAME} home`} className="rounded-md">
+          <Link to="/home" aria-label={`${env.VITE_PRODUCT_NAME} home`} className="flex rounded-md">
             <BrandMark />
           </Link>
         </>
