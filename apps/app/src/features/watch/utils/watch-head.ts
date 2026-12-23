@@ -91,13 +91,23 @@ function videoObject(playback: PlaybackInfo, watchUrl: string, embedUrl: string,
  * `source`, a public video also gets link cards: the oEmbed discovery link,
  * Open Graph video tags and a Twitter player card, all pointing at the embed, plus the canonical
  * link, `og:url` and VideoObject JSON-LD for search engines. A link with a token (a private video)
- * is never indexed. `site` ends every title: the organization's brand name, else the product's.
+ * is never indexed. `site` is who sent the video out: the organization's brand name, else the
+ * product's. It ends every title, the card's too (iMessage and WhatsApp show no `og:site_name`).
  */
 export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSource, site = "Vidcastx"): WatchHead {
   if (!load) return { meta: [{ title: site }], links: [], scripts: [] };
   if (!load.ok) {
+    const { title, description } = FAILURE_COPY[load.failure];
+    const heading = `${title} · ${site}`;
     return {
-      meta: [{ title: `${FAILURE_COPY[load.failure].title} · ${site}` }, { name: "robots", content: "noindex" }],
+      meta: [
+        { title: heading },
+        { name: "description", content: description },
+        { property: "og:site_name", content: site },
+        { property: "og:title", content: heading },
+        { property: "og:description", content: description },
+        { name: "robots", content: "noindex" },
+      ],
       links: [],
       scripts: [],
     };
@@ -105,15 +115,17 @@ export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSourc
 
   const { title, description, posterUrl } = load.playback;
   const summary = shorten(description ?? `Watch ${title} on ${site}`);
+  const heading = `${title} · ${site}`;
   // A signed video is only reachable with its token, so a link without one is for a public video.
   const card = source && !source.token ? linkCard(load.playback, source.appUrl) : undefined;
   const urls = source && !source.token ? buildShareLinks(source.appUrl, load.playback.playbackId) : undefined;
   return {
     meta: [
-      { title: `${title} · ${site}` },
+      { title: heading },
       { name: "description", content: summary },
+      { property: "og:site_name", content: site },
       { property: "og:type", content: "video.other" },
-      { property: "og:title", content: title },
+      { property: "og:title", content: heading },
       { property: "og:description", content: summary },
       ...(posterUrl
         ? [
@@ -122,7 +134,7 @@ export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSourc
           ]
         : []),
       ...(card?.meta ?? [{ name: "twitter:card", content: posterUrl ? "summary_large_image" : "summary" }]),
-      { name: "twitter:title", content: title },
+      { name: "twitter:title", content: heading },
       ...(urls ? [{ property: "og:url", content: urls.watchUrl }] : []),
       ...(source?.token ? [{ name: "robots", content: "noindex" }] : []),
     ],

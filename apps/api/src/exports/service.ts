@@ -168,17 +168,16 @@ function storageKeyOf(row: DataExportRow): string {
 }
 
 /** How the export is described in its email, and whose it is. */
-async function subjectLabel(row: DataExportRow): Promise<{ subject: string; organizationName?: string | undefined }> {
-  if (row.kind === "account") return { subject: "your account's data" };
-  if (!row.orgId) return { subject: "the organization" };
+async function subjectLabel(row: DataExportRow): Promise<string> {
+  if (row.kind === "account") return "your account data";
+  if (!row.orgId) return "the organization";
   const [org] = await db
     .select({ name: organization.name })
     .from(organization)
     .where(eq(organization.id, row.orgId))
     .limit(1);
   const name = org?.name ?? "the organization";
-  const subject = row.kind === "discovery" ? `${name}’s videos matching "${row.query ?? ""}"` : `${name}’s data`;
-  return { subject, organizationName: org?.name };
+  return row.kind === "discovery" ? `${name}’s videos matching "${row.query ?? ""}"` : `${name}’s data`;
 }
 
 /** Tell the person who asked that their export is ready. A failure to queue the email is only logged. */
@@ -197,7 +196,7 @@ async function announce(row: DataExportRow, expiresAt: Date): Promise<void> {
         ...exportReadyEmail({
           brand: emailSettings.branding,
           userName: recipient.name,
-          ...(await subjectLabel(row)),
+          subject: await subjectLabel(row),
           downloadUrl: `${webAppOrigin(env)}${DOWNLOAD_PAGES[row.kind]}`,
           expiresAt,
         }),
