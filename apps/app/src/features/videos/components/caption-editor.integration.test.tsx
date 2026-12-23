@@ -68,6 +68,7 @@ describe("Caption editor", () => {
       )
       .on("PUT", CUES, reply(TRACK));
     const { user } = await renderEditor();
+    expect(screen.getByRole("region", { name: "Edit captions" })).toHaveFocus();
 
     // The player is before the cue, so none is open yet.
     await user.click(await screen.findByRole("button", { name: /Edit cue 1/ }));

@@ -20,6 +20,10 @@ describe("skinMarkup", () => {
     expect(video).not.toContain("<media-live-button");
   });
 
+  it("has a sign to show over a file that has no picture", () => {
+    expect(video).toContain('class="sound-only chip" aria-hidden="true"');
+  });
+
   it("gives a live stream a live button and the DVR bar's place instead", () => {
     expect(live).toContain("<media-live-button");
     expect(live).toContain('<slot name="dvr">');

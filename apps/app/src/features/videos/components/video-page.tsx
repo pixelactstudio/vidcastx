@@ -183,6 +183,8 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
   const [editing, setEditing] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [captionLanguage, setCaptionLanguage] = useState<string | null>(null);
+  const captionsOpener = useRef<Element | null>(null);
+  const [panelTakesFocus, setPanelTakesFocus] = useState(false);
 
   const trashed = Boolean(video.deletedAt);
   const manage = canManage && !trashed;
@@ -224,6 +226,8 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
   }, [tab, onTabChange]);
 
   const editCaptions = (language: string) => {
+    captionsOpener.current = document.activeElement;
+    setPanelTakesFocus(false);
     setCaptionLanguage(language);
     if (typeof globalThis.matchMedia === "function" && !globalThis.matchMedia(WIDE).matches) onTabChange("transcript");
   };
@@ -288,7 +292,13 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
               {detailsShown ? details : null}
               {tab === "captions" ? (
                 <div className="flex flex-col gap-8">
-                  <CaptionsList videoId={video.id} canManage={manage} translating={translating} onEdit={editCaptions} />
+                  <CaptionsList
+                    videoId={video.id}
+                    canManage={manage}
+                    translating={translating}
+                    canTranslate={insights.data?.status !== "disabled"}
+                    onEdit={editCaptions}
+                  />
                   {ready && insights.data ? (
                     <AiProcessing videoId={video.id} insights={insights.data} canManage={manage} />
                   ) : null}
@@ -334,6 +344,10 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
             onSeek={seek}
             onClose={() => {
               setCaptionLanguage(null);
+              // Back to the button that opened it; the panel's own one is new when it returns.
+              const opener = captionsOpener.current;
+              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+              else setPanelTakesFocus(true);
             }}
             className={panelClass}
           />
@@ -352,6 +366,7 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
                   }
                 : undefined
             }
+            focusEditCaptions={panelTakesFocus}
             className={panelClass}
           />
         )}

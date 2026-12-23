@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertCircle, CheckCircle, ChevronRight, Flag01, MessageTextSquare01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { HomeData } from "#app/features/home/api/home-queries";
@@ -145,6 +146,26 @@ function ReviewRow({ reviews }: { reviews: NonNullable<Attention["pendingReviews
         )
       }
     />
+  );
+}
+
+/** The section while the day's data is on its way: three rows. */
+export function AttentionSkeleton({ className }: { className?: string }) {
+  return (
+    <section className={cn("flex flex-col gap-1", className)}>
+      <h2 className="text-foreground text-base font-semibold">Needs attention</h2>
+      <div role="status" aria-label="Loading what needs attention">
+        {["w-80", "w-70", "w-60"].map((width) => (
+          <div key={width} className="border-border flex items-center gap-3 border-b py-3 last:border-b-0">
+            <Skeleton className="size-10 rounded-md" />
+            <div className="flex min-w-0 flex-col gap-2.5">
+              <Skeleton className="h-2.5 w-52" />
+              <Skeleton className={cn("h-2.5 max-w-full", width)} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

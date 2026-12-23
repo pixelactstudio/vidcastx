@@ -117,6 +117,18 @@ describe("All videos page", () => {
     expect(api.requestsTo("GET", LIST).at(-1)?.query.get("status")).toBeNull();
   });
 
+  test("offers to clear a title search too", async () => {
+    fakeListServer(3);
+    const { user } = await renderInApp(<Harness initial={{ ...DEFAULTS, q: "pricing" }} />, { paths: ROUTES });
+    const search = await screen.findByRole("searchbox", { name: "Search titles" });
+    expect(search).toHaveValue("pricing");
+
+    const [inToolbar] = await screen.findAllByRole("button", { name: "Clear filters" });
+    await user.click(inToolbar ?? document.body);
+
+    expect(search).toHaveValue("");
+  });
+
   test("searches titles once typing stops, and finds a pasted video ID", async () => {
     const api = fakeListServer(3);
     const { user } = await renderInApp(<Harness />, { paths: ROUTES });

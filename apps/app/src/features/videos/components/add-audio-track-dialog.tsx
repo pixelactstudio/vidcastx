@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
-import { Field, FieldLabel } from "@vidcastx/ui/components/field";
+import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
@@ -33,16 +33,14 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
   const add = useAddAudioTrack(videoId);
   const [file, setFile] = useState<File | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const form = useAppForm({
     defaultValues: { trackName: "", trackLanguage: "", trackRole: DEFAULT_ROLE },
     validators: { onSubmit: AudioTrackUploadSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      if (!file) {
-        setSubmitError("Choose an audio file");
-        return;
-      }
+      if (!file) return;
       try {
         await add.mutateAsync({
           file,
@@ -63,6 +61,8 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Said here, so it shows even when a field is wrong too.
+        if (!file) setFileError("Choose an audio file");
         void form.handleSubmit();
       }}
     >
@@ -76,19 +76,23 @@ function AddAudioTrackForm({ videoId, onDone }: { videoId: string; onDone: () =>
           }}
         />
       ) : (
-        <FileDropzone
-          accept="audio/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus"
-          title="or drop it here"
-          description="MP3, M4A, WAV, FLAC and similar"
-          buttonLabel="Choose a file"
-          onFiles={([chosen]) => {
-            setFile(chosen ?? null);
-            setSubmitError(null);
-          }}
-          onReject={() => {
-            setSubmitError("Choose an audio file");
-          }}
-        />
+        <div className="flex flex-col gap-1.5">
+          <FileDropzone
+            accept="audio/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus"
+            title="or drop it here"
+            description="MP3, M4A, WAV, FLAC and similar"
+            buttonLabel="Choose a file"
+            onFiles={([chosen]) => {
+              setFile(chosen ?? null);
+              setFileError(null);
+              setSubmitError(null);
+            }}
+            onReject={() => {
+              setFileError("Choose an audio file");
+            }}
+          />
+          <FieldError>{fileError}</FieldError>
+        </div>
       )}
       <form.Field name="trackRole">
         {(field) => (

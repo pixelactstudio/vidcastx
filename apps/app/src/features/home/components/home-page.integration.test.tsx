@@ -144,6 +144,7 @@ describe("Home page", () => {
     await renderHome("viewer");
 
     expect(await screen.findByRole("list", { name: "New videos" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All videos" })).toHaveAttribute("href", "/videos");
     expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
     expect(screen.queryByText("Needs attention")).not.toBeInTheDocument();
     expect(screen.queryByText("Build with the API")).not.toBeInTheDocument();

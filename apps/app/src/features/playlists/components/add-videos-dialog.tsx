@@ -71,7 +71,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             }}
           />
         </InputGroup>
-        <div className="flex max-h-96 flex-col overflow-y-auto rounded-lg border">
+        <div className="flex max-h-77 flex-col overflow-y-auto rounded-lg border">
           {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
           {videos.isLoadingError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
           {videos.data && shown.length === 0 ? (
@@ -103,15 +103,14 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                 >
                   {video.title}
                 </span>
-                <span className={cn("text-muted-foreground text-xs tabular-nums", !inPlaylist && "font-mono")}>
+                <span className="text-muted-foreground text-xs tabular-nums">
                   {inPlaylist ? "In playlist" : formatDuration(video.duration)}
                 </span>
               </div>
             );
           })}
         </div>
-        <DialogFooter className="items-center">
-          <span className="text-muted-foreground mr-auto text-sm tabular-nums">{picked.length} selected</span>
+        <DialogFooter>
           <DialogCancel />
           <Button
             disabled={picked.length === 0 || pending}

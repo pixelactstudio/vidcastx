@@ -12,12 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
+import { FieldError } from "@vidcastx/ui/components/field";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { DialogCancel } from "#app/components/dialog-parts";
-import { FormError } from "#app/components/form/form-error";
 import { Notice } from "#app/components/notice";
 import { useActiveOrg } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startReplacementUpload, validateUploadFile } from "#app/features/uploads";
@@ -136,20 +136,22 @@ function ReplaceFileForm({ video, onDone }: { video: VideoDetail; onDone: () => 
           }}
         />
       ) : (
-        <FileDropzone
-          accept={ACCEPT_ATTRIBUTE}
-          title="or drop it here"
-          description="MP4, MOV, WebM, MKV, MXF, MP3, WAV and similar"
-          buttonLabel="Choose a file"
-          onFiles={([chosen]) => {
-            if (chosen) choose(chosen);
-          }}
-          onReject={([rejected]) => {
-            if (rejected) choose(rejected.file);
-          }}
-        />
+        <div className="flex flex-col gap-1.5">
+          <FileDropzone
+            accept={ACCEPT_ATTRIBUTE}
+            title="or drop it here"
+            description="MP4, MOV, WebM, MKV, MXF, MP3, WAV and similar"
+            buttonLabel="Choose a file"
+            onFiles={([chosen]) => {
+              if (chosen) choose(chosen);
+            }}
+            onReject={([rejected]) => {
+              if (rejected) choose(rejected.file);
+            }}
+          />
+          <FieldError>{error}</FieldError>
+        </div>
       )}
-      <FormError message={error} />
       <DialogFooter>
         <DialogCancel />
         <Button type="submit" disabled={!file}>

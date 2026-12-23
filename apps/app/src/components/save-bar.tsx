@@ -91,6 +91,7 @@ export function SaveBar({
         description={lost}
         cancelLabel="Keep editing"
         confirmLabel="Leave"
+        destructive
         onConfirm={() => {
           blocker.proceed?.();
         }}

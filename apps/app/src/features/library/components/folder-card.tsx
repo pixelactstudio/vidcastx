@@ -27,7 +27,7 @@ export function FolderCard({ folder, parentName, canEdit }: FolderCardProps) {
           <span className="truncate max-md:line-clamp-2 max-md:whitespace-normal">{folder.name}</span>
           {folder.pinned ? <Pin01 className="text-icon size-3 shrink-0" aria-label="Pinned" /> : null}
         </p>
-        <p className="text-muted-foreground truncate text-sm tabular-nums">{folderCounts(folder)}</p>
+        <p className="text-muted-foreground truncate text-sm tabular-nums max-md:text-xs">{folderCounts(folder)}</p>
       </Link>
       {canEdit ? <FolderActionsMenu folder={folder} parentName={parentName} className="relative z-10" /> : null}
     </div>

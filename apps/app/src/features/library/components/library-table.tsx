@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Pin01 } from "@untitledui/icons";
 
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
 import type { Column } from "#app/components/data-table";
 import type { FolderSummary, LibraryVideo } from "#app/features/library/types";
 import type { Selection } from "#app/lib/use-selection";
@@ -14,7 +16,7 @@ import { ListStatusBadge } from "#app/features/library/components/list-status-ba
 import { PhoneVideoRow } from "#app/features/library/components/phone-video-row";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { folderCounts } from "#app/features/library/utils/browse";
-import { formatDuration } from "#app/lib/format";
+import { formatDuration, formatViews } from "#app/lib/format";
 
 type Row = { kind: "folder"; folder: FolderSummary } | { kind: "video"; video: LibraryVideo };
 
@@ -83,7 +85,13 @@ function NameCell({ row }: { row: Row }) {
         </span>
         {video.status === "failed" && video.failureReason ? (
           <span className="text-muted-foreground block truncate">{video.failureReason}</span>
-        ) : null}
+        ) : video.duration === null ? null : (
+          // Under the title where the table has no room for these two columns.
+          <span className="text-muted-foreground block truncate tabular-nums xl:hidden">
+            {formatDuration(video.duration)}
+            {video.status === "ready" ? ` · ${formatViews(video.views)}` : null}
+          </span>
+        )}
       </span>
     </Link>
   );
@@ -130,7 +138,18 @@ export function LibraryTable({
   const video = (row: Row) => (row.kind === "video" ? row.video : null);
 
   const columns: Column<Row>[] = [
-    { key: "name", header: "Name", className: "w-full max-w-0", cell: (row) => <NameCell row={row} /> },
+    {
+      key: "name",
+      header: "Name",
+      className: "w-full max-w-0",
+      cell: (row) => <NameCell row={row} />,
+      skeleton: (
+        <span className="flex items-center gap-3">
+          <Skeleton className="h-10 w-18 shrink-0 rounded-sm" />
+          <Skeleton className="h-4 w-1/3" />
+        </span>
+      ),
+    },
     {
       key: "status",
       header: "Status",
@@ -140,7 +159,7 @@ export function LibraryTable({
     {
       key: "duration",
       header: "Duration",
-      className: "xl:min-w-26 text-right max-lg:hidden",
+      className: "min-w-26 text-right max-xl:hidden",
       cell: (row) => {
         const item = video(row);
         if (!item) return null;
@@ -150,7 +169,7 @@ export function LibraryTable({
     {
       key: "views",
       header: "Views",
-      className: "xl:min-w-26 text-right max-lg:hidden",
+      className: "min-w-26 text-right max-xl:hidden",
       cell: (row) => {
         const item = video(row);
         if (!item) return null;
@@ -173,6 +192,7 @@ export function LibraryTable({
       key: "actions",
       header: <span className="sr-only">Actions</span>,
       className: "text-right",
+      skeleton: null,
       cell: (row) => {
         if (row.kind === "video") return <VideoActionsMenu video={row.video} />;
         return canEdit ? <FolderActionsMenu folder={row.folder} parentName={parentName} /> : null;

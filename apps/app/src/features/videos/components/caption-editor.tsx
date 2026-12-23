@@ -305,10 +305,19 @@ export function CaptionEditor({
     withResolver: true,
   });
 
+  const panel = useRef<HTMLElement>(null);
+
+  // It takes the place of what opened it, so focus comes here and not to the top of the page.
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
       aria-label="Edit captions"
-      className={cn(panelPlacement(true), "border-border rounded-xl border", className)}
+      className={cn(panelPlacement(true), "border-border rounded-xl border outline-none", className)}
     >
       <div className="border-border flex flex-col gap-2 border-b p-3">
         <div className="flex items-center gap-1 pl-3">
@@ -404,6 +413,7 @@ export function CaptionEditor({
         description="Your changes to this video are lost."
         cancelLabel="Keep editing"
         confirmLabel="Leave"
+        destructive
         onConfirm={() => {
           if (closing) {
             setDirty(false);

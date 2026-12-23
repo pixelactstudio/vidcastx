@@ -28,12 +28,15 @@ import { ABUSE_REASON_LABELS, ABUSE_REASONS } from "#app/lib/abuse-reasons";
 import { ApiError, unwrap } from "#app/lib/api-error";
 import { publicApi } from "#app/lib/public-api";
 
-/* In an embed the form takes the whole frame: a sheet or a box would not fit it. */
+/* In an embed the form takes the whole frame: a sheet or a box would not fit it. Head and buttons are ruled off. */
 const FRAME =
-  "inset-0 max-h-none rounded-none border-0 before:hidden md:inset-0 md:max-h-none md:w-full md:max-w-none md:translate-x-0 md:translate-y-0 md:rounded-none md:border-0";
+  "inset-0 max-h-none gap-0 rounded-none border-0 p-0 before:hidden md:inset-0 md:max-h-none md:w-full md:max-w-none md:translate-x-0 md:translate-y-0 md:rounded-none md:border-0 md:p-0 [&>form]:flex-1 [&>form]:gap-0";
+const FRAME_HEADER = "border-border relative border-b py-4 pr-14 pl-5 md:pr-14";
+const FRAME_BODY = "m-0 flex-1 px-5 py-5 md:m-0 md:px-5";
 
 // An embed is narrower than a tablet but is no phone: its buttons stay in one row, so the form keeps its height.
-const FRAME_FOOTER = "flex-row justify-end max-md:*:h-9 max-md:*:w-auto max-md:*:text-sm pointer-coarse:*:h-11";
+const FRAME_FOOTER =
+  "border-border flex-row justify-end border-t px-5 py-3 max-md:*:h-9 max-md:*:w-auto max-md:*:text-sm pointer-coarse:*:h-11";
 
 function isReason(value: string): value is AbuseReason {
   return (ABUSE_REASONS as readonly string[]).includes(value);
@@ -85,7 +88,7 @@ function ReportForm({ playbackId, token, framed, onDone }: ReportTarget & { fram
         void form.handleSubmit();
       }}
     >
-      <DialogBody>
+      <DialogBody className={cn(framed && FRAME_BODY)}>
         {submitError ? <Notice kind="error" title={submitError} /> : null}
         <form.Field name="reason">
           {(field) => (
@@ -122,7 +125,7 @@ function ReportForm({ playbackId, token, framed, onDone }: ReportTarget & { fram
         </form.AppField>
       </DialogBody>
       <DialogFooter className={cn(framed && FRAME_FOOTER)}>
-        <DialogCancel />
+        <DialogCancel disabled={file.isPending} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Sending...">Send report</form.SubmitButton>
         </form.AppForm>
@@ -136,8 +139,8 @@ function ReportContent({ playbackId, token, framed }: ReportTarget & { framed: b
   const [sent, setSent] = useState(false);
   return (
     <DialogContent size={sent ? "sm" : "default"} showCloseButton={!framed} className={cn(framed && FRAME)}>
-      <DialogHeader className={cn(framed && "relative pr-10")}>
-        <DialogTitle>{sent ? "Report sent" : "Report this video"}</DialogTitle>
+      <DialogHeader className={cn(framed && FRAME_HEADER)}>
+        <DialogTitle className={cn(framed && "text-base")}>{sent ? "Report sent" : "Report this video"}</DialogTitle>
         {/* The frame of an embed is too low for the sentence above the fields. */}
         <DialogDescription className={cn(framed && !sent && "sr-only")}>
           {sent
@@ -146,7 +149,7 @@ function ReportContent({ playbackId, token, framed }: ReportTarget & { framed: b
         </DialogDescription>
         {framed ? (
           <DialogClose
-            render={<Button variant="ghost" size="icon-sm" className="absolute top-1/2 right-0 -translate-y-1/2" />}
+            render={<Button variant="ghost" size="icon-sm" className="absolute top-1/2 right-3 -translate-y-1/2" />}
           >
             <XClose />
             <span className="sr-only">Close</span>

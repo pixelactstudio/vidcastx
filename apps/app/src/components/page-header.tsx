@@ -46,10 +46,10 @@ export function PageHeader({
           !inlineActions && "max-md:contents",
         )}
       >
-        {/* Grows, so a long title gives way to the actions; under 20rem they drop below it. */}
+        {/* Grows, so a long title gives way to the actions; under 15rem they drop below it. */}
         <div
           className={cn(
-            "flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80",
+            "flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-60",
             !wrapTitle && "md:flex-nowrap",
           )}
         >
@@ -73,7 +73,8 @@ export function PageHeader({
           </div>
         ) : null}
       </div>
-      {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
+      {/* A `div`: a description still loading is a skeleton, which a `p` cannot hold. */}
+      {description ? <div className="text-muted-foreground text-sm">{description}</div> : null}
       {facts ? <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">{facts}</div> : null}
     </header>
   );

@@ -66,6 +66,7 @@ export function skinMarkup(live: boolean): string {
 <media-container>
   <slot></slot>
   <media-poster><img alt="" decoding="async"></media-poster>
+  <span class="sound-only chip" aria-hidden="true">${iconMarkup("audio")}</span>
   <media-buffering-indicator><span class="spinner chip">${iconMarkup("spinner")}</span></media-buffering-indicator>
   <media-controls>
     <div class="shade shade-top"></div>

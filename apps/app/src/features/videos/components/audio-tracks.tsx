@@ -154,17 +154,24 @@ export function AudioTracks({ video, canManage }: AudioTracksProps) {
   return (
     <Section
       title="Audio tracks"
-      description={video.hasVideo ? "Viewers choose one in the player." : "A file with sound only has one track."}
+      description={
+        <span className="max-md:hidden">
+          {video.hasVideo ? "Viewers choose one in the player." : "A file with sound only has one track."}
+        </span>
+      }
       actions={
         canAdd ? (
           <Button
             variant="outline"
+            aria-label="Add audio track"
             onClick={() => {
               setAdding(true);
             }}
           >
             <Plus />
-            Add audio track
+            <span>
+              Add<span className="max-md:hidden"> audio track</span>
+            </span>
           </Button>
         ) : null
       }
