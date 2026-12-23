@@ -21,7 +21,17 @@ export function SharePlaylistDialog({ playbackId, title }: { playbackId: string;
   const { pageUrl, iframe } = playlistLinks(env.VITE_APP_URL, playbackId, title);
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Share playlist" />}>
+      {/* The negative margins keep the button from making the title's row taller. */}
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Share playlist"
+            className="-my-1.5 -mr-2 pointer-coarse:-my-2.5 pointer-coarse:size-11"
+          />
+        }
+      >
         <Share07 />
       </DialogTrigger>
       <DialogContent>

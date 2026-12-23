@@ -143,7 +143,7 @@ function PlaylistPlayback({ playlist, start, embed }: { playlist: PublicPlaylist
               />
             }
           >
-            <List />
+            <List className="text-icon max-[511px]:text-media-fg" />
             <span className="max-[511px]:sr-only">
               {current + 1} of {videos.length}
             </span>
