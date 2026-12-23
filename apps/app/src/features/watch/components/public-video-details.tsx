@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 
@@ -62,7 +62,7 @@ export function PublicVideoDetails({ playback, token, currentTime, eyebrow }: Pu
         )}
         {playback.downloads.map((download) => (
           <a key={download.name} href={download.url} download className={buttonVariants({ variant: "outline" })}>
-            <Download aria-hidden />
+            <Download01 aria-hidden />
             {DOWNLOAD_LABELS[download.name] ?? download.name}
           </a>
         ))}

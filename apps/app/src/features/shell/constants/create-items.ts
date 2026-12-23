@@ -1,12 +1,14 @@
-import type { LucideIcon } from "lucide-react";
-import { FolderPlus, Link2, Radio, Upload } from "lucide-react";
+import type { ComponentType, SVGProps } from "react";
+import { FolderPlus, Link01, Signal01, Upload01 } from "@untitledui/icons";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 
 export interface CreateItem {
   label: string;
   description: string;
-  icon: LucideIcon;
+  /** Where the palette words it shorter. */
+  paletteDescription?: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   run: (actions: CreateActions) => void;
 }
 
@@ -14,23 +16,24 @@ export interface CreateItem {
 export const CREATE_ITEMS: CreateItem[] = [
   {
     label: "Upload video",
-    description: "Files from this computer, in resumable parts",
-    icon: Upload,
+    description: "One or many files from this computer",
+    paletteDescription: "Files from this computer",
+    icon: Upload01,
     run: (actions) => {
       actions.upload("file");
     },
   },
   {
     label: "Import from URL",
-    description: "The server fetches a public link",
-    icon: Link2,
+    description: "We fetch the file from an address",
+    icon: Link01,
     run: (actions) => {
       actions.upload("url");
     },
   },
   {
     label: "New folder",
-    description: "Group videos in the library",
+    description: "In the folder you are in",
     icon: FolderPlus,
     run: (actions) => {
       actions.newFolder();
@@ -38,8 +41,8 @@ export const CREATE_ITEMS: CreateItem[] = [
   },
   {
     label: "New live stream",
-    description: "A lasting place to stream to",
-    icon: Radio,
+    description: "A stream key for your encoder",
+    icon: Signal01,
     run: (actions) => {
       actions.newLiveStream();
     },

@@ -82,7 +82,7 @@ export function useResolveReport() {
     },
     onError: (error: unknown) => {
       console.error("could not resolve the report", error);
-      toast.error(errorMessage(error, "Could not update the report"));
+      toast.error(errorMessage(error, "Could not update the report"), { duration: Infinity });
     },
   });
 }

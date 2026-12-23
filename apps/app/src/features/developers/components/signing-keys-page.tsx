@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileKey, Plus, RefreshCw } from "lucide-react";
+import { FileLock01, Plus, RefreshCw01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -12,7 +19,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -20,10 +27,11 @@ import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RelativeDate } from "#app/components/relative-date";
 import { RestrictedState } from "#app/components/restricted-state";
+import { SecretDialog } from "#app/components/secret-dialog";
 import { useCreateSigningKey, useRevokeSigningKey } from "#app/features/developers/api/signing-key-mutations";
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
 import { DocsNote } from "#app/features/developers/components/docs-note";
-import { PrivateKeyBlock, SecretDialog } from "#app/features/developers/components/secret-dialog";
+import { PrivateKeyBlock } from "#app/features/developers/components/private-key-block";
 import { PlaybackTokenCard, PrivateKeyNotes } from "#app/features/developers/components/signing-key-help";
 import { SIGNED_PLAYBACK_PATH } from "#app/features/developers/utils/docs-url";
 import { SigningKeyNameSchema } from "#app/features/developers/validator/developers-schema";
@@ -59,13 +67,13 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogIconHeader icon={FileKey}>
+        <DialogHeader>
           <DialogTitle>Create a signing key</DialogTitle>
           <DialogDescription>
             Create a key to sign playback tokens on your own servers. To rotate, create a new key, move to it, then
             revoke the old one.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -180,7 +188,7 @@ function SigningKeysContent() {
         }
       />
       <DocsNote
-        icon={RefreshCw}
+        icon={RefreshCw01}
         text="To rotate, create a new key, move your servers to it, then revoke the old one. Put the key ID in the token's kid header."
         linkLabel="Signed playback guide"
         path={SIGNED_PLAYBACK_PATH}
@@ -198,7 +206,7 @@ function SigningKeysContent() {
       ) : null}
       {keys.data?.length === 0 ? (
         <EmptyState
-          icon={FileKey}
+          icon={FileLock01}
           title="No signing keys yet"
           description="Sign playback tokens on your own servers, without calling the API."
         >
@@ -222,10 +230,10 @@ function SigningKeysContent() {
       />
       <SecretDialog
         open={created !== null}
-        icon={FileKey}
         title="Your new private key"
-        description="Sign playback tokens with it (RS256). Anyone with this key can play every private video of this organization."
-        warning="This is the only time the private key is shown. Store it in your server's secret manager now; if it leaks, revoke it."
+        description="Sign playback tokens with it (RS256). It is shown only this once."
+        warningTitle="Keep it on your server"
+        warning="Anyone with this key can play every private video of this organization. If it leaks, revoke it."
         onClose={() => {
           setCreated(null);
         }}
@@ -237,7 +245,6 @@ function SigningKeysContent() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        icon={FileKey}
         title="Revoke this signing key?"
         description={`Tokens signed with "${revoking?.name ?? ""}" stop working within 30 seconds, so private videos stop playing where it is used.`}
         confirmLabel="Revoke key"

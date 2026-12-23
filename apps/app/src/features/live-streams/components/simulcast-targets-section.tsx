@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ellipsis, Pencil, Plus, Radio, RotateCw, Trash2 } from "lucide-react";
+import { DotsHorizontal, Edit02, Plus, RefreshCw01, Signal01, Trash01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -77,21 +77,21 @@ function TargetRow({
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${target.name}`} />}
             >
-              <Ellipsis />
+              <DotsHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end">
               {target.status === "failed" ? (
                 <DropdownMenuItem onClick={onReconnect}>
-                  <RotateCw />
+                  <RefreshCw01 />
                   Reconnect
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={onEdit}>
-                <Pencil />
+                <Edit02 />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
+                <Trash01 />
                 Remove
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -156,7 +156,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         {targets.data?.length === 0 ? (
           <EmptyState
             bare
-            icon={Radio}
+            icon={Signal01}
             title="No simulcast targets"
             description="This stream plays only through Vidcastx."
           />

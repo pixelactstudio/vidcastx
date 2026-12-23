@@ -1,85 +1,183 @@
+import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  BookOpen01,
+  Building02,
+  ChevronRightDouble,
+  Globe01,
+  LinkExternal01,
+  Users01,
+} from "@untitledui/icons";
 
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarSeparator,
-  SidebarTrigger,
+  SidebarItem,
 } from "@vidcastx/ui/components/sidebar";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { NavItem } from "#app/features/shell/constants/nav-items";
 import { BrandMark } from "#app/components/brand-mark";
-import { OrganizationSwitcher, useCanManage } from "#app/features/organizations";
-import { SystemStatusLine } from "#app/features/shell/components/system-status-line";
-import { UserMenu } from "#app/features/shell/components/user-menu";
-import { SETTINGS_ENTRY, sidebarGroupsFor } from "#app/features/shell/constants/nav-items";
+import { env } from "#app/env";
+import { OrganizationSwitcher, useCanEdit, useCanManage } from "#app/features/organizations";
+import { SETTINGS_ENTRY, settingsGroupsFor, sidebarGroupsFor } from "#app/features/shell/constants/nav-items";
 import { useNavCounts } from "#app/features/shell/hooks/use-nav-counts";
 import { isNavItemActive } from "#app/features/shell/utils/nav-active";
 
-interface AppSidebarProps {
-  user: { name: string; email: string; image?: string | null };
+export interface SidebarProps {
+  /** The 64px version with icons only. */
+  rail?: boolean;
+  /** On the rail: opens the full sidebar over the page. */
+  onExpand?: () => void;
+}
+
+/** The logo, and whatever names the place you are in under it. */
+function Brand({ rail, children }: { rail: boolean; children?: ReactNode }) {
+  return (
+    <SidebarHeader>
+      <Link
+        to="/home"
+        aria-label="Vidcastx home"
+        className={cn(
+          "focus-visible:ring-sidebar-ring mx-3 flex h-16 items-center rounded-md px-2 outline-none focus-visible:ring-2",
+          rail && "justify-center px-0",
+        )}
+      >
+        <BrandMark iconOnly={rail} />
+      </Link>
+      {children}
+    </SidebarHeader>
+  );
+}
+
+function BackToApp() {
+  return (
+    <SidebarGroup>
+      <SidebarItem icon={<ArrowLeft />} label="Back to the app" render={<Link to="/home" />} />
+    </SidebarGroup>
+  );
+}
+
+/** The documentation link and, on the rail, the button that opens the full sidebar. */
+function Footer({ rail, onExpand, children }: SidebarProps & { children?: ReactNode }) {
+  return (
+    <SidebarFooter>
+      <ul className="flex flex-col">
+        {env.VITE_DOCS_URL ? (
+          <SidebarItem
+            icon={<BookOpen01 />}
+            label="Documentation"
+            end={<LinkExternal01 className="text-icon size-4" />}
+            render={<a href={env.VITE_DOCS_URL} target="_blank" rel="noreferrer" />}
+          />
+        ) : null}
+        {children}
+        {rail && onExpand ? (
+          <SidebarItem icon={<ChevronRightDouble />} label="Expand sidebar" onClick={onExpand} />
+        ) : null}
+      </ul>
+    </SidebarFooter>
+  );
 }
 
 function NavEntry({ item, pathname, count }: { item: NavItem; pathname: string; count?: number }) {
   const Icon = item.icon;
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton isActive={isNavItemActive(pathname, item)} render={<Link to={item.to} />}>
-        <Icon />
-        <span>{item.label}</span>
-      </SidebarMenuButton>
-      {count ? <SidebarMenuBadge className="text-quaternary font-mono">{count}</SidebarMenuBadge> : null}
-    </SidebarMenuItem>
+    <SidebarItem
+      icon={<Icon />}
+      label={item.label}
+      active={isNavItemActive(pathname, item)}
+      render={<Link to={item.to} />}
+      end={count ? <span className="text-quaternary text-xs font-medium tabular-nums">{count}</span> : null}
+    />
   );
 }
 
-export function AppSidebar({ user }: AppSidebarProps) {
+/** Whether the settings area's sidebar takes the place of the app's. */
+function isSettingsPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/settings") ||
+    settingsGroupsFor({ canManage: true, canEdit: true }).some((group) =>
+      group.items.some((item) => isNavItemActive(pathname, item)),
+    )
+  );
+}
+
+/** The signed-in app's navigation: the app's own, or inside settings the settings area's. */
+export function AppSidebar({ rail = false, onExpand }: SidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const canManage = useCanManage();
+  const canEdit = useCanEdit();
   const counts = useNavCounts();
+  const settings = isSettingsPath(pathname);
+  const groups = settings ? settingsGroupsFor({ canManage, canEdit }) : sidebarGroupsFor({ canManage, canEdit });
 
   return (
-    <Sidebar variant="inset">
-      <SidebarHeader className="gap-3 px-3 pt-4">
-        <div className="flex items-center justify-between pr-1 pl-2">
-          <Link to="/home" aria-label="Vidcastx home" className="rounded-md">
-            <BrandMark />
-          </Link>
-          <SidebarTrigger className="text-quaternary hidden md:inline-flex" />
+    <Sidebar rail={rail}>
+      <Brand rail={rail}>
+        <div className={cn("px-3", rail && "flex justify-center px-0")}>
+          <OrganizationSwitcher rail={rail} />
         </div>
-        <OrganizationSwitcher />
-      </SidebarHeader>
-      <SidebarContent className="gap-0 px-1">
-        {sidebarGroupsFor(canManage).map((group) => (
-          <SidebarGroup key={group.label ?? "general"} className="py-0.5">
-            {group.label ? <SidebarGroupLabel className="pt-3">{group.label}</SidebarGroupLabel> : null}
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-0.5">
-                {group.items.map((item) => (
-                  <NavEntry key={item.label} item={item} pathname={pathname} count={counts[item.to]} />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+      </Brand>
+      <SidebarContent>
+        <nav aria-label={settings ? "Settings" : "Main"} className="flex flex-col gap-5">
+          {settings ? <BackToApp /> : null}
+          {groups.map((group) => (
+            <SidebarGroup key={group.label ?? "home"} label={group.label ?? undefined}>
+              {group.items.map((item) => (
+                <NavEntry
+                  key={item.label}
+                  item={item}
+                  pathname={pathname}
+                  count={settings ? undefined : counts[item.to]}
+                />
+              ))}
+            </SidebarGroup>
+          ))}
+        </nav>
       </SidebarContent>
-      <SidebarFooter className="gap-0.5 px-3 pb-3">
-        <SidebarMenu>
-          <NavEntry item={SETTINGS_ENTRY} pathname={pathname} />
-        </SidebarMenu>
-        <SystemStatusLine />
-        <SidebarSeparator className="mx-0 my-2" />
-        <UserMenu name={user.name} email={user.email} image={user.image ?? null} />
-      </SidebarFooter>
+      <Footer rail={rail} onExpand={onExpand}>
+        {settings ? null : <NavEntry item={SETTINGS_ENTRY} pathname={pathname} />}
+      </Footer>
+    </Sidebar>
+  );
+}
+
+/** The sections of the instance administrator's page, kept in its address. */
+export type InstanceSection = "accounts" | "organizations" | "domains";
+
+const INSTANCE_SECTIONS = [
+  { section: "accounts", label: "Accounts", icon: Users01 },
+  { section: "organizations", label: "Organizations", icon: Building02 },
+  { section: "domains", label: "Domains", icon: Globe01 },
+] as const;
+
+/** The instance administrator's navigation. It stands outside any organization, so it has no switcher. */
+export function InstanceSidebar({ rail = false, onExpand, current }: SidebarProps & { current: InstanceSection }) {
+  return (
+    <Sidebar rail={rail}>
+      <Brand rail={rail} />
+      <SidebarContent>
+        <nav aria-label="Instance administration" className="flex flex-col gap-5">
+          <BackToApp />
+          <SidebarGroup label="Instance administration">
+            {INSTANCE_SECTIONS.map(({ section, label, icon: Icon }) => (
+              <SidebarItem
+                key={section}
+                icon={<Icon />}
+                label={label}
+                active={section === current}
+                render={<Link to="/admin" search={{ section }} />}
+              />
+            ))}
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+      <Footer rail={rail} onExpand={onExpand} />
     </Sidebar>
   );
 }

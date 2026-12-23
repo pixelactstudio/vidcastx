@@ -5,10 +5,10 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { PasswordField } from "@vidcastx/ui/sdk/password-field";
 
+import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useDeleteAccount } from "#app/features/settings/api/account-mutations";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
-import { TypeToConfirmDialog } from "#app/features/settings/components/type-to-confirm-dialog";
 
 const PHRASE = "delete my account";
 
@@ -42,7 +42,8 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
           </>
         }
       />
-      <TypeToConfirmDialog
+      <ConfirmDialog
+        destructive
         open={open}
         onOpenChange={(next) => {
           if (!next) setPassword("");
@@ -64,7 +65,7 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
             <PasswordField id="delete-password" value={password} onValueChange={setPassword} />
           </Field>
         ) : null}
-      </TypeToConfirmDialog>
+      </ConfirmDialog>
     </>
   );
 }

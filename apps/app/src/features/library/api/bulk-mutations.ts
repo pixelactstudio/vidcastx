@@ -101,7 +101,7 @@ function useBulkMutation<TInput>(
   async function undo(action: Undo) {
     const { done, failed } = await action.run();
     if (done > 0) toast.success(`${countLabel(done, "video")} ${action.done}`);
-    if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${action.done}`);
+    if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${action.done}`, { duration: Infinity });
     await refresh();
   }
 
@@ -119,11 +119,11 @@ function useBulkMutation<TInput>(
         };
         toast.success(`${countLabel(done, "video")} ${verb}`, action ? { action } : {});
       }
-      if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${verb}`);
+      if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${verb}`, { duration: Infinity });
     },
     onError: (error) => {
       console.error("bulk video action failed", error);
-      toast.error("Could not change the videos");
+      toast.error("Could not change the videos", { duration: Infinity });
     },
     onSettled: refresh,
   });

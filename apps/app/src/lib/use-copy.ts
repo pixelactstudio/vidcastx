@@ -20,7 +20,7 @@ export function useCopy() {
       return true;
     } catch (error) {
       console.error("could not copy to the clipboard", error);
-      toast.error(errorMessage(error, "Could not copy"));
+      toast.error(errorMessage(error, "Could not copy"), { duration: Infinity });
       return false;
     }
   }

@@ -1,11 +1,11 @@
-import { RotateCcw } from "lucide-react";
+import { RefreshCcw01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import { CopyButton } from "#app/components/copy-button";
-import { Spinner } from "#app/components/spinner";
 import { useRedeliver } from "#app/features/developers/api/webhook-mutations";
 import { JsonCode, JsonTokens } from "#app/features/developers/components/json-code";
 import { responseSummary } from "#app/features/developers/utils/delivery-status";
@@ -43,7 +43,7 @@ export function DeliveryDetails({ webhookId, delivery, maxAttempts }: DeliveryDe
                 redeliver.mutate(delivery.id);
               }}
             >
-              {redeliver.isPending ? <Spinner /> : <RotateCcw />}
+              {redeliver.isPending ? <Spinner /> : <RefreshCcw01 />}
               Resend
             </Button>
           )}

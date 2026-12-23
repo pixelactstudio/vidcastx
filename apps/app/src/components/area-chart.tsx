@@ -24,6 +24,10 @@ interface AreaChartProps {
   formatTick: (value: number) => string;
   /** Spread evenly along the bottom. */
   axis: readonly string[];
+  /** `bars` draws one bar per point instead of the line and its area. */
+  kind?: "line" | "bars";
+  /** The same moments of the period before, drawn as a grey dashed line. */
+  compare?: readonly number[];
   /** Named moments, from 0 (left) to 1 (right). */
   markers?: readonly { at: number; label: string }[];
   className?: string;
@@ -32,20 +36,32 @@ interface AreaChartProps {
 const percent = (value: number) => `${String(value * 100)}%`;
 
 /** One series over time as a line with a soft area, its values under the pointer. */
-export function AreaChart({ label, points, ticks, formatTick, axis, markers = [], className }: AreaChartProps) {
+export function AreaChart({
+  label,
+  points,
+  ticks,
+  formatTick,
+  axis,
+  kind = "line",
+  compare,
+  markers = [],
+  className,
+}: AreaChartProps) {
   const [active, setActive] = useState<number | null>(null);
   const top = ticks.at(-1) ?? 1;
   const last = Math.max(1, points.length - 1);
   const xOf = (index: number) => index / last;
   const yOf = (value: number) => 1 - Math.min(1, value / top);
-  const line = points.map((point, index) => `${String(xOf(index) * 100)},${String(yOf(point.value) * 100)}`).join(" ");
+  const path = (values: readonly number[]) =>
+    values.map((value, index) => `${String(xOf(index) * 100)},${String(yOf(value) * 100)}`).join(" ");
+  const line = path(points.map((point) => point.value));
   const hovered = active === null ? undefined : points[active];
   const marked = points.flatMap((point, index) => (point.marked ? [{ point, index }] : []));
 
   return (
     <figure className={cn("flex flex-col gap-2", className)}>
       <div className="flex gap-2">
-        <div aria-hidden className="text-muted-foreground relative w-9 shrink-0 font-mono text-xs">
+        <div aria-hidden className="text-muted-foreground relative w-9 shrink-0 text-xs tabular-nums">
           {ticks.map((tick) => (
             <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: percent(yOf(tick)) }}>
               {formatTick(tick)}
@@ -77,16 +93,41 @@ export function AreaChart({ label, points, ticks, formatTick, axis, markers = []
             </span>
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            <polygon points={`0,100 ${line} 100,100`} className="fill-chart-4/15" />
-            <polyline
-              points={line}
-              fill="none"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-chart-1"
-            />
+            {compare ? (
+              <polyline
+                points={path(compare)}
+                fill="none"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                vectorEffect="non-scaling-stroke"
+                className="stroke-icon"
+              />
+            ) : null}
+            {kind === "bars" ? (
+              points.map((point, index) => (
+                <rect
+                  key={point.key}
+                  x={xOf(index) * 100 - 30 / points.length}
+                  y={yOf(point.value) * 100}
+                  width={60 / points.length}
+                  height={100 - yOf(point.value) * 100}
+                  className="fill-chart-1"
+                />
+              ))
+            ) : (
+              <>
+                <polygon points={`0,100 ${line} 100,100`} className="fill-chart-1/10" />
+                <polyline
+                  points={line}
+                  fill="none"
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="stroke-chart-1"
+                />
+              </>
+            )}
           </svg>
           {marked.map(({ point, index }) => (
             <span

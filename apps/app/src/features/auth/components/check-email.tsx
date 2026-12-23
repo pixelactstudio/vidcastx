@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Mail } from "lucide-react";
+import { Mail01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -18,12 +18,12 @@ export function CheckEmail({ email }: { email: string }) {
     const result = await resendVerificationEmail(email);
     setSending(false);
     if (result.ok) toast.success("Verification email sent");
-    else toast.error(result.message);
+    else toast.error(result.message, { duration: Infinity });
   }
 
   return (
     <AuthLayout
-      icon={Mail}
+      icon={Mail01}
       title="Check your email"
       description={`We sent a verification link to ${email}. Open it to finish creating your account.`}
       footer={

@@ -1,19 +1,26 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ListPlus, Search } from "lucide-react";
+import { SearchLg } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
+import { Thumbnail } from "#app/components/thumbnail";
 import { useActiveOrg } from "#app/features/organizations";
 import { pickableVideosQueryOptions } from "#app/features/playlists/api/playlist-queries";
-import { VideoThumbnail } from "#app/features/videos";
 import { formatDuration } from "#app/lib/format";
 
 interface AddVideosDialogProps {
@@ -45,14 +52,14 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogIconHeader icon={ListPlus}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Add videos</DialogTitle>
           <DialogDescription>Ready videos, newest first. They go to the end of the playlist.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <InputGroup>
           <InputGroupAddon>
-            <Search />
+            <SearchLg />
           </InputGroupAddon>
           <InputGroupInput
             type="search"
@@ -88,7 +95,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                     );
                   }}
                 />
-                <VideoThumbnail url={video.thumbnailUrl} className={cn("w-16", inPlaylist && "opacity-50")} />
+                <Thumbnail url={video.thumbnailUrl} className={cn("w-16", inPlaylist && "opacity-50")} />
                 <span
                   className={cn("min-w-0 flex-1 truncate text-sm font-medium", inPlaylist && "text-muted-foreground")}
                 >

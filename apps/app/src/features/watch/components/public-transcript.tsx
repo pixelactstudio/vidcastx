@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -36,7 +36,7 @@ export function PublicTranscript({ title, segments, currentTime, onSeek }: Publi
             download(title, segments);
           }}
         >
-          <Download />
+          <Download01 />
           Download
         </Button>
       </div>

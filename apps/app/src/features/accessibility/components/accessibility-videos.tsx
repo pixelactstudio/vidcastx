@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CircleCheck, CircleX } from "lucide-react";
+import { CheckCircle, XCircle } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -52,9 +52,9 @@ function VideoRow({ video }: { video: AccessibilityVideo }) {
       </TableCell>
       <TableCell>
         {video.transcript ? (
-          <CircleCheck className="text-success size-4" aria-label="Has a transcript" />
+          <CheckCircle className="text-success size-4" aria-label="Has a transcript" />
         ) : (
-          <CircleX className="text-muted-foreground size-4" aria-label="No transcript" />
+          <XCircle className="text-muted-foreground size-4" aria-label="No transcript" />
         )}
       </TableCell>
       <TableCell className="text-muted-foreground text-sm">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Scissors } from "lucide-react";
+import { Scissors01 } from "@untitledui/icons";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Field, FieldError, FieldLabel, FieldTitle } from "@vidcastx/ui/components/field";
@@ -118,7 +118,7 @@ export function ClipCard({ video }: { video: VideoDetail }) {
             </div>
             <form.AppForm>
               <form.SubmitButton pendingLabel="Creating...">
-                <Scissors />
+                <Scissors01 />
                 Create clip
               </form.SubmitButton>
             </form.AppForm>

@@ -16,7 +16,7 @@ function useAnnotationChange<T>(change: (input: T) => Promise<unknown>, failed: 
     },
     onError: (error) => {
       console.error(failed, error);
-      toast.error(errorMessage(error, failed));
+      toast.error(errorMessage(error, failed), { duration: Infinity });
     },
   });
 }

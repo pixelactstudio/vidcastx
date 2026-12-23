@@ -28,7 +28,7 @@ export function useRegisterLtiPlatform(orgId: string) {
     },
     onError: (error) => {
       console.error("Could not register the learning platform", error);
-      toast.error(errorMessage(error, "Could not register the learning platform"));
+      toast.error(errorMessage(error, "Could not register the learning platform"), { duration: Infinity });
     },
   });
 }
@@ -44,7 +44,7 @@ export function useRemoveLtiPlatform(orgId: string) {
     },
     onError: (error) => {
       console.error("Could not remove the learning platform", error);
-      toast.error(errorMessage(error, "Could not remove the learning platform"));
+      toast.error(errorMessage(error, "Could not remove the learning platform"), { duration: Infinity });
     },
   });
 }

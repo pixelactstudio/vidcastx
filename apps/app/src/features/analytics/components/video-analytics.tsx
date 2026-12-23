@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -92,7 +92,7 @@ export function VideoAnalytics({ videoId, title, duration, chapters, canAnnotate
               if (data) downloadDaily(title, data.daily);
             }}
           >
-            <Download />
+            <Download01 />
             Export CSV
           </Button>
         </div>

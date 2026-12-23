@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw01, Stars01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { VideoInsights } from "#app/features/videos/types";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { EmptyState } from "#app/components/empty-state";
 import { ProgressRing } from "#app/components/progress-ring";
-import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { useRerunAi } from "#app/features/videos/api/video-mutations";
 import { aiRunCostLabel, aiStageLabel, aiStatusLabel, canRerunAi } from "#app/features/videos/utils/ai-status";
@@ -55,7 +55,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
         {insights.status === "disabled" ? (
           <EmptyState
             bare
-            icon={Sparkles}
+            icon={Stars01}
             title="AI is off on this server"
             description="Transcripts, captions, chapters and search need an AI provider. An instance admin can set one up."
           >
@@ -85,7 +85,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
               rerun.mutate();
             }}
           >
-            {rerun.isPending ? <Spinner /> : <RefreshCw />}
+            {rerun.isPending ? <Spinner /> : <RefreshCw01 />}
             Re-run AI
           </Button>
         ) : (

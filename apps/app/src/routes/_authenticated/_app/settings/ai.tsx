@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AiSettingsPage } from "#app/features/settings";
-import { SettingsLayout } from "#app/features/shell";
 
 export const Route = createFileRoute("/_authenticated/_app/settings/ai")({
   head: () => ({ meta: [{ title: "AI · Vidcastx" }] }),
@@ -9,9 +8,5 @@ export const Route = createFileRoute("/_authenticated/_app/settings/ai")({
 });
 
 function AiSettingsPageRoute() {
-  return (
-    <SettingsLayout>
-      <AiSettingsPage />
-    </SettingsLayout>
-  );
+  return <AiSettingsPage />;
 }

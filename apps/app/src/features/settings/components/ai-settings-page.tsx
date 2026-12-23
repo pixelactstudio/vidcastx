@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Languages, Mic, Search, Sparkles } from "lucide-react";
+import { Microphone01, SearchLg, Stars01, Translate01 } from "@untitledui/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -187,10 +187,10 @@ function UsageBody({ usage }: { usage: AiUsage }) {
 }
 
 const SERVER_JOBS = [
-  { key: "transcription", label: "Transcription", icon: Mic },
-  { key: "insights", label: "Chapters, summary and tags", icon: Sparkles },
-  { key: "translation", label: "Caption translation", icon: Languages },
-  { key: "embeddings", label: "Semantic search", icon: Search },
+  { key: "transcription", label: "Transcription", icon: Microphone01 },
+  { key: "insights", label: "Chapters, summary and tags", icon: Stars01 },
+  { key: "translation", label: "Caption translation", icon: Translate01 },
+  { key: "embeddings", label: "Semantic search", icon: SearchLg },
 ] as const;
 
 const API_NAMES = { anthropic: "Anthropic API", "openai-compatible": "OpenAI-compatible endpoint" } as const;

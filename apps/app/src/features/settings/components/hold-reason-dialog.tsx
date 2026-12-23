@@ -1,9 +1,15 @@
 import { useEffect } from "react";
-import { Lock } from "lucide-react";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { HoldReasonSchema } from "#app/features/settings/validator/data-settings-schema";
 
@@ -39,10 +45,10 @@ export function HoldReasonDialog({ open, onOpenChange, target, onPlace }: HoldRe
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogIconHeader icon={Lock}>
+        <DialogHeader>
           <DialogTitle>Place a legal hold</DialogTitle>
           <DialogDescription>{target} cannot be deleted for good until an owner lifts the hold.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate

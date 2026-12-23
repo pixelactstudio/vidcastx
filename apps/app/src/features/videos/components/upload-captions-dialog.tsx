@@ -1,10 +1,17 @@
 import { useState } from "react";
-import { FileText, Type } from "lucide-react";
+import { File06 } from "@untitledui/icons";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUploadCaptions } from "#app/features/videos/api/video-mutations";
@@ -57,7 +64,7 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
       {file ? (
         <ChosenFile
           file={file}
-          icon={FileText}
+          icon={File06}
           onRemove={() => {
             setFile(null);
           }}
@@ -65,8 +72,8 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
       ) : (
         <FileDropzone
           accept=".vtt,.srt,text/vtt,application/x-subrip"
-          title="WebVTT or SRT file"
-          description="At most 1 MB."
+          title="or drop it here"
+          description="WebVTT or SRT, at most 1 MB."
           buttonLabel="Choose file"
           onFiles={([chosen]) => {
             setFile(chosen ?? null);
@@ -107,11 +114,11 @@ interface DialogProps {
 export function UploadCaptionsDialog({ videoId, open, onOpenChange }: DialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogIconHeader icon={Type}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Upload captions</DialogTitle>
           <DialogDescription>WebVTT or SRT. Replaces the track in that language.</DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <UploadCaptionsForm
           videoId={videoId}
           onDone={() => {

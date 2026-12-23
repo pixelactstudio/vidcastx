@@ -47,7 +47,7 @@ export function useGenerateCaptions(orgId: string) {
     },
     onError: (error: unknown) => {
       console.error("could not generate captions", error);
-      toast.error(errorMessage(error, "Could not generate captions"));
+      toast.error(errorMessage(error, "Could not generate captions"), { duration: Infinity });
     },
   });
 }
@@ -66,7 +66,7 @@ export function useExportAccessibility() {
     },
     onError: (error: unknown) => {
       console.error("could not export the accessibility report", error);
-      toast.error(errorMessage(error, "Could not export the report"));
+      toast.error(errorMessage(error, "Could not export the report"), { duration: Infinity });
     },
   });
 }

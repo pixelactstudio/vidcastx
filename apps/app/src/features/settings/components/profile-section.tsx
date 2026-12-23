@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Upload } from "lucide-react";
+import { Upload01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Button } from "@vidcastx/ui/components/button";
@@ -48,7 +48,7 @@ function PhotoRow({ name, image }: { name: string; image: string | null }) {
           input.current?.click();
         }}
       >
-        <Upload />
+        <Upload01 />
         Upload
       </Button>
       {image ? (

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Radio } from "lucide-react";
+import { ArrowRight, Signal01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -35,7 +35,7 @@ export function LiveNowCard({ streams, pending }: LiveNowCardProps) {
         {pending ? <Skeleton className="h-24 w-full rounded-lg" /> : null}
         {!pending && live.length === 0 ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Radio className="text-quaternary size-4" />
+            <Signal01 className="text-quaternary size-4" />
             Nobody is live right now.
           </p>
         ) : null}
@@ -44,7 +44,7 @@ export function LiveNowCard({ streams, pending }: LiveNowCardProps) {
             {live.map((stream) => (
               <li key={stream.id} className="group relative flex items-center gap-3">
                 <span className="bg-code text-code-foreground flex aspect-video w-24 shrink-0 items-center justify-center rounded-md">
-                  <Radio aria-hidden className="size-5" />
+                  <Signal01 aria-hidden className="size-5" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                   <Link

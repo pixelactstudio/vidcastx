@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Languages, MoreHorizontal, Pencil, Trash2, Upload } from "lucide-react";
+import { DotsHorizontal, Download01, Edit02, Translate01, Trash01, Upload01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -74,16 +74,16 @@ function TrackMenu({ track, videoId, canManage, onEdit, onDelete }: TrackMenuPro
           />
         }
       >
-        <MoreHorizontal />
+        <DotsHorizontal />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-60">
+      <DropdownMenuContent align="end">
         {canManage && onEdit ? (
           <DropdownMenuItem
             onClick={() => {
               onEdit(track.language);
             }}
           >
-            <Pencil />
+            <Edit02 />
             Edit cues
           </DropdownMenuItem>
         ) : null}
@@ -92,7 +92,7 @@ function TrackMenu({ track, videoId, canManage, onEdit, onDelete }: TrackMenuPro
             download.mutate({ language: track.language, format: "vtt" });
           }}
         >
-          <Download />
+          <Download01 />
           Download WebVTT (.vtt)
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -100,7 +100,7 @@ function TrackMenu({ track, videoId, canManage, onEdit, onDelete }: TrackMenuPro
             download.mutate({ language: track.language, format: "srt" });
           }}
         >
-          <Download />
+          <Download01 />
           Download SubRip (.srt)
         </DropdownMenuItem>
         {canManage ? (
@@ -140,7 +140,7 @@ function TrackMenu({ track, videoId, canManage, onEdit, onDelete }: TrackMenuPro
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
-              <Trash2 />
+              <Trash01 />
               Delete track
             </DropdownMenuItem>
           </>
@@ -231,7 +231,7 @@ export function CaptionsCard({ orgId, videoId, canManage, translating = false, o
                 setDialog("upload");
               }}
             >
-              <Upload />
+              <Upload01 />
               Upload .vtt
             </Button>
             <Button
@@ -242,7 +242,7 @@ export function CaptionsCard({ orgId, videoId, canManage, translating = false, o
                 setDialog("translate");
               }}
             >
-              <Languages />
+              <Translate01 />
               Translate
             </Button>
           </div>

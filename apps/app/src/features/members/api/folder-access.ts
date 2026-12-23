@@ -36,7 +36,7 @@ export function useSetFolderAccess() {
     },
     onError: (error) => {
       console.error("Could not change the folder access", error);
-      toast.error(errorMessage(error, "Could not change the folder access"));
+      toast.error(errorMessage(error, "Could not change the folder access"), { duration: Infinity });
     },
   });
 }

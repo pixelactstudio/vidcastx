@@ -32,7 +32,7 @@
   --radius-2xl: 1rem;
   --radius-3xl: 1.25rem;
 
-  /* A shadow only says "this lies above the page": lg menus, xl tray and bulk bar, 3xl dialogs. */
+  /* A shadow only says "this lies above the page": lg menus, xl tray, bulk bar and dialogs, 3xl palette and phone sheets. */
   --shadow-xs: var(--elevation-xs);
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
@@ -79,6 +79,10 @@
   --color-input: var(--input);
   --color-control: var(--control);
   --color-ring: var(--ring);
+  --color-track: var(--track);
+  --color-edge: var(--edge);
+  --color-invalid: var(--invalid);
+  --color-success-solid: var(--success-solid);
   --color-segment-track: var(--segment-track);
   --color-segment-thumb: var(--segment-thumb);
 
@@ -141,6 +145,16 @@
   --color-utility-slate-200: var(--utility-slate-200);
   --color-utility-slate-500: var(--utility-slate-500);
   --color-utility-slate-700: var(--utility-slate-700);
+
+  /* The front of a folder glyph; its back is the folder's own colour. */
+  --color-utility-slate-300: var(--utility-slate-300);
+  --color-utility-red-300: var(--utility-red-300);
+  --color-utility-orange-300: var(--utility-orange-300);
+  --color-utility-yellow-300: var(--utility-yellow-300);
+  --color-utility-emerald-300: var(--utility-emerald-300);
+  --color-utility-sky-300: var(--utility-sky-300);
+  --color-utility-indigo-300: var(--utility-indigo-300);
+  --color-utility-pink-300: var(--utility-pink-300);
 
   --color-status-ready: var(--status-ready);
   --color-status-active: var(--status-active);
@@ -213,7 +227,21 @@
   --ring: #ff4d00;
   --segment-track: #f5f5f5;
   --segment-thumb: #ffffff;
+  --track: #e5e5e5;
+  --edge: rgb(10 10 10 / 18%);
+  --invalid: #f82e50;
+  --success-solid: #16a34a;
+  --utility-slate-300: #cbd5e1;
+  --utility-red-300: #fea4a5;
+  --utility-orange-300: #fdba74;
+  --utility-yellow-300: #fde047;
+  --utility-emerald-300: #6ee7b7;
+  --utility-sky-300: #7dd3fc;
+  --utility-indigo-300: #a5b4fc;
+  --utility-pink-300: #f9a8d4;
 
+  /* The shade at the foot of a filled button; its rim is --edge. */
+  --elevation-button: inset 0 -2px 0 0 rgb(10 10 10 / 5%), var(--elevation-xs);
   --elevation-xs: 0 1px 2px 0 rgb(10 10 10 / 5%);
   --elevation-sm: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
   --elevation-md: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 6%);
@@ -352,7 +380,18 @@
   --ring: #ff4d00;
   --segment-track: #0a0a0a;
   --segment-thumb: #262626;
+  --track: #333333;
+  --invalid: #fe6570;
+  --utility-slate-300: #334155;
+  --utility-red-300: #b60030;
+  --utility-orange-300: #c2410c;
+  --utility-yellow-300: #a16207;
+  --utility-emerald-300: #047857;
+  --utility-sky-300: #0369a1;
+  --utility-indigo-300: #4338ca;
+  --utility-pink-300: #be185d;
 
+  --elevation-button: inset 0 -2px 0 0 rgb(10 10 10 / 5%), var(--elevation-xs);
   --elevation-xs: 0 0 #0000;
   --elevation-sm: 0 0 #0000;
   --elevation-md: 0 4px 6px -1px rgb(0 0 0 / 40%), 0 2px 4px -2px rgb(0 0 0 / 30%);
@@ -441,6 +480,15 @@
   --code-accent: #ff7d43;
   --code-string: #4ade80;
   --code-key: #d4d4d4;
+}
+
+/* A hairline above and below a scrolling part, shown only where content is hidden. For surfaces that are `raised`. */
+@utility scroll-hairlines {
+  background:
+    linear-gradient(var(--raised) 0 0) top / 100% 1px no-repeat local,
+    linear-gradient(var(--raised) 0 0) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--border) 0 0) top / 100% 1px no-repeat,
+    linear-gradient(var(--border) 0 0) bottom / 100% 1px no-repeat;
 }
 
 @layer base {

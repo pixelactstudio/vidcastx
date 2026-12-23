@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Film } from "lucide-react";
+import { Film01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { CopyButton } from "#app/components/copy-button";
-import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
 import { useGenerateStoryboard } from "#app/features/videos/api/video-mutations";
 import { captionsQueryOptions } from "#app/features/videos/api/video-queries";
@@ -54,7 +54,7 @@ function StoryboardBackfill({ video }: { video: VideoDetail }) {
           storyboard.mutate();
         }}
       >
-        {storyboard.isPending ? <Spinner /> : <Film />}
+        {storyboard.isPending ? <Spinner /> : <Film01 />}
         Generate storyboard
       </Button>
     </div>

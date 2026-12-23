@@ -54,11 +54,11 @@ export function RadioCards<T extends string>({
           <Label
             key={option.value}
             className={cn(
-              "has-data-checked:border-primary has-data-checked:bg-brand-subtle flex items-start gap-3 rounded-lg border p-3 transition-colors",
+              "has-data-checked:border-primary has-data-checked:ring-primary flex items-start gap-3 rounded-xl border p-4 transition-colors has-data-checked:ring-1",
               disabled || option.disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
             )}
           >
-            <RadioGroupItem value={option.value} disabled={option.disabled} className="mt-0.5" />
+            <RadioGroupItem value={option.value} disabled={option.disabled} className="mt-0.5 shrink-0" />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium">{option.label}</span>
               {option.hint ? <span className="text-muted-foreground text-sm font-normal">{option.hint}</span> : null}

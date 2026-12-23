@@ -65,7 +65,7 @@ export function useExportAuditEvents() {
     },
     onError: (error) => {
       console.error("Could not export the audit log", error);
-      toast.error(errorMessage(error, "Could not export the audit log"));
+      toast.error(errorMessage(error, "Could not export the audit log"), { duration: Infinity });
     },
   });
 }

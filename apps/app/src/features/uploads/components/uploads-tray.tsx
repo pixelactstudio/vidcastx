@@ -1,9 +1,20 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, CircleAlert, FileVideo, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw01,
+  SlashCircle01,
+  Upload01,
+  XClose,
+} from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Progress } from "@vidcastx/ui/components/progress";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { UploadItem } from "#app/features/uploads/utils/upload-state";
 import { cancelUpload, retryUpload } from "#app/features/uploads/api/upload-manager";
@@ -14,52 +25,105 @@ import { useUploadAnnouncement } from "#app/features/uploads/hooks/use-upload-an
 import { useUploads } from "#app/features/uploads/hooks/use-uploads";
 import { uploadStore } from "#app/features/uploads/stores/upload-store";
 import { isActive } from "#app/features/uploads/utils/upload-state";
+import { trayTitle } from "#app/features/uploads/utils/upload-status";
+import { useCssHeight } from "#app/lib/use-css-height";
 
-function UploadIcon({ upload }: { upload: UploadItem }) {
+function UploadIcon({ status }: { status: UploadItem["status"] }) {
+  if (status === "complete") return <CheckCircle className="text-success size-5 shrink-0" />;
+  if (status === "error") return <AlertCircle className="text-destructive size-5 shrink-0" />;
+  if (status === "cancelled") return <SlashCircle01 className="text-quaternary size-5 shrink-0" />;
+  return <Upload01 className="text-quaternary size-5 shrink-0" />;
+}
+
+function UploadActions({ upload }: { upload: UploadItem }) {
   if (upload.status === "complete") {
-    return (
-      <span className="bg-utility-green-50 text-utility-green-700 flex size-8 shrink-0 items-center justify-center rounded-full">
-        <Check aria-hidden className="size-4" />
-      </span>
-    );
-  }
-  if (upload.status === "error") {
-    return (
-      <span className="bg-utility-red-50 text-utility-red-700 flex size-8 shrink-0 items-center justify-center rounded-full">
-        <CircleAlert aria-hidden className="size-4" />
-      </span>
-    );
+    return upload.videoId ? (
+      <Link
+        to="/videos/$videoId"
+        params={{ videoId: upload.videoId }}
+        aria-label={`Open ${upload.title}`}
+        className={buttonVariants({ variant: "ghost", size: "icon-xs" })}
+      >
+        <ArrowUpRight className="size-4" />
+      </Link>
+    ) : null;
   }
   return (
-    <span className="text-secondary-foreground flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
-      <FileVideo aria-hidden className="size-4" />
-    </span>
+    <>
+      {upload.status === "error" ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Try ${upload.title} again`}
+          onClick={() => {
+            retryUpload(upload.id);
+          }}
+        >
+          <RefreshCw01 />
+        </Button>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={isActive(upload) ? `Cancel ${upload.title}` : `Remove ${upload.title}`}
+        onClick={() => {
+          // A running or failed upload also drops its draft; a finished row only leaves the list.
+          if (upload.status !== "cancelled") cancelUpload(upload.id);
+          if (!isActive(upload)) uploadStore.remove(upload.id);
+        }}
+      >
+        <XClose />
+      </Button>
+    </>
   );
 }
 
-/** Floating list of this session's uploads, so progress stays visible while browsing. */
+function UploadRow({ upload }: { upload: UploadItem }) {
+  return (
+    <li className="flex items-start gap-3 py-2 pr-3 pl-4">
+      <UploadIcon status={upload.status} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-sm font-medium">{upload.title}</p>
+        <UploadStatusLine upload={upload} />
+        {isActive(upload) && upload.status !== "queued" ? (
+          <Progress
+            value={upload.progress}
+            aria-label={`Upload progress of ${upload.title}`}
+            className="mt-2 *:data-[slot=progress-track]:h-1"
+          />
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <UploadActions upload={upload} />
+      </div>
+    </li>
+  );
+}
+
+/** Floating list of this session's uploads, so progress stays visible while browsing. It folds to its heading. */
 export function UploadsTray() {
   const uploads = useUploads();
   const interrupted = useInterruptedUploads();
   useLeaveGuard();
   const announcement = useUploadAnnouncement();
-  if (uploads.length === 0 && interrupted.length === 0) {
-    return (
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
-    );
-  }
-  const active = uploads.filter((upload) => isActive(upload)).length;
+  const [folded, setFolded] = useState(false);
+  const heightRef = useCssHeight("--tray-height", 8);
+  const status = (
+    <p className="sr-only" role="status" aria-live="polite">
+      {announcement}
+    </p>
+  );
+  if (uploads.length === 0 && interrupted.length === 0) return status;
   const anyFinished = uploads.some((upload) => !isActive(upload));
 
   return (
-    <div className="bg-popover text-popover-foreground fixed right-4 bottom-4 z-40 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl border p-4 shadow-xl">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-sm font-semibold">
-          Uploads
-          {active > 0 ? <Badge variant="outline">{active} active</Badge> : null}
-        </p>
+    <section
+      ref={heightRef}
+      aria-label="Uploads"
+      className="bg-raised border-border-raised text-popover-foreground fixed right-4 bottom-[calc(var(--save-bar-height,0px)+1rem)] z-40 flex w-95 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border shadow-xl md:right-6 md:bottom-[calc(var(--save-bar-height,0px)+1.5rem)]"
+    >
+      <header className={cn("flex h-12 shrink-0 items-center gap-1 pr-2 pl-4", !folded && "border-b")}>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums">{trayTitle(uploads)}</h2>
         {anyFinished ? (
           <Button
             variant="ghost"
@@ -71,68 +135,25 @@ export function UploadsTray() {
             Clear finished
           </Button>
         ) : null}
-      </div>
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
-      <InterruptedUploads uploads={interrupted} />
-      <ul className="flex max-h-64 flex-col gap-3 overflow-y-auto">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={folded ? "Show uploads" : "Fold uploads"}
+          aria-expanded={!folded}
+          onClick={() => {
+            setFolded(!folded);
+          }}
+        >
+          {folded ? <ChevronUp /> : <ChevronDown />}
+        </Button>
+      </header>
+      {status}
+      <ul hidden={folded} className="max-h-80 overflow-y-auto py-1">
+        <InterruptedUploads uploads={interrupted} />
         {uploads.map((upload) => (
-          <li key={upload.id} className="flex flex-col gap-1.5">
-            <div className="flex items-start justify-between gap-3">
-              <UploadIcon upload={upload} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{upload.title}</p>
-                <UploadStatusLine upload={upload} />
-              </div>
-              {isActive(upload) ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Cancel ${upload.title}`}
-                  onClick={() => {
-                    cancelUpload(upload.id);
-                  }}
-                >
-                  <X />
-                </Button>
-              ) : upload.status === "error" ? (
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      retryUpload(upload.id);
-                    }}
-                  >
-                    Retry
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => {
-                      cancelUpload(upload.id);
-                    }}
-                  >
-                    Discard
-                  </Button>
-                </div>
-              ) : upload.videoId && upload.status === "complete" ? (
-                <Link
-                  to="/videos/$videoId"
-                  params={{ videoId: upload.videoId }}
-                  className={buttonVariants({ variant: "ghost", size: "xs" })}
-                >
-                  Open
-                </Link>
-              ) : null}
-            </div>
-            {isActive(upload) ? (
-              <Progress value={upload.progress} aria-label={`Upload progress of ${upload.title}`} />
-            ) : null}
-          </li>
+          <UploadRow key={upload.id} upload={upload} />
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

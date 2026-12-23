@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, CirclePlay, Ellipsis, Square, Trash2 } from "lucide-react";
+import { DotsHorizontal, PlayCircle, SlashCircle01, Square, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -24,9 +24,9 @@ export function StreamActions({ stream }: { stream: LiveStream }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Stream actions" />}>
-          <Ellipsis />
+          <DotsHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end">
           {isLiveStatus(stream.status) ? (
             <DropdownMenuItem
               onClick={() => {
@@ -44,7 +44,7 @@ export function StreamActions({ stream }: { stream: LiveStream }) {
                 enable.mutate();
               }}
             >
-              <CirclePlay />
+              <PlayCircle />
               Enable
             </DropdownMenuItem>
           ) : (
@@ -53,7 +53,7 @@ export function StreamActions({ stream }: { stream: LiveStream }) {
                 setConfirming("disable");
               }}
             >
-              <Ban />
+              <SlashCircle01 />
               Disable
             </DropdownMenuItem>
           )}
@@ -63,7 +63,7 @@ export function StreamActions({ stream }: { stream: LiveStream }) {
               setConfirming("delete");
             }}
           >
-            <Trash2 />
+            <Trash01 />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>

@@ -1,19 +1,19 @@
-import type { LucideIcon } from "lucide-react";
-import { Clock, Lock, TriangleAlert, Users, VideoOff } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
+import { AlertTriangle, Clock, Lock01, Users01, VideoRecorderOff } from "@untitledui/icons";
 
 import type { PlaybackFailure } from "#app/features/watch/utils/playback-load";
 import { FAILURE_COPY } from "#app/features/watch/utils/playback-load";
 
-const ICONS: Record<PlaybackFailure, LucideIcon> = {
-  "not-found": VideoOff,
-  "needs-token": Lock,
+const ICONS: Record<PlaybackFailure, Icon> = {
+  "not-found": VideoRecorderOff,
+  "needs-token": Lock01,
   "bad-token": Clock,
   "not-ready": Clock,
-  failed: TriangleAlert,
-  unavailable: TriangleAlert,
-  password: Lock,
-  "sign-in": Users,
-  "members-only": Users,
+  failed: AlertTriangle,
+  unavailable: AlertTriangle,
+  password: Lock01,
+  "sign-in": Users01,
+  "members-only": Users01,
 };
 
 /** Why a public page or embed has nothing to play. */

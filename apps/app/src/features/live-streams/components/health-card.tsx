@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Radio, TriangleAlert } from "lucide-react";
+import { AlertTriangle, Signal01 } from "@untitledui/icons";
 
 import { Alert, AlertDescription } from "@vidcastx/ui/components/alert";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import type { BitrateSample } from "#app/features/live-streams/utils/bitrate";
 import type { HealthSample } from "#app/features/live-streams/utils/health";
 import { AreaChart } from "#app/components/area-chart";
 import { EmptyState } from "#app/components/empty-state";
-import { Spinner } from "#app/components/spinner";
 import { liveHealthQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { bitrateChart } from "#app/features/live-streams/utils/bitrate";
 import { healthCells, healthWarnings, measuredAgo } from "#app/features/live-streams/utils/health";
@@ -54,7 +54,7 @@ function Measurements({ health, framesInError }: { health: HealthSample; framesI
       <p className="text-muted-foreground text-sm">{measuredAgo(health.measuredAt, new Date())}</p>
       {healthWarnings(health).map((warning) => (
         <Alert key={warning} variant="warning">
-          <TriangleAlert />
+          <AlertTriangle />
           <AlertDescription>{warning}</AlertDescription>
         </Alert>
       ))}
@@ -92,7 +92,7 @@ export function HealthCard({ stream }: { stream: LiveStream }) {
         {live ? null : (
           <EmptyState
             bare
-            icon={Radio}
+            icon={Signal01}
             title="No signal"
             description="Bitrate, frame rate and keyframes show here while the encoder is connected."
           />

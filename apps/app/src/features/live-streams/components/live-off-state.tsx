@@ -1,4 +1,4 @@
-import { ExternalLink, VideoOff } from "lucide-react";
+import { LinkExternal01, VideoRecorderOff } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 
@@ -9,7 +9,7 @@ import { env } from "#app/env";
 export function LiveOffState() {
   return (
     <EmptyState
-      icon={VideoOff}
+      icon={VideoRecorderOff}
       title="Live streaming is off"
       description="This server does not run live streaming. Its owner can turn it on with LIVE_ENABLED and the live profile; see the live streaming docs."
     >
@@ -21,7 +21,7 @@ export function LiveOffState() {
           className={buttonVariants({ variant: "outline" })}
         >
           Live streaming docs
-          <ExternalLink />
+          <LinkExternal01 />
         </a>
       ) : null}
     </EmptyState>

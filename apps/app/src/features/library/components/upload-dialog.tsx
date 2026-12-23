@@ -2,12 +2,19 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CloudUpload, ChevronDown, CircleCheck, FileVideo, Folder, Link2, MonitorUp, X } from "lucide-react";
+import { CheckCircle, ChevronDown, File02, Folder, Link01, Monitor04, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -16,7 +23,7 @@ import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { UploadFormValues, UploadSource } from "#app/features/library/validator/library-schema";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
@@ -56,7 +63,7 @@ const SOURCES = [
     value: "file",
     label: (
       <>
-        <MonitorUp />
+        <Monitor04 />
         Files
       </>
     ),
@@ -65,7 +72,7 @@ const SOURCES = [
     value: "url",
     label: (
       <>
-        <Link2 />
+        <Link01 />
         From a URL
       </>
     ),
@@ -138,7 +145,7 @@ function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: num
       {files.map((file, index) => (
         <li key={fileKey(file, index)} className="flex items-center gap-3 rounded-lg border p-3">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
-            <FileVideo className="text-secondary-foreground size-4" aria-hidden />
+            <File02 className="text-secondary-foreground size-4" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-medium" title={file.name}>
@@ -155,7 +162,7 @@ function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: num
               onRemove(index);
             }}
           >
-            <X />
+            <XClose />
           </Button>
         </li>
       ))}
@@ -293,13 +300,13 @@ export function UploadDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogIconHeader icon={CloudUpload}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Upload videos</DialogTitle>
           <DialogDescription>
             MP4, MOV, MKV or WebM up to 50 GB. Uploads resume if the connection drops, and run while you keep working.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
 
         {upload ? (
           <DoneView
@@ -333,7 +340,7 @@ export function UploadDialog({
             onClose={close}
             status={
               <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                <CircleCheck className="text-success size-3.5" aria-hidden />
+                <CheckCircle className="text-success size-3.5" aria-hidden />
                 Import started. Processing begins as soon as the server has the file.
               </p>
             }
@@ -376,7 +383,7 @@ export function UploadDialog({
                           <FileDropzone
                             multiple
                             accept={ACCEPT_ATTRIBUTE}
-                            title={files.length > 0 ? "Add more videos" : "Drag and drop video files"}
+                            title={files.length > 0 ? "or drop more here" : "or drop them here"}
                             description={`Up to ${String(MAX_FILES)} files at a time · resumable`}
                             buttonLabel="Choose files"
                             className={files.length > 0 ? "py-4" : undefined}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, RotateCw, ShieldCheck, Webhook } from "lucide-react";
+import { Code02, Plus } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -8,10 +8,12 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { CopyField } from "#app/components/copy-field";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
+import { SecretDialog } from "#app/components/secret-dialog";
 import {
   useCreateWebhook,
   useDeleteWebhook,
@@ -22,7 +24,6 @@ import {
 import { webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { ApiReferenceButton } from "#app/features/developers/components/docs-note";
 import { EndpointRow } from "#app/features/developers/components/endpoint-row";
-import { SecretDialog, SecretField } from "#app/features/developers/components/secret-dialog";
 import { WebhookDeliveries } from "#app/features/developers/components/webhook-deliveries";
 import { WebhookFormDialog } from "#app/features/developers/components/webhook-form-dialog";
 import { useActiveOrg } from "#app/features/organizations";
@@ -81,7 +82,7 @@ function WebhooksContent() {
       ) : null}
       {webhooks.data?.length === 0 ? (
         <EmptyState
-          icon={Webhook}
+          icon={Code02}
           title="No webhooks yet"
           description="Add an endpoint to be told when a video is ready."
         >
@@ -129,22 +130,21 @@ function WebhooksContent() {
       />
       <SecretDialog
         open={secret !== null}
-        icon={ShieldCheck}
         title={secret?.title ?? ""}
-        description="Verify the signature of every delivery with this secret."
-        warning="Copy it now. It is not shown again; rotate it if it is lost."
+        description="Copy it now. It is shown only this once."
+        warningTitle="Keep it on your server"
+        warning="Verify the signature of every delivery with this secret. If it is lost, rotate it."
         onClose={() => {
           setSecret(null);
         }}
       >
-        <SecretField label="Signing secret" value={secret?.value ?? ""} />
+        <CopyField id="new-secret" label="Signing secret" value={secret?.value ?? ""} secret="visible" />
       </SecretDialog>
       <ConfirmDialog
         open={rotating !== null}
         onOpenChange={(open) => {
           if (!open) setRotating(null);
         }}
-        icon={RotateCw}
         title="Rotate the signing secret?"
         description="The current secret stops verifying right away. Update your server with the new one."
         confirmLabel="Rotate secret"

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ChevronDown, Download, Eye, FolderInput, ListPlus, Pin, PinOff, Trash2 } from "lucide-react";
+import { ChevronDown, Download01, Eye, FolderDownload, Pin01, Pin02, PlusSquare, Trash01 } from "@untitledui/icons";
 
+import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,12 +10,12 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { BulkAction } from "#app/features/library/api/bulk-mutations";
-import type { Selection } from "#app/features/library/hooks/use-selection";
 import type { LibraryVideo } from "#app/features/library/types";
+import type { Selection } from "#app/lib/use-selection";
+import { BulkBar } from "#app/components/bulk-bar";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useBulkVideoAction } from "#app/features/library/api/bulk-mutations";
 import { MoveDialog } from "#app/features/library/components/move-dialog";
-import { SelectionBar, SelectionBarButton } from "#app/features/library/components/selection-bar";
 import { countLabel } from "#app/features/library/utils/browse";
 import { AddVideosToPlaylistMenu } from "#app/features/playlists";
 import { useDownloadVideos } from "#app/features/videos";
@@ -49,42 +50,44 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
   };
 
   return (
-    <SelectionBar count={selection.count} pending={busy} onClear={selection.clear}>
-      <SelectionBarButton
+    <BulkBar count={selection.count} pending={busy} onClear={selection.clear}>
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           setMoving(true);
         }}
       >
-        <FolderInput />
+        <FolderDownload />
         Move
-      </SelectionBarButton>
+      </Button>
       <AddVideosToPlaylistMenu
         videoIds={selection.ids}
         onAdded={selection.clear}
         trigger={
-          <SelectionBarButton disabled={busy}>
-            <ListPlus />
+          <Button variant="outline" disabled={busy}>
+            <PlusSquare />
             Add to playlist
-          </SelectionBarButton>
+          </Button>
         }
       />
-      <SelectionBarButton
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           download.mutate(selection.ids);
         }}
       >
-        <Download />
+        <Download01 />
         Download
-      </SelectionBarButton>
+      </Button>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<SelectionBarButton disabled={busy} />}>
+        <DropdownMenuTrigger render={<Button variant="outline" disabled={busy} />}>
           <Eye />
           Visibility
           <ChevronDown className="opacity-70" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" side="top" className="min-w-52">
+        <DropdownMenuContent align="center" side="top">
           <DropdownMenuItem
             onClick={() => {
               run({ kind: "visibility", visibility: "public" });
@@ -101,35 +104,37 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SelectionBarButton
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: true });
         }}
       >
-        <Pin />
+        <Pin01 />
         Pin
-      </SelectionBarButton>
-      <SelectionBarButton
+      </Button>
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           run({ kind: "pin", pinned: false });
         }}
       >
-        <PinOff />
+        <Pin02 />
         Unpin
-      </SelectionBarButton>
+      </Button>
       {canManage ? (
-        <SelectionBarButton
-          className="hover:text-red-300"
+        <Button
+          variant="destructive-outline"
           disabled={busy}
           onClick={() => {
             setTrashing(true);
           }}
         >
-          <Trash2 />
+          <Trash01 />
           Trash
-        </SelectionBarButton>
+        </Button>
       ) : null}
 
       <MoveDialog
@@ -159,6 +164,6 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           });
         }}
       />
-    </SelectionBar>
+    </BulkBar>
   );
 }

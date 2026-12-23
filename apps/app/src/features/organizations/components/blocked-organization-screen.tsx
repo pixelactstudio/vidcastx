@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { LogOut, ShieldCheck, TriangleAlert } from "lucide-react";
+import { AlertTriangle, LogOut01, ShieldTick } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { buttonVariants, Button } from "@vidcastx/ui/components/button";
@@ -42,7 +42,7 @@ export function BlockedOrganizationScreen({ reason, organizationName, others }: 
     const result = await signOut();
     setSigningOut(false);
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, { duration: Infinity });
       return;
     }
     await router.invalidate();
@@ -51,7 +51,7 @@ export function BlockedOrganizationScreen({ reason, organizationName, others }: 
 
   return (
     <AuthLayout
-      icon={reason === "two_factor_required" ? ShieldCheck : TriangleAlert}
+      icon={reason === "two_factor_required" ? ShieldTick : AlertTriangle}
       title={copy.title(organizationName)}
       description={copy.description}
       footer={
@@ -63,14 +63,14 @@ export function BlockedOrganizationScreen({ reason, organizationName, others }: 
             void leave();
           }}
         >
-          <LogOut />
+          <LogOut01 />
           Sign out
         </Button>
       }
     >
       {reason === "two_factor_required" ? (
         <Link to="/two-factor-setup" className={buttonVariants({ size: "lg" })}>
-          <ShieldCheck />
+          <ShieldTick />
           Set up two-factor authentication
         </Link>
       ) : null}

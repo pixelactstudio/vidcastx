@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ListVideo, Plus } from "lucide-react";
+import { Plus, Rows01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -59,7 +59,7 @@ export function PlaylistsPage() {
       ) : null}
       {playlists.data?.length === 0 ? (
         <EmptyState
-          icon={ListVideo}
+          icon={Rows01}
           title="No playlists yet"
           description="Create a playlist, then add videos from here or from a video's page."
         />

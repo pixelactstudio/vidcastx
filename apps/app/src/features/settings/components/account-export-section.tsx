@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileDown } from "lucide-react";
+import { FileDownload02 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -32,7 +32,7 @@ export function AccountExportSection({ userId }: { userId: string }) {
                 request.mutate();
               }}
             >
-              <FileDown />
+              <FileDownload02 />
               Request export
             </Button>
           </>

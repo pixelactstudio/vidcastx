@@ -69,7 +69,7 @@ function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, done: st
     },
     onError: (error) => {
       console.error(failed, error);
-      toast.error(errorMessage(error, failed));
+      toast.error(errorMessage(error, failed), { duration: Infinity });
     },
   });
 }

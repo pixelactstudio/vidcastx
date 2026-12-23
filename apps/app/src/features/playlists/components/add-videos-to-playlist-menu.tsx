@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ListVideo } from "lucide-react";
+import { Rows01 } from "@untitledui/icons";
 
 import {
   DropdownMenu,
@@ -32,7 +32,7 @@ export function AddVideosToPlaylistMenu({ videoIds, trigger, onAdded }: AddVideo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent align="center" side="top" className="max-h-80 min-w-56 overflow-y-auto">
+      <DropdownMenuContent align="center" side="top" className="max-h-80 overflow-y-auto">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Playlists</DropdownMenuLabel>
           {playlists.isPending ? <DropdownMenuItem disabled>Loading...</DropdownMenuItem> : null}
@@ -46,7 +46,7 @@ export function AddVideosToPlaylistMenu({ videoIds, trigger, onAdded }: AddVideo
                 add.mutate({ playlistId: playlist.id, videoIds }, { onSuccess: onAdded });
               }}
             >
-              <ListVideo />
+              <Rows01 />
               {playlist.title}
             </DropdownMenuItem>
           ))}
