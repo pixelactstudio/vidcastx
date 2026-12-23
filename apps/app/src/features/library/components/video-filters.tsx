@@ -68,7 +68,8 @@ function useTagOptions(current: string | undefined): TagOption[] {
     label: `${entry.tag} (${String(entry.count)})`,
   }));
   // A tag nobody uses any more can still be in a shared link.
-  if (current && !options.some((option) => option.value === current)) options.unshift({ value: current, label: current });
+  if (current && !options.some((option) => option.value === current))
+    options.unshift({ value: current, label: current });
   return options;
 }
 

@@ -60,7 +60,10 @@ export function RecentVideos({ title, shown, total, columns }: RecentVideosProps
         </div>
       ) : null}
       {recent.isError && !recent.data ? (
-        <div role="alert" className="border-border flex flex-col items-center gap-3 rounded-xl border px-6 py-10 text-center">
+        <div
+          role="alert"
+          className="border-border flex flex-col items-center gap-3 rounded-xl border px-6 py-10 text-center"
+        >
           <AlertCircle className="text-destructive size-5" aria-hidden />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-semibold">Recent videos could not be loaded</p>

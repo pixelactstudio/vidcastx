@@ -82,11 +82,7 @@ function fakeHomeServer({ videos = 12, home = HOME }: { videos?: number; home?: 
         total: 1,
       }),
     )
-    .on(
-      "GET",
-      "/api/v1/live-streams",
-      reply({ page: 1, limit: 100, total: 0, nextCursor: null, liveStreams: [] }),
-    );
+    .on("GET", "/api/v1/live-streams", reply({ page: 1, limit: 100, total: 0, nextCursor: null, liveStreams: [] }));
 }
 
 async function renderHome(role: "owner" | "viewer" = "owner") {
@@ -130,7 +126,9 @@ describe("Home page", () => {
     await renderHome();
 
     expect(await screen.findByRole("heading", { name: "Welcome, Maya" })).toBeInTheDocument();
-    expect(screen.getByText(`${TEST_ORG.name} has no videos yet. Start with one, the rest can wait.`)).toBeInTheDocument();
+    expect(
+      screen.getByText(`${TEST_ORG.name} has no videos yet. Start with one, the rest can wait.`),
+    ).toBeInTheDocument();
     expect(await screen.findByText("1 of 6 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", "/developers/api-keys");
     expect(screen.getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/members");

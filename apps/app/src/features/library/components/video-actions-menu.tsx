@@ -77,9 +77,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={
-            <Button variant="ghost" size="icon-xs" aria-label={`Actions for ${video.title}`} />
-          }
+          render={<Button variant="ghost" size="icon-xs" aria-label={`Actions for ${video.title}`} />}
         >
           <DotsVertical />
         </DropdownMenuTrigger>

@@ -232,9 +232,7 @@ function FilesField({
     for (const [index, file] of added.entries()) {
       const reason =
         validateUploadFile(file) ??
-        (files.length + good.length >= MAX_FILES
-          ? `Upload at most ${String(MAX_FILES)} files at a time.`
-          : null);
+        (files.length + good.length >= MAX_FILES ? `Upload at most ${String(MAX_FILES)} files at a time.` : null);
       if (reason) bad.push({ key: fileKey(file, index), name: file.name, size: file.size, reason });
       else good.push(file);
     }
@@ -408,7 +406,9 @@ function UploadOutcome({ uploadId, onClose }: { uploadId: string; onClose: () =>
   }
 
   if (upload.status === "cancelled") {
-    return <Outcome title="Upload cancelled" description="Nothing was kept." actions={<CloseButton onClose={onClose} />} />;
+    return (
+      <Outcome title="Upload cancelled" description="Nothing was kept." actions={<CloseButton onClose={onClose} />} />
+    );
   }
 
   return (
@@ -544,7 +544,9 @@ export function UploadDialog({
             <DialogHeader>
               <DialogTitle>Upload a video</DialogTitle>
               <DialogDescription>
-                <form.Subscribe selector={(state) => ({ source: state.values.source, count: state.values.files.length })}>
+                <form.Subscribe
+                  selector={(state) => ({ source: state.values.source, count: state.values.files.length })}
+                >
                   {({ source, count }) => {
                     if (source === "url") return "The server fetches the file. You can keep working meanwhile.";
                     if (count > 1) return "Each file becomes a video, named after the file.";

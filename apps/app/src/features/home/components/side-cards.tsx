@@ -160,7 +160,8 @@ function ApiLink({ icon: LinkIcon, label, hint }: { icon: Icon; label: ReactNode
   );
 }
 
-const API_ROW = "hover:bg-accent focus-visible:ring-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-1 outline-none focus-visible:ring-2";
+const API_ROW =
+  "hover:bg-accent focus-visible:ring-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-1 outline-none focus-visible:ring-2";
 
 /** The ways into the API: keys, webhooks and the reference. */
 export function ApiLinksCard() {
