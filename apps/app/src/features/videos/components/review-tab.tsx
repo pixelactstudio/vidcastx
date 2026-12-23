@@ -81,6 +81,7 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
       {review.isLoadingError ? (
         <ErrorState
           title="The review could not be loaded"
+          description="The server did not answer. Nothing is lost."
           error={review.error}
           onRetry={() => {
             void review.refetch();
@@ -127,7 +128,8 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
                 <p
                   id={hintId}
                   aria-live="polite"
-                  className={cn("text-xs", missing ? "text-destructive" : "text-muted-foreground")}
+                  // What is missing is said under the field, on a line of its own.
+                  className={cn("text-xs", missing ? "text-destructive -mt-1.5 w-full" : "text-muted-foreground")}
                 >
                   {missing
                     ? "Say what needs to change in a comment"
@@ -149,8 +151,8 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
                 {canDecide ? (
                   <Button
                     variant="outline"
-                    // Looks unavailable without words, and says why when pressed anyway.
-                    className="aria-disabled:opacity-50"
+                    // Looks unavailable without words, and says why when pressed anyway; then it stands out again.
+                    className={cn(!missing && "aria-disabled:opacity-50")}
                     aria-disabled={!hasComment}
                     disabled={step.isPending}
                     onClick={() => {
