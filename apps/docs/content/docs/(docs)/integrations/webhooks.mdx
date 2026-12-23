@@ -48,12 +48,12 @@ To receive only some events, choose **Selected events** and tick them. With **Al
 </Step>
 <Step>
 
-Save, then copy **Your signing secret**. The dashboard shows it once. Store it where your server reads its configuration, for example as `VIDCASTX_WEBHOOK_SECRET`.
+Choose **Add webhook**, then copy **Your signing secret**. The dashboard shows it once. Store it where your server reads its configuration, for example as `VIDCASTX_WEBHOOK_SECRET`.
 
 </Step>
 </Steps>
 
-![The Webhooks page with one endpoint, its description, its Enabled switch, the events it receives and a Deliveries button.](/images/dashboard/webhooks.webp)
+![The Webhooks page with two enabled endpoints, their descriptions and the events each one receives.](/images/dashboard/webhooks.webp)
 
 ### With the API
 
@@ -177,9 +177,9 @@ Vidcastx keeps a row for every delivery: one per event and endpoint. Read it to 
 
 In the dashboard, open an endpoint. Its page lists each delivery's event, status (**Pending**, **Delivered** or **Failed**), last response, attempts and time, 50 at first with **Load more** for older ones, and refreshes every 10 seconds. Click a delivery to see its attempts, the response, the payload, the event ID and when it was delivered.
 
-![The delivery log with a pending video.ready delivery after 6 attempts, its last error a DNS lookup failure.](/images/dashboard/webhook-deliveries.webp)
+![The delivery log with a pending video.ready delivery after 6 attempts that got no answer.](/images/dashboard/webhook-deliveries.webp)
 
-![A delivery showing the event ID, Delivered: Not yet, the next attempt time and the JSON payload with a copy button.](/images/dashboard/webhook-delivery-payload.webp)
+![A delivery's page: the event ID, Delivered: Not yet, the next attempt, the error from the DNS lookup and the JSON payload with a copy button.](/images/dashboard/webhook-delivery-payload.webp)
 
 With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. See [List deliveries](/docs/api-reference/webhooks/list-deliveries). It takes these query parameters:
 
@@ -250,7 +250,7 @@ An endpoint that keeps failing for 5 days is turned off: `enabled` becomes false
 
 ## Send a test event
 
-Send a `webhook.test` event to check the URL, your signature check and your firewall. In the dashboard, open **Deliveries** and click **Send test event**. With the API:
+Send a `webhook.test` event to check the URL, your signature check and your firewall. In the dashboard, open the endpoint and click **Send test event**. With the API:
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/test \

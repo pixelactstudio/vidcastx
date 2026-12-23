@@ -7,7 +7,7 @@ The **Developers** group of the sidebar holds **API keys**, **Signing keys** and
 
 ## API keys
 
-![The API keys page with one key, its prefix, creation date, last use and a Revoke button](/images/dashboard/api-keys.webp)
+![The API keys page with two keys: who created each, its first characters, access, creation date, last use and expiry](/images/dashboard/api-keys.webp)
 
 An API key lets a server call the API with an `Authorization: Bearer` header. A key belongs to the organization, not to you, and acts as an admin of it within its access, except that a key cannot manage API keys. See [Authentication](/docs/authentication#scopes).
 
@@ -41,7 +41,7 @@ A signing key lets your servers sign [playback tokens](/docs/video/signed-playba
 
 ## Webhooks
 
-![The webhooks page with one endpoint subscribed to video.ready and video.failed](/images/dashboard/webhooks.webp)
+![The webhooks page with two enabled endpoints and the events each one receives](/images/dashboard/webhooks.webp)
 
 A webhook endpoint is a URL on your server that Vidcastx sends a signed JSON `POST` to when something happens, such as a video becoming ready. The list shows each endpoint's URL and description, its **Status** (**Enabled**, **Failing** with the date it started, or **Disabled**), the events it receives and when it was added. Choose an endpoint to open its page. See [Webhooks](/docs/integrations/webhooks) for how deliveries and retries work, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) to check signatures.
 
@@ -64,6 +64,8 @@ After **Add webhook**, the new endpoint's page shows **Your signing secret** onc
 
 A notice at the top says when deliveries have failed since a date (with **Resend failed**), when some wait for their next attempt, or why the endpoint is turned off (with **Turn on**, which can resend the events that failed). Beside the deliveries are the URL, the endpoint ID, the share of the last 24 hours' deliveries that arrived, and the subscribed events.
 
+**Rotate secret** and **Delete** are in the **⋮** menu.
+
 | Action              | What it does                                                                                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Send test event** | Queues a `webhook.test` event for this endpoint, whatever its event filter, so you can check that your server answers and verifies the signature. Not while the endpoint is turned off. |
@@ -73,7 +75,7 @@ A notice at the top says when deliveries have failed since a date (with **Resend
 
 ### The delivery log
 
-![The delivery log of an endpoint with a pending delivery, its attempts and the error from the last response](/images/dashboard/webhook-deliveries.webp)
+![An endpoint's page: a delivery that waits for its next attempt, the delivery log, the URL and the subscribed events](/images/dashboard/webhook-deliveries.webp)
 
 Newest first, narrowed by status and event, with **Load more** for older ones and **Refresh** to read them again:
 
@@ -85,7 +87,7 @@ Newest first, narrowed by status and event, with **Load more** for older ones an
 | **Attempts** | How many times Vidcastx has tried.                             |
 | **Created**  | When the delivery was created.                                 |
 
-![A delivery's page: its attempts, response and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
+![A delivery's page: its attempts, the error from the last one and the JSON payload](/images/dashboard/webhook-delivery-payload.webp)
 
 Choose a delivery to open its page: the attempts so far and the ones to come, the response or error, the exact payload Vidcastx sent with a copy button, the event and delivery IDs and the headers every attempt carries. **Resend** sends a delivered or failed event again as a new delivery.
 

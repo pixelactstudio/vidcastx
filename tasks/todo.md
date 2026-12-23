@@ -370,14 +370,29 @@ Build the Figma file `vSE28kvPWVGlEYq1JQUnVO` into `apps/app`, including every "
 
 The owner approved the Figma design v4 and asked for all of it in the application, with the API work it needs, as stacked pull requests into `dev`. The stack continues on top of the paused redesign (#198, #200 to #208): its API and logic stay, its screens are replaced.
 
-- [ ] 1 `feat/v4-foundation`: tokens, icons, component library, shell, page building blocks
-- [ ] 2 `feat/v4-api`: everything the design needs from the API
-- [ ] 3 `feat/v4-player`: player skin and menus
-- [ ] 4 `feat/v4-emails-docs`: emails, docs site look
-- [ ] 5 `feat/v4-auth`: sign-in, onboarding, errors
-- [ ] 6 `feat/v4-library`: home, library, upload, all videos, playlists, search, trash
-- [ ] 7 `feat/v4-video`: the video page
-- [ ] 8 `feat/v4-live`: live streams, analytics, accessibility, reports
-- [ ] 9 `feat/v4-developers`: keys, webhooks, deliveries, direct uploads
-- [ ] 10 `feat/v4-settings`: settings, members, server administration
-- [ ] 11 `feat/v4-watch`: watch page, embed, public playlist, learning platforms
+In stack order, bottom first:
+
+- [x] 1 `feat/v4-foundation` (#209): tokens, icons, component library, shell, page building blocks
+- [x] 2 `feat/v4-api` (#210): everything the design needs from the API
+- [x] 3 `feat/v4-player` (#212): player skin and menus
+- [x] 4 `feat/v4-emails-docs` (#211): emails, docs site look
+- [x] 5 `feat/v4-settings` (#213): settings, members, server administration, learning platforms
+- [x] 6 `feat/v4-library` (#214): home, library, upload, all videos, playlists, search, trash
+- [x] 7 `feat/v4-video` (#215): the video page
+- [x] 8 `feat/v4-live` (#216): live streams, analytics, accessibility, reports
+- [x] 9 `feat/v4-auth` (#217): sign-in, onboarding, errors
+- [x] 10 `feat/v4-developers` (#219): keys, webhooks, deliveries, direct uploads
+- [x] 11 `feat/v4-watch` (#218): watch page, embed, public playlist
+- [x] 12 `feat/v4-logic` (#220): what the screens still needed from the API, app and player
+- [x] 13 `feat/v4-fixes` (#221): the 24 findings of a review of the whole change
+- [x] 14 `feat/v4-polish` (#223): one look and behaviour across the areas, smaller first script
+- [x] 15 `feat/v4-check-media` (#226), `feat/v4-check-admin` (#225): every Figma frame compared with the app
+- [x] 16 `feat/v4-docs-images` (#224): docs screenshots and texts
+
+### Review
+
+- Every branch passed CI on its own and with everything below it. Migrations `0045_v4_api` and `0046_v4_logic`; the second rebuilds 10 date indexes and blocks writes to those tables while it runs.
+- Closed on the way: playlists showed titles from folders a person cannot open; viewers were offered drafts; an API key with `videos:read` alone could read running live streams.
+- For the owner to decide: whether a folder limit should also win over "members of the organization" when someone plays a video; `jsdom` as a test dependency of `packages/player`, for its menu and skin.
+- Known limits: two people who add to one playlist at the same moment can lose one addition; videos transcoded before have no aspect ratio.
+- Not tested for real: a running live stream in the new pages, a captcha, sign-in providers, a learning platform, mail clients.

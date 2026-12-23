@@ -7,9 +7,9 @@ The dashboard is the web app that ships with every Vidcastx install. Your team u
 
 ## Signing in
 
-![The sign-in page with GitHub and Discord buttons, email and password fields, and a link to sign up](/images/dashboard/sign-in.webp)
+![The sign-in page with Continue with GitHub and Continue with Discord above the email and password fields, and a link to sign up](/images/dashboard/sign-in.webp)
 
-Sign in with your email and password. **Continue with GitHub** and **Continue with Discord** appear only when the server has credentials for those providers (see [GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)).
+Sign in with your email and password. **Keep me signed in** is on by default. **Continue with GitHub** and **Continue with Discord** appear only when the server has credentials for those providers (see [GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)).
 
 To create an account, choose **Sign up** and enter your name, email and a password of 8 to 128 characters, then **Create account**. When the server requires a verified email address (by default it does once email is set up), a **Check your email** screen asks you to open the link it sent; the link works for 24 hours, and **Resend the email** sends another. If you forgot your password, see [Account settings](/docs/dashboard/account#forgot-your-password).
 
@@ -19,69 +19,85 @@ Everything in the dashboard belongs to an [organization](/docs/organizations). I
 
 ## The home page
 
-![The home page with counters for videos, processing, failed and live streams, recent videos, a getting-started checklist and links to the API](/images/dashboard/home.webp)
+![The home page with a list of what needs attention, the newest videos and links to the API](/images/dashboard/home.webp)
 
-**Home** greets you by name and has **Import from URL** and **Upload video** at the top. Below them are four counters:
+**Home** greets you by name and has **Import from URL** and **Upload** at the top. What it shows under them depends on your organization and your role:
 
-| Counter    | What it shows                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Videos     | Every video in the organization, and how many are ready to play. Opens **All videos**.                                                                             |
-| Processing | Videos queued or transcoding right now. Opens **All videos** filtered to **Processing**.                                                                           |
-| Failed     | Videos whose processing failed. Opens **All videos** filtered to **Failed**.                                                                                       |
-| Live now   | Streams with an encoder connected, and how many streams there are in all. Opens **Live streams**. Says **Live streaming is off on this server** when it is not on. |
+| Section                | What it shows                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Needs attention**    | Videos that failed (with **Replace file**), videos waiting for your review, open reports, and videos with captions nobody has read. Shown only when something waits, to owners, admins and members. |
+| **In progress**        | Videos queued or processing right now, with their progress.                                                                                                                                         |
+| **Live now**           | The streams that are live, each linking to its page.                                                                                                                                                |
+| **Recent videos**      | The six newest videos that are ready, across every folder, with a link to **All videos**.                                                                                                           |
+| **Build with the API** | Links to **API keys**, **Webhooks** and the API reference, for owners and admins. The API reference link shows only when the server knows where the docs site is (`DOCS_URL`).                      |
 
-Under the counters:
+Before the first video, the page offers a place to drop one and a **Get started** list: fix the server's setup (owners, when something needs attention), upload your first video, invite a teammate, create an API key, add a webhook endpoint and create a live stream. A step that does not apply to you is left out.
 
-- **Recent videos** shows the six newest uploads across every folder, with **View all**.
-- **Get started** is a checklist: upload your first video, create an API key, add a webhook endpoint, invite a teammate and create a live stream. The API key and webhook steps show only for owners and admins, and the card disappears once every step is done.
-- **Live now** lists the streams that are live, each linking to its page.
-- **Build with the API** links to **API keys**, **Webhooks** and the API reference. The API reference link works only when the server knows where the docs site is (`DOCS_URL`).
+A viewer's home shows the live streams and the newest videos.
 
 ## The sidebar
 
 Pages are grouped like this:
 
-| Group        | Pages                                               |
-| ------------ | --------------------------------------------------- |
-| (no heading) | Home, Search                                        |
-| Media        | Library, All videos, Playlists, Live streams, Trash |
-| Compliance   | Accessibility, Reports                              |
-| Developers   | API keys, Webhooks                                  |
-| Settings     | Organization, Members, Account                      |
+| Group        | Pages                                                          |
+| ------------ | -------------------------------------------------------------- |
+| (no heading) | Home                                                           |
+| Media        | Library, All videos, Playlists, Live streams, Analytics, Trash |
+| Compliance   | Accessibility, Reports                                         |
+| Developers   | API keys, Signing keys, Webhooks, Direct uploads               |
 
-The organization's name and your role sit at the top of the sidebar. Your name and email sit at the bottom: click them for **Account settings**, **Organization settings**, **Theme** and **Sign out**.
+Viewers do not see **Compliance** and **Developers**. The developer pages are for owners and admins: a member who opens one sees **Owners and admins only**. See [Members](/docs/dashboard/members#roles) for what each role can do.
 
-The **API keys** and **Webhooks** pages are for owners and admins. A member who opens them sees **Owners and admins only** instead. See [Members](/docs/dashboard/members#roles) for what each role can do.
+The organization's name sits at the top of the sidebar. At the bottom are **Documentation** (only when the server sets `DOCS_URL`) and **Settings**.
 
-The button at the left of the top bar hides and shows the sidebar, and the dashboard remembers your choice for a week.
+**Settings** swaps the sidebar for the settings pages, with **Back to the app** at the top:
+
+| Group        | Pages                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| Organization | Organization, Defaults, Members, Child organizations, Data, Usage, AI, Learning platforms, Audit log |
+| You          | Account                                                                                              |
+| Server       | System                                                                                               |
+
+**Child organizations**, **Usage**, **Learning platforms** and **Audit log** show for owners and admins only.
+
+Between 768 and 1023 pixels, the sidebar shrinks to a column of icons; **Expand sidebar** opens it in full.
 
 ## The top bar
 
 From left to right:
 
-- the sidebar button,
 - **Search or jump to…**, which opens the command palette,
-- **Docs**, a link to the documentation, present only when the server sets `DOCS_URL`,
-- **New**, a menu to upload a video, import one from a URL, create a folder or create a live stream (see [Uploading](/docs/dashboard/uploading#where-to-start)).
+- **New**, a menu to upload a video, import one from a URL, create a folder or create a live stream (see [Uploading](/docs/dashboard/uploading#where-to-start)). Viewers do not have it.
+- your picture or initials, a menu with **Account settings**, **Organization settings**, **Theme** and **Sign out**. A server administrator also has **Instance administration**.
 
 ## Command palette
 
-![The command palette with Create, Go to and Media groups](/images/dashboard/command-palette.webp)
+![The command palette with its Create and Go to groups](/images/dashboard/command-palette.webp)
 
 Reach any page or action from the keyboard. Open the palette with <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>⌘</kbd> <kbd>K</kbd> on a Mac, iPhone or iPad, or click **Search or jump to…**. The same keys close it.
 
-It lists **Create** (**Upload video**, **Import from URL**, **New folder**, **New live stream**), then every page of the sidebar under **Go to**, **Media**, **Developers** and **Settings**. Type to narrow the list: an item stays when its name contains every word you typed. Once you type something, the last item is **Search videos for "…"**, which opens the [Search](/docs/dashboard/search) page with your words. Pick an item with the arrow keys and <kbd>Enter</kbd>, or click it.
+It lists **Create** (**Upload video**, **Import from URL**, **New folder**, **New live stream**) and every page under **Go to**. Type to narrow the list. Matching videos show as you type: by title under **Videos**, and by what is said under **Mentioned in transcripts**. The last item is **Search videos for "…"**, which opens the [Search](/docs/dashboard/search) page with your words. Pick an item with the arrow keys and <kbd>Enter</kbd>, or click it. <kbd>Ctrl</kbd> <kbd>Enter</kbd> (<kbd>⌘</kbd> <kbd>Enter</kbd>) opens a video in a new tab.
 
 ## Keyboard shortcuts
+
+Single keys work while you are not typing in a field.
 
 | Shortcut                                                                  | Action                            |
 | ------------------------------------------------------------------------- | --------------------------------- |
 | <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Apple devices) | Open or close the command palette |
-| <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on Apple devices) | Hide or show the sidebar          |
+| <kbd>U</kbd>                                                              | Upload video                      |
+| <kbd>I</kbd>                                                              | Import from URL                   |
+| <kbd>Shift</kbd> <kbd>N</kbd>                                             | New folder                        |
+| <kbd>L</kbd>                                                              | New live stream                   |
+| <kbd>G</kbd> then <kbd>H</kbd>                                            | Home                              |
+| <kbd>G</kbd> then <kbd>L</kbd>                                            | Library                           |
+| <kbd>G</kbd> then <kbd>S</kbd>                                            | Search                            |
+| <kbd>G</kbd> then <kbd>K</kbd>                                            | API keys                          |
+| <kbd>?</kbd>                                                              | List the shortcuts                |
 
 ## Switching organizations
 
-Click the organization's name at the top of the sidebar. The **Organizations** menu lists every organization you belong to, with a check next to the active one. Choose another and the dashboard switches to it and opens **Home**. **Create organization** at the bottom of the menu starts a new one, and you become its owner.
+Click the organization's name at the top of the sidebar. The list holds every organization you belong to, with a check next to the active one. Choose another and the dashboard switches to it and opens **Home**. **Create organization** at the bottom starts a new one, and you become its owner.
 
 Videos, folders, live streams, API keys and webhooks all belong to one organization, so switching changes everything you see. Your account settings stay the same in every organization.
 
@@ -89,13 +105,13 @@ Videos, folders, live streams, API keys and webhooks all belong to one organizat
 
 ![The home page in light mode](/images/dashboard/light-home.webp)
 
-Open the menu under your name at the bottom of the sidebar and choose **Theme**: **Light**, **Dark** or **System**. The dashboard starts in dark mode. **System** follows your operating system's setting and changes when it does. The choice is saved in this browser only.
+Open the menu at the top right and choose **Theme**: light, dark or system. The dashboard starts in dark mode. System follows your operating system's setting and changes when it does. The choice is saved in this browser only.
 
 ## On a phone
 
-![The home page on a phone, with the counters stacked in one column](/images/dashboard/mobile-home.webp)
+![The home page on a phone, with what needs attention above the newest videos](/images/dashboard/mobile-home.webp)
 
-On screens narrower than 768 pixels, the sidebar becomes a panel that slides in when you tap the sidebar button. The top bar keeps the search box and **New**, and **Docs** shrinks to an icon. Tables drop their less important columns, such as duration, views and dates, to fit.
+On screens narrower than 768 pixels, the sidebar slides in from the left when you tap the menu button. The top bar keeps search, **New** and your menu. A page inside another shows a back arrow there instead. Tables become lists, and menus and dialogs open from the bottom of the screen.
 
 ## Pages in this section
 

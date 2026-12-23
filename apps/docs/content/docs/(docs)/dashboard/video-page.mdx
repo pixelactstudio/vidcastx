@@ -3,169 +3,145 @@ title: The video page
 description: Play a video, edit its details and visibility, create signed links, copy embed code, manage captions and read its AI chapters, summary and transcript.
 ---
 
-Every video has a page in the dashboard. Open it from a card or row in the library, from **All videos**, from a search result or from **Recent videos** on the home page. The page holds the player and everything you can change about the video.
+Every video has a page in the dashboard. Open it from the library, from **All videos**, from a search result or from **Recent videos** on the home page. The page holds the player and everything you can change about the video.
 
-![A video page with the player, chapters, summary and transcript tabs, the AI card, the captions card and the details form](/images/dashboard/video.webp)
+![A video page with the player, the Details tab under it and the transcript beside it](/images/dashboard/video.webp)
+
+Under the player are the tabs **Details**, **Captions and AI**, **Access**, **Files**, **Analytics** and **Review**. Beside the player is a panel with the **Transcript**, **Chapters** and **Summary**. Below 1280 pixels the panel moves under the player, and the transcript gets a tab of its own.
 
 ## The header
 
-**Back to the library** returns to the folder the video is in. Under the title, one line sums up the video: its status, **Public** or **Private**, views, duration, resolution and upload date.
+The path above the title leads back to the folder the video is in. Under the title are **Public** or **Private**, the views and the upload date, with a badge when the video is not ready, is taken down or is under review.
 
-| Button              | What it does                                                                                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pin** / **Unpin** | Pins the video to the top of its folder.                                                                                                                                   |
-| **Move**            | Opens **Move video**: open the folder you want, then choose **Move here**.                                                                                                 |
-| **Move to trash**   | Owners and admins only. After you confirm, the video stops playing and the dashboard goes back to the library. Restore it from the [trash](/docs/dashboard/library#trash). |
+| Button      | What it does                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **⋯**       | **Pin to the top** or **Unpin**, **Move to folder**, **Add to playlist**, **Copy video ID**, **Open watch page**, and for owners and admins **Make a clip**, **Replace file**, **Take down** and **Move to trash**. |
+| Link button | Copies the watch link.                                                                                                                                                                                              |
+| **Share**   | Opens [sharing](#sharing).                                                                                                                                                                                          |
+
+**Move to folder** opens a folder picker: open the folder you want, then choose **Move here**. **Move to trash** asks you to confirm, then the video stops playing. Restore it from the [trash](/docs/dashboard/library#trash). **Make a clip** and **Replace file** are described in [Clips and replacing](/docs/video/clips-and-replacing).
 
 ## The player
 
-The player plays the video through the API, as viewers do. For a private video, the dashboard first asks the API for a short-lived playback token on your behalf. Until the video is ready the player is replaced by **Not ready to play** with the status, or by **Processing failed** and the reason; the **Processing** card on the right shows where the video is (see [Processing states](/docs/dashboard/uploading#processing-states)).
+The player plays the video through the API, as viewers do. For a private video, the dashboard first asks the API for a short-lived playback token on your behalf.
+
+While the video is not ready, the player's place shows the steps **Upload**, **Queue**, **Transcode** and **Ready** (see [Processing states](/docs/dashboard/uploading#processing-states)). A failed video shows why it stopped, with **Replace file** for owners and admins and **View job log**.
 
 To open the page with the video parked at a given second, add `?t=` to its address, for example `?t=90`, `?t=1m30s` or `?t=1:30`. Search results use this to open the video at the moment that matched.
 
 ## Details
 
-Under the player, every member can edit the video's title, description and visibility. **Save changes** becomes available once you change something.
+**About this video** shows the description, the tags and the facts: **Duration**, **Resolution**, **Aspect ratio**, **Created**, **Updated**, **Captions**, **Audio description**, **Accessibility**, **External ID** and **Video ID**. Choose **Edit details** to change them; **Save changes** appears once you change something.
 
-| Field               | Meaning                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Title**           | Required, up to 200 characters.                                                                                    |
-| **Description**     | Up to 5,000 characters. Shown on the public watch page.                                                            |
-| **Visibility**      | **Private (signed playback)** or **Public (anyone with the link)**.                                                |
-| **Tags**            | Labels separated by commas, at most 20. **All videos** can filter by them.                                         |
-| **Publish on**      | A private video only: the date and time it becomes public. Clear it to cancel.                                     |
-| **Accessibility**   | Audio description: **Not stated**, **Included** or **Not needed**. See [Accessibility](/docs/video/accessibility). |
-| **Custom metadata** | Key-value pairs, one per line as `key=value`, at most 50.                                                          |
+| Field                 | Meaning                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| **Title**             | Required, up to 200 characters.                                                                 |
+| **Description**       | Up to 5,000 characters. Shown on the public watch page.                                         |
+| **Tags**              | Labels separated by commas, at most 20. **All videos** can filter by them.                      |
+| **Visibility**        | **Public** (anyone with the link) or **Private** (only people you let in).                      |
+| **Publish date**      | A private video only: the date and time it becomes public. Leave it empty to keep it private.   |
+| **Audio description** | **Not stated**, **Included** or **Not needed**. See [Accessibility](/docs/video/accessibility). |
 
-**Public** videos play for anyone who has the link. **Private** videos need a playback token, which the dashboard creates for itself and which you can hand out as a [signed link](#signed-links). The **About this video** card shows the result as the playback policy: **Signed** for private, **Public** for public. See [Signed playback](/docs/video/signed-playback) for how tokens work.
+### Your own data
 
-### Developer fields
-
-**Developer fields** opens two more fields, meant for whoever connects Vidcastx to another app. It starts open when either has a value.
+The last fields are for whoever connects Vidcastx to another app. Viewers never see them.
 
 | Field           | Meaning                                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **External ID** | Your own ID for this video, such as a record ID in your app, up to 128 characters. **All videos** can filter by it. |
 | **Passthrough** | Up to 1,000 characters of your own data, returned untouched in the API and in webhooks.                             |
+| **Metadata**    | Key-value pairs, one per line as `key=value`, at most 50.                                                           |
 
 Emptying a field removes the value.
 
-## Analytics
+### Calls to action
 
-Once the video is ready, the **Analytics** card shows its views, unique viewers, watch time and completion rate, views per day, devices and referring sites. Pick the period (the last 7, 30, 90 or 365 days) at the top of the card. Plays in the dashboard are not counted. See [Analytics](/docs/video/analytics).
+**Calls to action** lists the buttons the player shows over the video or on its end screen. **Add** asks for:
+
+| Field                            | Meaning                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Where**                        | **Over the video**, at a time you choose, or **On the end screen** (one per video).             |
+| **Message**                      | Optional text next to the button, up to 140 characters.                                         |
+| **Button**                       | The label, up to 40 characters.                                                                 |
+| **Opens**                        | An `http://` or `https://` address. It opens in a new tab.                                      |
+| **Appears at**, **Goes away at** | Over the video only: times such as `0:30` or `90`. Empty **Goes away at**: it stays to the end. |
+
+A video has up to 10. See [Calls to action](/docs/video/player#calls-to-action) for how the player shows them.
 
 ## Sharing
 
-![The share card of a private video with the playback ID, link lifetime and a signed watch link and embed URL](/images/dashboard/video-signed-link.webp)
-
-The **Share** card always shows the **Playback ID**, with a copy button. The rest depends on the visibility.
-
-A **public** video gets:
-
-- **Public link**, the address of its [watch page](/docs/dashboard/sharing#the-watch-page),
-- **Embed code**, an `<iframe>` of the [embed page](/docs/dashboard/sharing#the-embed) to paste into another site, with **Copy embed code**,
-- **Web component**, a script tag and a `<vidcastx-player>` element that put the player straight into a page, with **Copy web component**.
+**Share** on a public video gives you the watch **Link**, the **Embed code** (**Responsive**, **Fixed size**, **Web component**, **React** or **oEmbed**, with **Autoplay**, **Muted** and **Loop**) and the **Playback ID**.
 
 ### Signed links
 
-A **private** video that is ready shows **Signed link** instead, to share it with someone outside the organization. Give the link a **Label (optional)** to tell it apart later, such as who it is for. Choose how long the link works under **Expires after** (**1 hour**, **1 day** or **7 days**; 1 day is preselected) and choose **Create signed link**. The card then shows:
+![The Signed links created dialog of a private video, with a watch link, an embed link and until when they work](/images/dashboard/video-signed-link.webp)
 
-- **Signed watch link**, the watch page address with a `?token=` attached,
-- **Signed embed URL**, the embed page address with the same token,
-- the date and time until which they work.
+A private video that is ready makes a signed link instead, for someone outside the organization. Give it a **Name** to tell it apart later, such as who it is for, choose how long it works (**1 hour**, **1 day** or **7 days**) and choose **Create signed link**. **Signed links created** shows the **Watch link** and the **Embed link**, both with a `?token=`, and the time until which they work. Copy them then: the token is shown only once.
 
-Copy them then: the token is shown only once. **Create another** makes a fresh link. To embed a video on another site without tokens, make it public, or protect it with a password.
+**Links handed out**, on the **Access** tab, lists the links that have not expired yet, with their name, who made them and when they expire. **Revoke** on a link stops it at once, after you confirm; **Revoke all** stops every link of the video. Viewers who already started playing may keep the parts of the video their player loaded. See [Share links](/docs/video/signed-playback#share-links).
 
-**Links handed out** lists the links that have not expired yet, with their label, who made them and when they expire. **Revoke** on a link stops it at once, after you confirm; **Revoke all** (shown with two or more active links) stops every link of the video. A revoked link stays in the list with a **Revoked** badge until it would have expired. Viewers who already started playing may keep the parts of the video their player loaded. See [Share links](/docs/video/signed-playback#share-links).
+## Access
 
-## Playback IDs
+The **Access** tab says who can watch the video and where. Owners and admins change it; members see it only. Changes reach viewers within a minute. [Viewer access](/docs/video/viewer-access) explains each setting.
 
-The **Playback IDs** card lists the video's playback IDs: its own (**Default**, public or signed as its visibility says) and any extra ones, each **Public** or **Signed**. Owners and admins pick a **Policy** and choose **Add playback ID** to add one, for example a public ID for a private video's trailer page, or **Revoke** an extra ID, which stops it playing at once. See [Several playback IDs](/docs/video/signed-playback#several-playback-ids).
-
-## Viewer access
-
-The **Viewer access** card says who can watch the video and where. Owners and admins change it; members see it without **Save**. Changes reach viewers within a minute. [Viewer access](/docs/video/viewer-access) explains each setting.
-
-| Field                                 | What it does                                                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Who can watch**                     | For a private video: **Only people with a signed link**, **Anyone with the password**, or **Signed-in members of this organization**. |
-| **Password** / **New password**       | Shows with password access. At least 4 characters. Leave **New password** empty to keep the one set.                                  |
-| **Watch page**, **Embed**             | **Organization default**, **On** or **Off**. Off answers "not found" on that page.                                                    |
-| **Choose this video's embed domains** | On: only the sites listed under **Allowed embed domains** can frame or play the video. Off: the organization's list.                  |
-| **Choose this video's networks**      | On: **Allowed addresses** and **Blocked addresses** for this video. Off: the organization's.                                          |
-
-## Calls to action
-
-The **Calls to action** card lists the buttons the player shows over the video or on its end screen. **Add call to action** asks for:
-
-| Field                            | Meaning                                                                             |
-| -------------------------------- | ----------------------------------------------------------------------------------- |
-| **Where**                        | **Over the video, for a while**, or **On the end screen** (one per video).          |
-| **Message**                      | Optional text next to the button, up to 140 characters.                             |
-| **Button label**                 | Up to 40 characters.                                                                |
-| **Link**                         | An `http://` or `https://` address. It opens in a new tab.                          |
-| **Appears at**, **Goes away at** | Over the video only: times such as `0:30` or `90`. Empty **Goes away at**: the end. |
-
-The trash button next to one removes it. A video has up to 10. See [Calls to action](/docs/video/player#calls-to-action) for how the player shows them.
+| Setting                   | What it does                                                                                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Who can watch**         | **Public** (anyone with the link), **Signed links**, **Password** (at least 4 characters) or **Members** of the organization. Choosing one other than **Public** makes the video private.                                                                                                               |
+| **Watch page**, **Embed** | **Default**, **On** or **Off**. Off answers "not found" on that page.                                                                                                                                                                                                                                   |
+| **Own list of sites**     | On: only the sites listed here can frame or play the video. Off: the organization's list.                                                                                                                                                                                                               |
+| **Own list of networks**  | On: allowed and blocked addresses for this video. Off: the organization's.                                                                                                                                                                                                                              |
+| **Playback IDs**          | The video's own ID (**Default**) and any extra ones, each **Public** or **Signed**. Owners and admins choose **Add playback ID**, for example a public ID for a private video's trailer page, or **Revoke** an extra one. See [Several playback IDs](/docs/video/signed-playback#several-playback-ids). |
 
 ## Chapters, summary and transcript
 
-The card at the top of the right column has three tabs, filled by [AI processing](/docs/video/ai) once the video is ready:
+The panel is filled by [AI processing](/docs/video/ai) once the video is ready, or from uploaded captions for the transcript:
 
-| Tab            | What it shows                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted.                                                   |
-| **Summary**    | A one-line summary, a longer one, **Key points**, topic tags, and the organization's **AI tags** and **Extraction** when [turned on](/docs/dashboard/ai). |
-| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.                                                         |
+| Tab            | What it shows                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Transcript** | The spoken words in timed lines, with a search. Click a line to jump there; the line playing now is highlighted. **Edit captions** opens the editor.                            |
+| **Chapters**   | Titled sections with their start time. Click one to jump there. **Edit chapters** changes them.                                                                                 |
+| **Summary**    | A one-line summary, a longer one, **Key points** and, when [turned on](/docs/dashboard/ai), topics, AI tags and answers to your question. **Edit summary** changes the summary. |
 
-Before the video is ready, the card says **Chapters, summary and transcript appear once the video is ready.** After that, each tab says **No chapters yet.**, **No summary yet.** or **No transcript yet.** until there is something to show.
+## Captions and AI
 
-The **AI processing** card below shows the state of the run: **AI is not configured on this server.**, **Nothing has been generated yet.**, **Queued: waiting to start.**, **Working on the transcript, chapters and summary.**, **Transcript, captions, chapters and summary are ready.** or **Something went wrong. You can run it again.** It lists each stage with its state: **Transcript and captions**, **Chapters and summary**, **Tags**, **Extraction**, **Search index**, and one line per caption translation (such as **Spanish captions**). When the server sets unit prices, the card also shows the run's estimated cost.
+![The Captions and AI tab with four caption tracks and a finished AI run](/images/dashboard/video-captions.webp)
 
-**Re-run AI** queues the whole run again and replaces the previous results. It is for owners and admins, and works once the video is ready and no run is queued or running. Whether AI runs at all is up to whoever runs the server; see [AI providers](/docs/self-hosting/ai).
+A video has at most one caption track per language, and viewers pick one from the player's captions menu. Each track shows its language, who made it (**AI**, **Translated** or **Uploaded**) and whether a person reviewed it.
 
-## Captions
+Owners and admins can change the tracks; members see them only.
 
-![The captions card with an English track, the translate form and the WebVTT upload form](/images/dashboard/video-captions.webp)
+- **Upload** takes a WebVTT or SubRip file (`.vtt` or `.srt`) of at most 1 MB, a **Language** code such as `en` or `pt-BR` and an optional **Name**. It replaces the track in that language.
+- **Translate** asks the AI for more languages: enter up to 20 codes separated by commas. Every line keeps its time, and tracks you uploaded are never replaced. Translation needs a language model set up on the server. See [Captions](/docs/video/captions).
+- **Review** on a track, or **Edit** in its menu, opens the editor beside the player: add, remove or change lines, then **Save captions**. Saved captions count as reviewed and become **Uploaded**, so AI runs never replace them.
+- A track's menu also downloads it as WebVTT or SubRip, sets **Show by default**, **Closed captions (SDH)**, **Forced (foreign lines only)** and **Reviewed by a person**, and deletes it.
 
-A video has at most one caption track per language, and viewers pick one from the player's captions menu. Each track shows its label and language code (click it to open the WebVTT file) and where it came from:
+### AI processing
 
-| Badge          | Source                                   |
-| -------------- | ---------------------------------------- |
-| **AI**         | Generated from the transcript.           |
-| **Translated** | Translated by AI from another track.     |
-| **Uploaded**   | Uploaded by someone in the organization. |
+**AI processing** shows the state of the run and each step: **Transcript and captions**, **Chapters and summary**, **Tags**, **Answers to your question**, **Search index** and one line per translation. When the server sets unit prices, it also shows the run's estimated cost. **Re-run AI** (owners and admins) queues the whole run again and replaces the previous results. Whether AI runs at all is up to whoever runs the server; see [AI providers](/docs/self-hosting/ai).
 
-The **…** menu on a track (owners and admins) sets how players treat it: **Show by default** turns it on without the viewer asking (one track per video), **Closed captions (SDH)** marks it as captions for deaf and hard-of-hearing viewers, and **Forced (foreign lines only)** marks a forced-narrative track. The track then shows **Default**, **SDH** or **Forced**.
+## Files
 
-Owners and admins can change the tracks; members see **Only owners and admins can upload, translate or delete captions.**
+The **Files** tab holds what is made of the video:
 
-To upload a track, enter the **Language** (a code such as `en`, `es` or `pt-BR`), an optional **Label** such as "English", choose a WebVTT (`.vtt`) file of at most 1 MB and choose **Upload captions**. A track you upload replaces the track in that language. The trash icon on a track deletes it after you confirm.
+- **Downloads**, the files viewers can save from the watch page. See [Downloads](/docs/video/downloads).
+- **Audio tracks**, with **Add audio track**. Viewers choose one in the player. See [Audio](/docs/video/audio).
+- **File**, the source and what was made from it, with **Replace file**.
+- **Settings**: which files to offer for download, the highest resolution, the poster (a frame or your own image), the encoding and the previews on the timeline. Owners and admins change them.
 
-Once the video has a track, **Translate into** asks the AI for more languages: enter up to 20 codes separated by commas, such as `es, fr`, and choose **Translate captions**. Every cue keeps its timing, and tracks you uploaded are never replaced. The card shows **Translating…** until the new tracks arrive. Translation needs a language model set up on the server; without one the request is refused with a message. See [Captions](/docs/video/captions).
+## Analytics
 
-### Review and edit captions
-
-A track a person checked shows **Reviewed**. Owners and admins turn **Reviewed** on or off in the track's **…** menu. The download button saves the track as WebVTT or SRT.
-
-The pencil button opens **Edit captions**: a list of cues, each with its start, end and text. Add, remove or change cues, then choose **Save captions**. Saved captions count as reviewed and become **Uploaded**, so AI runs never replace them. You can upload an `.srt` file as well as a `.vtt` file.
+Once the video is ready, the **Analytics** tab shows its views, unique viewers, watch time and completion, views per day, devices, referring sites and audience retention, for 7, 30, 90 or 365 days or all time, with **Export CSV**. Plays in the dashboard are not counted. See [Analytics](/docs/video/analytics).
 
 ## Review
 
-The **Review** card asks a teammate to check the video before it goes public. **Ask for review** sets it to **Waiting for review**. Owners and admins then choose **Approve** or **Request changes** (with a comment). Anyone can add a comment. The history shows who did what. When the organization requires review, a member can make the video public only once it is approved. See [Review before publishing](/docs/video/videos#review-before-publishing).
+The **Review** tab asks a teammate to check the video before it goes public. **Ask for review** sets it to waiting. Owners and admins then choose **Approve** or **Request changes** (with a comment). Anyone can add a comment, and the history shows who did what. When the organization requires review, a member can make the video public only once it is approved. See [Review before publishing](/docs/video/videos#review-before-publishing).
 
 ## Playlists and takedown
 
-**Add to a playlist** in the header lists the organization's playlists with a check next to the ones holding the video. See [Playlists](/docs/dashboard/playlists).
+**Add to playlist** in the header's menu lists the organization's playlists with a check next to the ones holding the video. See [Playlists](/docs/dashboard/playlists).
 
-Owners and admins also see **Take down**. After you enter a reason and confirm, the video stops playing everywhere and the page shows **This video is taken down**, with **Reinstate**. See [Abuse reports and takedown](/docs/video/abuse-reports).
-
-## About this video
-
-The last card lists the **Video ID** (with **Copy video ID**), the **External ID** when set, the **Playback policy**, **Duration**, **Resolution**, **Aspect ratio**, **Created** and **Updated**.
-
-For owners and admins, a ready video also has **Generate storyboard**. Videos transcoded before scrub previews existed have no storyboard, the strip of thumbnails the player shows while you drag along the timeline. The button renders one from the kept source file, and the video keeps playing meanwhile.
+Owners and admins can **Take down** a video. After you enter a reason and confirm, it stops playing everywhere and the page shows **This video is taken down**, with **Reinstate**. See [Abuse reports and takedown](/docs/video/abuse-reports).
 
 ## Trashed videos
 
-A trashed video's page shows **This video is in the trash** in place of the player, with **Restore**, and for owners and admins **Delete permanently**. Deleting permanently removes the video and every stored file, and cannot be undone.
+A trashed video's page shows **This video is in the trash** in place of the player, with **Restore** and **Delete permanently** for owners and admins. Deleting permanently removes the video and every stored file, and cannot be undone.
