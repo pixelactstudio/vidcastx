@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PlaylistPage } from "#app/features/playlists";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/playlists/$playlistId")({
-  head: () => ({ meta: [{ title: "Playlist · Vidcastx" }] }),
+  head: () => pageHead("Playlist"),
   component: PlaylistRoute,
 });
 

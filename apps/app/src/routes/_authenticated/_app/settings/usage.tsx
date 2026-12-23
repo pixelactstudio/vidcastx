@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { USAGE_PERIODS, UsagePage } from "#app/features/analytics";
+import { pageHead } from "#app/lib/page-title";
 
 const UsageSearchSchema = z.object({
   period: z.enum(USAGE_PERIODS).optional().catch(undefined),
@@ -14,7 +15,7 @@ const UsageSearchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/_app/settings/usage")({
   validateSearch: UsageSearchSchema,
-  head: () => ({ meta: [{ title: "Usage · Vidcastx" }] }),
+  head: () => pageHead("Usage"),
   component: UsageRoute,
 });
 

@@ -2,6 +2,7 @@ import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { DATA_TABS, DataSettingsPage } from "#app/features/settings";
+import { pageHead } from "#app/lib/page-title";
 
 const DataSearchSchema = z.object({
   tab: z.enum(DATA_TABS).optional().catch(undefined),
@@ -9,7 +10,7 @@ const DataSearchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/_app/settings/data")({
   validateSearch: DataSearchSchema,
-  head: () => ({ meta: [{ title: "Data · Vidcastx" }] }),
+  head: () => pageHead("Data"),
   component: DataRoute,
 });
 

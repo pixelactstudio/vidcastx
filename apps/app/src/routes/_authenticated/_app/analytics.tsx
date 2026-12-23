@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { AnalyticsPage, ORGANIZATION_RANGES } from "#app/features/analytics";
+import { pageHead } from "#app/lib/page-title";
 
 const AnalyticsSearchSchema = z.object({
   // The router reads `?range=30` as a number.
@@ -15,7 +16,7 @@ const AnalyticsSearchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/_app/analytics")({
   validateSearch: AnalyticsSearchSchema,
-  head: () => ({ meta: [{ title: "Analytics · Vidcastx" }] }),
+  head: () => pageHead("Analytics"),
   component: AnalyticsRoute,
 });
 

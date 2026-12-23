@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { DIRECT_UPLOAD_STATUSES, DirectUploadsPage } from "#app/features/developers";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/developers/uploads")({
   validateSearch: z.object({
     status: z.enum(DIRECT_UPLOAD_STATUSES).optional().catch(undefined),
     page: z.number().int().positive().optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: "Direct uploads · Vidcastx" }] }),
+  head: () => pageHead("Direct uploads"),
   component: DirectUploadsRoute,
 });
 

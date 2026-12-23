@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { BroadcastPage } from "#app/features/live-streams";
+import { pageHead } from "#app/lib/page-title";
 
 export const Route = createFileRoute("/_authenticated/_app/live/$liveStreamId_/broadcast")({
-  head: () => ({ meta: [{ title: "Go live · Vidcastx" }] }),
+  head: () => pageHead("Go live"),
   component: BroadcastRoute,
 });
 

@@ -8,7 +8,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { Toaster } from "@vidcastx/ui/components/sonner";
 import { TooltipProvider } from "@vidcastx/ui/components/tooltip";
 
-import { publicEnvScript } from "#app/env";
+import { env, publicEnvScript } from "#app/env";
 import TanStackQueryDevtools from "#app/integrations/tanstack-query/devtools";
 import TanStackQueryProvider from "#app/integrations/tanstack-query/root-provider";
 import { useTheme } from "#app/lib/use-theme";
@@ -25,7 +25,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: "utf8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Vidcastx" },
+      { title: env.VITE_PRODUCT_NAME },
       { name: "theme-color", content: "#ff4d00" },
     ],
     links: [
