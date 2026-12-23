@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { VideoAnalyticsReport } from "#app/features/analytics/api/analytics";
@@ -14,7 +15,6 @@ import { FigureTile } from "#app/components/figure-tile";
 import { SectionHeading } from "#app/components/section";
 import { SharesCard } from "#app/components/shares-card";
 import { videoAnalyticsQueryOptions } from "#app/features/analytics/api/analytics";
-import { Change } from "#app/features/analytics/components/analytics-summary";
 import { AnnotationsButton } from "#app/features/analytics/components/annotations-button";
 import {
   countryName,
@@ -94,9 +94,16 @@ function Figures({ report }: { report: VideoAnalyticsReport }) {
           key={tile.label}
           label={tile.label}
           figure={
-            <span className="flex flex-wrap items-center gap-x-2">
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
               {tile.figure}
-              <Change change={tile.change} />
+              {/* Against the period before; small, so it stays beside the number in a quarter of the column. */}
+              {tile.change && tile.change !== "0%" ? (
+                <span
+                  className={cn("text-xs font-medium", tile.change.startsWith("-") ? "text-destructive" : "text-success")}
+                >
+                  {tile.change}
+                </span>
+              ) : null}
             </span>
           }
           text={tile.text}
@@ -136,7 +143,10 @@ function ViewsCard({
       title="Views per day"
       actions={
         canAnnotate && last ? (
-          <AnnotationsButton annotations={report.annotations} videoId={videoId} today={dayKey(last.day)} />
+          // The button is taller than the title's line; the card keeps the height of one without it.
+          <div className="-my-2">
+            <AnnotationsButton annotations={report.annotations} videoId={videoId} today={dayKey(last.day)} />
+          </div>
         ) : null
       }
       empty={viewed ? undefined : `No views in these ${String(report.days)} days`}
@@ -192,7 +202,7 @@ function Breakdowns({ report }: { report: VideoAnalyticsReport }) {
       : []),
   ];
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2">
       {cards.map((card) => (
         <SharesCard
           key={card.title}

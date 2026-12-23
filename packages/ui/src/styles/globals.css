@@ -499,3 +499,11 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * `:read-only` matches every select, so the fields' locked look would grey them all. Outside any layer on purpose,
+ * to win over that utility.
+ */
+select:read-only:enabled {
+  background-color: var(--background);
+}

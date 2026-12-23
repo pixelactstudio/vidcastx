@@ -53,6 +53,8 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
   const [missing, setMissing] = useState(false);
   const hintId = useId();
   const hasComment = comment.trim() !== "";
+  // While an answer is awaited the line says how to send it back; a refused press says it too.
+  const hinted = canDecide && (status === "pending" || missing);
 
   const send = (action: "request" | "approve" | "request_changes" | "comment") => {
     const text = comment.trim();
@@ -91,7 +93,7 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
           {review.data.events.map((event) => (
             <li key={event.id} className="flex gap-3">
               <Person name={event.actorName ?? "?"} />
-              <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+              <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1.5 wrap-anywhere">
                 <p className="text-muted-foreground">
                   <span className="text-foreground font-medium">{event.actorName ?? "Someone"}</span>{" "}
                   {ACTION_LABELS[event.action]} · <LocalDate value={event.createdAt} />
@@ -108,7 +110,7 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <Textarea
               aria-label="Review comment"
-              aria-describedby={canDecide ? hintId : undefined}
+              aria-describedby={hinted ? hintId : undefined}
               aria-invalid={missing}
               placeholder="Add a comment"
               className="min-h-21"
@@ -119,7 +121,7 @@ export function ReviewTab({ videoId, status, userName, canDecide }: ReviewTabPro
               }}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {canDecide ? (
+              {hinted ? (
                 <p
                   id={hintId}
                   aria-live="polite"

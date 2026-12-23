@@ -147,7 +147,7 @@ export function PlaybackIds({ videoId, canManage }: { videoId: string; canManage
 
   const columns: Column<PlaybackIdItem>[] = [
     { key: "id", header: "Playback ID", className: "w-full max-w-0", cell: (item) => <PlaybackId item={item} /> },
-    { key: "policy", header: "Policy", className: "whitespace-nowrap", cell: (item) => POLICY_NAMES[item.policy] },
+    { key: "policy", header: "Policy", className: "w-40 whitespace-nowrap", cell: (item) => POLICY_NAMES[item.policy] },
     { key: "revoke", header: <span className="sr-only">Revoke</span>, className: "text-right", cell: revokeButton },
   ];
 

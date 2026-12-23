@@ -25,7 +25,7 @@ function FileFacts({ video }: { video: VideoDetail }) {
   const ready = video.status === "ready";
 
   return (
-    <FactList labelWidth={124} className="grid gap-x-6 md:grid-cols-2">
+    <FactList labelWidth={124} className="grid gap-x-10 md:grid-cols-2">
       {ready ? (
         <Fact label="Formats">
           {video.hasVideo ? ["H.264", ...video.codecs.map((codec) => CODEC_LABELS[codec])].join(", ") : "Audio only"}

@@ -221,8 +221,8 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
         </span>
       ),
     },
-    { key: "source", header: "Made by", className: "whitespace-nowrap", cell: (track) => MADE_BY[track.source] },
-    { key: "review", header: "Review", className: "whitespace-nowrap", cell: review },
+    { key: "source", header: "Made by", className: "w-34 whitespace-nowrap", cell: (track) => MADE_BY[track.source] },
+    { key: "review", header: "Review", className: "w-36 whitespace-nowrap", cell: review },
     {
       key: "open",
       header: <span className="sr-only">Check</span>,
