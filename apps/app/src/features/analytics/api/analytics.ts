@@ -1,7 +1,7 @@
 import type { Treaty } from "@elysiajs/eden";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
-import type { AnalyticsRange } from "#app/features/analytics/utils/analytics-range";
+import type { AnalyticsRange, VideoRange } from "#app/features/analytics/utils/analytics-range";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
@@ -11,12 +11,12 @@ export type AnalyticsReport = Omit<OrganizationAnalytics, "topVideos">;
 
 export type VideoAnalyticsReport = Treaty.Data<ReturnType<typeof api.api.v1.videos>["analytics"]["get"]>;
 
-function rangeQuery(range: AnalyticsRange) {
+function rangeQuery(range: AnalyticsRange | VideoRange) {
   return range === "all" ? { range } : { days: Number(range) };
 }
 
 /** One video's viewer analytics over a range (MKT-01). */
-export function videoAnalyticsQueryOptions(orgId: string, videoId: string, range: AnalyticsRange) {
+export function videoAnalyticsQueryOptions(orgId: string, videoId: string, range: VideoRange) {
   return queryOptions({
     queryKey: [...queryKeys.analytics(orgId), "video", videoId, range] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).analytics.get({ query: rangeQuery(range) })),

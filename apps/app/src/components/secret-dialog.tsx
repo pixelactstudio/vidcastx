@@ -16,9 +16,11 @@ interface SecretDialogProps {
   open: boolean;
   title: string;
   description: ReactNode;
-  /** What to do with the secret, now that it will not be shown again. */
-  warningTitle: string;
+  /** What to do with the secret, now that it will not be shown again; left out when the description says it. */
+  warningTitle?: string;
   warning?: ReactNode;
+  /** The button that closes it. */
+  confirmLabel?: string;
   /** The secret itself, in copy fields or a code block. */
   children: ReactNode;
   onClose: () => void;
@@ -34,6 +36,7 @@ export function SecretDialog({
   description,
   warningTitle,
   warning,
+  confirmLabel = "I have saved it",
   children,
   onClose,
 }: SecretDialogProps) {
@@ -46,12 +49,14 @@ export function SecretDialog({
         </AlertDialogHeader>
         <div className="flex min-w-0 flex-col gap-4">
           {children}
-          <Notice kind="warning" title={warningTitle}>
-            {warning}
-          </Notice>
+          {warningTitle ? (
+            <Notice kind="warning" title={warningTitle}>
+              {warning}
+            </Notice>
+          ) : null}
         </div>
         <AlertDialogFooter>
-          <AlertDialogAction onClick={onClose}>I have saved it</AlertDialogAction>
+          <AlertDialogAction onClick={onClose}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

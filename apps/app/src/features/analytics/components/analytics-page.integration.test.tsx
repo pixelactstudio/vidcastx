@@ -77,22 +77,38 @@ describe("Analytics page (MKT-01)", () => {
 });
 
 describe("Video analytics (MKT-01)", () => {
-  const video = { videoId: "vid_launch", title: "Launch keynote", duration: 100, chapters: [], canAnnotate: true };
+  const video = {
+    videoId: "vid_launch",
+    title: "Launch keynote",
+    duration: 100,
+    uploadedAt: new Date("2025-01-05T10:00:00Z"),
+    chapters: [],
+    canAnnotate: true,
+  };
 
-  test("asks for the last 28 days, then for everything, which has nothing before it", async () => {
-    const api = installFakeApi().on("GET", VIDEO_ANALYTICS, ({ query }) =>
-      reply({ ...REPORT, retention: [], previousTotals: query.has("range") ? null : REPORT.previousTotals }),
-    );
+  test("asks for the last 30 days, then for everything", async () => {
+    const api = installFakeApi().on("GET", VIDEO_ANALYTICS, reply({ ...REPORT, retention: [] }));
     const { user } = await renderInApp(<VideoAnalytics {...video} />);
 
     expect(await screen.findByText("1,234")).toBeVisible();
+    expect(screen.getByText("60 today")).toBeVisible();
+    expect(screen.getByText("About 9 s a view")).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "All time" }));
 
-    expect(await screen.findAllByText("Since the first view")).not.toHaveLength(0);
-    expect(api.requestsTo("GET", VIDEO_ANALYTICS).map((request) => request.query.toString())).toEqual([
-      "days=28",
-      "range=all",
-    ]);
+    await waitFor(() => {
+      expect(api.requestsTo("GET", VIDEO_ANALYTICS).map((request) => request.query.toString())).toEqual([
+        "days=30",
+        "range=all",
+      ]);
+    });
+  });
+
+  test("looks back one week at a video just uploaded", async () => {
+    const api = installFakeApi().on("GET", VIDEO_ANALYTICS, reply({ ...REPORT, retention: [] }));
+    await renderInApp(<VideoAnalytics {...video} uploadedAt={new Date()} />);
+
+    expect(await screen.findByText("1,234")).toBeVisible();
+    expect(api.requestsTo("GET", VIDEO_ANALYTICS).map((request) => request.query.toString())).toEqual(["days=7"]);
   });
 
   test("shows how long people stay, and notes what happened on a day", async () => {

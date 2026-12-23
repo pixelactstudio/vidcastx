@@ -1,18 +1,13 @@
 /** The parts of a video's page, in order; the open one is in the address. */
-export const VIDEO_TABS = ["overview", "captions", "sharing", "analytics", "settings"] as const;
+export const VIDEO_TABS = ["details", "transcript", "captions", "access", "files", "analytics", "review"] as const;
 export type VideoTab = (typeof VIDEO_TABS)[number];
 
 export const VIDEO_TAB_LABELS: Record<VideoTab, string> = {
-  overview: "Overview",
-  captions: "Captions & audio",
-  sharing: "Sharing & access",
+  details: "Details",
+  transcript: "Transcript",
+  captions: "Captions and AI",
+  access: "Access",
+  files: "Files",
   analytics: "Analytics",
-  settings: "Settings",
+  review: "Review",
 };
-
-const VIEWER_TABS = new Set<VideoTab>(["overview", "captions", "analytics"]);
-
-/** The tabs someone gets: sharing and settings are for people who can change videos. */
-export function videoTabs(canEdit: boolean): VideoTab[] {
-  return VIDEO_TABS.filter((tab) => canEdit || VIEWER_TABS.has(tab));
-}

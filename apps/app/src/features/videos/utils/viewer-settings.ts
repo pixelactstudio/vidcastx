@@ -18,9 +18,12 @@ function overridePatch(value: Override): boolean | null {
   return value === "on";
 }
 
-export function viewerAccessValues(settings: VideoViewerSettings): ViewerAccessValues {
+export function viewerAccessValues(
+  settings: VideoViewerSettings,
+  visibility: "private" | "public" = "private",
+): ViewerAccessValues {
   return {
-    access: settings.access,
+    access: visibility === "public" ? "public" : settings.access,
     password: "",
     watchPage: overrideOf(settings.watchPageEnabled),
     embed: overrideOf(settings.embedEnabled),
@@ -38,7 +41,8 @@ export function viewerAccessValues(settings: VideoViewerSettings): ViewerAccessV
  */
 export function viewerAccessPatch(values: ViewerAccessValues): VideoViewerSettingsPatch {
   const patch: VideoViewerSettingsPatch = {
-    access: values.access,
+    // Public is the video's visibility; how a private one is let in stays as it was.
+    ...(values.access === "public" ? {} : { access: values.access }),
     watchPageEnabled: overridePatch(values.watchPage),
     embedEnabled: overridePatch(values.embed),
     embedDomains: values.ownDomains ? parseList(values.embedDomains) : null,

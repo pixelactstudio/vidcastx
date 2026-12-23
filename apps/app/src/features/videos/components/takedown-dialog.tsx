@@ -31,14 +31,14 @@ export function TakedownDialog({ videoId, open, onOpenChange }: TakedownDialogPr
         <DialogHeader>
           <DialogTitle>Take this video down?</DialogTitle>
           <DialogDescription>
-            It stops playing on the watch page, in embeds and in playlists. The file and its stats are kept, its open
-            abuse reports are marked dealt with, and owners and admins can restore playback.
+            It stops playing everywhere until you reinstate it. Its open reports are marked as actioned.
           </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="takedown-reason">Reason</FieldLabel>
           <Textarea
             id="takedown-reason"
+            className="min-h-21"
             value={reason}
             onChange={(event) => {
               setReason(event.target.value);

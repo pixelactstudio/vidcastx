@@ -3,21 +3,12 @@ import { BarListCard } from "#app/features/analytics/components/bar-list-card";
 import { countryName, deviceLabel, formatCount, formatRate } from "#app/features/analytics/utils/analytics-format";
 
 /** Where, on what and from which countries people watched. */
-export function BreakdownCards({
-  report,
-  sitesTitle,
-  sitesDescription,
-}: {
-  report: Pick<AnalyticsReport, "referrers" | "devices" | "countries">;
-  sitesTitle: string;
-  sitesDescription?: string;
-}) {
+export function BreakdownCards({ report }: { report: Pick<AnalyticsReport, "referrers" | "devices" | "countries"> }) {
   const deviceViews = report.devices.reduce((sum, row) => sum + row.views, 0);
   return (
     <>
       <BarListCard
-        title={sitesTitle}
-        description={sitesDescription}
+        title="Referring sites"
         empty="No views yet."
         rows={report.referrers.map((row) => ({
           label: row.referrer ?? "Direct or unknown",

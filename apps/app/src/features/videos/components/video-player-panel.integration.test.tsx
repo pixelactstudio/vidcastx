@@ -3,14 +3,17 @@ import { screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { VideoDetail } from "#app/features/videos/types";
-import { JobLogButton, ReadySoonCard, RenditionProgress } from "#app/features/videos/components/processing-details";
+import { JobLogButton, NotifyWhenReady, RenditionProgress } from "#app/features/videos/components/processing-details";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
 function renderPanel(video: VideoDetail, canManage = true) {
-  return renderInApp(<VideoPlayerPanel video={video} handle={null} onTimeUpdate={vi.fn()} canManage={canManage} />);
+  const onReplace = vi.fn();
+  return renderInApp(
+    <VideoPlayerPanel video={video} handle={null} onTimeUpdate={vi.fn()} canManage={canManage} onReplace={onReplace} />,
+  ).then((view) => ({ ...view, onReplace }));
 }
 
 describe("Video player panel", () => {
@@ -18,36 +21,47 @@ describe("Video player panel", () => {
     installFakeApi();
     await renderPanel(videoDetail({ status: "processing", progress: 42 }));
 
+    expect(screen.getByRole("heading", { name: "Processing 42%" })).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Processing" })).toHaveAttribute("aria-valuenow", "42");
   });
 
   test("retries a failed video from its kept source (TX-06)", async () => {
     const api = installFakeApi().on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_1" }));
     const { user } = await renderPanel(
-      videoDetail({ id: "vid_1", status: "failed", failureReason: "The file has no video stream." }),
+      videoDetail({ id: "vid_1", status: "failed", failureCode: "insufficient_storage" }),
     );
 
-    expect(screen.getByText("The file has no video stream.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.queryByRole("button", { name: "Replace file" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     await vi.waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/videos/:id/retry")).toHaveLength(1);
     });
   });
 
-  test("offers members no retry", async () => {
+  test("asks for another file when the file itself is the problem", async () => {
     installFakeApi();
-    await renderPanel(videoDetail({ status: "failed", failureReason: "Processing timed out" }), false);
+    const { user, onReplace } = await renderPanel(videoDetail({ status: "failed", failureCode: "no_video_stream" }));
 
-    expect(screen.getByText("Processing timed out")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Replace file" }));
+
+    expect(onReplace).toHaveBeenCalledOnce();
+  });
+
+  test("offers members no button", async () => {
+    installFakeApi();
+    await renderPanel(videoDetail({ status: "failed", failureCode: "timed_out" }), false);
+
+    expect(screen.getByText("Processing stopped. An owner or admin can try again.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   test("says a taken-down video plays nowhere", async () => {
     installFakeApi();
     await renderPanel(videoDetail({ takenDownAt: new Date("2026-12-20T10:00:00Z") }));
 
-    expect(screen.getByText("Playback is off")).toBeVisible();
+    expect(screen.getByText("Not playing while it is taken down")).toBeVisible();
   });
 });
 
@@ -91,7 +105,7 @@ describe("Processing details", () => {
   test("asks for an email when the video is ready", async () => {
     const path = "/api/v1/videos/vid_1/ready-notification";
     const api = installFakeApi().on("PUT", path, reply({ status: "on", videoId: "vid_1" }));
-    const { user } = await renderInApp(<ReadySoonCard video={videoDetail({ id: "vid_1", status: "processing" })} />);
+    const { user } = await renderInApp(<NotifyWhenReady video={videoDetail({ id: "vid_1", status: "processing" })} />);
 
     await user.click(screen.getByRole("switch", { name: "Email me when it's ready" }));
 

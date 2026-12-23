@@ -138,7 +138,7 @@ export function AnalyticsPage({
               </Card>
             </div>
             <div className="flex min-w-0 flex-col gap-6">
-              <BreakdownCards report={data} sitesTitle="Referring sites" />
+              <BreakdownCards report={data} />
             </div>
           </div>
           <p className="text-muted-foreground text-sm">

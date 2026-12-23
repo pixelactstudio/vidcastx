@@ -2,7 +2,9 @@
 export const ANALYTICS_RANGES = ["7", "28", "90", "all"] as const;
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
 
-export const DEFAULT_RANGE: AnalyticsRange = "28";
+/** A video's page looks further back than the organization's. */
+export const VIDEO_RANGES = ["7", "30", "90", "365", "all"] as const;
+export type VideoRange = (typeof VIDEO_RANGES)[number];
 
 export const RANGE_LABELS: Record<AnalyticsRange, string> = {
   "7": "7 days",

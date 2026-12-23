@@ -54,7 +54,6 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
 
   return (
     <form
-      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -73,8 +72,8 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
         <FileDropzone
           accept=".vtt,.srt,text/vtt,application/x-subrip"
           title="or drop it here"
-          description="WebVTT or SRT, at most 1 MB."
-          buttonLabel="Choose file"
+          description="WebVTT or SubRip (.vtt, .srt), up to 1 MB"
+          buttonLabel="Choose a file"
           onFiles={([chosen]) => {
             setFile(chosen ?? null);
             setSubmitError(null);
@@ -84,21 +83,21 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
           }}
         />
       )}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <form.AppField name="language">
           {(field) => (
             <field.TextField label="Language" placeholder="en" description="A code such as en, es or pt-BR." />
           )}
         </form.AppField>
         <form.AppField name="label">
-          {(field) => <field.TextField label="Label (optional)" placeholder="English" />}
+          {(field) => <field.TextField label="Name (optional)" placeholder="English" />}
         </form.AppField>
       </div>
       <FormError message={submitError} />
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Uploading...">Upload</form.SubmitButton>
+          <form.SubmitButton pendingLabel="Uploading…">Upload captions</form.SubmitButton>
         </form.AppForm>
       </DialogFooter>
     </form>
@@ -117,7 +116,9 @@ export function UploadCaptionsDialog({ videoId, open, onOpenChange }: DialogProp
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Upload captions</DialogTitle>
-          <DialogDescription>WebVTT or SRT. Replaces the track in that language.</DialogDescription>
+          <DialogDescription>
+            If the video already has captions in that language, the file replaces them.
+          </DialogDescription>
         </DialogHeader>
         <UploadCaptionsForm
           videoId={videoId}

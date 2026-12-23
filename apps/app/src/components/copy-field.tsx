@@ -13,6 +13,7 @@ interface CopyFieldProps {
   value: string;
   /** A secret gets a button that shows and hides it, and starts as said. */
   secret?: "visible" | "hidden";
+  /** A line of help under the field. */
   description?: string;
   /** A long value takes a second line where it does not fit, instead of being cut off. */
   wrap?: boolean;
@@ -36,6 +37,7 @@ export function CopyField({ id, label, value, secret, description, wrap = false 
             readOnly
             rows={1}
             value={value}
+            aria-describedby={description ? `${id}-description` : undefined}
             className="text-foreground field-sizing-content min-w-0 flex-1 resize-none bg-transparent py-1.5 font-mono text-sm break-all outline-none"
             onFocus={(event) => {
               event.currentTarget.select();
@@ -47,6 +49,7 @@ export function CopyField({ id, label, value, secret, description, wrap = false 
             type={hidden ? "password" : "text"}
             readOnly
             value={value}
+            aria-describedby={description ? `${id}-description` : undefined}
             className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
             onFocus={(event) => {
               event.currentTarget.select();
@@ -68,7 +71,11 @@ export function CopyField({ id, label, value, secret, description, wrap = false 
         ) : null}
         <CopyButton value={value} iconOnly />
       </div>
-      {description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
+      {description ? (
+        <p id={`${id}-description`} className="text-muted-foreground text-xs">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }

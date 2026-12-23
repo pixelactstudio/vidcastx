@@ -4,7 +4,7 @@ import type { VideoStatus } from "#app/features/videos/utils/video-status";
 export type AiStatus = VideoInsights["status"];
 
 const LABELS: Record<AiStatus, string> = {
-  disabled: "AI is not configured on this server.",
+  disabled: "AI is not configured on this server. Whoever runs the server can turn it on.",
   none: "Nothing has been generated yet.",
   pending: "Queued: waiting to start.",
   processing: "Working on the transcript, chapters and summary.",
@@ -22,7 +22,7 @@ const STAGE_LABELS: Record<AiStage["stage"], string> = {
   transcribe: "Transcript and captions",
   generate_metadata: "Chapters and summary",
   generate_tags: "Tags",
-  extract: "Extraction",
+  extract: "Answers to your question",
   embed: "Search index",
   translate: "Translation",
 };

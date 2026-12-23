@@ -30,5 +30,7 @@ test("a member uploads a video with progress and it becomes ready", async ({ pag
   await dialog.getByRole("link", { name: "Open video" }).click();
 
   await expect(page.getByRole("heading", { name: "Uploaded from the browser" })).toBeVisible();
-  await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible({ timeout: 4 * 60_000 });
+  // The page shows the view count and the player once the video is ready.
+  await expect(page.getByText("0 views", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(page.locator("vidcastx-player")).toBeVisible();
 });
