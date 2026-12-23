@@ -43,6 +43,7 @@ const MATCH = {
   inMetadata: true,
   inTranscript: true,
   held: false,
+  thumbnailUrl: null,
 };
 
 /** A fake API for the Data page: exports, retention, holds and discovery. */

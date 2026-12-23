@@ -4,7 +4,6 @@ import { describe, expect, test } from "vitest";
 
 import { SearchPage } from "#app/features/search/components/search-page";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
-import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
 const ROUTES = ["/search", "/videos/$videoId"];
@@ -22,6 +21,9 @@ function hit(
     videoId: "vid_weekly",
     title: "Weekly sync",
     playbackId: "pb_weekly",
+    createdAt: "2026-12-01T10:00:00.000Z",
+    duration: 600,
+    thumbnailUrl: "https://cdn.example.test/weekly.jpg",
     startSeconds: 0,
     endSeconds: null,
     snippet: null,
@@ -36,11 +38,7 @@ function fakeSearchServer(response: {
   results: ReturnType<typeof hit>[];
   nextCursor?: string | null;
 }) {
-  return installFakeApi()
-    .on("GET", "/api/v1/search", reply(response))
-    .on("GET", "/api/v1/videos/:id", (_request, { id }) =>
-      reply(videoDetail({ id, thumbnailUrl: `https://cdn.example.test/${id}.jpg` })),
-    );
+  return installFakeApi().on("GET", "/api/v1/search", reply(response));
 }
 
 describe("Search page", () => {
@@ -72,6 +70,11 @@ describe("Search page", () => {
       "href",
       "/videos/vid_launch?t=3725",
     );
+    expect(weekly).toHaveTextContent("Dec 1, 2026");
+    expect(weekly).toHaveTextContent("10:00");
+    expect(weekly.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/weekly.jpg");
+    // The results carry all of it: no request per video.
+    expect(api.requests).toHaveLength(1);
     expect(screen.getByText("Matched by words and meaning")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/search").map((request) => Object.fromEntries(request.query))).toEqual([
       { q: "beta", limit: "20" },
