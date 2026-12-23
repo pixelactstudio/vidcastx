@@ -12,10 +12,12 @@ interface CopyFieldProps {
   value: string;
   /** A secret gets a button that shows and hides it, and starts as said. */
   secret?: "visible" | "hidden";
+  /** A line of help under the field. */
+  description?: string;
 }
 
 /** A read-only machine value (ID, key, URL) in mono, with a copy button inside the field. */
-export function CopyField({ id, label, value, secret }: CopyFieldProps) {
+export function CopyField({ id, label, value, secret, description }: CopyFieldProps) {
   const [hidden, setHidden] = useState(secret === "hidden");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -26,6 +28,7 @@ export function CopyField({ id, label, value, secret }: CopyFieldProps) {
           type={hidden ? "password" : "text"}
           readOnly
           value={value}
+          aria-describedby={description ? `${id}-description` : undefined}
           className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
           onFocus={(event) => {
             event.currentTarget.select();
@@ -46,6 +49,11 @@ export function CopyField({ id, label, value, secret }: CopyFieldProps) {
         ) : null}
         <CopyButton value={value} iconOnly />
       </div>
+      {description ? (
+        <p id={`${id}-description`} className="text-muted-foreground text-xs">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }

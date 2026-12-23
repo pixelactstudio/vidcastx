@@ -17,12 +17,14 @@ interface ErrorStateProps {
   title?: string;
   error: unknown;
   onRetry?: () => void;
+  /** Words in place of the error's own. */
+  description?: string;
   /** Another way on than asking again. */
   action?: ReactNode;
 }
 
 /** A failed load, with the reason and an optional retry. */
-export function ErrorState({ title = "Something went wrong", error, onRetry, action }: ErrorStateProps) {
+export function ErrorState({ title = "Something went wrong", error, description, onRetry, action }: ErrorStateProps) {
   return (
     <Empty>
       <EmptyHeader>
@@ -30,7 +32,7 @@ export function ErrorState({ title = "Something went wrong", error, onRetry, act
           <AlertCircle />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{errorMessage(error, "Unexpected error")}</EmptyDescription>
+        <EmptyDescription>{description ?? errorMessage(error, "Unexpected error")}</EmptyDescription>
       </EmptyHeader>
       {action || onRetry ? (
         <EmptyContent>

@@ -12,15 +12,18 @@ interface TimeInputProps {
   /** Seconds. */
   value: number;
   onChange: (next: number) => void;
+  /** Whole seconds read as `1:30`; milliseconds show only when there are some. Captions keep them. */
+  compact?: boolean;
   className?: string;
 }
 
 /** A time of a video, typed as `m:ss.mmm` or seconds; anything else goes back to what it was on leaving the field. */
-export function TimeInput({ id, label, value, onChange, className }: TimeInputProps) {
-  const [text, setText] = useState(formatClock(value));
+export function TimeInput({ id, label, value, onChange, compact = false, className }: TimeInputProps) {
+  const shown = compact ? formatClock(value).replace(/\.000$/, "") : formatClock(value);
+  const [text, setText] = useState(shown);
   useEffect(() => {
-    setText(formatClock(value));
-  }, [value]);
+    setText(shown);
+  }, [shown]);
   return (
     <Input
       id={id}
@@ -32,7 +35,7 @@ export function TimeInput({ id, label, value, onChange, className }: TimeInputPr
       }}
       onBlur={() => {
         const parsed = parseClock(text);
-        if (parsed === null) setText(formatClock(value));
+        if (parsed === null) setText(shown);
         else onChange(parsed);
       }}
     />
