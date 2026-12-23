@@ -1,25 +1,52 @@
+import type { LucideIcon } from "lucide-react";
+import { ArrowUpRight, Code } from "lucide-react";
+
+import { Button } from "@vidcastx/ui/components/button";
+
 import { env } from "#app/env";
 import { API_REFERENCE_PATH, apiReferenceUrl } from "#app/features/developers/utils/docs-url";
 
-/** Points at the API reference: a link when the docs site address is configured, its path otherwise. */
-export function DocsNote() {
-  const url = apiReferenceUrl(env.VITE_DOCS_URL);
+interface DocsNoteProps {
+  icon: LucideIcon;
+  text: string;
+  linkLabel: string;
+  path?: string;
+}
+
+/** The note above a list, with the docs page to read: a link when the docs address is set, its path otherwise. */
+export function DocsNote({ icon: Icon, text, linkLabel, path = API_REFERENCE_PATH }: DocsNoteProps) {
+  const url = apiReferenceUrl(env.VITE_DOCS_URL, path);
   return (
-    <p className="text-muted-foreground text-sm">
+    <div className="bg-secondary text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-sm">
+      <Icon className="text-quaternary size-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 basis-64">{text}</p>
       {url ? (
-        <>
-          See the{" "}
-          <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-            API reference
-          </a>{" "}
-          in the docs.
-        </>
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-secondary inline-flex items-center gap-1.5 font-semibold hover:underline"
+        >
+          {linkLabel}
+          <ArrowUpRight className="size-4" aria-hidden />
+        </a>
       ) : (
-        <>
-          See the API reference in the docs site under{" "}
-          <code className="bg-muted rounded-md px-1 py-0.5">{API_REFERENCE_PATH}</code>.
-        </>
+        <span>
+          {linkLabel}: <code className="bg-muted rounded-md px-1 py-0.5">{path}</code>
+        </span>
       )}
-    </p>
+    </div>
+  );
+}
+
+/** A page header's link to the API reference; nothing when the docs address is not set. */
+export function ApiReferenceButton() {
+  const url = apiReferenceUrl(env.VITE_DOCS_URL);
+  if (!url) return null;
+  return (
+    <Button variant="outline" nativeButton={false} render={<a href={url} target="_blank" rel="noreferrer" />}>
+      <Code />
+      API reference
+    </Button>
   );
 }

@@ -28,9 +28,9 @@ export type ApiKeyResource = (typeof API_KEY_RESOURCES)[number]["id"];
 export type ResourceAccess = Record<ApiKeyResource, AccessLevel>;
 
 export const ACCESS_LEVELS: readonly { value: AccessLevel; label: string }[] = [
-  { value: "none", label: "No access" },
+  { value: "none", label: "None" },
   { value: "read", label: "Read" },
-  { value: "write", label: "Read & write" },
+  { value: "write", label: "Write" },
 ];
 
 /** No access to anything: the starting point of a restricted key. */
@@ -70,6 +70,23 @@ export function describeScopes(scopes: readonly ApiKeyScope[]): string {
   return parts.length > 0 ? parts.join(", ") : "No access";
 }
 
+/** A key's access in a few words for its chip: "Full access", or "Videos read · Uploads". */
+export function accessChip(scopes: readonly ApiKeyScope[]): string {
+  const { fullAccess, access } = accessFromScopes(scopes);
+  if (fullAccess) return "Full access";
+  const parts = API_KEY_RESOURCES.filter(({ id }) => access[id] !== "none").map(({ id, label }) =>
+    access[id] === "write" ? label : `${label} read`,
+  );
+  return parts.length > 0 ? parts.join(" · ") : "No access";
+}
+
+/** A key unused this long is worth a look: it may no longer be needed. */
+const STALE_AFTER_MS = 30 * 86_400_000;
+
+export function isStaleKey(lastUsedAt: Date | string, now: number): boolean {
+  return now - new Date(lastUsedAt).getTime() > STALE_AFTER_MS;
+}
+
 /** How long a new key lives. */
 export const KEY_LIFETIMES = [
   { value: "never", label: "Never", days: null },
@@ -89,8 +106,4 @@ export function expiryFrom(lifetime: KeyLifetime, now: Date = new Date()): strin
 
 export function isKeyLifetime(value: string): value is KeyLifetime {
   return KEY_LIFETIMES.some((entry) => entry.value === value);
-}
-
-export function isAccessLevel(value: string): value is AccessLevel {
-  return ACCESS_LEVELS.some((entry) => entry.value === value);
 }
