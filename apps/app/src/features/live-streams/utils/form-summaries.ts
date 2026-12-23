@@ -7,7 +7,11 @@ export function deliverySummary({ mode, latency, webrtcPlayback }: LiveStreamFor
   return `${mode === "standard" ? "Standard" : "Passthrough"} mode, ${latency} latency${webrtc}`;
 }
 
-export function sessionsSummary({ recordingEnabled, reconnectWindowSeconds, dvrWindowMinutes }: LiveStreamForm): string {
+export function sessionsSummary({
+  recordingEnabled,
+  reconnectWindowSeconds,
+  dvrWindowMinutes,
+}: LiveStreamForm): string {
   const dvr = dvrWindowMinutes > 0 ? `${String(dvrWindowMinutes)} min DVR` : "no DVR";
   const recorded = recordingEnabled ? "Recorded" : "Not recorded";
   return `${recorded}, ${String(reconnectWindowSeconds)} s to reconnect, ${dvr}`;

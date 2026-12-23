@@ -120,7 +120,11 @@ export function SessionsList({ stream, now }: { stream: LiveStream; now: number 
   }
   if (sessions.data?.length === 0) {
     return (
-      <EmptyState icon={Signal01} title="No sessions yet" description="Each time the stream goes live, one appears here." />
+      <EmptyState
+        icon={Signal01}
+        title="No sessions yet"
+        description="Each time the stream goes live, one appears here."
+      />
     );
   }
   const rows = sessions.data ?? [];

@@ -11,8 +11,8 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { AccessibilityVideo } from "#app/features/accessibility/api/accessibility-queries";
 import type { Column } from "#app/components/data-table";
+import type { AccessibilityVideo } from "#app/features/accessibility/api/accessibility-queries";
 import { DataTable } from "#app/components/data-table";
 import { ErrorState } from "#app/components/error-state";
 import { ListRow } from "#app/components/list-row";

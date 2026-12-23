@@ -5,12 +5,7 @@ import { Button } from "@vidcastx/ui/components/button";
 import type { Share } from "#app/components/shares-card";
 import type { AnalyticsReport } from "#app/features/analytics/api/analytics";
 import { SharesCard } from "#app/components/shares-card";
-import {
-  countryName,
-  deviceLabel,
-  formatBig,
-  formatPlayed,
-} from "#app/features/analytics/utils/analytics-format";
+import { countryName, deviceLabel, formatBig, formatPlayed } from "#app/features/analytics/utils/analytics-format";
 
 /** How many parts of a long list are open at first. */
 const OPEN_PARTS = 5;

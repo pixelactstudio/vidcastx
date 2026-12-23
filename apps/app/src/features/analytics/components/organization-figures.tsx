@@ -99,9 +99,7 @@ export function OrganizationFigures({ report }: { report: AnalyticsReport }) {
         figure={
           <Figure
             change={
-              previous && previous.views > 0
-                ? formatRateChange(totals.completionRate, previous.completionRate)
-                : null
+              previous && previous.views > 0 ? formatRateChange(totals.completionRate, previous.completionRate) : null
             }
           >
             {formatRate(totals.completionRate)}

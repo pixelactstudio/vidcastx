@@ -51,7 +51,9 @@ function ObsSettings({ server }: { server: string }) {
   return (
     <Section
       title="OBS settings"
-      actions={<CopyButton size="default" label="Copy OBS settings" value={obsSettingsText({ server, obsStreamKey: null })} />}
+      actions={
+        <CopyButton size="default" label="Copy OBS settings" value={obsSettingsText({ server, obsStreamKey: null })} />
+      }
     >
       <Table aria-label="OBS settings" className="border-border border-t">
         <TableBody>

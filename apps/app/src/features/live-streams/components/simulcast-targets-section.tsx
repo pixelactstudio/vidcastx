@@ -50,17 +50,15 @@ function TargetRow({
 }) {
   const failing = target.status === "retrying" || target.status === "failed";
   return (
-    <li className="border-border flex flex-col gap-1 border-b py-3 first:pt-0 last:border-b-0" data-testid="simulcast-target">
+    <li
+      className="border-border flex flex-col gap-1 border-b py-3 first:pt-0 last:border-b-0"
+      data-testid="simulcast-target"
+    >
       <div className="flex min-h-6 items-center gap-2">
         <p className="text-foreground min-w-0 flex-1 truncate font-medium">{target.name}</p>
         <TargetStatus target={target} />
         {canManage && target.status === "failed" ? (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Reconnect ${target.name}`}
-            onClick={onReconnect}
-          >
+          <Button variant="ghost" size="icon-xs" aria-label={`Reconnect ${target.name}`} onClick={onReconnect}>
             <RefreshCw01 />
           </Button>
         ) : null}
@@ -147,7 +145,9 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
           }}
         />
       ) : null}
-      {targets.data?.length === 0 ? <p className="text-muted-foreground">This stream plays only through Vidcastx.</p> : null}
+      {targets.data?.length === 0 ? (
+        <p className="text-muted-foreground">This stream plays only through Vidcastx.</p>
+      ) : null}
       {targets.data && targets.data.length > 0 ? (
         <ul aria-label="Simulcast targets">
           {targets.data.map((target) => (
