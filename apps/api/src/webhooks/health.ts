@@ -37,7 +37,7 @@ async function managers(orgId: string): Promise<{ email: string; organizationNam
 }
 
 /** Tell the organization's owners and admins; a mail that cannot be sent is logged, never thrown. */
-async function notifyManagers(orgId: string, heading: string, message: string): Promise<void> {
+async function notifyManagers(orgId: string, endpointId: string, heading: string, message: string): Promise<void> {
   const recipients = await managers(orgId);
   const results = await Promise.allSettled(
     recipients.map(async ({ email, organizationName }) =>
@@ -48,7 +48,7 @@ async function notifyManagers(orgId: string, heading: string, message: string): 
           organizationName,
           heading,
           message,
-          webhooksUrl: `${webAppOrigin(env)}/developers/webhooks`,
+          webhooksUrl: `${webAppOrigin(env)}/developers/webhooks/${endpointId}`,
         }),
       }),
     ),
@@ -101,6 +101,7 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
   if (before.failingSince === null) {
     await notifyManagers(
       endpoint.orgId,
+      endpointId,
       "A webhook endpoint is failing",
       `Deliveries to ${endpoint.url} failed after every retry. Vidcastx keeps sending new events; ` +
         (webhookSettings.autoDisableDays > 0
@@ -120,6 +121,7 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
   if (disabled.length === 0) return;
   await notifyManagers(
     endpoint.orgId,
+    endpointId,
     "A webhook endpoint was turned off",
     `${reason}: ${endpoint.url}. Fix the receiver, turn the endpoint back on and resend the failed deliveries from the dashboard.`,
   );
