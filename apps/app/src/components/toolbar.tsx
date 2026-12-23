@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useRef } from "react";
-import { ChevronDown, SearchLg, XClose } from "@untitledui/icons";
+import { ChevronDown, FilterLines, SearchLg, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -74,6 +74,8 @@ interface FilterMenuProps<T extends string> {
   prefix?: string;
   /** What the button says once applied, when the choice's own name does not say enough. */
   chosenText?: string;
+  /** On a phone the button is the filter icon alone: the search field gets the row. */
+  phoneIcon?: boolean;
 }
 
 /** A filter: a quiet button that opens its choices (a sheet on a phone). Applied, it has a ground and a clear button. */
@@ -85,6 +87,7 @@ export function FilterMenu<T extends string>({
   onValueChange,
   prefix,
   chosenText,
+  phoneIcon = false,
 }: FilterMenuProps<T>) {
   const chosen = options.find((option) => option.value === value);
   const chosenLabel = chosen && prefix ? `${prefix}: ${chosen.label}` : chosen?.label;
@@ -96,10 +99,20 @@ export function FilterMenu<T extends string>({
         <DropdownMenuTrigger
           ref={trigger}
           aria-label={`${label}: ${chosen?.label ?? anyLabel}`}
-          render={<Button variant="ghost" className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground")} />}
+          render={
+            <Button
+              variant="ghost"
+              className={cn(
+                "pr-2.5 pointer-coarse:h-11",
+                phoneIcon && "max-md:border-input max-md:bg-card max-md:w-11 max-md:px-0",
+                chosen && "text-foreground",
+              )}
+            />
+          }
         >
-          {text}
-          {chosen ? null : <ChevronDown />}
+          {phoneIcon ? <FilterLines className="md:hidden" /> : null}
+          <span className={cn(phoneIcon && "max-md:hidden")}>{text}</span>
+          {chosen ? null : <ChevronDown className={cn(phoneIcon && "max-md:hidden")} />}
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuRadioGroup

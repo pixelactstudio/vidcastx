@@ -4,13 +4,14 @@ import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItemText,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { OrgRole } from "#app/lib/permissions";
-import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
+import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "#app/features/members/utils/role-labels";
 
 /** A role in the table that can be changed where it stands. */
 export function RoleMenu({
@@ -36,7 +37,7 @@ export function RoleMenu({
         {ROLE_LABELS[role]}
         <ChevronDown />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-40">
+      <DropdownMenuContent className="w-80">
         <DropdownMenuRadioGroup
           value={role}
           onValueChange={(next: unknown) => {
@@ -46,7 +47,7 @@ export function RoleMenu({
         >
           {roles.map((option) => (
             <DropdownMenuRadioItem key={option} value={option}>
-              {ROLE_LABELS[option]}
+              <DropdownMenuItemText title={ROLE_LABELS[option]} description={ROLE_DESCRIPTIONS[option]} />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
