@@ -2,13 +2,20 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
+import { Toaster } from "@vidcastx/ui/components/sonner";
+
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import { DeliveryPage } from "#app/features/developers/components/delivery-page";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 import { webhookDelivery, webhookDetail } from "#app/test/webhook-fixtures";
 
-const PATHS = ["/developers/webhooks", "/developers/webhooks/$webhookId", "/videos/$videoId"];
+const PATHS = [
+  "/developers/webhooks",
+  "/developers/webhooks/$webhookId",
+  "/developers/webhooks/$webhookId/deliveries/$deliveryId",
+  "/videos/$videoId",
+];
 
 function fakeDelivery(delivery: WebhookDelivery) {
   return installFakeApi()
@@ -20,7 +27,13 @@ function fakeDelivery(delivery: WebhookDelivery) {
 
 async function render(delivery: WebhookDelivery) {
   const api = fakeDelivery(delivery);
-  const view = await renderInApp(<DeliveryPage webhookId="wh_prod" deliveryId="whd_1" />, { paths: PATHS });
+  const view = await renderInApp(
+    <>
+      <DeliveryPage webhookId="wh_prod" deliveryId="whd_1" />
+      <Toaster />
+    </>,
+    { paths: PATHS },
+  );
   await screen.findByRole("heading", { level: 1, name: delivery.eventType });
   return { api, ...view };
 }
@@ -58,6 +71,7 @@ describe("Delivery page", () => {
     await waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/webhooks/wh_prod/deliveries/whd_1/retry")).toHaveLength(1);
     });
+    expect(await screen.findByRole("button", { name: "Open it" })).toBeInTheDocument();
   });
 
   test("shows a long payload's start until asked for all of it", async () => {
