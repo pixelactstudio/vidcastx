@@ -1,4 +1,5 @@
 import type { Icon } from "@vidcastx/ui/lib/icon";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AlertCircle, AlertTriangle, Clock, Film01, Lock01, RefreshCw01, User01, Users01 } from "@untitledui/icons";
 
@@ -42,11 +43,14 @@ function TryAgain() {
 /** Signs the viewer out and on to sign-in, which then brings them back to the video. */
 function OtherAccount({ returnTo }: { returnTo: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const signInAgain = async () => {
     // Loaded on the click: a viewer's page carries no sign-in code.
     const { signOut } = await import("#app/features/auth");
     const result = await signOut();
     if (!result.ok) console.error("could not sign out before signing in again", result.message);
+    // The next person must not see what this one was shown.
+    queryClient.clear();
     await navigate({ to: "/sign-in", search: { redirect: returnTo } });
   };
   return (
