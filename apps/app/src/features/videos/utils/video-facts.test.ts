@@ -6,6 +6,6 @@ test("describes the source with what is known", () => {
   const source = { codec: "h264", width: 3840, height: 2160, fps: 29.97003, bytes: 1_073_741_824 };
   expect(sourceText(source, null)).toBe("3840×2160 · H.264 · 29.97 fps · 1.0 GB");
   expect(sourceText({ ...source, codec: "dnxhd", fps: 0, bytes: 0 }, null)).toBe("3840×2160 · dnxhd");
-  expect(sourceText(null, "1920x1080")).toBe("1920×1080");
+  expect(sourceText(null, "1080p")).toBe("1080p");
   expect(sourceText(null, null)).toBeNull();
 });

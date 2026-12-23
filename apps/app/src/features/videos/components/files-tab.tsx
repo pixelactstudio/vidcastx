@@ -21,7 +21,6 @@ function FileFacts({ video }: { video: VideoDetail }) {
   const running = video.transcode;
   const ladder = running ? running.renditions.map((rendition) => rendition.name) : video.renditions;
   const source = sourceText(video.source, video.resolution);
-  const height = video.resolution?.split("x")[1];
   const ready = video.status === "ready";
 
   return (
@@ -31,7 +30,7 @@ function FileFacts({ video }: { video: VideoDetail }) {
           {video.hasVideo ? ["H.264", ...video.codecs.map((codec) => CODEC_LABELS[codec])].join(", ") : "Audio only"}
         </Fact>
       ) : null}
-      {height ? <Fact label="Resolution">{`${height}p`}</Fact> : null}
+      {video.resolution ? <Fact label="Resolution">{video.resolution}</Fact> : null}
       {ready ? <Fact label="Encryption">{video.encrypted ? "AES-128" : "None"}</Fact> : null}
       {video.aspectRatio ? <Fact label="Shape">{video.aspectRatio}</Fact> : null}
       {source ? <Fact label="Source">{source}</Fact> : null}

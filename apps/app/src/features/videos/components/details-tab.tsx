@@ -100,10 +100,9 @@ function dateFact(value: Date) {
 function Facts({ video }: { video: VideoDetail }) {
   const { id: orgId } = useActiveOrg();
   const captions = useQuery(captionsQueryOptions(orgId, video.id));
-  const height = video.resolution?.split("x")[1];
   const left: [string, ReactNode][] = [
     ["Duration", video.duration === null ? NONE : formatDuration(video.duration)],
-    ["Resolution", height ? `${height}p` : NONE],
+    ["Resolution", video.resolution ?? NONE],
     ["Aspect ratio", video.aspectRatio ?? NONE],
     ["Created", dateFact(video.createdAt)],
     ["Updated", dateFact(video.updatedAt)],

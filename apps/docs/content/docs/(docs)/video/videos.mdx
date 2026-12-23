@@ -40,7 +40,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
   "failureReason": null,
   "duration": 1834,
   "resolution": "1080p",
-  "aspectRatio": null,
+  "aspectRatio": "16:9",
   "views": 42,
   "tags": ["onboarding", "2026"],
   "metadata": { "customer": "acme", "lesson": "4" },
@@ -77,7 +77,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `failureCode`      | string or null  | The same reason as a stable name, such as `timed_out`.                                                                                                                                                                                                            |
 | `duration`         | integer or null | Length in whole seconds, once the transcoder has probed the file.                                                                                                                                                                                                 |
 | `resolution`       | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p unless `maxResolution` or the server allows more; see [Renditions and transcoding](/docs/video/transcoding). `null` for an audio-only video. |
-| `aspectRatio`      | string or null  | Not filled in yet: always `null`.                                                                                                                                                                                                                                 |
+| `aspectRatio`      | string or null  | The picture's shape as a viewer sees it, such as `16:9` or `9:16`, from when the transcoder has looked at the file. `null` before that, for an audio-only video, and for videos transcoded before this field was filled in.                                                                                                                                                                                                                                 |
 | `hasVideo`         | boolean         | `false` for an [audio-only video](/docs/video/audio).                                                                                                                                                                                                             |
 | `mp4Support`       | string or null  | [Downloads](/docs/video/downloads): `none`, `capped-1080p`, `video-only` or `audio-only`. `null` follows the organization.                                                                                                                                                      |
 | `maxResolution`    | integer or null | Top rendition for the next transcode (`720` to `2160`). `null` follows the organization.                                                                                                                                                                          |

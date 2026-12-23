@@ -46,6 +46,7 @@ import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
 import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
+import { aspectRatioOf } from "./aspect-ratio";
 import { callerFields } from "./caller-fields";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
 import type { Onlooker } from "./folder-filter";
@@ -910,7 +911,11 @@ export const VideoService = {
       const before = info.worker === undefined ? video.transcodeInfo : { startedAt: new Date().toISOString() };
       await tx
         .update(videos)
-        .set({ transcodeInfo: { ...before, ...info }, duration })
+        .set({
+          transcodeInfo: { ...before, ...info },
+          duration,
+          aspectRatio: info.source && aspectRatioOf(info.source),
+        })
         .where(eq(videos.id, videoId));
       if (playbackKey !== undefined) await VideoService.addProcessingAssets(videoId, { playbackKey }, tx);
       return { ok: true as const, playbackId: video.playbackId };

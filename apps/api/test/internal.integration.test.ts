@@ -99,7 +99,7 @@ describe("PATCH /api/internal/videos/:id/status", () => {
         thumbnailKey: `thumbnails/${session.orgId}/${video.id}.jpg`,
         previewKey: `previews/${session.orgId}/${video.id}.webm`,
         duration: 42,
-        resolution: "1920x1080",
+        resolution: "1080p",
       },
       auth(),
     );
@@ -111,6 +111,26 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     expect(read?.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
     expect(read?.thumbnailUrl).toContain(`thumbnails/${session.orgId}/${video.id}.jpg`);
     expect(read?.previewUrl).toContain(`previews/${session.orgId}/${video.id}.webm`);
+  });
+
+  it("records the shape of the picture from the transcoder's look at the source", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const sourceOf = (width: number, height: number) => ({ codec: "h264", width, height, fps: 30, bytes: 1000 });
+    const report = async (body: { worker?: string; source?: ReturnType<typeof sourceOf>; duration?: number }) =>
+      api.internal.videos({ id: video.id }).transcode.put(body, auth());
+    const shape = async () =>
+      (await api.v1.videos({ id: video.id }).get({ headers: session.headers })).data?.aspectRatio;
+
+    expect(await shape()).toBeNull();
+    expect((await report({ worker: "worker-1", source: sourceOf(1080, 1920) })).status).toBe(200);
+    expect(await shape()).toBe("9:16");
+    // A later report without the source keeps it.
+    await report({ duration: 42 });
+    expect(await shape()).toBe("9:16");
+    // The same video transcoded again from an audio-only file has no picture.
+    await report({ worker: "worker-1", source: sourceOf(0, 0) });
+    expect(await shape()).toBeNull();
   });
 
   it("records the extracted speech track as an audio asset", async () => {
