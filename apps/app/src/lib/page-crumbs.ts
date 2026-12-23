@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 export interface PageCrumb {
   label: string;
   /** The list it leads back to. */
-  to?: "/library" | "/playlists" | "/live/streams";
+  to?: "/library" | "/playlists" | "/live/streams" | "/settings";
   /** With `/library`: the folder it opens. */
   folder?: string;
   /** With `/live/streams`: the stream it opens. */
