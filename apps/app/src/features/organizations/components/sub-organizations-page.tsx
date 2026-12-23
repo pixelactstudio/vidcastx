@@ -62,7 +62,7 @@ function IsChild({ parent }: { parent: { id: string; name: string } }) {
   const canOpenParent = organizations.some((organization) => organization.id === parent.id);
   return (
     <>
-      <PageHeader tight title="Child organizations" description={<Description />} />
+      <PageHeader title="Child organizations" description={<Description />} />
       <EmptyState
         icon={Building02}
         title={`${name} is a child organization itself`}
@@ -145,7 +145,7 @@ function Children() {
 
   return (
     <>
-      <PageHeader tight title="Child organizations" description={<Description />} actions={none ? undefined : newButton} />
+      <PageHeader title="Child organizations" description={<Description />} actions={none ? undefined : newButton} />
       {body()}
 
       <ChildOrganizationDialog
@@ -199,7 +199,7 @@ export function SubOrganizationsPage() {
     if (!canManage) {
       return (
         <>
-          <PageHeader tight title="Child organizations" description={<Description />} />
+          <PageHeader title="Child organizations" description={<Description />} />
           <RestrictedState what="child organizations" />
         </>
       );
@@ -207,5 +207,5 @@ export function SubOrganizationsPage() {
     return parent === null ? <Children /> : <IsChild parent={parent} />;
   }
 
-  return <div className="flex w-full flex-col gap-6">{content()}</div>;
+  return <div className="flex w-full flex-col gap-4 md:gap-5">{content()}</div>;
 }

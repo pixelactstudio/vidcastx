@@ -118,7 +118,7 @@ function AuditLog() {
 
   return (
     <>
-      <PageHeader tight
+      <PageHeader
         title="Audit log"
         description={<Description />}
         actions={
@@ -147,12 +147,12 @@ function AuditLog() {
 export function AuditLogPage() {
   const canManage = useCanManage();
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-4 md:gap-5">
       {canManage ? (
         <AuditLog />
       ) : (
         <>
-          <PageHeader tight title="Audit log" description={<Description />} />
+          <PageHeader title="Audit log" description={<Description />} />
           <RestrictedState what="the audit log" />
         </>
       )}
