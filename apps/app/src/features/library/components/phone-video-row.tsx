@@ -33,7 +33,7 @@ export function PhoneVideoRow({ video, selection }: { video: PhoneVideo; selecti
   return (
     <ListRow
       edges="none"
-      className={cn("relative items-start py-2.75 select-none", selected && "bg-selected/70 -mx-2 rounded-md px-2")}
+      className={cn("relative items-start py-2 select-none", selected && "bg-selected/70 -mx-2 rounded-md px-2")}
       lead={
         <span className="relative flex">
           <Thumbnail large url={video.thumbnailUrl} duration={video.duration} />

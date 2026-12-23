@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowRight } from "@untitledui/icons";
+import { ArrowRight } from "@untitledui/icons";
 
-import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import { ErrorState } from "#app/components/error-state";
 import { Section } from "#app/components/section";
 import { PhoneVideoRow, VideoActionsMenu } from "#app/features/library";
 import { useActiveOrg } from "#app/features/organizations";
@@ -56,23 +56,15 @@ export function RecentVideos({ title, shown, total, columns }: RecentVideosProps
         </div>
       ) : null}
       {recent.isError && !recent.data ? (
-        <div
-          role="alert"
-          className="border-border flex flex-col items-center gap-3 rounded-xl border px-6 py-10 text-center"
-        >
-          <AlertCircle className="text-destructive size-5" aria-hidden />
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-semibold">Recent videos could not be loaded</p>
-            <p className="text-muted-foreground text-sm">The rest of the page is up to date.</p>
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => {
+        <div role="alert">
+          <ErrorState
+            title="Recent videos could not be loaded"
+            description="The rest of the page is up to date."
+            error={recent.error}
+            onRetry={() => {
               void recent.refetch();
             }}
-          >
-            Try again
-          </Button>
+          />
         </div>
       ) : null}
       {videos.length > 0 ? (
