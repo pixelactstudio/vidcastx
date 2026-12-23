@@ -70,7 +70,7 @@ function ReportsQueue() {
         ) : null}
       </div>
 
-      {list.isError ? (
+      {list.isLoadingError ? (
         <ErrorState
           title="Could not load the reports"
           error={list.error}

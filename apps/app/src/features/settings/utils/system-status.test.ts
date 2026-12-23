@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { docsLink, needsAttention, queueLabel, uptimeText } from "#app/features/settings/utils/system-status";
+import { docsLink, queueLabel, uptimeText } from "#app/features/settings/utils/system-status";
 
 describe("system status helpers (WEB-32)", () => {
   it("links a docs page on the configured docs site", () => {
@@ -19,9 +19,5 @@ describe("system status helpers (WEB-32)", () => {
     expect(uptimeText(12 * 86_400 + 5)).toBe("Up 12 days");
     expect(uptimeText(3600)).toBe("Up 1 hour");
     expect(uptimeText(90)).toBe("Up 1 min");
-  });
-
-  it("counts errors and warnings but not information", () => {
-    expect(needsAttention([{ severity: "error" }, { severity: "warning" }, { severity: "info" }])).toBe(2);
   });
 });

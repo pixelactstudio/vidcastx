@@ -18,7 +18,26 @@ const YOU_ARE: Record<OrgRole, string> = {
   viewer: "You are a viewer",
 };
 
+/** Someone who manages a child organization through its parent has no membership here to leave. */
+function ParentAccess({ role }: { role: OrgRole }) {
+  const { id: orgId, organizations } = useActiveOrg();
+  const parent = organizations.find((organization) => organization.id === orgId)?.parent?.name ?? "the parent";
+  return (
+    <SettingsSection title="Your membership" description="Your role decides what you can change.">
+      <SettingRow
+        title={`${YOU_ARE[role]}, through ${parent}`}
+        description={`The owners and admins of ${parent} manage this organization. You are not a member of it yourself.`}
+      />
+    </SettingsSection>
+  );
+}
+
 export function MembershipSection() {
+  const { viaParent, role } = useActiveOrg();
+  return viaParent ? <ParentAccess role={role} /> : <OwnMembership />;
+}
+
+function OwnMembership() {
   const { id: orgId, name, role } = useActiveOrg();
   const owners = useQuery(memberListQueryOptions(orgId, { page: 1, role: "owner" }));
   const leave = useLeaveOrganization();

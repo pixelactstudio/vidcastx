@@ -99,7 +99,7 @@ function Streams({ startCreating = false, onStartCreating }: LiveStreamsPageProp
       />
 
       {off ? <LiveOffState /> : null}
-      {streams.isError && !off ? (
+      {streams.isLoadingError && !off ? (
         <ErrorState
           title="Could not load the live streams"
           error={streams.error}
@@ -118,7 +118,7 @@ function Streams({ startCreating = false, onStartCreating }: LiveStreamsPageProp
           {canEdit ? <CreateButton onClick={openCreate} /> : null}
         </EmptyState>
       ) : null}
-      {streams.isError || empty ? null : (
+      {streams.isLoadingError || off || empty ? null : (
         <>
           <Toolbar>
             <SearchInput

@@ -56,19 +56,19 @@ function useOpenOrganization() {
 }
 
 /** A child cannot have children; say so and offer the way up. */
-function IsChild({ parentName }: { parentName: string }) {
+function IsChild({ parent }: { parent: { id: string; name: string } }) {
   const { name, organizations } = useActiveOrg();
   const open = useOpenOrganization();
-  const parent = organizations.find((organization) => organization.name === parentName);
+  const canOpenParent = organizations.some((organization) => organization.id === parent.id);
   return (
     <>
       <PageHeader title="Child organizations" description={<Description />} />
       <EmptyState
         icon={Building02}
         title={`${name} is a child organization itself`}
-        description={`Child organizations go one level deep. Make new ones in ${parentName}.`}
+        description={`Child organizations go one level deep. Make new ones in ${parent.name}.`}
       >
-        {parent ? (
+        {canOpenParent ? (
           <Button
             variant="outline"
             onClick={() => {
@@ -193,7 +193,7 @@ function Children() {
 export function SubOrganizationsPage() {
   const { id: orgId, organizations } = useActiveOrg();
   const canManage = useCanManage();
-  const parentName = organizations.find((organization) => organization.id === orgId)?.parentName ?? null;
+  const parent = organizations.find((organization) => organization.id === orgId)?.parent ?? null;
 
   function content() {
     if (!canManage) {
@@ -204,7 +204,7 @@ export function SubOrganizationsPage() {
         </>
       );
     }
-    return parentName === null ? <Children /> : <IsChild parentName={parentName} />;
+    return parent === null ? <Children /> : <IsChild parent={parent} />;
   }
 
   return <div className="flex w-full flex-col gap-6">{content()}</div>;

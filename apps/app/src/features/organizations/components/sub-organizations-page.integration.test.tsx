@@ -48,6 +48,28 @@ describe("Child organizations page", () => {
     expect(body.slug).toMatch(/^acme-asia-[a-z0-9]{4}$/);
   });
 
+  test("opens its own parent, also when another organization has the same name", async () => {
+    const api = installFakeApi().on("PUT", "/api/v1/me/active-organization", reply({ organizationId: "org_parent" }));
+    const namesake = { name: "Northwind", slug: "northwind", role: "owner" as const, viaParent: false, parent: null };
+    const { user } = await renderInApp(<SubOrganizationsPage />, {
+      role: "admin",
+      paths: ["/home"],
+      parent: { id: "org_parent", name: "Northwind" },
+      others: [
+        { ...namesake, id: "org_other", suspended: false },
+        { ...namesake, id: "org_parent", suspended: false },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Open Northwind" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PUT", "/api/v1/me/active-organization").map((request) => request.body)).toEqual([
+        { organizationId: "org_parent" },
+      ]);
+    });
+  });
+
   test("opens a child organization and goes to its home", async () => {
     const api = installFakeApi()
       .on("GET", CHILDREN, reply({ organizations: [europe] }))

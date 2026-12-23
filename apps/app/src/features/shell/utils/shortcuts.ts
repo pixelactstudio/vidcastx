@@ -66,6 +66,6 @@ export function isTyping(event: KeyboardEvent): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||
-    target.closest("input, textarea, select, [role=dialog], [role=menu], [role=slider]") !== null
+    target.closest("input, textarea, select, [role=dialog], [role=alertdialog], [role=menu], [role=slider]") !== null
   );
 }

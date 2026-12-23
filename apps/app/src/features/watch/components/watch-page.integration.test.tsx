@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { PlaybackInfo, ViewerPage } from "#app/features/watch/api/playback.functions";
 import { WatchPage } from "#app/features/watch/components/watch-page";
-import { failure, installFakeApi } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 vi.mock("@vidcastx/player/react", () => ({ VidcastxPlayer: () => <div /> }));
@@ -74,17 +74,27 @@ describe("WatchPage", () => {
   });
 
   test("offers another account to someone who is not a member", async () => {
-    installFakeApi();
+    installFakeApi().on("POST", "/api/auth/sign-out", reply({ success: true }));
     const page: ViewerPage = {
       playbackId: "pb_talk",
       load: { ok: false, failure: "members-only" },
       settings: null,
       token: undefined,
     };
-    await renderInApp(<WatchPage page={page} startAt={undefined} onUnlock={vi.fn()} />);
+    const { user, router, queryClient } = await renderInApp(
+      <WatchPage page={page} startAt={undefined} onUnlock={vi.fn()} />,
+      { paths: ["/sign-in"] },
+    );
+    queryClient.setQueryData(["org", "org_test", "library"], ["secret"]);
 
     expect(screen.getByRole("heading", { name: "This video is for members only" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Sign in with another account" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Sign in with another account" }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in");
+    });
+    // The next person in this tab starts with nothing of this one's.
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
   });
 
   test("lets the viewer ask again for a video that is not ready", async () => {

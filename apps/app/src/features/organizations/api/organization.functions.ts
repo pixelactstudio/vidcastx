@@ -29,7 +29,8 @@ export interface OrganizationSummary {
   role: OrgRole;
   /** Opened through an owner or admin role in its parent organization. */
   viaParent: boolean;
-  parentName: string | null;
+  /** The organization it is a child of. */
+  parent: { id: string; name: string } | null;
   suspended: boolean;
 }
 
@@ -62,10 +63,7 @@ async function fetchContext(): Promise<OrganizationContext> {
   const me = await authApiGet("/api/v1/me", MeSchema);
   if (!me) return SIGNED_OUT;
   return {
-    organizations: me.organizations.map(({ parent, ...organization }) => ({
-      ...organization,
-      parentName: parent?.name ?? null,
-    })),
+    organizations: me.organizations,
     role: me.organization?.role ?? null,
     blocked: me.blocked,
     folderLimited: me.organization?.folderLimited ?? false,

@@ -11,19 +11,9 @@ export function trashRetentionDays(
   return settings.trashRetentionDays ?? settings.instanceDefaults.trashRetentionDays;
 }
 
-/** When the purge job deletes a video trashed at `deletedAt`. */
-export function purgeDate(deletedAt: Date | string, retentionDays = TRASH_RETENTION_DAYS): Date {
-  return new Date(new Date(deletedAt).getTime() + retentionDays * DAY_MS);
-}
-
 /** Whole days left until `deletesAt`, never below zero. */
 function daysUntil(deletesAt: Date | string, now: number): number {
   return Math.max(0, Math.ceil((new Date(deletesAt).getTime() - now) / DAY_MS));
-}
-
-/** Whole days left before a video trashed at `deletedAt` is deleted for good, never below zero. */
-export function daysUntilPurge(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): number {
-  return daysUntil(purgeDate(deletedAt, retentionDays), now);
 }
 
 /**

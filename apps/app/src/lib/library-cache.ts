@@ -1,3 +1,5 @@
+import type { InfiniteData } from "@tanstack/react-query";
+
 /**
  * Optimistic edits of cached folder listings (WEB-36): the library shows a pin, a move or a visibility
  * change at once, and the mutation rolls the listing back if the API refuses. Structural types, so the
@@ -11,7 +13,7 @@ interface ListedVideo {
   folderId: string | null;
 }
 
-export interface BrowseListing<V extends ListedVideo> {
+interface BrowseListing<V extends ListedVideo> {
   folder: { id: string } | null;
   videos: V[];
   pinnedVideos: V[];
@@ -23,8 +25,16 @@ export interface ListedVideoPatch {
   folderId?: string | null;
 }
 
-/** The listing with one video's patch applied; the same object when the video is not in it. */
-export function patchListedVideo<V extends ListedVideo, B extends BrowseListing<V>>(
+/** The loaded pages of a listing with one video's patch applied; a page without the video stays the same object. */
+export function patchListedVideo<B extends BrowseListing<ListedVideo>, P>(
+  listing: InfiniteData<B, P>,
+  videoId: string,
+  patch: ListedVideoPatch,
+): InfiniteData<B, P> {
+  return { ...listing, pages: listing.pages.map((page) => patchPage(page, videoId, patch)) };
+}
+
+function patchPage<V extends ListedVideo, B extends BrowseListing<V>>(
   listing: B,
   videoId: string,
   patch: ListedVideoPatch,

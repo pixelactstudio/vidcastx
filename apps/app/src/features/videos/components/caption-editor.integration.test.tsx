@@ -3,7 +3,9 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { CaptionTrack } from "#app/features/videos/types";
+import type { FakeReply } from "#app/test/fake-api";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
+import { deferred } from "#app/test/deferred";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
@@ -80,6 +82,32 @@ describe("Caption editor", () => {
     expect(api.requestsTo("PUT", CUES).map((request) => request.body)).toEqual([
       { cues: [{ start: 1.2, end: 3.8, text: "Welcome back" }] },
     ]);
+  });
+
+  test("keeps what is typed while a save is on its way", async () => {
+    const held = deferred<FakeReply>();
+    const api = installFakeApi()
+      .on("GET", CUES, reply({ language: "en", label: "English", cues: [{ start: 0, end: 2, text: "Hello" }] }))
+      .on("PUT", CUES, async () => held.promise);
+    const { user } = await renderEditor();
+    const text = await screen.findByLabelText("Text of cue 1");
+
+    await user.type(text, " there");
+    await user.click(screen.getByRole("button", { name: "Save captions" }));
+    await user.type(text, ", all");
+    held.resolve(reply(TRACK));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save captions" })).toBeEnabled();
+    });
+    expect(text).toHaveValue("Hello there, all");
+    await user.click(screen.getByRole("button", { name: "Save captions" }));
+    await waitFor(() => {
+      expect(api.requestsTo("PUT", CUES).map((request) => request.body)).toEqual([
+        { cues: [{ start: 0, end: 2, text: "Hello there" }] },
+        { cues: [{ start: 0, end: 2, text: "Hello there, all" }] },
+      ]);
+    });
   });
 
   test("finds a line by its words", async () => {

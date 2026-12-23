@@ -47,8 +47,8 @@ export function OrganizationPicker({ organizations }: { organizations: Organizat
             </span>
             <span className="flex min-w-0 flex-1 flex-col text-sm">
               <span className="text-foreground truncate font-medium">{organization.name}</span>
-              {organization.parentName ? (
-                <span className="text-muted-foreground truncate">in {organization.parentName}</span>
+              {organization.parent ? (
+                <span className="text-muted-foreground truncate">in {organization.parent.name}</span>
               ) : null}
             </span>
             {pendingId === organization.id ? (

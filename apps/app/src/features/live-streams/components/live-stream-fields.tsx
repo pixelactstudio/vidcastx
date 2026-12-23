@@ -238,24 +238,33 @@ export function ReconnectField({ form, idPrefix }: FieldGroupProps) {
   );
 }
 
-/** Left out when this server has DVR off (`maxMinutes` 0). */
+/**
+ * Left out when this server has DVR off (`maxMinutes` 0), unless the stream still has a window from before:
+ * the form cannot be saved with it, so there must be a way to set it to 0.
+ */
 export function DvrField({ form, idPrefix, maxMinutes }: FieldGroupProps & { maxMinutes: number }) {
-  if (maxMinutes <= 0) return null;
+  const off = maxMinutes <= 0;
   return (
     <form.Field name="dvrWindowMinutes">
-      {(field) => (
-        <UnitField
-          id={`${idPrefix}-dvr`}
-          label="DVR window"
-          unit="minutes"
-          description={`How far back viewers can seek while the stream is live. 0 turns it off. This server allows up to ${String(maxMinutes)} minutes.`}
-          max={maxMinutes}
-          value={field.state.value}
-          errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-          onBlur={field.handleBlur}
-          onChange={field.handleChange}
-        />
-      )}
+      {(field) =>
+        off && field.state.value === 0 && !field.state.meta.isDirty ? null : (
+          <UnitField
+            id={`${idPrefix}-dvr`}
+            label="DVR window"
+            unit="minutes"
+            description={
+              off
+                ? "How far back viewers can seek while the stream is live. This server has it off now: set it to 0."
+                : `How far back viewers can seek while the stream is live. 0 turns it off. This server allows up to ${String(maxMinutes)} minutes.`
+            }
+            max={maxMinutes}
+            value={field.state.value}
+            errors={field.state.meta.isTouched ? field.state.meta.errors : []}
+            onBlur={field.handleBlur}
+            onChange={field.handleChange}
+          />
+        )
+      }
     </form.Field>
   );
 }

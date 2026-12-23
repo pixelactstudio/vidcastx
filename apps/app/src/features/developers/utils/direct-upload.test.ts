@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canCancelDirectUpload, DIRECT_UPLOAD_STATES, isDirectUploadStatus } from "./direct-upload";
+import { canCancelDirectUpload, DIRECT_UPLOAD_STATES } from "./direct-upload";
 
 describe("direct uploads (CFGO-14)", () => {
   const now = Date.parse("2026-12-10T12:00:00Z");
@@ -11,9 +11,7 @@ describe("direct uploads (CFGO-14)", () => {
     expect(canCancelDirectUpload({ status: "completed", expiresAt: "2026-12-10T13:00:00Z" }, now)).toBe(false);
   });
 
-  it("names the states and recognises filter values", () => {
+  it("names the states", () => {
     expect(DIRECT_UPLOAD_STATES.timed_out.label).toBe("Timed out");
-    expect(isDirectUploadStatus("errored")).toBe(true);
-    expect(isDirectUploadStatus("all")).toBe(false);
   });
 });

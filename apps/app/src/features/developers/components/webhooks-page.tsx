@@ -216,7 +216,7 @@ function WebhooksContent() {
 
       {off ? (
         <WebhooksOff />
-      ) : webhooks.isError ? (
+      ) : webhooks.isLoadingError ? (
         <ErrorState
           title="Could not load the webhooks"
           error={webhooks.error}

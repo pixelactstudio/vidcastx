@@ -1,5 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { LogOut01, Monitor01, Moon01, Server01, Settings01, Sun, User01 } from "@untitledui/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
@@ -15,8 +14,7 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { ThemeMode } from "#app/lib/use-theme";
-import { signOut } from "#app/features/auth";
-import { failureToast } from "#app/lib/error-notice";
+import { useSignOut } from "#app/features/auth";
 import { initialsOf } from "#app/lib/initials";
 import { useIsPhone } from "#app/lib/use-media-query";
 import { useTheme } from "#app/lib/use-theme";
@@ -48,22 +46,10 @@ function UserAvatar({ user }: { user: ShellUser }) {
 
 /** The avatar at the end of the top bar: your settings, the theme and the way out. */
 export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdmin: boolean }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+  const leave = useSignOut();
   const { mode, setTheme } = useTheme();
 
   const phone = useIsPhone();
-
-  async function handleSignOut() {
-    const result = await signOut();
-    if (!result.ok) {
-      failureToast("Could not sign out", result.message);
-      return;
-    }
-    queryClient.clear();
-    await router.invalidate();
-    router.history.push("/sign-in");
-  }
 
   const themeRow = (
     <div className="flex h-10 items-center justify-between gap-4 px-2 max-md:h-12">
@@ -123,7 +109,7 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {
-            void handleSignOut();
+            void leave();
           }}
         >
           <LogOut01 />

@@ -260,8 +260,14 @@ export const WebhookService = {
   async update(orgId: string, id: string, patch: Partial<EndpointInput>) {
     const rejected = (patch.url === undefined ? null : await guardUrl(patch.url)) ?? guardEvents(patch.events);
     if (rejected) return rejected;
-    // Turning an endpoint back on starts its health record afresh.
-    const health = patch.enabled ? { consecutiveFailures: 0, failingSince: null, disabledReason: null } : {};
+    // Turning an endpoint back on starts its health record afresh; one that was on keeps its own.
+    const health = patch.enabled
+      ? {
+          consecutiveFailures: sql`CASE WHEN ${webhooks.enabled} THEN ${webhooks.consecutiveFailures} ELSE 0 END`,
+          failingSince: sql`CASE WHEN ${webhooks.enabled} THEN ${webhooks.failingSince} END`,
+          disabledReason: sql`CASE WHEN ${webhooks.enabled} THEN ${webhooks.disabledReason} END`,
+        }
+      : {};
     const [endpoint] = await db
       .update(webhooks)
       .set({ ...patch, ...health })

@@ -6,6 +6,7 @@ export type { VideoTab } from "./utils/video-tabs";
 export {
   useDeleteVideoPermanently,
   useImportVideo,
+  useInvalidateVideos,
   useMoveVideo,
   usePinVideo,
   useRestoreVideo,

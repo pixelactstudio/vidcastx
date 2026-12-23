@@ -41,6 +41,24 @@ describe("Make a clip", () => {
     ]);
   });
 
+  test("takes the time typed last when Enter creates the clip", async () => {
+    const api = installFakeApi().on("POST", VIDEOS, reply({ data: videoDetail({ id: "vid_clip", status: "queued" }) }));
+    const { user } = await renderInApp(dialog(95), { paths: ["/videos/$videoId"] });
+
+    const end = await screen.findByLabelText("End");
+    await user.clear(end);
+    await user.type(end, "soon{Enter}");
+    // Not a time: nothing is created, and the field shows what still counts.
+    expect(end).toHaveValue("1:35");
+    expect(api.requestsTo("POST", VIDEOS)).toHaveLength(0);
+
+    await user.clear(end);
+    await user.type(end, "1:30{Enter}");
+    await waitFor(() => {
+      expect(api.requestsTo("POST", VIDEOS)).toMatchObject([{ body: { input: { start: 0, end: 90 } } }]);
+    });
+  });
+
   test("says how long the clip is, and refuses one shorter than a second without asking the API", async () => {
     const api = installFakeApi();
     const { user } = await renderInApp(dialog(48));

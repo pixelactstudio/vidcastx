@@ -1,28 +1,16 @@
-import type { Setting, SettingKey } from "../core/settings";
+import type { MenuContent, MenuView } from "../core/menu-content";
+import type { SettingKey } from "../core/settings";
 import type { IconName } from "./icons";
+import { viewSignature } from "../core/menu-content";
 import { menuKeyAction } from "../core/menu-keys";
 import { formatTimestamp } from "../core/tracks";
 import { iconMarkup } from "./icons";
-
-/** What the menu shows: the settings and their extra row, or the chapters. */
-export interface MenuContent {
-  settings: readonly Setting[];
-  chapters: readonly { text: string; startTime: number }[];
-  /** The chapter playing now; -1 for none. */
-  chapter: number;
-  /** The labels of the host's link rows (the `menu-links` attribute), above its own row. */
-  links: readonly string[];
-  /** The label of the host's own row (the `menu-action` attribute); null for none. */
-  action: string | null;
-}
 
 /** What the viewer picked. */
 export type MenuChoice =
   | { kind: "setting"; key: SettingKey; value: string }
   | { kind: "chapter"; startTime: number }
   | { kind: "action"; label: string };
-
-export type MenuView = "settings" | "chapters" | SettingKey;
 
 const EMPTY: MenuContent = { settings: [], chapters: [], chapter: -1, links: [], action: null };
 const ICONS: Record<SettingKey, IconName> = {
@@ -69,6 +57,8 @@ export class VidcastxMenuElement extends HTMLElement {
   onOpenChange: ((open: boolean) => void) | null = null;
 
   #content: MenuContent = EMPTY;
+  /** The content last given: what the menu shows the next time it opens. */
+  #latest: MenuContent = EMPTY;
   /** What is on screen, to leave it alone while nothing about it changed. */
   #rendered = "";
   #view: MenuView = "settings";
@@ -102,6 +92,7 @@ export class VidcastxMenuElement extends HTMLElement {
     const again = this.#trigger === trigger;
     this.close(again);
     if (again) return;
+    this.#content = this.#latest;
     this.#trigger = trigger;
     trigger.setAttribute("aria-expanded", "true");
     this.hidden = false;
@@ -125,7 +116,10 @@ export class VidcastxMenuElement extends HTMLElement {
   }
 
   update(content: MenuContent): void {
-    this.#content = content;
+    this.#latest = content;
+    // The host's rows stay as they were when the menu opened: a label with the time in it would be another
+    // row every second, and a click could fall between two of them.
+    this.#content = this.open ? { ...content, links: this.#content.links } : content;
     if (!this.open) return;
     const view = this.#view;
     const gone = view !== "settings" && view !== "chapters" && !content.settings.some((entry) => entry.key === view);
@@ -139,7 +133,7 @@ export class VidcastxMenuElement extends HTMLElement {
   /** Draws `view`; false when it is on screen as it would be drawn. */
   #show(view: MenuView): boolean {
     this.#view = view;
-    const signature = JSON.stringify([view, this.#content]);
+    const signature = viewSignature(view, this.#content);
     if (signature === this.#rendered) return false;
     this.#rendered = signature;
     this.dataset.view = view;

@@ -30,6 +30,7 @@ import {
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
 import { formatWhen } from "#app/lib/format";
+import { useExistingPage } from "#app/lib/use-existing-page";
 
 const STATUS_OPTIONS = DIRECT_UPLOAD_STATUSES.map((value) => ({
   value,
@@ -168,6 +169,14 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanEdit();
   const uploads = useQuery(directUploadsQueryOptions(orgId, page, status ?? null));
+  useExistingPage({
+    page,
+    size: DIRECT_UPLOADS_PAGE_SIZE,
+    total: uploads.isPlaceholderData ? undefined : uploads.data?.total,
+    onPageChange: (last) => {
+      onChange({ page: last, status });
+    },
+  });
   const cancel = useCancelDirectUpload();
   const [cancelling, setCancelling] = useState<DirectUpload | null>(null);
   const [now] = useState(() => Date.now());
@@ -188,7 +197,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
 
   const total = uploads.data?.total ?? 0;
   const rows = uploads.data?.uploads ?? [];
-  const nothing = uploads.data !== undefined && rows.length === 0;
+  const nothing = uploads.data !== undefined && total === 0;
   const actions = { canEdit, now, onCancel: setCancelling };
   const first = (page - 1) * DIRECT_UPLOADS_PAGE_SIZE + 1;
 
@@ -200,7 +209,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
         actions={<ApiReferenceLink variant="outline" />}
       />
 
-      {uploads.isError ? (
+      {uploads.isLoadingError ? (
         <ErrorState
           title="Could not load the uploads"
           error={uploads.error}

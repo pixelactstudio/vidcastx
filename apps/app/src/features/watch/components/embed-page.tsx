@@ -14,11 +14,13 @@ import { useEmbedBridge } from "#app/features/watch/hooks/use-embed-bridge";
 import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
 import { isGateFailure } from "#app/features/watch/utils/playback-load";
 import { brandedPlayerOptions } from "#app/features/watch/utils/viewer-page";
+import { parseClock } from "#app/lib/clock";
 import { formatDuration } from "#app/lib/format";
 import { buildShareLinks, withOptions } from "#app/lib/share-links";
 import { useCopy } from "#app/lib/use-copy";
 
 const COPY_LINK = "Copy link";
+const COPY_LINK_AT = `${COPY_LINK} at `;
 const REPORT = "Report this video";
 
 interface EmbedPageProps {
@@ -54,7 +56,7 @@ function EmbeddedVideo({ playback, token, startAt, options, handle, shareUrl }: 
   const resumeAt = playback.live || startAt !== undefined || started ? null : progress.resumeAt;
   // A signed video's link only works with its token, so there is nothing safe to hand out.
   const shares = !token;
-  const copyFromHere = started && time > 0 ? `Copy link at ${formatDuration(time)}` : null;
+  const copyFromHere = started && time > 0 ? `${COPY_LINK_AT}${formatDuration(time)}` : null;
   const share = async (link: string) => {
     if (await copy(link)) toast.success("Link copied");
   };
@@ -92,7 +94,9 @@ function EmbeddedVideo({ playback, token, startAt, options, handle, shareUrl }: 
             setReporting(true);
             return;
           }
-          void share(label === COPY_LINK ? shareUrl : withOptions(shareUrl, { startAt: time }));
+          // The time the row said: the video may have played on while the menu was open.
+          const at = label.startsWith(COPY_LINK_AT) ? parseClock(label.slice(COPY_LINK_AT.length)) : null;
+          void share(at === null ? shareUrl : withOptions(shareUrl, { startAt: at }));
         }}
       />
       {playback.live ? null : (
