@@ -119,7 +119,7 @@ function TypedConfirm({
 /** Asks before something that cannot be undone. The caller closes it when the work is done. */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   if (props.phrase !== undefined || props.children !== undefined) return <TypedConfirm {...props} />;
-  const { open, onOpenChange, title, description, confirmLabel, destructive, pending, onConfirm } = props;
+  const { open, onOpenChange, title, description, confirmLabel, destructive, pending, onConfirm, notice } = props;
   const { cancelLabel = "Cancel" } = props;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -128,6 +128,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {notice}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={pending} onClick={onConfirm}>
