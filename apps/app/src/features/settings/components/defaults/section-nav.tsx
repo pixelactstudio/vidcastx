@@ -10,6 +10,7 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { PageSection } from "#app/components/on-this-page";
+import { MenuSheetTitle } from "#app/components/menu-sheet-title";
 import { OnThisPage } from "#app/components/on-this-page";
 import { DEFAULTS_SECTIONS } from "#app/features/settings/constants/defaults-sections";
 import { useCurrentSection } from "#app/features/settings/hooks/use-current-section";
@@ -55,6 +56,7 @@ export function SectionMenu() {
           <ChevronDown />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-70">
+          <MenuSheetTitle title="Go to section" />
           <DropdownMenuRadioGroup
             value={current}
             onValueChange={(next: unknown) => {
