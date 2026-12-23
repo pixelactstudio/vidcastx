@@ -5,25 +5,28 @@ import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/ava
 import { Button } from "@vidcastx/ui/components/button";
 
 import { useAppForm } from "#app/components/form/use-app-form";
+import { SettingsSection } from "#app/components/settings-section";
 import { useRemovePhoto, useUpdateProfile, useUploadPhoto } from "#app/features/settings/api/account-mutations";
-import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import { SavePart } from "#app/features/settings/components/shared/save-part";
+import { SectionForm } from "#app/features/settings/components/shared/section-form";
+import { formSave, formStatus } from "#app/features/settings/utils/save-form";
 import { ProfileSchema } from "#app/features/settings/validator/settings-schema";
 import { initialsOf } from "#app/lib/initials";
 
-function PhotoRow({ name, image }: { name: string; image: string | null }) {
+function Photo({ name, image }: { name: string; image: string | null }) {
   const input = useRef<HTMLInputElement>(null);
   const upload = useUploadPhoto();
   const remove = useRemovePhoto();
   const busy = upload.isPending || remove.isPending;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Avatar className="size-13">
+      <Avatar className="size-12">
         {image ? <AvatarImage src={image} alt="" /> : null}
         <AvatarFallback>{initialsOf(name)}</AvatarFallback>
       </Avatar>
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium">Photo</p>
-        <p className="text-muted-foreground text-xs">PNG, JPG or WebP, square looks best, up to 5 MB.</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-foreground text-sm font-medium">Photo</p>
+        <p className="text-muted-foreground text-xs">PNG, JPG or WebP, up to 5 MB. A square one looks best.</p>
       </div>
       <input
         ref={input}
@@ -42,7 +45,7 @@ function PhotoRow({ name, image }: { name: string; image: string | null }) {
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="xs"
         disabled={busy}
         onClick={() => {
           input.current?.click();
@@ -55,7 +58,7 @@ function PhotoRow({ name, image }: { name: string; image: string | null }) {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           disabled={busy}
           onClick={() => {
             remove.mutate();
@@ -68,46 +71,41 @@ function PhotoRow({ name, image }: { name: string; image: string | null }) {
   );
 }
 
-export function ProfileSection({ name, image }: { name: string; image: string | null }) {
+function NameForm({ name }: { name: string }) {
   const update = useUpdateProfile();
   const form = useAppForm({
     defaultValues: { name },
     validators: { onSubmit: ProfileSchema },
     onSubmit: async ({ value, formApi }) => {
+      const next = value.name.trim();
       try {
-        await update.mutateAsync(value.name.trim());
-        formApi.reset({ name: value.name.trim() });
+        await update.mutateAsync(next);
+        formApi.reset({ name: next });
       } catch (error) {
-        // The mutation already logged it and showed a toast; keep the typed name to retry.
+        // The mutation already logged it and showed a toast; the typed name stays.
         console.error("profile save failed", error);
       }
     },
   });
-
   return (
-    <SettingsSection
-      title="Profile"
-      description="How you appear to the people in your organizations."
-      onSubmit={() => {
-        void form.handleSubmit();
-      }}
-      footer={
-        <>
-          <SectionHint>Your name shows in member lists and invitations.</SectionHint>
-          <form.AppForm>
-            <form.Subscribe selector={(state) => state.isDirty}>
-              {(isDirty) => (
-                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                  Save profile
-                </form.SubmitButton>
-              )}
-            </form.Subscribe>
-          </form.AppForm>
-        </>
-      }
-    >
-      <PhotoRow name={name} image={image} />
-      <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
+    <SectionForm>
+      <form.AppField name="name">
+        {(field) => (
+          <field.TextField label="Name" autoComplete="name" description="Shown to the members of your organizations." />
+        )}
+      </form.AppField>
+      <form.Subscribe selector={formStatus}>
+        {(status) => <SavePart name="Profile" {...status} {...formSave(form)} />}
+      </form.Subscribe>
+    </SectionForm>
+  );
+}
+
+export function ProfileSection({ name, image }: { name: string; image: string | null }) {
+  return (
+    <SettingsSection title="Profile">
+      <NameForm name={name} />
+      <Photo name={name} image={image} />
     </SettingsSection>
   );
 }

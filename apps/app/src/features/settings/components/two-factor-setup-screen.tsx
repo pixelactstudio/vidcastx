@@ -15,7 +15,7 @@ import { useAppForm } from "#app/components/form/use-app-form";
 import { AUTH_LINK, AuthLayout, signOut } from "#app/features/auth";
 import { useConfirmTwoFactor, useStartTwoFactor } from "#app/features/settings/api/account-mutations";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
-import { PasswordForm } from "#app/features/settings/components/two-factor-section";
+import { PasswordForm } from "#app/features/settings/components/password-form";
 import { TotpCodeSchema } from "#app/features/settings/validator/settings-schema";
 import { totpSecret } from "#app/lib/totp";
 
