@@ -36,7 +36,7 @@ export function CopyField({ id, label, value, secret, description, wrap = false 
             readOnly
             rows={1}
             value={value}
-            className="text-foreground field-sizing-content min-w-0 flex-1 resize-none bg-transparent py-1.5 font-mono text-sm break-all outline-none max-md:min-h-13"
+            className="text-foreground field-sizing-content min-w-0 flex-1 resize-none bg-transparent py-1.5 font-mono text-sm break-all outline-none"
             onFocus={(event) => {
               event.currentTarget.select();
             }}

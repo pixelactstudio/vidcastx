@@ -4,7 +4,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 export function UsagePending() {
   return (
     <div role="status" aria-label="Loading the usage" className="flex flex-col gap-6 md:gap-8">
-      <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4 xl:gap-6">
+      <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4 xl:gap-6">
         {Array.from({ length: 4 }, (_, index) => (
           <Skeleton key={index} className="h-30 rounded-xl" />
         ))}

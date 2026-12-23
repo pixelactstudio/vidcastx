@@ -33,7 +33,7 @@ function time(seconds: number) {
 export function UsageFigures({ usage, period }: { usage: OrganizationUsage; period: UsagePeriod }) {
   const { storage, totals } = usage;
   return (
-    <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4 xl:gap-6">
+    <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4 xl:gap-6">
       <FigureTile
         label="Storage now"
         figure={storage.bytes === null ? "—" : formatBytes(storage.bytes)}

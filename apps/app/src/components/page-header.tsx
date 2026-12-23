@@ -21,13 +21,14 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
   return (
     <header className="flex flex-col gap-1">
       {crumbs ? <Breadcrumbs items={crumbs} className="mb-1" /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      {/* On a phone the buttons follow the description: the row lets them out so they can be ordered last. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-md:contents">
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
           {badges}
         </div>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1">
+          <div className="flex flex-wrap items-center gap-2 max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1">
             {actions}
           </div>
         ) : null}

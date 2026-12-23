@@ -38,7 +38,7 @@ function IssueRow({ issue, queues }: { issue: SystemIssue; queues: SystemStatus[
           rel="noreferrer"
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
-            "max-md:text-brand-secondary max-md:basis-full max-md:justify-start max-md:border-0 max-md:bg-transparent max-md:pl-8 max-md:shadow-none",
+            "max-md:text-brand-secondary max-md:[&_svg]:text-brand-secondary max-md:basis-full max-md:justify-start max-md:border-0 max-md:bg-transparent max-md:pl-8 max-md:shadow-none",
           )}
         >
           How to fix it

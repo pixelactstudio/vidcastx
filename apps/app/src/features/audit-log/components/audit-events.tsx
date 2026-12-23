@@ -29,11 +29,11 @@ function TwoLines({ first, second }: { first: ReactNode; second: ReactNode }) {
 
 function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
   return [
-    { key: "when", header: "When", className: "w-36", cell: (event) => <When at={event.createdAt} /> },
+    { key: "when", header: "When", className: "w-36 max-lg:w-24 max-lg:whitespace-normal", cell: (event) => <When at={event.createdAt} /> },
     {
       key: "who",
       header: "Who",
-      className: "w-64 whitespace-normal",
+      className: "w-64 whitespace-normal max-lg:w-auto",
       cell: (event) => (
         <TwoLines
           first={<span title={event.actorLabel}>{actorName(event.actorLabel)}</span>}
@@ -46,7 +46,7 @@ function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
       header: "What",
       className: "w-80 whitespace-normal max-lg:w-auto",
       cell: (event) => (
-        <TwoLines first={actionLabel(event.action)} second={<span className="font-mono text-xs">{event.action}</span>} />
+        <TwoLines first={actionLabel(event.action)} second={<span className="font-mono text-xs whitespace-nowrap">{event.action}</span>} />
       ),
     },
     {

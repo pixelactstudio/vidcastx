@@ -124,6 +124,7 @@ function AuditLog() {
           untouched ? undefined : (
             <Button
               variant="outline"
+              className="max-md:hidden"
               disabled={exportCsv.isPending}
               onClick={() => {
                 exportCsv.mutate(applied.filters);
