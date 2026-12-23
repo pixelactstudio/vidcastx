@@ -123,7 +123,10 @@ describe("Upload dialog", () => {
     expect(await screen.findByRole("button", { name: "Upload" })).toBeVisible();
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
 
-    await choose(new File(["notes"], "notes.txt", { type: "text/plain" }), new File([], "empty.mp4", { type: "video/mp4" }));
+    await choose(
+      new File(["notes"], "notes.txt", { type: "text/plain" }),
+      new File([], "empty.mp4", { type: "video/mp4" }),
+    );
 
     expect(await screen.findByText("2 files were not added")).toBeVisible();
     expect(screen.getByText("The file is empty.")).toBeVisible();

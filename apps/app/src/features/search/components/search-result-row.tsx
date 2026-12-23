@@ -8,8 +8,8 @@ import { LocalDate } from "#app/components/local-date";
 import { Thumbnail } from "#app/components/thumbnail";
 import { useActiveOrg } from "#app/features/organizations";
 import { highlightParts, resultTarget, resultTimestamp } from "#app/features/search/utils/search-results";
-import { useIsPhone } from "#app/lib/use-media-query";
 import { videoQueryOptions } from "#app/features/videos";
+import { useIsPhone } from "#app/lib/use-media-query";
 
 /** The search API answers with ids and text only; poster, length and date come from the (cached) video itself. */
 function useHitVideo(videoId: string) {
