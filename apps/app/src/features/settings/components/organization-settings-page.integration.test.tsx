@@ -42,8 +42,6 @@ const settings = {
   },
 };
 
-const USER = { id: "usr_owner", name: "Olivia Owner", email: "olivia@acme.test", image: null };
-
 const pendingDomain = {
   id: "dom_1",
   domain: "acme.test",
@@ -62,7 +60,8 @@ function fakeOrganizationServer() {
       reply(typeof body === "object" && body !== null ? { ...settings, ...body } : settings),
     )
     .on("GET", DOMAINS, reply({ domains: [] }))
-    .on("GET", `${AUTH}/list-members`, reply({ members: [], total: 0 }))
+    .on("GET", "/api/v1/organization/members", reply({ members: [], total: 2, organizationTotal: 3, page: 1, limit: 25 }))
+    .on("GET", "/api/v1/videos", reply({ videos: [], total: 214, page: 1, limit: 1 }))
     .on(
       "GET",
       "/api/v1/organization/two-factor",
@@ -80,10 +79,9 @@ function fakeOrganizationServer() {
 describe("Organization settings page", () => {
   test("renames the organization and changes its slug", async () => {
     const api = fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "admin" });
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "admin" });
 
-    const save = screen.getByRole("button", { name: "Save changes" });
-    expect(save).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Organization ID")).toHaveValue(TEST_ORG.id);
 
     const name = screen.getByLabelText("Organization name");
@@ -92,7 +90,7 @@ describe("Organization settings page", () => {
     const slug = screen.getByLabelText("Slug");
     await user.clear(slug);
     await user.type(slug, "acme-studios");
-    await user.click(save);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/update`).map((request) => request.body)).toEqual([
@@ -103,21 +101,24 @@ describe("Organization settings page", () => {
 
   test("rejects a slug with capitals or spaces before sending it", async () => {
     const api = fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "owner" });
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
 
     const slug = screen.getByLabelText("Slug");
     await user.clear(slug);
     await user.type(slug, "Acme Studios");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(await screen.findByText("Use lowercase letters, digits and dashes")).toBeVisible();
+    expect(await screen.findByText("Use lowercase letters, digits and dashes.")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Unsaved changes" })).toHaveTextContent(
+      "Your changes are not saved. One field is not right yet.",
+    );
     expect(screen.getByLabelText("Slug")).toHaveAttribute("aria-invalid", "true");
     expect(api.requestsTo("POST", `${AUTH}/update`)).toHaveLength(0);
   });
 
   test("shows members the settings without a form", async () => {
     fakeOrganizationServer();
-    await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "member" });
+    await renderInApp(<OrganizationSettingsPage />, { role: "member" });
 
     expect(screen.getByText("Only owners and admins can change these.")).toBeVisible();
     expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
@@ -126,10 +127,23 @@ describe("Organization settings page", () => {
     expect(screen.getByRole("button", { name: "Leave organization" })).toBeVisible();
   });
 
-  test("keeps the owner in the organization when the API refuses the last owner leaving", async () => {
-    const api = fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "owner" });
+  test("keeps the only owner from leaving", async () => {
+    fakeOrganizationServer().on(
+      "GET",
+      "/api/v1/organization/members",
+      reply({ members: [], total: 1, organizationTotal: 3, page: 1, limit: 25 }),
+    );
+    await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
 
+    expect(await screen.findByText("The only owner cannot leave. Make another owner first.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Leave organization" })).toBeDisabled();
+  });
+
+  test("keeps the owner in the organization when the API refuses the leaving", async () => {
+    const api = fakeOrganizationServer();
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
+
+    await screen.findByText("If you leave, you need a new invitation to come back.");
     await user.click(screen.getByRole("button", { name: "Leave organization" }));
     const confirm = within(await screen.findByRole("alertdialog", { name: `Leave ${TEST_ORG.name}?` }));
     await user.click(confirm.getByRole("button", { name: "Leave organization" }));
@@ -144,8 +158,9 @@ describe("Organization settings page", () => {
 
   test("asks the owner to type the organization's name before deleting it", async () => {
     fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "owner" });
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
 
+    expect(await screen.findByText("214 videos, 3 members")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Delete organization" }));
     const dialog = within(await screen.findByRole("dialog", { name: `Delete ${TEST_ORG.name}?` }));
     const confirm = dialog.getByRole("button", { name: "Delete organization" });
@@ -160,12 +175,12 @@ describe("Organization settings page", () => {
 
   test("turns on the two-factor requirement for an owner who has two-factor", async () => {
     const api = fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} twoFactorEnabled />, { role: "owner" });
+    const { user } = await renderInApp(<OrganizationSettingsPage twoFactorEnabled />, { role: "owner" });
 
-    const toggle = await screen.findByRole("switch", { name: /Require two-factor sign-in/ });
-    expect(toggle).toBeEnabled();
-    expect(await screen.findByText("1 of 2 members haven't set up two-factor sign-in yet.")).toBeVisible();
+    const toggle = await screen.findByRole("switch", { name: "Require it for every member" });
+    expect(toggle).not.toHaveAttribute("aria-disabled", "true");
     await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([{ requireTwoFactor: true }]);
@@ -174,35 +189,44 @@ describe("Organization settings page", () => {
 
   test("keeps the requirement off until the admin has two-factor themselves", async () => {
     fakeOrganizationServer();
-    await renderInApp(<OrganizationSettingsPage user={USER} twoFactorEnabled={false} />, { role: "admin" });
+    await renderInApp(<OrganizationSettingsPage twoFactorEnabled={false} />, { role: "admin" });
 
     // Base UI renders the switch as a span, so it is disabled through aria-disabled.
-    expect(await screen.findByRole("switch", { name: /Require two-factor sign-in/ })).toHaveAttribute(
+    expect(await screen.findByRole("switch", { name: "Require it for every member" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    expect(screen.getByText(/Turn on two-factor sign-in for your own account first/)).toBeVisible();
+    expect(screen.getByText("Turn it on for your own account first")).toBeVisible();
+  });
+
+  test("says who still has no two-factor once it is required", async () => {
+    fakeOrganizationServer().on("GET", SETTINGS, reply({ ...settings, requireTwoFactor: true }));
+    await renderInApp(<OrganizationSettingsPage twoFactorEnabled />, { role: "owner" });
+
+    expect(await screen.findByText("1 of 2 members haven't set up two-factor sign-in yet.")).toBeVisible();
   });
 
   test("adds an email domain, shows its TXT record and verifies it", async () => {
     const api = fakeOrganizationServer()
       .on("POST", DOMAINS, reply(pendingDomain))
       .on("POST", `${DOMAINS}/:id/verify`, reply({ ...pendingDomain, verified: true }));
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "admin" });
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "admin" });
 
-    await user.type(await screen.findByLabelText("Email domain"), "Acme.test");
-    await user.selectOptions(screen.getByLabelText("Joins as"), "viewer");
+    await user.click(await screen.findByRole("button", { name: "Add domain" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add an email domain" }));
+    await user.type(dialog.getByLabelText("Domain"), "Acme.test");
+    await user.selectOptions(dialog.getByLabelText("Joins as"), "viewer");
     api.on("GET", DOMAINS, reply({ domains: [pendingDomain] }));
-    await user.click(screen.getByRole("button", { name: "Add domain" }));
+    await user.click(dialog.getByRole("button", { name: "Add domain" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", DOMAINS).map((request) => request.body)).toEqual([
         { domain: "acme.test", autoJoinRole: "viewer" },
       ]);
     });
-    expect(await screen.findByLabelText("TXT record value")).toHaveValue("vidcastx-verification=abc123");
+    expect(await screen.findByLabelText("Value")).toHaveValue("vidcastx-verification=abc123");
 
-    await user.click(screen.getByRole("button", { name: "Check now" }));
+    await user.click(screen.getByRole("button", { name: "Verify acme.test" }));
     await waitFor(() => {
       expect(api.requestsTo("POST", `${DOMAINS}/:id/verify`)).toHaveLength(1);
     });
@@ -210,20 +234,22 @@ describe("Organization settings page", () => {
 
   test("refuses a domain that is not one before sending it", async () => {
     const api = fakeOrganizationServer();
-    const { user } = await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "owner" });
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
 
-    await user.type(await screen.findByLabelText("Email domain"), "not a domain");
-    await user.click(screen.getByRole("button", { name: "Add domain" }));
+    await user.click(await screen.findByRole("button", { name: "Add domain" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add an email domain" }));
+    await user.type(dialog.getByLabelText("Domain"), "not a domain");
+    await user.click(dialog.getByRole("button", { name: "Add domain" }));
 
-    expect(await screen.findByText("Enter a domain such as example.com")).toBeVisible();
+    expect(await screen.findByText("Enter a domain such as example.com.")).toBeVisible();
     expect(api.requestsTo("POST", DOMAINS)).toHaveLength(0);
   });
 
   test("shows members neither the two-factor switch nor the domains", async () => {
     fakeOrganizationServer();
-    await renderInApp(<OrganizationSettingsPage user={USER} />, { role: "member" });
+    await renderInApp(<OrganizationSettingsPage />, { role: "member" });
 
-    expect(screen.queryByRole("switch", { name: /Require two-factor sign-in/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Email domain")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Require it for every member" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add domain" })).not.toBeInTheDocument();
   });
 });

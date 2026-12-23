@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_TRANSLATION_LANGUAGES } from "#app/features/settings/constants/limits";
 import { AddressListSchema, DomainListSchema } from "#app/lib/list-input";
 
 /** Optional whole number typed into a text box: "" means "use the server's default". */
@@ -7,10 +8,10 @@ function optionalWholeNumber(min: number, max: number, unit: string) {
   return z
     .string()
     .trim()
-    .refine((value) => value === "" || /^\d+$/.test(value), "Enter a whole number, or leave it empty")
+    .refine((value) => value === "" || /^\d+$/.test(value), "Enter a whole number, or leave it empty.")
     .refine(
       (value) => value === "" || (Number(value) >= min && Number(value) <= max),
-      `Use ${String(min)} to ${String(max)} ${unit}`,
+      `Use ${String(min)} to ${String(max)} ${unit}.`,
     );
 }
 
@@ -44,19 +45,10 @@ export const AiDefaultsSchema = z.object({
   aiTranslation: z.boolean(),
   /** Off: translate into the server's `AI_CAPTION_LANGUAGES`. */
   ownLanguages: z.boolean(),
-  /** Comma-separated tags, read only with `ownLanguages` on. */
+  /** Language tags, read only with `ownLanguages` on. */
   captionLanguages: z
-    .string()
-    .refine(
-      (value) =>
-        value
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean)
-          .every((tag) => LANGUAGE_TAG.test(tag)),
-      "Use language tags such as es, fr or pt-BR, separated by commas",
-    )
-    .refine((value) => value.split(",").filter((tag) => tag.trim()).length <= 20, "Use at most 20 languages"),
+    .array(z.string().regex(LANGUAGE_TAG, "Use language tags such as es, fr or pt-BR."))
+    .max(MAX_TRANSLATION_LANGUAGES, "Use at most 20 languages."),
 });
 export type AiDefaultsValues = z.infer<typeof AiDefaultsSchema>;
 
@@ -70,10 +62,10 @@ export type RetentionDefaultsValues = z.infer<typeof RetentionDefaultsSchema>;
 
 export const LiveDefaultsSchema = z.object({
   liveLatency: z.enum(["standard", "low"]),
-  liveDvrWindowMinutes: z.number().int("Use whole minutes").min(0, "Use 0 or more"),
+  liveDvrWindowMinutes: z.number().int("Use whole minutes.").min(0, "Use 0 or more."),
   liveRecordingEnabled: z.boolean(),
   liveCaptionsEnabled: z.boolean(),
-  liveReconnectWindowSeconds: z.number().int("Use whole seconds").min(0, "Use 0 or more").max(1800, "Use at most 1800"),
+  liveReconnectWindowSeconds: z.number().int("Use whole seconds.").min(0, "Use 0 or more.").max(1800, "Use at most 1800."),
   /** `stream`: a recording takes its stream's visibility. */
   liveRecordingVisibility: z.enum(["stream", "private", "public"]),
 });
@@ -82,17 +74,17 @@ export type LiveDefaultsValues = z.infer<typeof LiveDefaultsSchema>;
 const OptionalColor = z
   .string()
   .trim()
-  .refine((value) => value === "" || /^#[0-9A-Fa-f]{6}$/.test(value), "Use a colour such as #3b82f6");
+  .refine((value) => value === "" || /^#[0-9A-Fa-f]{6}$/.test(value), "Use a color such as #3b82f6.");
 
 export const BrandingSchema = z.object({
-  brandName: z.string().trim().max(100, "Use at most 100 characters"),
+  brandName: z.string().trim().max(100, "Use at most 100 characters."),
   brandAccentColor: OptionalColor,
   brandPlayerColor: OptionalColor,
   brandLogoUrl: z
     .string()
     .trim()
-    .max(2048, "Use at most 2048 characters")
-    .refine((value) => value === "" || /^https:\/\/\S+$/.test(value), "Use an https:// URL"),
+    .max(2048, "Use at most 2048 characters.")
+    .refine((value) => value === "" || /^https:\/\/\S+$/.test(value), "Use an https:// URL."),
 });
 export type BrandingValues = z.infer<typeof BrandingSchema>;
 

@@ -115,7 +115,7 @@ describe("AI settings page", () => {
     await user.paste("[1, 2]");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(await screen.findByText("Enter a JSON Schema object, or leave it empty")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a JSON Schema object, or leave it empty.")).toBeInTheDocument();
     expect(api.requestsTo("PATCH", SETTINGS)).toEqual([]);
   });
 

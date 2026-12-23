@@ -40,7 +40,10 @@ export function useAddOrganizationDomain() {
     mutationFn: async (input: { domain: string; autoJoinRole: AutoJoinRole }) =>
       unwrap(await api.api.v1.organization.domains.post(input)),
     onSuccess: refresh,
-    onError: reportFailure("Could not add the domain"),
+    // The dialog shows the reason under the field.
+    onError: (error) => {
+      console.error("Could not add the domain", error);
+    },
   });
 }
 
@@ -52,7 +55,10 @@ export function useVerifyOrganizationDomain() {
       toast.success(`${domain.domain} is verified`);
       await refresh();
     },
-    onError: reportFailure("Could not verify the domain"),
+    // The row shows the reason beside its button.
+    onError: (error) => {
+      console.error("Could not verify the domain", error);
+    },
   });
 }
 
