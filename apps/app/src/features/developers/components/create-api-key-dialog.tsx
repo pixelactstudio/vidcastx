@@ -53,7 +53,7 @@ function initialValues(editing: ApiKeyItem | null | undefined): ApiKeyForm {
 /** "In 90 days · Mar 21, 2027": a lifetime with the day it ends. */
 function lifetimeLabel(option: (typeof KEY_LIFETIMES)[number]): string {
   const expiresAt = expiryFrom(option.value);
-  return expiresAt ? `${option.label} · ${formatDate(expiresAt, undefined)}` : option.label;
+  return expiresAt ? `${option.label} · ${formatDate(expiresAt)}` : option.label;
 }
 
 export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: CreateApiKeyDialogProps) {
@@ -167,7 +167,7 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
                 id="key-expiry"
                 readOnly
                 disabled
-                value={editing.expiresAt ? formatDate(editing.expiresAt, undefined) : "Never"}
+                value={editing.expiresAt ? formatDate(editing.expiresAt) : "Never"}
               />
               <FieldDescription>An expired key stops working; create a new one to replace it.</FieldDescription>
             </Field>

@@ -32,9 +32,9 @@ function Description() {
 
 /** How far the list reaches, and whether that is everything. */
 function reach(count: number, oldest: Date | string | undefined, more: boolean, since: string): string {
-  if (more) return oldest ? `Events back to ${formatDate(oldest, undefined)}` : "";
+  if (more) return oldest ? `Events back to ${formatDate(oldest)}` : "";
   const events = `${count.toLocaleString("en-US")} ${count === 1 ? "event" : "events"}`;
-  return `${events}${since ? ` since ${formatDate(since)}` : ""}. These are all.`;
+  return `${events}${since ? ` since ${formatDate(`${since}T00:00:00`)}` : ""}. These are all.`;
 }
 
 function AuditLog() {

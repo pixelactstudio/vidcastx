@@ -33,7 +33,7 @@ function facts(stream: LiveStream, now: number): string[] {
   return [
     `Ended ${formatRelative(last.endedAt, now)}`,
     peak ? `${sessionLength(last)} · ${peak}` : sessionLength(last),
-    `Last live ${formatDate(last.startedAt, undefined)}`,
+    `Last live ${formatDate(last.startedAt)}`,
     delivery,
   ];
 }

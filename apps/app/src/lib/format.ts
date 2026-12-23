@@ -62,10 +62,10 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Date for lists and detail pages, e.g. `Dec 8, 2026`. UTC by default, which is what the server renders;
- * `<LocalDate>` switches to the viewer's zone (`timeZone` undefined) once the page has hydrated.
+ * Date for lists and detail pages, e.g. `Dec 8, 2026`, in the viewer's zone. Something the server renders too
+ * needs `<LocalDate>`, which shows UTC until the page has hydrated.
  */
-export function formatDate(value: Date | string | null | undefined, timeZone: string | undefined = "UTC"): string {
+export function formatDate(value: Date | string | null | undefined, timeZone?: string): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
@@ -90,7 +90,7 @@ export function formatTime(value: Date | string, timeZone?: string): string {
 export function formatDayOrTime(value: Date | string, now: number): string {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toDateString() === new Date(now).toDateString() ? formatTime(date) : formatDate(date, undefined);
+  return date.toDateString() === new Date(now).toDateString() ? formatTime(date) : formatDate(date);
 }
 
 /** Date and time in the viewer's zone, e.g. `Dec 8, 2026, 3:04 PM`. Only for values shown after a client action. */
