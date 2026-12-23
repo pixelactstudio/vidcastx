@@ -1,6 +1,6 @@
 import type { SQL, SQLWrapper } from "@vidcastx/database";
 
-import { and, desc, eq, gte, sql } from "@vidcastx/database";
+import { and, desc, eq, gte, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videoAnalyticsDaily } from "@vidcastx/database/schema/analytics-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -60,6 +60,16 @@ function summary(row: Counts) {
 async function analyticsFor(scope: SQL, days: number, now: Date) {
   const where = and(scope, gte(videoAnalyticsDaily.day, firstDay(days, now)));
   const [overall] = await db.select(totals).from(videoAnalyticsDaily).where(where);
+  const [before] = await db
+    .select(totals)
+    .from(videoAnalyticsDaily)
+    .where(
+      and(
+        scope,
+        gte(videoAnalyticsDaily.day, firstDay(days * 2, now)),
+        lt(videoAnalyticsDaily.day, firstDay(days, now)),
+      ),
+    );
   const daily = await db
     .select({ day: videoAnalyticsDaily.day, ...totals })
     .from(videoAnalyticsDaily)
@@ -82,6 +92,7 @@ async function analyticsFor(scope: SQL, days: number, now: Date) {
     days,
     from: firstDay(days, now),
     totals: summary(counts(overall)),
+    previousTotals: summary(counts(before)),
     daily: fillDays(days, now, daily),
     devices: devices.map((row) => ({ device: row.device, views: row.views, watchSeconds: row.watchSeconds })),
     referrers: referrers.map((row) => ({

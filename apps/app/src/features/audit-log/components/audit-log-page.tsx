@@ -92,26 +92,26 @@ function EventRow({ event }: { event: AuditEvent }) {
   const details = detailsText(event.details);
   return (
     <TableRow>
-      <TableCell className="text-muted-foreground align-top text-xs whitespace-nowrap">
+      <TableCell className="text-muted-foreground align-top text-sm whitespace-nowrap">
         <time dateTime={new Date(event.createdAt).toISOString()}>{formatDateTime(event.createdAt)}</time>
       </TableCell>
       <TableCell className="align-top">
         <p className="truncate text-sm">{event.actorLabel}</p>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-sm">
           {ACTOR_LABELS[event.actorType]}
           {event.ipAddress ? ` · ${event.ipAddress}` : ""}
         </p>
       </TableCell>
       <TableCell className="align-top">
         <p className="text-sm font-medium">{actionLabel(event.action)}</p>
-        <p className="text-muted-foreground font-mono text-xs">{event.action}</p>
+        <p className="text-muted-foreground font-mono text-sm">{event.action}</p>
       </TableCell>
       <TableCell className="hidden align-top md:table-cell">
         <div className="flex items-center gap-2">
           <Badge variant="outline">{event.targetType}</Badge>
           <span className="truncate text-sm">{event.targetLabel ?? event.targetId ?? ""}</span>
         </div>
-        {details ? <p className="text-muted-foreground mt-1 text-xs break-words">{details}</p> : null}
+        {details ? <p className="text-muted-foreground mt-1 text-sm break-words">{details}</p> : null}
       </TableCell>
     </TableRow>
   );
@@ -119,7 +119,7 @@ function EventRow({ event }: { event: AuditEvent }) {
 
 function EventsTable({ events }: { events: AuditEvent[] }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>

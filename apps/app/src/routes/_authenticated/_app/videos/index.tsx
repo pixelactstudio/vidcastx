@@ -2,7 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import type { AllVideosFilters } from "#app/features/library";
-import { ACCESS_FILTERS, AllVideosPage, CREATED_RANGES, LIBRARY_VIEWS, PAGE_SIZES } from "#app/features/library";
+import {
+  ACCESS_FILTERS,
+  AllVideosPage,
+  CREATED_RANGES,
+  LIBRARY_VIEWS,
+  PAGE_SIZES,
+  VIDEO_TYPES,
+} from "#app/features/library";
 import { VIDEO_STATUSES } from "#app/features/videos";
 
 export const Route = createFileRoute("/_authenticated/_app/videos/")({
@@ -12,8 +19,9 @@ export const Route = createFileRoute("/_authenticated/_app/videos/")({
     limit: z.coerce.number().pipe(z.literal(PAGE_SIZES)).optional().catch(undefined),
     status: z.enum(VIDEO_STATUSES).optional().catch(undefined),
     created: z.enum(CREATED_RANGES).optional().catch(undefined),
-    externalId: z.string().trim().min(1).max(128).optional().catch(undefined),
+    q: z.string().trim().min(1).max(200).optional().catch(undefined),
     tag: z.string().trim().min(1).max(50).optional().catch(undefined),
+    type: z.enum(VIDEO_TYPES).optional().catch(undefined),
     access: z.enum(ACCESS_FILTERS).optional().catch(undefined),
     view: z.enum(LIBRARY_VIEWS).optional().catch(undefined),
   }),
@@ -29,9 +37,10 @@ function AllVideosRoute() {
     limit: search.limit ?? 20,
     status: search.status,
     created: search.created ?? "any",
-    externalId: search.externalId,
+    q: search.q,
     tag: search.tag,
     access: search.access,
+    type: search.type,
     view: search.view ?? "list",
   };
 
@@ -47,9 +56,10 @@ function AllVideosRoute() {
             limit: next.limit === 20 ? undefined : next.limit,
             status: next.status,
             created: next.created === "any" ? undefined : next.created,
-            externalId: next.externalId,
+            q: next.q,
             tag: next.tag,
             access: next.access,
+            type: next.type,
             view: next.view === "list" ? undefined : next.view,
           },
           replace: change.page === undefined,

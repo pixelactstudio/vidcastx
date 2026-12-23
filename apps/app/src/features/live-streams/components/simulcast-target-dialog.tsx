@@ -1,18 +1,13 @@
 import { useEffect } from "react";
+import { Share2 } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import type { SimulcastTargetFormValues } from "#app/features/live-streams/validator/simulcast-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live-streams/utils/simulcast-form";
 import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
@@ -48,13 +43,13 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={Share2}>
           <DialogTitle>{target ? "Edit simulcast target" : "Add a simulcast target"}</DialogTitle>
           <DialogDescription>
             While the stream is live, it is forwarded as it is to this RTMP or RTMPS server. Copy the server and the
             stream key from the platform&apos;s live dashboard.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -104,6 +99,7 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
             )}
           </form.Field>
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Saving...">{target ? "Save changes" : "Add target"}</form.SubmitButton>
             </form.AppForm>

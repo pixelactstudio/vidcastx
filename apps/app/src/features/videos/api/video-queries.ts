@@ -70,7 +70,9 @@ export interface VideoListFilters {
   status?: VideoStatus | undefined;
   createdAfter?: string | undefined;
   createdBefore?: string | undefined;
-  externalId?: string | undefined;
+  /** Text in the title, external ID or a tag, or a video ID. */
+  q?: string | undefined;
+  type?: "on-demand" | "live" | undefined;
   tag?: string | undefined;
   captions?: "none" | "auto" | "reviewed" | undefined;
   accessibility?: "complete" | "incomplete" | undefined;
@@ -83,7 +85,8 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
     ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
-    ...(filters.externalId ? { externalId: filters.externalId } : {}),
+    ...(filters.q ? { q: filters.q } : {}),
+    ...(filters.type ? { type: filters.type } : {}),
     ...(filters.tag ? { tag: filters.tag } : {}),
     ...(filters.captions ? { captions: filters.captions } : {}),
     ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),

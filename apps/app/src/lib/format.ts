@@ -15,6 +15,46 @@ export function formatViews(views: number): string {
   return `${views.toLocaleString("en-US")} ${views === 1 ? "view" : "views"}`;
 }
 
+/** `1.2k views`: a count for a card, where the exact number does not matter. */
+export function formatViewsShort(views: number): string {
+  return `${formatCompact(views)} ${views === 1 ? "view" : "views"}`;
+}
+
+/** `842`, `1.2k`, `48.2k`, `3.1M`. */
+export function formatCompact(value: number): string {
+  return value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }).replace("K", "k");
+}
+
+const RELATIVE_STEPS = [
+  { unit: "year", seconds: 365 * 86_400 },
+  { unit: "month", seconds: 30 * 86_400 },
+  { unit: "week", seconds: 7 * 86_400 },
+  { unit: "day", seconds: 86_400 },
+  { unit: "hour", seconds: 3600 },
+  { unit: "minute", seconds: 60 },
+] as const;
+
+/** `just now`, `42 min ago`, `yesterday`, `2 days ago`, `3 weeks ago`. */
+export function formatRelative(value: Date | string, now: number): string {
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return "—";
+  const seconds = Math.max(0, Math.floor((now - time) / 1000));
+  const step = RELATIVE_STEPS.find((entry) => seconds >= entry.seconds);
+  if (!step) return "just now";
+  const count = Math.floor(seconds / step.seconds);
+  if (step.unit === "day" && count === 1) return "yesterday";
+  const unit = step.unit === "minute" ? "min" : `${step.unit}${count === 1 ? "" : "s"}`;
+  return `${String(count)} ${unit} ago`;
+}
+
+/** `46 min`, `1 h 12 min`: how long something runs, for a summary line. */
+export function formatLength(seconds: number): string {
+  if (seconds < 60) return `${String(Math.round(seconds))} s`;
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${String(hours)} h ${two(minutes % 60)} min` : `${String(minutes)} min`;
+}
+
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
 /** `12.3 MB`. Uses 1024-based units. */

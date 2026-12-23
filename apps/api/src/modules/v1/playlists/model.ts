@@ -26,6 +26,8 @@ export const PlaylistSummary = t.Composite([
   t.Pick(_playlistSelect, PLAYLIST_FIELDS),
   t.Object({
     videoCount: t.Integer({ minimum: 0 }),
+    duration: t.Number({ description: "Seconds of every video in it added up, the trash left out" }),
+    thumbnailUrl: t.Nullable(t.String({ description: "The first video's poster" })),
     containsVideo: t.Optional(t.Boolean({ description: "Whether the playlist holds the video named by `videoId`" })),
   }),
 ]);

@@ -49,7 +49,7 @@ export function ExportsList({ owner, exports, label }: { owner: ExportOwner; exp
               <span className="truncate">{title(item)}</span>
               <Badge variant={STATUS_VARIANTS[item.status]}>{STATUS_LABELS[item.status]}</Badge>
             </p>
-            <p className="text-muted-foreground text-xs">{details(item)}</p>
+            <p className="text-muted-foreground text-sm">{details(item)}</p>
           </div>
           {item.status === "ready" ? (
             <Button

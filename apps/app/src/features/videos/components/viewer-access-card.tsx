@@ -282,7 +282,7 @@ function ViewerAccessForm({
             </form.Subscribe>
           </form.AppForm>
         ) : (
-          <p className="text-muted-foreground text-xs">Only owners and admins can change these.</p>
+          <p className="text-muted-foreground text-sm">Only owners and admins can change these.</p>
         )}
       </fieldset>
     </form>

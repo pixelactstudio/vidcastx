@@ -41,7 +41,7 @@ export function PasswordField({
         onValueChange(next);
       }}
       className={cn(
-        "border-input focus-within:border-ring focus-within:ring-ring/50 dark:bg-input/30 flex h-8 w-full items-stretch border bg-transparent transition-colors focus-within:ring-1 data-disabled:opacity-50",
+        "border-input bg-background focus-within:border-ring focus-within:ring-ring/20 flex h-9 w-full items-stretch rounded-md border shadow-xs transition-[color,box-shadow,border-color] focus-within:ring-4 data-disabled:opacity-50",
         invalid && "border-destructive",
         className,
       )}
@@ -51,17 +51,17 @@ export function PasswordField({
         aria-invalid={invalid}
         aria-describedby={describedBy}
         onBlur={onBlur}
-        className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2.5 text-xs outline-none"
+        className="placeholder:text-placeholder min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
       />
       <PasswordInputToggle
         aria-label="Show password"
-        className="text-muted-foreground hover:text-foreground flex w-8 shrink-0 items-center justify-center outline-none focus-visible:ring-1"
+        className="text-muted-foreground hover:text-foreground flex w-9 shrink-0 items-center justify-center outline-none focus-visible:ring-1"
       >
         {(state) => (
           <HugeiconsIcon
             icon={state.visible ? ViewOffIcon : ViewIcon}
             strokeWidth={2}
-            className="size-3.5"
+            className="size-4"
             aria-hidden="true"
           />
         )}

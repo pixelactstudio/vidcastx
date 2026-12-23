@@ -1,10 +1,7 @@
-import { LayoutGrid, List, Search } from "lucide-react";
-
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
-import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { LibrarySort, LibraryView, StatusFilter } from "#app/features/library/utils/library-view";
+import { FiltersPopover, FilterSelect, SearchField, ViewSwitch } from "#app/features/library/components/list-toolbar";
 import {
   LIBRARY_SORTS,
   SORT_LABELS,
@@ -12,16 +9,10 @@ import {
   STATUS_FILTERS,
 } from "#app/features/library/utils/library-view";
 
-const VIEW_OPTIONS = [
-  { value: "grid", label: <LayoutGrid />, ariaLabel: "Grid view" },
-  { value: "list", label: <List />, ariaLabel: "List view" },
-] as const;
-
-const STATUS_OPTIONS = STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }));
-
-function isSort(value: string): value is LibrarySort {
-  return (LIBRARY_SORTS as readonly string[]).includes(value);
-}
+const STATUS_OPTIONS = STATUS_FILTERS.filter((value) => value !== "all").map((value) => ({
+  value,
+  label: STATUS_FILTER_LABELS[value],
+}));
 
 interface LibraryToolbarProps {
   query: string;
@@ -32,6 +23,8 @@ interface LibraryToolbarProps {
   onSortChange: (sort: LibrarySort) => void;
   view: LibraryView;
   onViewChange: (view: LibraryView) => void;
+  /** `24 videos · 3 folders`. */
+  summary: string | null;
 }
 
 /** Filter by name and status, sort, and switch between the grid and the list. */
@@ -44,39 +37,44 @@ export function LibraryToolbar({
   onSortChange,
   view,
   onViewChange,
+  summary,
 }: LibraryToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <InputGroup className="h-8 w-full sm:w-64">
-        <InputGroupAddon>
-          <Search />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          aria-label="Filter by name"
-          placeholder="Filter this folder"
-          value={query}
-          onChange={(event) => {
-            onQueryChange(event.target.value);
+      <SearchField
+        label="Filter by name"
+        placeholder="Filter this folder"
+        value={query}
+        onValueChange={onQueryChange}
+      />
+      <FiltersPopover count={status === "all" ? 0 : 1}>
+        <FilterSelect
+          label="Status"
+          anyLabel="Any status"
+          value={status === "all" ? undefined : status}
+          options={STATUS_OPTIONS}
+          onValueChange={(value) => {
+            onStatusChange(value ?? "all");
           }}
         />
-      </InputGroup>
-      <SegmentedControl aria-label="Status" value={status} onValueChange={onStatusChange} options={STATUS_OPTIONS} />
-      <div className="ml-auto flex items-center gap-2">
-        <NativeSelect
-          aria-label="Sort"
-          value={sort}
-          onChange={(event) => {
-            if (isSort(event.target.value)) onSortChange(event.target.value);
-          }}
-        >
-          {LIBRARY_SORTS.map((value) => (
-            <NativeSelectOption key={value} value={value}>
-              {SORT_LABELS[value]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <SegmentedControl aria-label="View" value={view} onValueChange={onViewChange} options={VIEW_OPTIONS} />
+      </FiltersPopover>
+      <NativeSelect
+        aria-label="Sort"
+        value={sort}
+        onChange={(event) => {
+          const next = LIBRARY_SORTS.find((value) => value === event.target.value);
+          if (next) onSortChange(next);
+        }}
+      >
+        {LIBRARY_SORTS.map((value) => (
+          <NativeSelectOption key={value} value={value}>
+            {SORT_LABELS[value]}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <div className="ml-auto flex items-center gap-3">
+        <span className="text-muted-foreground hidden text-sm tabular-nums sm:inline">{summary}</span>
+        <ViewSwitch view={view} onViewChange={onViewChange} />
       </div>
     </div>
   );

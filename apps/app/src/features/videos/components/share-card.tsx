@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link2 } from "lucide-react";
+import { Link2, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -65,8 +65,8 @@ function CreateSignedLink({ videoId }: { videoId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium">Signed link</span>
-        <p className="text-muted-foreground text-xs">
+        <span className="text-sm font-medium">Signed link</span>
+        <p className="text-muted-foreground text-sm">
           Share this private video with someone outside the organization. The link stops working when it expires or when
           you revoke it.
         </p>
@@ -114,7 +114,7 @@ function CreateSignedLink({ videoId }: { videoId: string }) {
         <div className="flex flex-col gap-3">
           <CopyField id="signed-watch-link" label="Signed watch link" value={withToken(urls.watchUrl, minted.token)} />
           <CopyField id="signed-embed-link" label="Signed embed URL" value={withToken(urls.embedUrl, minted.token)} />
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Works until {formatDateTime(minted.expiresAt)}. Copy it now: the link is shown only once.
           </p>
         </div>
@@ -130,7 +130,7 @@ function ShareLinkRow({ link, onRevoke }: { link: ShareLink; onRevoke: (link: Sh
     <li className="flex items-center justify-between gap-3 py-2">
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-sm">{linkName(link)}</span>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-muted-foreground text-sm">
           {link.createdBy ? `${link.createdBy.name} · ` : ""}
           Expires <LocalDate value={link.expiresAt} />
         </span>
@@ -179,7 +179,7 @@ function ShareLinkList({ videoId }: { videoId: string }) {
   return (
     <section aria-label="Share links" className="flex flex-col gap-1">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium">Links handed out</span>
+        <span className="text-sm font-medium">Links handed out</span>
         {active.length > 1 ? (
           <Button
             variant="ghost"
@@ -202,6 +202,7 @@ function ShareLinkList({ videoId }: { videoId: string }) {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title={revoking === "all" ? "Revoke every link?" : "Revoke this link?"}
         description={
           revoking === "all"

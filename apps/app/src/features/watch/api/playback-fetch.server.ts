@@ -7,7 +7,7 @@ import { serverPublicApi } from "#app/lib/public-api.server";
 /** The playback metadata with a token; never throws for an unplayable video. */
 export async function fetchPlayback(playbackId: string, token: string | undefined): Promise<PlaybackLoad> {
   try {
-    const response = await serverPublicApi.api.v1.playback({ playbackId }).get({ query: { token } });
+    const response = await serverPublicApi().api.v1.playback({ playbackId }).get({ query: { token } });
     if (response.data) return { ok: true, playback: response.data };
     const status: unknown = response.error.status;
     if (status !== 404 && status !== 401 && status !== 403) {
@@ -23,7 +23,7 @@ export async function fetchPlayback(playbackId: string, token: string | undefine
 /** The page settings: `missing` when there is no such video, null when they could not be read. */
 export async function fetchSettings(playbackId: string): Promise<PlaybackPageSettings | null | "missing"> {
   try {
-    const response = await serverPublicApi.api.v1.playback({ playbackId }).page.get();
+    const response = await serverPublicApi().api.v1.playback({ playbackId }).page.get();
     if (response.data) return response.data;
     const status: unknown = response.error.status;
     if (status === 404) return "missing";
@@ -43,7 +43,9 @@ export async function fetchMemberToken(playbackId: string): Promise<{ token: str
   const headers = forwardedHeaders();
   if (!headers.cookie && !headers.authorization) return { check: "signed-out" };
   try {
-    const response = await serverPublicApi.api.v1.playback({ playbackId })["member-token"].post(undefined, { headers });
+    const response = await serverPublicApi()
+      .api.v1.playback({ playbackId })
+      ["member-token"].post(undefined, { headers });
     if (response.data) return { token: response.data.token };
     const status: unknown = response.error.status;
     if (status === 401) return { check: "signed-out" };

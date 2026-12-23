@@ -33,7 +33,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {insights.stages.length > 0 ? (
-          <ul className="flex flex-col gap-1.5 text-xs">
+          <ul className="flex flex-col gap-1.5 text-sm">
             {insights.stages.map((stage) => (
               <li key={`${stage.stage}:${stage.language ?? ""}`} className="flex items-center justify-between gap-2">
                 <span>{aiStageLabel(stage)}</span>
@@ -42,7 +42,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
             ))}
           </ul>
         ) : null}
-        {cost ? <p className="text-muted-foreground text-[11px]">{cost}</p> : null}
+        {cost ? <p className="text-muted-foreground text-xs">{cost}</p> : null}
         {insights.status === "disabled" ? null : (
           <Button
             variant="outline"
@@ -56,7 +56,7 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
           </Button>
         )}
         {!canManage && insights.status !== "disabled" ? (
-          <p className="text-muted-foreground text-[11px]">Only owners and admins can re-run AI processing.</p>
+          <p className="text-muted-foreground text-xs">Only owners and admins can re-run AI processing.</p>
         ) : null}
       </CardContent>
     </Card>

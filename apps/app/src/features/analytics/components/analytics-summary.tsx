@@ -16,10 +16,10 @@ export function AnalyticsSummary({ totals }: { totals: AnalyticsReport["totals"]
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {tiles.map((tile) => (
-        <div key={tile.label} className="bg-muted/40 rounded-lg border p-3">
-          <dt className="text-muted-foreground text-xs">{tile.label}</dt>
+        <div key={tile.label} className="bg-secondary rounded-lg border p-3">
+          <dt className="text-muted-foreground text-sm">{tile.label}</dt>
           <dd className="text-xl font-semibold tabular-nums">{tile.value}</dd>
-          {tile.hint ? <dd className="text-muted-foreground text-xs">{tile.hint}</dd> : null}
+          {tile.hint ? <dd className="text-muted-foreground text-sm">{tile.hint}</dd> : null}
         </div>
       ))}
     </dl>

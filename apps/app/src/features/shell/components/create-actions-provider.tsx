@@ -1,13 +1,39 @@
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 
 import type { UploadSource } from "#app/features/library";
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
+import type { ShortcutId } from "#app/features/shell/utils/shortcuts";
 import { NewFolderDialog, UploadDialog } from "#app/features/library";
+import { useCanEdit } from "#app/features/organizations";
 import { CommandPalette } from "#app/features/shell/components/command-palette";
+import { ShortcutsDialog } from "#app/features/shell/components/shortcuts-dialog";
 import { CreateActionsContext } from "#app/features/shell/context/create-actions-context";
-import { isPaletteShortcut } from "#app/features/shell/utils/shortcuts";
+import { useShortcuts } from "#app/features/shell/hooks/use-shortcuts";
+
+/** What each "create" shortcut starts. */
+const START = {
+  upload: (actions) => {
+    actions.upload("file");
+  },
+  import: (actions) => {
+    actions.upload("url");
+  },
+  folder: (actions) => {
+    actions.newFolder();
+  },
+  live: (actions) => {
+    actions.newLiveStream();
+  },
+} as const satisfies Partial<Record<ShortcutId, (actions: CreateActions) => void>>;
+
+const PAGES = {
+  home: "/home",
+  library: "/library",
+  search: "/search",
+  "api-keys": "/developers/api-keys",
+} as const satisfies Partial<Record<ShortcutId, string>>;
 
 /**
  * Owns the app-wide "create" dialogs and the command palette, so any screen can start an upload, an
@@ -24,6 +50,8 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
   const [upload, setUpload] = useState<{ open: boolean; source: UploadSource }>({ open: false, source: "file" });
   const [folderOpen, setFolderOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const canEdit = useCanEdit();
 
   const actions = useMemo<CreateActions>(
     () => ({
@@ -43,17 +71,31 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
     [navigate],
   );
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!isPaletteShortcut(event)) return;
-      event.preventDefault();
-      setPaletteOpen((open) => !open);
+  function runShortcut(id: ShortcutId) {
+    switch (id) {
+      case "upload":
+      case "import":
+      case "folder":
+      case "live": {
+        // Viewers only watch (MKT-16).
+        if (canEdit) START[id](actions);
+        return;
+      }
+      case "help": {
+        setShortcutsOpen(true);
+        return;
+      }
+      case "home":
+      case "library":
+      case "search":
+      case "api-keys": {
+        void navigate({ to: PAGES[id] });
+      }
     }
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+  }
+  useShortcuts(runShortcut, () => {
+    setPaletteOpen((open) => !open);
+  });
 
   return (
     <CreateActionsContext value={actions}>
@@ -68,6 +110,7 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
       />
       <NewFolderDialog open={folderOpen} onOpenChange={setFolderOpen} parentId={folderId} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={actions} />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </CreateActionsContext>
   );
 }

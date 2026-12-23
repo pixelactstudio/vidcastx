@@ -1,3 +1,6 @@
+import type { LucideIcon } from "lucide-react";
+import { Trash2 } from "lucide-react";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -6,6 +9,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@vidcastx/ui/components/alert-dialog";
 
@@ -19,6 +23,8 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   /** Style the confirm button as destructive. */
   destructive?: boolean;
+  /** Defaults to a bin for destructive dialogs, and to no icon otherwise. */
+  icon?: LucideIcon;
   pending?: boolean;
   onConfirm: () => void;
 }
@@ -31,6 +37,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   destructive = false,
+  icon: Icon = destructive ? Trash2 : undefined,
   pending = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -38,6 +45,17 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
+          {Icon ? (
+            <AlertDialogMedia
+              className={
+                destructive
+                  ? "bg-utility-rose-50 text-destructive ring-utility-rose-50/60 mt-1 mr-1 ml-1 size-9 rounded-full border-0 shadow-none ring-6"
+                  : "size-10 rounded-lg"
+              }
+            >
+              <Icon className="size-5" />
+            </AlertDialogMedia>
+          ) : null}
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>

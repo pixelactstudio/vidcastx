@@ -72,7 +72,7 @@ export function BackToLibrary({ folderId }: { folderId: string | null }) {
     <Link
       to="/library"
       search={folderId ? { folder: folderId } : {}}
-      className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+      className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
     >
       Back to the library
     </Link>

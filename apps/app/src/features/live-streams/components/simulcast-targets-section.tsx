@@ -44,11 +44,11 @@ function TargetRow({
           <Badge variant={simulcastBadgeVariant(target.status)}>{SIMULCAST_STATUS_LABELS[target.status]}</Badge>
           {target.enabled ? null : <Badge variant="outline">Disabled</Badge>}
         </div>
-        <p className="text-muted-foreground truncate font-mono text-xs" title={target.url}>
+        <p className="text-muted-foreground truncate font-mono text-sm" title={target.url}>
           {target.url} · key {target.streamKeyHint}
         </p>
         {target.lastError && (target.status === "retrying" || target.status === "failed") ? (
-          <p className="text-destructive text-xs">{target.lastError}</p>
+          <p className="text-destructive text-sm">{target.lastError}</p>
         ) : null}
       </div>
       {canManage ? (

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBytes, formatDate, formatDateTime, formatDuration, formatViews } from "#app/lib/format";
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatCompact,
+  formatLength,
+  formatRelative,
+  formatViews,
+  formatViewsShort,
+} from "#app/lib/format";
 
 describe("formatDuration", () => {
   it.each([
@@ -18,6 +28,32 @@ describe("formatDuration", () => {
     expect(formatDuration(undefined)).toBe("—");
     expect(formatDuration(-1)).toBe("—");
     expect(formatDuration(Number.NaN)).toBe("—");
+  });
+});
+
+describe("short forms", () => {
+  it("shortens counts", () => {
+    expect(formatCompact(842)).toBe("842");
+    expect(formatCompact(48_210)).toBe("48.2k");
+    expect(formatViewsShort(1)).toBe("1 view");
+    expect(formatViewsShort(1234)).toBe("1.2k views");
+  });
+
+  it("says how long ago", () => {
+    const now = Date.parse("2026-12-22T12:00:00Z");
+    expect(formatRelative("2026-12-22T11:59:30Z", now)).toBe("just now");
+    expect(formatRelative("2026-12-22T11:18:00Z", now)).toBe("42 min ago");
+    expect(formatRelative("2026-12-22T10:30:00Z", now)).toBe("1 hour ago");
+    expect(formatRelative("2026-12-21T09:00:00Z", now)).toBe("yesterday");
+    expect(formatRelative("2026-12-10T12:00:00Z", now)).toBe("1 week ago");
+    expect(formatRelative("2026-12-23T12:00:00Z", now)).toBe("just now");
+    expect(formatRelative("nonsense", now)).toBe("—");
+  });
+
+  it("sums up a length", () => {
+    expect(formatLength(41)).toBe("41 s");
+    expect(formatLength(2760)).toBe("46 min");
+    expect(formatLength(3900)).toBe("1 h 05 min");
   });
 });
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { Globe, ArrowLeft, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/component
 
 import type { AdminOrganization, AdminUser } from "#app/features/admin/api/admin-api";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
@@ -45,7 +46,7 @@ function Pager({ offset, total, onChange }: { offset: number; total: number; onC
   const last = Math.min(offset + ADMIN_PAGE_SIZE, total);
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {offset + 1}–{last} of {total}
       </p>
       <div className="flex gap-2">
@@ -140,7 +141,7 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
         />
       ) : null}
       {users.data ? (
-        <div className="border">
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -161,7 +162,7 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                       {user.name}
                       {user.instanceAdmin ? <span className="text-muted-foreground font-normal"> (admin)</span> : null}
                     </p>
-                    <p className="text-muted-foreground text-xs">{user.email}</p>
+                    <p className="text-muted-foreground text-sm">{user.email}</p>
                   </TableCell>
                   <TableCell>
                     <UserStatus user={user} />
@@ -245,19 +246,19 @@ function OrganizationDomainsDialog({
   return (
     <Dialog open={organization !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogIconHeader icon={Globe}>
           <DialogTitle>Email domains of {organization?.name ?? ""}</DialogTitle>
           <DialogDescription>
             Verify a domain here when its owner cannot add the DNS record. People who sign up with a verified address at
             it join the organization.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {domains.isPending ? <Skeleton className="h-16 w-full" /> : null}
         {domains.data?.length === 0 ? <p className="text-muted-foreground text-sm">No domains yet.</p> : null}
         {domains.data && domains.data.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Domains">
             {domains.data.map((domain) => (
-              <li key={domain.id} className="flex items-center justify-between gap-2 border p-2">
+              <li key={domain.id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
                 <span className="truncate text-sm">{domain.domain}</span>
                 {domain.verified ? (
                   <Badge>Verified</Badge>
@@ -323,7 +324,7 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
         />
       ) : null}
       {organizations.data ? (
-        <div className="border">
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -342,7 +343,7 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
                 <TableRow key={organization.id}>
                   <TableCell>
                     <p className="font-medium">{organization.name}</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-sm">
                       {organization.slug}
                       {organization.parent ? ` · in ${organization.parent.name}` : ""}
                     </p>
@@ -472,6 +473,7 @@ export function AdminPage() {
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}
+        icon={TriangleAlert}
         title={pending?.title ?? ""}
         description={pending?.description ?? ""}
         confirmLabel={pending?.confirmLabel ?? "Confirm"}

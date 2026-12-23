@@ -42,7 +42,7 @@ export function SecretDialog({ secret, title, description, onClose, multiline = 
             <Textarea
               readOnly
               aria-label="Secret"
-              className="h-40 font-mono text-xs"
+              className="h-40 font-mono text-sm"
               value={secret ?? ""}
               onFocus={(event) => {
                 event.currentTarget.select();

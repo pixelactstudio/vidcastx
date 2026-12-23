@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Mail, UserPlus } from "lucide-react";
+import { Mail, UserPlus, UserMinus } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
@@ -79,9 +79,9 @@ function FolderAccessCell({
   entry: FolderAccessEntry | undefined;
   onEdit: ((entry: FolderAccessEntry) => void) | undefined;
 }) {
-  if (!entry) return <span className="text-muted-foreground text-xs">Everything</span>;
+  if (!entry) return <span className="text-muted-foreground text-sm">Everything</span>;
   const label = folderAccessLabel(entry);
-  if (!onEdit) return <span className="text-muted-foreground text-xs">{label}</span>;
+  if (!onEdit) return <span className="text-muted-foreground text-sm">{label}</span>;
   return (
     <Button
       variant="ghost"
@@ -115,7 +115,7 @@ function MembersTable({
   onEditFolders: (entry: FolderAccessEntry) => void;
 }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -139,7 +139,7 @@ function MembersTable({
                   <div className="flex items-center gap-3">
                     <Avatar>
                       {member.user.image ? <AvatarImage src={member.user.image} alt="" /> : null}
-                      <AvatarFallback className="text-xs">
+                      <AvatarFallback className="text-sm">
                         {initialsOf(member.user.name || member.user.email)}
                       </AvatarFallback>
                     </Avatar>
@@ -148,7 +148,7 @@ function MembersTable({
                         {member.user.name}
                         {isSelf ? <span className="text-muted-foreground font-normal"> (you)</span> : null}
                       </p>
-                      <p className="text-muted-foreground truncate text-xs">{member.user.email}</p>
+                      <p className="text-muted-foreground truncate text-sm">{member.user.email}</p>
                     </div>
                   </div>
                 </TableCell>
@@ -198,7 +198,7 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
   return (
     <section className="flex flex-col gap-3" aria-label="Pending invitations">
       <h2 className="text-sm font-medium">Pending invitations</h2>
-      <div className="border">
+      <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow>
@@ -360,6 +360,7 @@ export function MembersPage({
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
+        icon={UserMinus}
         title="Remove this member?"
         description={`${removing?.user.name ?? "They"} loses access to this organization's videos. Their uploads stay.`}
         confirmLabel="Remove member"

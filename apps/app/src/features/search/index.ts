@@ -1,2 +1,3 @@
 export { SearchPage } from "./components/search-page";
-export { SearchParamSchema } from "./validator/search-schema";
+export { searchQueryOptions } from "./api/search-queries";
+export { SearchMatchSchema, SearchParamSchema, SearchScopeSchema } from "./validator/search-schema";

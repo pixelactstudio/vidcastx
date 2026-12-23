@@ -55,16 +55,16 @@ export function FileDropzone({
     >
       <FileInputDropzone
         className={cn(
-          "bg-muted/20 hover:bg-muted/40 data-dragging:border-primary data-dragging:bg-primary/5 data-drag-reject:border-destructive data-drag-reject:bg-destructive/5 focus-visible:ring-ring/50 flex flex-col items-center justify-center gap-2 border border-dashed px-6 py-8 text-center transition-colors outline-none focus-visible:ring-1 data-disabled:opacity-50",
+          "bg-background hover:bg-secondary data-dragging:border-brand data-dragging:bg-brand-subtle data-drag-reject:border-destructive data-drag-reject:bg-destructive/5 focus-visible:ring-ring/50 flex flex-col items-center justify-center gap-2 rounded-xl border px-6 py-6 text-center transition-colors outline-none focus-visible:ring-1 data-disabled:opacity-50",
           className,
         )}
       >
-        <span className="bg-background text-muted-foreground flex size-9 items-center justify-center border">
-          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="size-4" aria-hidden="true" />
+        <span className="bg-background text-secondary-foreground flex size-10 items-center justify-center rounded-lg border shadow-xs">
+          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="size-5" aria-hidden="true" />
         </span>
         <p className="text-sm font-medium">{title}</p>
         {description ? <div className="text-muted-foreground max-w-sm text-xs">{description}</div> : null}
-        <FileInputTrigger className="border-input bg-background hover:bg-muted focus-visible:ring-ring/50 mt-1 inline-flex h-7 items-center justify-center border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-1 data-disabled:pointer-events-none data-disabled:opacity-50">
+        <FileInputTrigger className="border-input bg-background text-secondary-foreground shadow-skeuomorphic hover:bg-accent focus-visible:ring-ring/50 mt-1 inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-1 data-disabled:pointer-events-none data-disabled:opacity-50">
           {buttonLabel}
         </FileInputTrigger>
       </FileInputDropzone>
@@ -102,9 +102,9 @@ export function FileDropOverlay({ onFiles, onReject, accept, maxSize, disabled, 
         target="document"
         className="bg-background/80 pointer-events-none fixed inset-0 z-50 hidden items-center justify-center p-6 backdrop-blur-sm data-dragging:flex"
       >
-        <div className="border-primary bg-background flex w-full max-w-md flex-col items-center gap-3 border-2 border-dashed px-8 py-12 text-center shadow-lg">
-          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="text-primary size-8" aria-hidden="true" />
-          <p className="text-sm font-medium">{label}</p>
+        <div className="border-brand bg-background flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-12 text-center shadow-lg">
+          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} className="text-brand size-8" aria-hidden="true" />
+          <p className="text-base font-semibold">{label}</p>
         </div>
       </FileInputDropzone>
     </FileInput>

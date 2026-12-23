@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deviceLabel, formatCount, formatDay, formatRate, formatWatchTime } from "./analytics-format";
+import { formatChange, deviceLabel, formatCount, formatDay, formatRate, formatWatchTime } from "./analytics-format";
 
 describe("analytics formatting", () => {
   it("shows watch time in the largest sensible unit", () => {
@@ -18,5 +18,14 @@ describe("analytics formatting", () => {
     expect(deviceLabel("mobile")).toBe("Phone");
     expect(formatDay("2026-12-09")).toBe("Dec 9");
     expect(formatDay(new Date("2026-12-09T00:00:00Z"))).toBe("Dec 9");
+  });
+});
+
+describe("formatChange", () => {
+  it("compares with the period before", () => {
+    expect(formatChange(1081, 1000)).toBe("+8.1%");
+    expect(formatChange(50, 100)).toBe("-50%");
+    expect(formatChange(100, 100)).toBe("0%");
+    expect(formatChange(100, 0)).toBeNull();
   });
 });

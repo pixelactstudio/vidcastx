@@ -55,11 +55,11 @@ function EndpointCard({
           <Webhook className="size-3.5" aria-hidden />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="truncate font-mono text-xs font-medium" title={endpoint.url}>
+          <p className="truncate font-mono text-sm font-medium" title={endpoint.url}>
             {endpoint.url}
           </p>
-          {endpoint.description ? <p className="text-muted-foreground text-xs">{endpoint.description}</p> : null}
-          {endpoint.disabledReason ? <p className="text-destructive text-xs">{endpoint.disabledReason}</p> : null}
+          {endpoint.description ? <p className="text-muted-foreground text-sm">{endpoint.description}</p> : null}
+          {endpoint.disabledReason ? <p className="text-destructive text-sm">{endpoint.disabledReason}</p> : null}
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={endpoint.enabled ? "default" : "outline"}>
               {endpoint.enabled ? "Enabled" : "Disabled"}

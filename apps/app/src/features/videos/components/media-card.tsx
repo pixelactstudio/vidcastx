@@ -44,7 +44,7 @@ function DownloadRow({ rendition, token }: { rendition: StaticRendition; token: 
     <li className="flex items-center justify-between gap-2 py-2">
       <div className="flex min-w-0 flex-col">
         <span className="text-sm">{downloadLabel(rendition.name)}</span>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-muted-foreground text-sm">
           {[rendition.name, dimensions, size].filter(Boolean).join(" · ")}
         </span>
       </div>

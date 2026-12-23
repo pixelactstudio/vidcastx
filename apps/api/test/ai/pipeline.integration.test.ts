@@ -403,6 +403,7 @@ describe("with only speech-to-text configured", () => {
           startSeconds: 30,
           endSeconds: 60,
           snippet: "Cameras need good lenses and steady tripods.",
+          chapter: null,
           score: null,
         },
       ],

@@ -128,7 +128,7 @@ function TrackRow({ track, videoId, canManage, onEdit }: TrackRowProps) {
   const download = useDownloadCaptions(videoId);
 
   return (
-    <li className="flex items-center justify-between gap-2 text-xs">
+    <li className="flex items-center justify-between gap-2 text-sm">
       <a className="truncate hover:underline" href={track.url} target="_blank" rel="noreferrer">
         {track.label} <span className="text-muted-foreground">({track.language})</span>
       </a>
@@ -209,12 +209,12 @@ function TrackRow({ track, videoId, canManage, onEdit }: TrackRowProps) {
 
 function ChosenCaptionFile({ file, onRemove }: { file: File; onRemove: () => void }) {
   return (
-    <div className="flex items-center gap-3 border px-3 py-2">
+    <div className="flex items-center gap-3 rounded-lg border px-3 py-2">
       <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium" title={file.name}>
         {file.name}
       </span>
-      <span className="text-muted-foreground text-[11px] tabular-nums">{formatBytes(file.size)}</span>
+      <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${file.name}`} onClick={onRemove}>
         <X />
       </Button>
@@ -381,15 +381,15 @@ export function CaptionsCard({ orgId, videoId, canManage, translating = false, o
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-xs">No caption tracks yet.</p>
+            <p className="text-muted-foreground text-sm">No caption tracks yet.</p>
           )
         ) : null}
-        {translating ? <p className="text-muted-foreground text-xs">Translating…</p> : null}
+        {translating ? <p className="text-muted-foreground text-sm">Translating…</p> : null}
         {canManage && hasTracks ? <TranslateCaptionsForm videoId={videoId} /> : null}
         {canManage ? (
           <UploadCaptionsForm videoId={videoId} />
         ) : (
-          <p className="text-muted-foreground text-[11px]">
+          <p className="text-muted-foreground text-xs">
             Only owners and admins can upload, translate or delete captions.
           </p>
         )}

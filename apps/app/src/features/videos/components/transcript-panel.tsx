@@ -19,7 +19,7 @@ export function TranscriptPanel({ videoId, available, currentTime, onSeek }: Tra
   const { id: orgId } = useActiveOrg();
   const transcript = useQuery(transcriptQueryOptions(orgId, videoId, available));
 
-  if (!available) return <p className="text-muted-foreground text-xs">No transcript yet.</p>;
+  if (!available) return <p className="text-muted-foreground text-sm">No transcript yet.</p>;
   if (transcript.isPending) return <Skeleton className="h-40 w-full" />;
   if (transcript.isError) {
     return (

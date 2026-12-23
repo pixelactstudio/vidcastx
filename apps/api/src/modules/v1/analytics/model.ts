@@ -38,6 +38,10 @@ const analyticsFields = {
   days: t.Integer(),
   from: t.String({ description: "The first day counted, `YYYY-MM-DD` (UTC)." }),
   totals: Totals,
+  previousTotals: t.Object(
+    { ...Counts, completionRate: t.Number({ description: "Completions per view, 0 to 1." }) },
+    { description: "The same over the `days` days before, to compare with." },
+  ),
   daily: t.Array(t.Object({ day: t.String({ description: "`YYYY-MM-DD` (UTC)." }), ...Counts })),
   devices: t.Array(t.Object({ device: Device, views: t.Integer(), watchSeconds: t.Integer() })),
   referrers: t.Array(

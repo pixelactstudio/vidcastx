@@ -99,7 +99,7 @@
           "Videos"
         ],
         "summary": "List videos",
-        "description": "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
+        "description": "Newest first. Search titles, IDs and tags with `q`. Filter by `status`, `folderId`, `externalId`, `type` (`on-demand`, `live`), `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
         "security": [
           {
             "apiKey": []
@@ -214,6 +214,29 @@
               "minLength": 1,
               "maxLength": 128,
               "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Only videos whose title, external ID or a tag contains this text, or whose ID is exactly it.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "on-demand",
+                "live"
+              ]
             }
           },
           {
@@ -335,6 +358,7 @@
                     "page",
                     "limit",
                     "total",
+                    "storedBytes",
                     "nextCursor",
                     "videos"
                   ],
@@ -371,6 +395,20 @@
                           "type": "string"
                         },
                         {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "storedBytes": {
+                      "description": "Bytes every matching video keeps in object storage, as measured once an hour.",
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Bytes every matching video keeps in object storage, as measured once an hour.",
                           "type": "number"
                         }
                       ]
@@ -14329,6 +14367,7 @@
                     "days",
                     "from",
                     "totals",
+                    "previousTotals",
                     "daily",
                     "devices",
                     "referrers"
@@ -14351,6 +14390,77 @@
                       "type": "string"
                     },
                     "totals": {
+                      "type": "object",
+                      "required": [
+                        "views",
+                        "uniqueViewers",
+                        "watchSeconds",
+                        "completions",
+                        "completionRate"
+                      ],
+                      "properties": {
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "uniqueViewers": {
+                          "description": "Viewers counted once per video and day, added up over the days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Viewers counted once per video and day, added up over the days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "watchSeconds": {
+                          "description": "Seconds of video played; seeks are not counted.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played; seeks are not counted.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completions": {
+                          "description": "Plays that reached the end.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Plays that reached the end.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completionRate": {
+                          "description": "Completions per view, 0 to 1.",
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "previousTotals": {
+                      "description": "The same over the `days` days before, to compare with.",
                       "type": "object",
                       "required": [
                         "views",
@@ -23547,7 +23657,9 @@
                           "createdBy",
                           "createdAt",
                           "updatedAt",
-                          "videoCount"
+                          "videoCount",
+                          "duration",
+                          "thumbnailUrl"
                         ],
                         "properties": {
                           "id": {
@@ -23596,6 +23708,18 @@
                                 "minimum": 0,
                                 "type": "integer"
                               }
+                            ]
+                          },
+                          "duration": {
+                            "description": "Seconds of every video in it added up, the trash left out",
+                            "type": "number"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "description": "The first video's poster",
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "containsVideo": {
@@ -27200,7 +27324,7 @@
           "Search"
         ],
         "summary": "Search the library",
-        "description": "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
+        "description": "Finds videos and moments in the organization's library (trash excluded). Titles, descriptions, tags, chapter titles and transcripts are matched as full text; with embeddings configured, transcript passages are also matched by meaning and both are merged (`mode: hybrid`). Each result carries the second to jump to. Filter by folder and creation time, group by video, and page with `nextCursor`. At most 60 searches per minute per user or API key.",
         "security": [
           {
             "apiKey": []
@@ -27287,6 +27411,28 @@
             }
           },
           {
+            "name": "in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^(titles|transcripts|chapters)(,(titles|transcripts|chapters))*$",
+              "description": "What to look in, comma-separated: `titles` (titles, descriptions and tags), `transcripts` and `chapters`. Everything by default.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hybrid",
+                "text"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -27329,6 +27475,7 @@
                           "startSeconds",
                           "endSeconds",
                           "snippet",
+                          "chapter",
                           "score"
                         ],
                         "properties": {
@@ -27355,6 +27502,14 @@
                           "snippet": {
                             "nullable": true,
                             "description": "The matching transcript text; null for a title or description match",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "chapter": {
+                            "nullable": true,
+                            "description": "The matching chapter's title; null for any other match",
                             "type": [
                               "string",
                               "null"
@@ -55413,6 +55568,7 @@
                     "days",
                     "from",
                     "totals",
+                    "previousTotals",
                     "daily",
                     "devices",
                     "referrers",
@@ -55436,6 +55592,77 @@
                       "type": "string"
                     },
                     "totals": {
+                      "type": "object",
+                      "required": [
+                        "views",
+                        "uniqueViewers",
+                        "watchSeconds",
+                        "completions",
+                        "completionRate"
+                      ],
+                      "properties": {
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "uniqueViewers": {
+                          "description": "Viewers counted once per video and day, added up over the days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Viewers counted once per video and day, added up over the days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "watchSeconds": {
+                          "description": "Seconds of video played; seeks are not counted.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played; seeks are not counted.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completions": {
+                          "description": "Plays that reached the end.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Plays that reached the end.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completionRate": {
+                          "description": "Completions per view, 0 to 1.",
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "previousTotals": {
+                      "description": "The same over the `days` days before, to compare with.",
                       "type": "object",
                       "required": [
                         "views",

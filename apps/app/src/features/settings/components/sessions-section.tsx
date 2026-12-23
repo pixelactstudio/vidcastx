@@ -58,7 +58,7 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
         />
       ) : null}
       {list.length > 0 ? (
-        <ul aria-label="Sessions" className="flex flex-col divide-y border">
+        <ul aria-label="Sessions" className="flex flex-col divide-y rounded-lg border">
           {list.map((session) => {
             const current = session.id === currentSessionId;
             return (
@@ -67,11 +67,11 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
                   <Laptop className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-xs font-medium">
+                  <p className="flex items-center gap-2 text-sm font-medium">
                     {describeUserAgent(session.userAgent)}
                     {current ? <Badge variant="secondary">This device</Badge> : null}
                   </p>
-                  <p className="text-muted-foreground truncate text-[11px]">
+                  <p className="text-muted-foreground truncate text-xs">
                     {session.ipAddress ? `${session.ipAddress} · ` : ""}Signed in {formatDate(session.createdAt)}
                   </p>
                 </div>

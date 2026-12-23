@@ -7,29 +7,47 @@ import { Kbd } from "@vidcastx/ui/components/kbd";
 import { SidebarTrigger } from "@vidcastx/ui/components/sidebar";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import type { Crumb } from "#app/features/shell/utils/breadcrumbs";
+import type { PageCrumb } from "#app/lib/page-crumbs";
 import { env } from "#app/env";
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import { NewMenu } from "#app/features/shell/components/new-menu";
 import { useCreateActions } from "#app/features/shell/hooks/use-create-actions";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
 import { breadcrumbsFor } from "#app/features/shell/utils/breadcrumbs";
+import { useCurrentPageCrumbs } from "#app/lib/page-crumbs";
+
+function CrumbLink({ crumb }: { crumb: Crumb | PageCrumb }) {
+  const className = "text-muted-foreground hover:text-foreground truncate";
+  if ("folder" in crumb) {
+    return (
+      <Link to="/library" search={{ folder: crumb.folder }} className={className}>
+        {crumb.label}
+      </Link>
+    );
+  }
+  return (
+    <Link to={crumb.to} className={className}>
+      {crumb.label}
+    </Link>
+  );
+}
 
 function Breadcrumbs() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { name } = useActiveOrg();
-  const crumbs = breadcrumbsFor(pathname, name);
+  const pageCrumbs = useCurrentPageCrumbs();
+  const crumbs: readonly (Crumb | PageCrumb)[] = pageCrumbs.length > 0 ? pageCrumbs : breadcrumbsFor(pathname, name);
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
       {crumbs.map((crumb, index) => {
         const last = index === crumbs.length - 1;
         return (
-          <Fragment key={crumb.label}>
+          <Fragment key={`${String(index)}:${crumb.label}`}>
             {index > 0 ? <ChevronRight aria-hidden className="text-quaternary size-4 shrink-0" /> : null}
             {crumb.to && !last ? (
-              <Link to={crumb.to} className="text-muted-foreground hover:text-foreground truncate">
-                {crumb.label}
-              </Link>
+              <CrumbLink crumb={crumb} />
             ) : (
               <span
                 className={cn("truncate", last ? "text-foreground" : "text-muted-foreground")}

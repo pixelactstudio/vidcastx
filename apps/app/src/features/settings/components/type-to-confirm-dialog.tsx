@@ -1,18 +1,13 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { Spinner } from "#app/components/spinner";
 
 interface TypeToConfirmDialogProps {
@@ -56,10 +51,10 @@ export function TypeToConfirmDialog({
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+        <DialogIconHeader icon={TriangleAlert}>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -83,15 +78,7 @@ export function TypeToConfirmDialog({
             />
           </Field>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onOpenChange(false);
-              }}
-            >
-              Cancel
-            </Button>
+            <DialogCancel />
             <Button type="submit" variant="destructive" disabled={!matches || !ready || pending}>
               {pending ? <Spinner /> : null}
               {confirmLabel}

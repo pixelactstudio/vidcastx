@@ -85,7 +85,7 @@ function GeneralSection({ name, slug, canEdit }: { name: string; slug: string; c
           </form.AppField>
         </>
       ) : (
-        <dl className="grid gap-2 text-xs">
+        <dl className="grid gap-2 text-sm">
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Name</dt>
             <dd className="font-medium">{name}</dd>
@@ -132,6 +132,7 @@ function MembershipSection() {
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
+        icon={LogOut}
         title={`Leave ${name}?`}
         description="You lose access to its videos, live streams and keys until someone invites you again. The only owner cannot leave."
         confirmLabel="Leave organization"

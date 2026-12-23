@@ -13,7 +13,7 @@ import { formatDuration } from "#app/lib/format";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2 text-xs not-last:border-b">
+    <div className="flex items-center justify-between gap-4 py-2 text-sm not-last:border-b">
       <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className="flex min-w-0 items-center gap-1 text-right">{children}</dd>
     </div>
@@ -23,7 +23,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function IdValue({ value, label }: { value: string; label: string }) {
   return (
     <>
-      <code className="truncate font-mono text-[11px]">{value}</code>
+      <code className="truncate font-mono text-xs">{value}</code>
       <CopyButton value={value} label={`Copy ${label}`} />
     </>
   );
@@ -61,7 +61,7 @@ export function VideoInfoCard({ video, canManage }: { video: VideoDetail; canMan
         </dl>
         {canManage && video.status === "ready" && !video.deletedAt ? (
           <div className="flex flex-col gap-2 border-t pt-4">
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-sm">
               Videos transcoded before scrub previews existed have no storyboard. Render one from the kept source file;
               the video keeps playing meanwhile.
             </p>

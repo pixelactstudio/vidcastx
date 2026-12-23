@@ -1,13 +1,7 @@
 import { useEffect } from "react";
+import { KeyRound } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Switch } from "@vidcastx/ui/components/switch";
@@ -15,6 +9,7 @@ import { Switch } from "@vidcastx/ui/components/switch";
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import type { ApiKeyInput } from "#app/features/developers/utils/api-key-access";
 import type { ApiKeyForm } from "#app/features/developers/validator/developers-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import {
   ACCESS_LEVELS,
@@ -68,14 +63,14 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+        <DialogIconHeader icon={KeyRound}>
           <DialogTitle>{isEditing ? "Edit the API key" : "Create an API key"}</DialogTitle>
           <DialogDescription>
             {isEditing
               ? "The key keeps working wherever it is used, with the access you save."
               : "Name the key after what will use it, and give it only the access it needs."}
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -112,14 +107,14 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
                 <form.Field name="access">
                   {(field) => (
                     <fieldset className="flex flex-col gap-2">
-                      <legend className="mb-1 text-xs font-medium">Access</legend>
+                      <legend className="mb-1 text-sm font-medium">Access</legend>
                       {API_KEY_RESOURCES.map((resource) => (
                         <div key={resource.id} className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-col">
                             <label htmlFor={`scope-${resource.id}`} className="text-sm">
                               {resource.label}
                             </label>
-                            <span className="text-muted-foreground truncate text-xs">{resource.description}</span>
+                            <span className="text-muted-foreground truncate text-sm">{resource.description}</span>
                           </div>
                           <NativeSelect
                             id={`scope-${resource.id}`}
@@ -174,6 +169,7 @@ export function CreateApiKeyDialog({ open, onOpenChange, onSubmit, editing }: Cr
           )}
 
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               {isEditing ? (
                 <form.SubmitButton pendingLabel="Saving...">Save changes</form.SubmitButton>

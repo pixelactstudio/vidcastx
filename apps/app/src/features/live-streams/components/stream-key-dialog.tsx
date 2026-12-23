@@ -47,7 +47,7 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
               <CopyField id="reveal-rtmps-url" label="RTMPS URL" value={stream.publish.rtmpsPublishUrl} />
             ) : null}
             <CopyField id="reveal-srt-url" label="SRT URL" value={stream.publish.srtPublishUrl} />
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">Every OBS setting, with this key:</span>
               <CopyButton
                 label="Copy OBS settings"

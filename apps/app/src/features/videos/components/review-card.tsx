@@ -58,7 +58,7 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {review.data && review.data.events.length > 0 ? (
-          <ol className="flex flex-col gap-2 text-xs">
+          <ol className="flex flex-col gap-2 text-sm">
             {review.data.events.map((event) => (
               <li key={event.id} className="flex flex-col gap-0.5">
                 <span>
@@ -75,12 +75,12 @@ export function ReviewCard({ orgId, videoId, status, canDecide, canRequest }: Re
             ))}
           </ol>
         ) : (
-          <p className="text-muted-foreground text-xs">No review yet.</p>
+          <p className="text-muted-foreground text-sm">No review yet.</p>
         )}
         <Textarea
           aria-label="Review comment"
           placeholder="Add a comment"
-          className="min-h-14 text-xs"
+          className="min-h-14 text-sm"
           value={comment}
           onChange={(event) => {
             setComment(event.target.value);

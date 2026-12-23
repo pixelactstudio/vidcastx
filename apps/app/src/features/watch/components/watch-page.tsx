@@ -98,7 +98,7 @@ function WatchContent({ playback, token, startAt, options }: WatchContentProps) 
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{playback.title}</h1>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             {playback.duration === null ? null : `${formatDuration(playback.duration)} · `}
             <LocalDate value={playback.createdAt} />
           </p>
@@ -108,7 +108,7 @@ function WatchContent({ playback, token, startAt, options }: WatchContentProps) 
       {playback.description ? <p className="text-sm whitespace-pre-wrap">{playback.description}</p> : null}
       {chapters.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Chapters">
-          <h2 className="text-muted-foreground text-xs font-medium">Chapters</h2>
+          <h2 className="text-muted-foreground text-sm font-medium">Chapters</h2>
           <ChaptersList
             chapters={chapters}
             currentTime={currentTime}
@@ -148,7 +148,7 @@ function BrandHeader({ branding }: { branding: PageBranding | null | undefined }
           referrerPolicy="no-referrer"
         />
       ) : null}
-      <p className="text-muted-foreground text-xs font-medium tracking-wide">{name}</p>
+      <p className="text-muted-foreground text-sm font-medium tracking-wide">{name}</p>
     </header>
   );
 }

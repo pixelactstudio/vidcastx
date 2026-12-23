@@ -20,7 +20,7 @@ export function TranscriptList({ segments, currentTime, onSeek }: TranscriptList
             type="button"
             aria-current={index === active ? "true" : undefined}
             className={cn(
-              "hover:bg-muted flex w-full items-baseline gap-3 px-2 py-1.5 text-left text-xs",
+              "hover:bg-muted flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm",
               index === active && "bg-muted",
             )}
             onClick={() => {

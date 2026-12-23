@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Radio } from "lucide-react";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { LiveStream } from "#app/features/live-streams";
@@ -21,37 +21,41 @@ export function LiveNowCard({ streams, pending }: LiveNowCardProps) {
     <Card>
       <CardHeader>
         <CardTitle>Live now</CardTitle>
-        <CardDescription>Streams with an encoder connected.</CardDescription>
         <CardAction>
           <Link
             to="/live/streams"
-            aria-label="All live streams"
-            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "-my-1 -mr-2" })}
           >
+            All streams
             <ArrowRight />
           </Link>
         </CardAction>
       </CardHeader>
       <CardContent>
-        {pending ? <Skeleton className="h-10 w-full" /> : null}
+        {pending ? <Skeleton className="h-24 w-full rounded-lg" /> : null}
         {!pending && live.length === 0 ? (
-          <p className="text-muted-foreground flex items-center gap-2 text-xs">
-            <Radio className="size-3.5" />
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Radio className="text-quaternary size-4" />
             Nobody is live right now.
           </p>
         ) : null}
         {live.length > 0 ? (
-          <ul aria-label="Live now" className="flex flex-col divide-y border">
+          <ul aria-label="Live now" className="flex flex-col gap-3">
             {live.map((stream) => (
-              <li key={stream.id}>
-                <Link
-                  to="/live/$liveStreamId"
-                  params={{ liveStreamId: stream.id }}
-                  className="hover:bg-muted/40 flex items-center gap-3 px-3 py-2.5"
-                >
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium">{stream.name}</span>
+              <li key={stream.id} className="group relative flex items-center gap-3">
+                <span className="bg-code text-code-foreground flex aspect-video w-24 shrink-0 items-center justify-center rounded-md">
+                  <Radio aria-hidden className="size-5" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <Link
+                    to="/live/$liveStreamId"
+                    params={{ liveStreamId: stream.id }}
+                    className="max-w-full truncate text-sm font-semibold group-hover:underline after:absolute after:inset-0"
+                  >
+                    {stream.name}
+                  </Link>
                   <LiveStatusBadge status={stream.status} />
-                </Link>
+                </div>
               </li>
             ))}
           </ul>

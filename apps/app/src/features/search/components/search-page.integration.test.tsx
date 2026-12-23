@@ -9,7 +9,15 @@ import { renderInApp } from "#app/test/render";
 
 const ROUTES = ["/search", "/videos/$videoId"];
 
-function hit(overrides: Partial<{ videoId: string; title: string; startSeconds: number; snippet: string | null }>) {
+function hit(
+  overrides: Partial<{
+    videoId: string;
+    title: string;
+    startSeconds: number;
+    snippet: string | null;
+    score: number | null;
+  }>,
+) {
   return {
     videoId: "vid_weekly",
     title: "Weekly sync",
@@ -17,6 +25,7 @@ function hit(overrides: Partial<{ videoId: string; title: string; startSeconds: 
     startSeconds: 0,
     endSeconds: null,
     snippet: null,
+    chapter: null,
     score: null,
     ...overrides,
   };
@@ -44,6 +53,7 @@ describe("Search page", () => {
           title: "Weekly sync",
           startSeconds: 83.4,
           snippet: "we agreed to ship the beta on Friday",
+          score: 0.94,
         }),
         hit({
           videoId: "vid_launch",
@@ -55,13 +65,13 @@ describe("Search page", () => {
     });
     await renderInApp(<SearchPage q="beta" />, { paths: ROUTES });
 
-    const weekly = await screen.findByRole("link", { name: /Weekly sync/ });
-    expect(weekly).toHaveTextContent("1:23");
+    const weekly = await screen.findByRole("link", { name: /1:23/ });
     expect(weekly).toHaveTextContent("we agreed to ship the beta on Friday");
     expect(weekly).toHaveAttribute("href", "/videos/vid_weekly?t=83");
-    const launch = screen.getByRole("link", { name: /Launch plan/ });
-    expect(launch).toHaveTextContent("1:02:05");
-    expect(screen.getByText("Matched by words and meaning")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Launch plan" })).toHaveAttribute("href", "/videos/vid_launch");
+    expect(screen.getByRole("link", { name: /1:02:05/ })).toBeVisible();
+    expect(screen.getByText("94% match")).toBeVisible();
+    expect(screen.getByText("2 videos · 2 moments")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/search").map((request) => Object.fromEntries(request.query))).toEqual([
       { q: "beta", limit: "20" },
     ]);
@@ -72,23 +82,34 @@ describe("Search page", () => {
     await renderInApp(<SearchPage q="beta" />, { paths: ROUTES });
 
     const link = await screen.findByRole("link", { name: /Beta announcement/ });
-    expect(link).toHaveTextContent("Title");
-    // No timestamp badge; the poster's "10:00" is the video's length.
-    expect(within(link).queryByText("0:00")).not.toBeInTheDocument();
     expect(link).toHaveAttribute("href", "/videos/vid_weekly");
-    expect(screen.getByText("Matching titles, descriptions and transcripts")).toBeVisible();
+    expect(screen.getByText("Title")).toBeVisible();
+    expect(screen.queryByRole("list", { name: /Moments in/ })).not.toBeInTheDocument();
+  });
+
+  test("looks where and how the reader chose, and keeps the query", async () => {
+    const api = fakeSearchServer({ mode: "text", results: [] });
+    const { user, router } = await renderInApp(<SearchPage q="beta" match="text" />, { paths: ROUTES });
+    await screen.findByText("No matches");
+    expect(api.requestsTo("GET", "/api/v1/search")[0]?.query.get("match")).toBe("text");
+
+    await user.click(screen.getByRole("radio", { name: "Chapters" }));
+
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ q: "beta", in: "chapters", match: "text" });
+    });
   });
 
   test("shows the video's poster, length and upload date next to its result", async () => {
     fakeSearchServer({ mode: "text", results: [hit({ snippet: "hello", startSeconds: 5 })] });
     await renderInApp(<SearchPage q="hello" />, { paths: ROUTES });
-    const link = await screen.findByRole("link", { name: /Weekly sync/ });
+    const card = within(await screen.findByRole("article"));
 
     await waitFor(() => {
       expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/vid_weekly.jpg");
     });
-    expect(within(link).getByText("10:00")).toBeVisible();
-    expect(link).toHaveTextContent("Uploaded Dec 1, 2026");
+    expect(card.getByText("10:00")).toBeVisible();
+    expect(card.getByText("Dec 1, 2026")).toBeVisible();
   });
 
   test("asks for more results when the first page is full, up to what the API returns", async () => {

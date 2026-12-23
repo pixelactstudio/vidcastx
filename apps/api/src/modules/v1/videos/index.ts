@@ -508,7 +508,7 @@ export const videoController = new Elysia({
       if (!metadata.ok) return status(400, { error: metadata.error });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total, nextCursor } = await VideoService.listByOrg(principal.orgId, {
+      const { videos, total, storedBytes, nextCursor } = await VideoService.listByOrg(principal.orgId, {
         page,
         limit,
         cursor,
@@ -517,6 +517,8 @@ export const videoController = new Elysia({
         folderId: query.folderId,
         folderIds: principal.folderIds,
         externalId: query.externalId,
+        q: query.q?.trim() || undefined,
+        type: query.type,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
         tags: parseTagFilter(query.tag),
@@ -527,12 +529,12 @@ export const videoController = new Elysia({
         scheduled: query.scheduled,
         takenDown: query.takenDown,
       });
-      return { page, limit, total, nextCursor, videos };
+      return { page, limit, total, storedBytes, nextCursor, videos };
     },
     {
       detail: operation("Videos", "List videos", {
         description:
-          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
+          "Newest first. Search titles, IDs and tags with `q`. Filter by `status`, `folderId`, `externalId`, `type` (`on-demand`, `live`), `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
       }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },

@@ -1,23 +1,17 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileKey, Plus } from "lucide-react";
+import { FileKey, Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
@@ -61,12 +55,12 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={FileKey}>
           <DialogTitle>Create a signing key</DialogTitle>
           <DialogDescription>
             Vidcastx makes an RS256 key pair and shows the private key once. Name it after the server that will hold it.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -79,6 +73,7 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
             {(field) => <field.TextField label="Name" placeholder="Production web server" autoFocus />}
           </form.AppField>
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Creating...">Create key</form.SubmitButton>
             </form.AppForm>
@@ -91,7 +86,7 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
 
 function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke: (key: SigningKeyItem) => void }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -112,7 +107,7 @@ function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
-                  <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.id}</code>
+                  <code className="bg-muted rounded-md px-1.5 py-0.5 font-mono text-sm">{key.id}</code>
                   <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} />
                 </div>
               </TableCell>
@@ -214,6 +209,7 @@ function SigningKeysContent() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title="Revoke this signing key?"
         description={`Tokens signed with "${revoking?.name ?? ""}" stop playing within 30 seconds. This cannot be undone.`}
         confirmLabel="Revoke key"

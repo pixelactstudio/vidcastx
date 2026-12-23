@@ -111,7 +111,7 @@ export function EmbedPage({ page, startAt, options = {}, onUnlock }: EmbedPagePr
       ) : (
         <div className="flex size-full flex-col items-center justify-center gap-1 p-4 text-center">
           <p className="text-sm font-medium">{FAILURE_COPY[load.failure].title}</p>
-          <p className="text-xs text-white/70">{FAILURE_COPY[load.failure].description}</p>
+          <p className="text-sm text-white/70">{FAILURE_COPY[load.failure].description}</p>
         </div>
       )}
     </main>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, Plus } from "lucide-react";
+import { KeyRound, Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -38,7 +38,7 @@ interface KeysTableProps {
 
 function KeysTable({ keys, onEdit, onRevoke }: KeysTableProps) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -66,7 +66,7 @@ function KeysTable({ keys, onEdit, onRevoke }: KeysTableProps) {
                 </div>
               </TableCell>
               <TableCell>
-                <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
+                <code className="bg-muted rounded-md px-1.5 py-0.5 font-mono text-sm">{key.prefix}…</code>
               </TableCell>
               <TableCell className="text-muted-foreground hidden max-w-64 truncate lg:table-cell">
                 <span title={describeScopes(key.scopes)}>{describeScopes(key.scopes)}</span>
@@ -201,6 +201,7 @@ function ApiKeysContent() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title="Revoke this key?"
         description={`Anything using "${revoking?.name ?? ""}" stops working right away. This cannot be undone.`}
         confirmLabel="Revoke key"

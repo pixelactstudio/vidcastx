@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Ban } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -41,7 +41,7 @@ function PlaybackIdRow({
   return (
     <li className="flex items-center justify-between gap-2 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <code className="bg-muted truncate px-1.5 py-0.5 font-mono text-xs">{item.id}</code>
+        <code className="bg-muted truncate rounded-md px-1.5 py-0.5 font-mono text-sm">{item.id}</code>
         <CopyButton value={item.id} label={`Copy ${item.id}`} />
         <Badge variant="outline">{item.policy === "public" ? "Public" : "Signed"}</Badge>
         {item.default ? <Badge variant="secondary">Default</Badge> : null}
@@ -142,6 +142,7 @@ export function PlaybackIdsCard({ videoId, canManage }: PlaybackIdsCardProps) {
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
+        icon={Ban}
         title="Revoke this playback ID?"
         description={`Players and links that use ${revoking?.id ?? ""} stop working right away. The video and its other IDs keep playing. This cannot be undone.`}
         confirmLabel="Revoke ID"

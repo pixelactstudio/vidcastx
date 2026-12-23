@@ -31,7 +31,7 @@ function StreamKeyRow({ canManage, onReset }: { canManage: boolean; onReset: () 
           </Button>
         ) : null}
       </div>
-      <p id="stream-key-hint" className="text-muted-foreground text-xs">
+      <p id="stream-key-hint" className="text-muted-foreground text-sm">
         The key is shown only when the stream is created and when the key is reset.
         {canManage ? " Lost it? Reset it to get a new one." : " Ask an owner or admin to reset it if it is lost."}
       </p>
@@ -44,7 +44,7 @@ function ObsSettings({ server }: { server: string }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-medium">OBS settings</h3>
+        <h3 className="text-sm font-medium">OBS settings</h3>
         <CopyButton label="Copy OBS settings" value={obsSettingsText({ server, obsStreamKey: null })} />
       </div>
       <Table aria-label="OBS settings">
@@ -52,7 +52,7 @@ function ObsSettings({ server }: { server: string }) {
           {settings.map((setting) => (
             <TableRow key={setting.label}>
               <TableCell className="text-muted-foreground w-0 whitespace-nowrap">{setting.label}</TableCell>
-              <TableCell className="font-mono text-xs break-all whitespace-normal">{setting.value}</TableCell>
+              <TableCell className="font-mono text-sm break-all whitespace-normal">{setting.value}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -91,6 +91,7 @@ export function ConnectCard({ stream, canManage }: { stream: LiveStream; canMana
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
+        icon={KeyRound}
         title="Reset the stream key?"
         description="The current key stops working for new connections at once. An encoder already streaming is not cut off, but it needs the new key to reconnect."
         confirmLabel="Reset key"

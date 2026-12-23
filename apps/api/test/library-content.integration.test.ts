@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { db } from "@vidcastx/database/client";
+import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
 import { useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
 import { call } from "./helpers/http";
 import { useRecordedWebhooks } from "./helpers/webhook-events";
+import { insertLiveStream } from "./live/helpers";
 
 useTestApp();
 useRecordedWebhooks();
@@ -19,6 +22,25 @@ async function listIds(headers: { cookie: string }, query: string): Promise<stri
   expect(response.status).toBe(200);
   return ((await response.json()) as VideoList).videos.map((video) => video.id);
 }
+
+describe("finding videos", () => {
+  it("matches titles, IDs, external IDs and tags, and tells recordings from uploads", async () => {
+    const owner = await createSession();
+    const titled = await insertVideo(owner.orgId, { title: "Pricing 100% explained" });
+    const tagged = await insertVideo(owner.orgId, { tags: ["pricing"] });
+    const linked = await insertVideo(owner.orgId, { externalId: "post_9" });
+    const stream = await insertLiveStream(owner.orgId);
+    await db.insert(liveSessions).values({ liveStreamId: stream.id, orgId: owner.orgId, recordingVideoId: linked.id });
+
+    expect((await listIds(owner.headers, "q=pricing")).toSorted()).toEqual([titled.id, tagged.id].toSorted());
+    // `%` is a character here, not a wildcard.
+    expect(await listIds(owner.headers, "q=100%25")).toEqual([titled.id]);
+    expect(await listIds(owner.headers, `q=${tagged.id}`)).toEqual([tagged.id]);
+    expect(await listIds(owner.headers, "q=post_9")).toEqual([linked.id]);
+    expect(await listIds(owner.headers, "type=live")).toEqual([linked.id]);
+    expect((await listIds(owner.headers, "type=on-demand")).toSorted()).toEqual([titled.id, tagged.id].toSorted());
+  });
+});
 
 describe("tags and custom metadata", () => {
   it("are set on a video, filtered on and counted", async () => {

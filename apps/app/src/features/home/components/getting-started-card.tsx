@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Circle, CircleCheck } from "lucide-react";
+import { Check, CloudUpload, KeyRound, Radio, ServerCog, UserRoundPlus, Webhook } from "lucide-react";
 
+import { Badge } from "@vidcastx/ui/components/badge";
+import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Progress } from "@vidcastx/ui/components/progress";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -25,13 +27,43 @@ interface GettingStartedCardProps {
 }
 
 const COPY = {
-  system: { title: "Fix the server's setup", description: "Something on this server needs attention." },
-  upload: { title: "Upload your first video", description: "Drop a file or import one from a link." },
-  "api-key": { title: "Create an API key", description: "Call the API from your own servers." },
-  webhook: { title: "Add a webhook endpoint", description: "Hear the moment a video is ready." },
-  invite: { title: "Invite a teammate", description: "Share the library with your team." },
-  live: { title: "Create a live stream", description: "Go live from OBS or the browser." },
-} as const satisfies Record<SetupStepId, { title: string; description: string }>;
+  system: {
+    icon: ServerCog,
+    action: "Review",
+    title: "Fix the server's setup",
+    description: "Something on this server needs attention.",
+  },
+  upload: {
+    icon: CloudUpload,
+    action: "Upload",
+    title: "Upload your first video",
+    description: "Drop a file or import one from a link.",
+  },
+  "api-key": {
+    icon: KeyRound,
+    action: "Create key",
+    title: "Create an API key",
+    description: "Call the API from your own servers.",
+  },
+  webhook: {
+    icon: Webhook,
+    action: "Add endpoint",
+    title: "Add a webhook endpoint",
+    description: "Hear the moment a video is ready.",
+  },
+  invite: {
+    icon: UserRoundPlus,
+    action: "Invite",
+    title: "Invite a teammate",
+    description: "Share the library with your team.",
+  },
+  live: {
+    icon: Radio,
+    action: "Create stream",
+    title: "Create a live stream",
+    description: "Go live from OBS or the browser.",
+  },
+} as const satisfies Record<SetupStepId, { icon: LucideIcon; action: string; title: string; description: string }>;
 
 /** Where the steps that are pages lead. */
 const STEP_LINKS = {
@@ -41,29 +73,26 @@ const STEP_LINKS = {
   invite: "/members",
 } as const;
 
-const STEP_ACTION = "text-muted-foreground hover:text-foreground after:absolute after:inset-0";
-
-function StepAction({ id }: { id: SetupStepId }): ReactNode {
+function StepAction({ id }: { id: SetupStepId }) {
   const actions = useCreateActions();
-  const label = <ArrowRight className="size-3.5" />;
+  const { action, title } = COPY[id];
   if (id === "upload" || id === "live") {
     return (
-      <button
-        type="button"
-        aria-label={COPY[id].title}
-        className={STEP_ACTION}
+      <Button
+        variant={id === "upload" ? "default" : "outline"}
+        aria-label={title}
         onClick={() => {
           if (id === "upload") actions.upload("file");
           else actions.newLiveStream();
         }}
       >
-        {label}
-      </button>
+        {action}
+      </Button>
     );
   }
   return (
-    <Link to={STEP_LINKS[id]} aria-label={COPY[id].title} className={STEP_ACTION}>
-      {label}
+    <Link to={STEP_LINKS[id]} aria-label={title} className={buttonVariants({ variant: "outline" })}>
+      {action}
     </Link>
   );
 }
@@ -88,33 +117,45 @@ export function GettingStartedCard({ videos, canManage, liveOff, streams }: Gett
   const done = steps.filter((step) => step.done).length;
   if (steps.length === 0 || done === steps.length) return null;
 
+  const percent = Math.round((done / steps.length) * 100);
+
   return (
-    <Card>
+    <Card className="pb-2">
       <CardHeader>
         <CardTitle>Get started</CardTitle>
         <CardDescription>
-          {done} of {steps.length} done
+          {done} of {steps.length} done. This card goes away once you are set up.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <Progress value={(done / steps.length) * 100} aria-label="Setup progress" />
-        <ol className="flex flex-col">
-          {steps.map((step) => (
-            <li key={step.id} className="hover:bg-muted/40 relative -mx-2 flex items-start gap-3 px-2 py-2">
-              {step.done ? (
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Done" />
-              ) : (
-                <Circle className="text-muted-foreground/60 mt-0.5 size-4 shrink-0" aria-label="To do" />
-              )}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={cn("text-xs font-medium", step.done && "text-muted-foreground line-through")}>
-                  {COPY[step.id].title}
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex items-center gap-3">
+          <Progress value={percent} aria-label="Setup progress" className="flex-1" />
+          <span className="text-sm font-medium tabular-nums">{percent}%</span>
+        </div>
+        <ol className="divide-y border-t">
+          {steps.map((step) => {
+            const { icon: Icon, title, description } = COPY[step.id];
+            return (
+              <li key={step.id} className="flex items-center gap-4 py-3.5">
+                {step.done ? (
+                  <span className="bg-utility-green-50 text-utility-green-700 flex size-8 shrink-0 items-center justify-center rounded-full">
+                    <Check aria-hidden className="size-4" />
+                  </span>
+                ) : (
+                  <span className="text-secondary-foreground flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className={cn("text-sm font-semibold", step.done && "text-muted-foreground line-through")}>
+                    {title}
+                  </span>
+                  <span className="text-muted-foreground text-sm">{description}</span>
                 </span>
-                <span className="text-muted-foreground text-[11px]">{COPY[step.id].description}</span>
-              </span>
-              {step.done ? null : <StepAction id={step.id} />}
-            </li>
-          ))}
+                {step.done ? <Badge variant="success">Done</Badge> : <StepAction id={step.id} />}
+              </li>
+            );
+          })}
         </ol>
       </CardContent>
     </Card>

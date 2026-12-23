@@ -27,7 +27,7 @@ export function DailyChart({ daily }: { daily: AnalyticsReport["daily"] }) {
         })}
       </ol>
       {first && last ? (
-        <figcaption className="text-muted-foreground flex justify-between text-xs">
+        <figcaption className="text-muted-foreground flex justify-between text-sm">
           <span>{formatDay(first.day)}</span>
           <span>Views per day (UTC)</span>
           <span>{formatDay(last.day)}</span>

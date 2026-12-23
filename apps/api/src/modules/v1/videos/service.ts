@@ -2,6 +2,7 @@ import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { SQL } from "@vidcastx/database";
 import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import { likePattern } from "@server/ai/search";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
@@ -12,9 +13,24 @@ import { refuseOverStorageQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
-import { and, arrayContains, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
+import {
+  and,
+  arrayContains,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+} from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
+import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { videoFileExtension } from "@vidcastx/media-formats";
@@ -108,6 +124,10 @@ export interface ListVideosOptions {
   /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
   folderIds?: readonly string[] | null;
   externalId?: string;
+  /** Matches titles, IDs, external IDs and tags. */
+  q?: string;
+  /** `live`: recordings of live streams; `on-demand`: everything else. */
+  type?: "on-demand" | "live";
   createdAfter?: Date;
   createdBefore?: Date;
   /** Only videos carrying every one of these (normalized) tags. */
@@ -123,9 +143,31 @@ export interface ListVideosOptions {
   takenDown?: boolean;
 }
 
+/** Titles, external IDs and tags containing the text, or the video with that ID. */
+function textFilter(query: string): SQL | undefined {
+  const pattern = likePattern(query);
+  return or(
+    ilike(videos.title, pattern),
+    ilike(videos.externalId, pattern),
+    eq(videos.id, query),
+    sql`EXISTS (SELECT 1 FROM unnest(${videos.tags}) AS tag WHERE tag ILIKE ${pattern})`,
+  );
+}
+
+/** `videos` stays out of the subquery: the relational list query renames the table, and only outside of subqueries. */
+function isLiveRecording(): SQL {
+  return inArray(
+    videos.id,
+    db.select({ id: liveSessions.recordingVideoId }).from(liveSessions).where(isNotNull(liveSessions.recordingVideoId)),
+  );
+}
+
 /** The library filters beyond status, folder and dates. */
 function labelFilters(query: ListVideosOptions): (SQL | undefined)[] {
   return [
+    query.q ? textFilter(query.q) : undefined,
+    query.type === "live" ? isLiveRecording() : undefined,
+    query.type === "on-demand" ? not(isLiveRecording()) : undefined,
     query.tags && query.tags.length > 0 ? arrayContains(videos.tags, query.tags) : undefined,
     query.metadata && Object.keys(query.metadata).length > 0
       ? sql`${videos.metadata} @> ${JSON.stringify(query.metadata)}::jsonb`
@@ -412,7 +454,10 @@ export const VideoService = {
         with: PRESENTED_RELATIONS,
       }),
       db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({
+          count: sql<number>`count(*)::int`,
+          storedBytes: sql<number>`coalesce(sum(${videos.storedBytes}), 0)`.mapWith(Number),
+        })
         .from(videos)
         .where(filters),
     ]);
@@ -425,7 +470,12 @@ export const VideoService = {
       pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => presentVideo(video, refs)),
     );
 
-    return { videos: hydrated, total: totalRow[0]?.count ?? 0, nextCursor };
+    return {
+      videos: hydrated,
+      total: totalRow[0]?.count ?? 0,
+      storedBytes: totalRow[0]?.storedBytes ?? 0,
+      nextCursor,
+    };
   },
 
   /** The organization's tags outside the trash, most used first (at most 500). */

@@ -1,20 +1,13 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, CircleCheck, FileVideo, Link2, MonitorUp, X } from "lucide-react";
+import { CloudUpload, ChevronDown, CircleCheck, FileVideo, Folder, Link2, MonitorUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
@@ -23,9 +16,12 @@ import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { UploadFormValues, UploadSource } from "#app/features/library/validator/library-schema";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
+import { ROOT_LABEL } from "#app/features/library/utils/browse";
 import { UploadFormSchema } from "#app/features/library/validator/library-schema";
 import { useActiveOrg } from "#app/features/organizations";
 import {
@@ -61,7 +57,7 @@ const SOURCES = [
     label: (
       <>
         <MonitorUp />
-        From this computer
+        Files
       </>
     ),
   },
@@ -94,6 +90,39 @@ function emptyForm(
   };
 }
 
+/** Files one batch takes; the uploads themselves run two at a time. */
+const MAX_FILES = 20;
+
+/** Where the videos go, on one line; Change opens the folder tree. */
+function Destination({ folderId, onChange }: { folderId: string | null; onChange: (id: string | null) => void }) {
+  const { id: orgId } = useActiveOrg();
+  const [choosing, setChoosing] = useState(false);
+  const level = useQuery(folderLevelQueryOptions(orgId, folderId));
+  const path = [ROOT_LABEL, ...(level.data?.ancestors.map((folder) => folder.name) ?? [])].join(" / ");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 text-sm">
+        <Folder aria-hidden className="text-quaternary size-4 shrink-0" />
+        <span className="text-muted-foreground">Uploading to</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{path}</span>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-expanded={choosing}
+          onClick={() => {
+            setChoosing((open) => !open);
+          }}
+        >
+          {choosing ? "Done" : "Change"}
+        </Button>
+      </div>
+      {choosing ? <FolderPicker value={folderId} onChange={onChange} /> : null}
+    </div>
+  );
+}
+
 function submitLabel(source: UploadSource, count: number): string {
   if (source === "url") return "Import video";
   return count > 1 ? `Upload ${String(count)} videos` : "Upload";
@@ -105,14 +134,18 @@ function fileKey(file: File, index: number): string {
 
 function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: number) => void }) {
   return (
-    <ul aria-label="Chosen files" className="flex max-h-48 flex-col divide-y overflow-y-auto border">
+    <ul aria-label="Chosen files" className="flex max-h-48 flex-col gap-2 overflow-y-auto">
       {files.map((file, index) => (
-        <li key={fileKey(file, index)} className="flex items-center gap-3 px-3 py-2">
-          <FileVideo className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
-            {file.name}
+        <li key={fileKey(file, index)} className="flex items-center gap-3 rounded-lg border p-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
+            <FileVideo className="text-secondary-foreground size-4" aria-hidden />
           </span>
-          <span className="text-muted-foreground text-[11px] tabular-nums">{formatBytes(file.size)}</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium" title={file.name}>
+              {file.name}
+            </span>
+            <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
+          </span>
           <Button
             type="button"
             variant="ghost"
@@ -146,7 +179,7 @@ function DoneView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <p className="truncate text-xs font-medium">{title}</p>
+        <p className="truncate text-sm font-medium">{title}</p>
         {status}
       </div>
       {extra}
@@ -261,13 +294,12 @@ export function UploadDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Upload a video</DialogTitle>
+        <DialogIconHeader icon={CloudUpload}>
+          <DialogTitle>Upload videos</DialogTitle>
           <DialogDescription>
-            Send files from this computer in resumable parts, or give a link and the server fetches the file. You can
-            keep working while it runs.
+            MP4, MOV, MKV or WebM up to 50 GB. Uploads resume if the connection drops, and run while you keep working.
           </DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
 
         {upload ? (
           <DoneView
@@ -300,8 +332,8 @@ export function UploadDialog({
             videoId={imported.id}
             onClose={close}
             status={
-              <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <CircleCheck className="size-3.5 text-emerald-600" aria-hidden />
+              <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+                <CircleCheck className="text-success size-3.5" aria-hidden />
                 Import started. Processing begins as soon as the server has the file.
               </p>
             }
@@ -321,7 +353,7 @@ export function UploadDialog({
               {(field) => (
                 <SegmentedControl
                   aria-label="Source"
-                  className="self-start"
+                  className="w-full *:flex-1"
                   value={field.state.value}
                   onValueChange={(source) => {
                     field.handleChange(source);
@@ -344,14 +376,19 @@ export function UploadDialog({
                           <FileDropzone
                             multiple
                             accept={ACCEPT_ATTRIBUTE}
-                            title={files.length > 0 ? "Add more videos" : "Drop videos here"}
-                            description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
+                            title={files.length > 0 ? "Add more videos" : "Drag and drop video files"}
+                            description={`Up to ${String(MAX_FILES)} files at a time · resumable`}
                             buttonLabel="Choose files"
                             className={files.length > 0 ? "py-4" : undefined}
                             onFiles={(added) => {
-                              const next = [...files, ...added];
+                              const all = [...files, ...added];
+                              const next = all.slice(0, MAX_FILES);
                               field.handleChange(next);
-                              setRejected([]);
+                              setRejected(
+                                all.length > MAX_FILES
+                                  ? [`Only the first ${String(MAX_FILES)} files were kept. Upload the others next.`]
+                                  : [],
+                              );
                               const [only] = next;
                               if (next.length === 1 && only && form.getFieldValue("title").trim() === "") {
                                 form.setFieldValue("title", titleFromFilename(only.name));
@@ -375,7 +412,7 @@ export function UploadDialog({
                             />
                           ) : null}
                           {rejected.map((message) => (
-                            <p key={message} role="alert" className="text-destructive text-xs">
+                            <p key={message} role="alert" className="text-destructive text-sm">
                               {message}
                             </p>
                           ))}
@@ -423,7 +460,7 @@ export function UploadDialog({
                       {(field) => <field.TextField label="Title" description="Defaults to the file name." />}
                     </form.AppField>
                     <Collapsible>
-                      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-xs font-medium">
+                      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-sm font-medium">
                         <ChevronDown className="size-3.5 transition-transform group-data-panel-open/more:rotate-180" />
                         More options
                       </CollapsibleTrigger>
@@ -460,12 +497,7 @@ export function UploadDialog({
             </form.Subscribe>
 
             <form.Field name="folderId">
-              {(field) => (
-                <Field>
-                  <FieldLabel>Folder</FieldLabel>
-                  <FolderPicker value={field.state.value} onChange={field.handleChange} />
-                </Field>
-              )}
+              {(field) => <Destination folderId={field.state.value} onChange={field.handleChange} />}
             </form.Field>
 
             <form.Field name="visibility">
@@ -489,6 +521,7 @@ export function UploadDialog({
 
             <FormError message={submitError} />
             <DialogFooter>
+              <DialogCancel />
               <form.AppForm>
                 <form.Subscribe selector={(state) => submitLabel(state.values.source, state.values.files.length)}>
                   {(label) => <form.SubmitButton pendingLabel="Starting...">{label}</form.SubmitButton>}

@@ -80,16 +80,21 @@ export const PlaylistService = {
       .select({
         playlist: playlists,
         videoCount: count(playlistItems.id),
+        duration: sql<number>`coalesce(sum(${videos.duration}), 0)`.mapWith(Number),
       })
       .from(playlists)
       .leftJoin(playlistItems, eq(playlistItems.playlistId, playlists.id))
+      .leftJoin(videos, and(eq(videos.id, playlistItems.videoId), isNull(videos.deletedAt)))
       .where(eq(playlists.orgId, orgId))
       .groupBy(playlists.id)
       .orderBy(desc(playlists.createdAt))
       .limit(MAX_LISTED);
     const holding = videoId === undefined ? null : await playlistsHolding(videoId);
+    const covers = await coversOf(rows.map((row) => row.playlist.id));
     return rows.map((row) => ({
       ...present(row.playlist, row.videoCount),
+      duration: row.duration,
+      thumbnailUrl: covers.get(row.playlist.id) ?? null,
       ...(holding === null ? {} : { containsVideo: holding.has(row.playlist.id) }),
     }));
   },
@@ -295,6 +300,25 @@ export const PlaylistService = {
     };
   },
 };
+
+/** The poster of each playlist's first video that has one. */
+async function coversOf(playlistIds: string[]): Promise<Map<string, string | null>> {
+  if (playlistIds.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([playlistItems.playlistId], {
+      playlistId: playlistItems.playlistId,
+      playbackId: videos.playbackId,
+      playbackPolicy: videos.playbackPolicy,
+      storageKey: assets.storageKey,
+    })
+    .from(playlistItems)
+    .innerJoin(videos, and(eq(videos.id, playlistItems.videoId), isNull(videos.deletedAt)))
+    .innerJoin(assets, and(eq(assets.videoId, videos.id), eq(assets.type, "thumbnail")))
+    .where(inArray(playlistItems.playlistId, playlistIds))
+    .orderBy(playlistItems.playlistId, asc(playlistItems.position));
+  const urls = await Promise.all(rows.map(async (row) => stillUrl(row, row, "thumbnail")));
+  return new Map(rows.map((row, index) => [row.playlistId, urls[index] ?? null]));
+}
 
 /** IDs of the playlists that hold `videoId`. */
 async function playlistsHolding(videoId: string): Promise<Set<string>> {

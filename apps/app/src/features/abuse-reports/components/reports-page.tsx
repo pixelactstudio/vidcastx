@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Flag, MoreHorizontal } from "lucide-react";
+import { Flag, MoreHorizontal, ShieldAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -103,6 +103,7 @@ function ReportActions({ report }: { report: AbuseReport }) {
       <ConfirmDialog
         open={confirmingTakedown}
         onOpenChange={setConfirmingTakedown}
+        icon={ShieldAlert}
         title={`Take ${report.video.title} down?`}
         description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked actioned. You can reinstate it from its page."
         confirmLabel="Take down"
@@ -128,7 +129,7 @@ function ReportActions({ report }: { report: AbuseReport }) {
 
 function ReportsTable({ reports }: { reports: AbuseReport[] }) {
   return (
-    <div className="border">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -162,7 +163,7 @@ function ReportsTable({ reports }: { reports: AbuseReport[] }) {
                 </div>
               </TableCell>
               <TableCell>{ABUSE_REASON_LABELS[report.reason]}</TableCell>
-              <TableCell className="max-w-72 text-xs whitespace-normal">
+              <TableCell className="max-w-72 text-sm whitespace-normal">
                 {report.details ?? <span className="text-muted-foreground">No details</span>}
                 {report.reporterEmail ? (
                   <span className="text-muted-foreground block">From {report.reporterEmail}</span>
@@ -194,7 +195,7 @@ function ReportsQueue() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={FILTER_OPTIONS} />
-        {reports.data ? <span className="text-muted-foreground text-xs">{reports.data.open} open</span> : null}
+        {reports.data ? <span className="text-muted-foreground text-sm">{reports.data.open} open</span> : null}
       </div>
       {reports.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {reports.isError ? (

@@ -22,7 +22,7 @@ interface InsightsTabsProps {
 export function InsightsTabs({ videoId, ready, insights, currentTime, onSeek }: InsightsTabsProps) {
   if (!ready) {
     return (
-      <p className="text-muted-foreground text-xs">Chapters, summary and transcript appear once the video is ready.</p>
+      <p className="text-muted-foreground text-sm">Chapters, summary and transcript appear once the video is ready.</p>
     );
   }
   if (insights.isError) {

@@ -1,63 +1,21 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Globe, ListVideo, Lock, Plus } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ListVideo, Plus } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
-import type { PlaylistSummary } from "#app/features/playlists/api/playlist-queries";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg } from "#app/features/organizations";
 import { useCreatePlaylist } from "#app/features/playlists/api/playlist-mutations";
 import { playlistsQueryOptions } from "#app/features/playlists/api/playlist-queries";
 import { CreatePlaylistDialog } from "#app/features/playlists/components/create-playlist-dialog";
+import { PlaylistCard } from "#app/features/playlists/components/playlist-card";
 
-function PlaylistsTable({ playlists }: { playlists: PlaylistSummary[] }) {
-  return (
-    <div className="border">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>Videos</TableHead>
-            <TableHead>Visibility</TableHead>
-            <TableHead>Updated</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {playlists.map((playlist) => (
-            <TableRow key={playlist.id}>
-              <TableCell className="font-medium">
-                <Link
-                  to="/playlists/$playlistId"
-                  params={{ playlistId: playlist.id }}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {playlist.title}
-                </Link>
-              </TableCell>
-              <TableCell className="tabular-nums">{playlist.videoCount}</TableCell>
-              <TableCell>
-                <span className="text-muted-foreground inline-flex items-center gap-1.5">
-                  {playlist.visibility === "public" ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
-                  {playlist.visibility === "public" ? "Public" : "Private"}
-                </span>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                <LocalDate value={playlist.updatedAt} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
+const GRID = "grid gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3";
 
 /** The organization's playlists, and the form to create one (MKT-25). */
 export function PlaylistsPage() {
@@ -68,7 +26,7 @@ export function PlaylistsPage() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Playlists"
         description="Ordered sets of videos. A public playlist has its own page and embed that play the videos in turn."
@@ -83,7 +41,13 @@ export function PlaylistsPage() {
           </Button>
         }
       />
-      {playlists.isPending ? <Skeleton className="h-32 w-full max-w-3xl" /> : null}
+      {playlists.isPending ? (
+        <div className={GRID}>
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="aspect-video w-full rounded-lg" />
+          ))}
+        </div>
+      ) : null}
       {playlists.isError ? (
         <ErrorState
           title="Could not load the playlists"
@@ -100,7 +64,13 @@ export function PlaylistsPage() {
           description="Create a playlist, then add videos from here or from a video's page."
         />
       ) : null}
-      {playlists.data && playlists.data.length > 0 ? <PlaylistsTable playlists={playlists.data} /> : null}
+      {playlists.data && playlists.data.length > 0 ? (
+        <ul aria-label="Playlists" className={GRID}>
+          {playlists.data.map((playlist) => (
+            <PlaylistCard key={playlist.id} playlist={playlist} />
+          ))}
+        </ul>
+      ) : null}
       <CreatePlaylistDialog
         open={creating}
         onOpenChange={setCreating}

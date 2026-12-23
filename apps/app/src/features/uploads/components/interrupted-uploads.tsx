@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -43,12 +44,15 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   }
 
   return (
-    <li className="flex items-start justify-between gap-2">
+    <li className="border-utility-yellow-200 bg-utility-yellow-50 flex flex-col gap-2 rounded-lg border p-3">
       <div className="min-w-0">
-        <p className="truncate text-xs">{upload.title}</p>
-        <p className="text-muted-foreground truncate text-[11px]">Interrupted. Choose {upload.filename} to resume.</p>
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <TriangleAlert aria-hidden className="text-warning size-4 shrink-0" />
+          <span className="truncate">{upload.title}</span>
+        </p>
+        <p className="text-muted-foreground pl-6 text-xs">Interrupted. Choose {upload.filename} to resume.</p>
       </div>
-      <div className="flex shrink-0 gap-1">
+      <div className="flex shrink-0 gap-1 pl-6">
         <input
           ref={input}
           type="file"
@@ -77,7 +81,7 @@ export function InterruptedUploads({ uploads }: { uploads: readonly ResumableUpl
   if (uploads.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-[11px] font-medium">Interrupted uploads</p>
+      <p className="text-muted-foreground text-xs font-medium">Interrupted uploads</p>
       <ul className="flex flex-col gap-2">
         {uploads.map((upload) => (
           <InterruptedUpload key={upload.videoId} upload={upload} />

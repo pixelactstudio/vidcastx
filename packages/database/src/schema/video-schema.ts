@@ -175,6 +175,8 @@ export const videos = pgTable(
     replacesVideoId: text("replaces_video_id").references((): AnyPgColumn => videos.id, { onDelete: "cascade" }),
     /** The id whose folders hold this video's media; null is its own. A replaced video's is its replacement's. */
     storageId: text("storage_id"),
+    /** Bytes of every stored file of this video at the last hourly measurement; null until measured. */
+    storedBytes: bigint("stored_bytes", { mode: "number" }),
     /**
      * The caller's own key-value metadata (CFGO-15): string keys to string values, bounded by the API
      * (at most 50 keys). Returned as `metadata` and filtered with `metadata[key]=value`.

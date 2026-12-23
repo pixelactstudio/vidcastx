@@ -1,20 +1,16 @@
+import type { LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { FolderNameSchema } from "#app/features/library/validator/library-schema";
 
 interface FolderNameDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  icon: LucideIcon;
   title: string;
   description?: string;
   initialName?: string;
@@ -27,6 +23,7 @@ interface FolderNameDialogProps {
 export function FolderNameDialog({
   open,
   onOpenChange,
+  icon,
   title,
   description,
   initialName = "",
@@ -54,10 +51,10 @@ export function FolderNameDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogIconHeader icon={icon}>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
-        </DialogHeader>
+        </DialogIconHeader>
         <form
           className="flex flex-col gap-4"
           noValidate
@@ -68,6 +65,7 @@ export function FolderNameDialog({
         >
           <form.AppField name="name">{(field) => <field.TextField label="Name" autoFocus />}</form.AppField>
           <DialogFooter>
+            <DialogCancel />
             <form.AppForm>
               <form.SubmitButton pendingLabel="Saving...">{submitLabel}</form.SubmitButton>
             </form.AppForm>

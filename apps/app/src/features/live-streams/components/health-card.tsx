@@ -20,12 +20,12 @@ function Measurements({ health }: { health: HealthSample }) {
       <dl className="grid grid-cols-2 gap-3">
         {healthRows(health).map((row) => (
           <div key={row.label} className="flex flex-col gap-0.5">
-            <dt className="text-muted-foreground text-xs">{row.label}</dt>
+            <dt className="text-muted-foreground text-sm">{row.label}</dt>
             <dd className="text-sm font-medium tabular-nums">{row.value}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground text-xs">{measuredAgo(health.measuredAt, new Date())}</p>
+      <p className="text-muted-foreground text-sm">{measuredAgo(health.measuredAt, new Date())}</p>
       {warnings.map((warning) => (
         <Alert key={warning}>
           <TriangleAlert />
@@ -41,11 +41,11 @@ function LiveHealth({ stream }: { stream: LiveStream }) {
   const health = useQuery(liveHealthQueryOptions(orgId, stream.id, true));
 
   if (health.isError) {
-    return <p className="text-muted-foreground text-xs">Health is unavailable right now.</p>;
+    return <p className="text-muted-foreground text-sm">Health is unavailable right now.</p>;
   }
   if (!health.data?.health) {
     return (
-      <p className="text-muted-foreground flex items-center gap-2 text-xs">
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <Spinner className="size-3" />
         Measuring the encoder's stream…
       </p>
@@ -69,7 +69,7 @@ export function HealthCard({ stream }: { stream: LiveStream }) {
         {live ? (
           <LiveHealth stream={stream} />
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Bitrate, frame rate, resolution and keyframe interval appear here while an encoder is streaming.
           </p>
         )}

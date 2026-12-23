@@ -118,7 +118,7 @@ export function SessionsCard({ stream }: { stream: LiveStream }) {
           />
         ) : null}
         {sessions.data?.length === 0 ? (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             No sessions yet. Each time the stream goes live, one appears here.
           </p>
         ) : null}
@@ -140,7 +140,7 @@ export function SessionsCard({ stream }: { stream: LiveStream }) {
           </Button>
         ) : null}
         {full && limit >= SESSIONS_MAX ? (
-          <p className="text-muted-foreground text-center text-xs">Showing the latest {SESSIONS_MAX} sessions.</p>
+          <p className="text-muted-foreground text-center text-sm">Showing the latest {SESSIONS_MAX} sessions.</p>
         ) : null}
       </CardContent>
     </Card>

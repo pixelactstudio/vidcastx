@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ListPlus, Search } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
 
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
 import { pickableVideosQueryOptions } from "#app/features/playlists/api/playlist-queries";
@@ -51,10 +46,10 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+        <DialogIconHeader icon={ListPlus}>
           <DialogTitle>Add videos</DialogTitle>
           <DialogDescription>Ready videos, newest first. They go to the end of the playlist.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         <InputGroup>
           <InputGroupAddon>
             <Search />
@@ -69,7 +64,7 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             }}
           />
         </InputGroup>
-        <div className="flex max-h-96 flex-col overflow-y-auto border">
+        <div className="flex max-h-96 flex-col overflow-y-auto rounded-lg border">
           {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
           {videos.isError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
           {videos.data && shown.length === 0 ? (
@@ -79,7 +74,10 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
             const inPlaylist = held.has(video.id);
             const checked = inPlaylist || picked.includes(video.id);
             return (
-              <div key={video.id} className="hover:bg-muted/40 flex items-center gap-3 border-b p-2 last:border-b-0">
+              <div
+                key={video.id}
+                className="hover:bg-secondary has-data-checked:not-has-disabled:bg-brand-subtle flex items-center gap-3 border-b px-3 py-2 last:border-b-0"
+              >
                 <Checkbox
                   aria-label={`Add ${video.title}`}
                   checked={checked}
@@ -90,16 +88,22 @@ export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }
                     );
                   }}
                 />
-                <VideoThumbnail url={video.thumbnailUrl} className="w-20" />
-                <span className="min-w-0 flex-1 truncate text-sm">{video.title}</span>
-                <span className="text-muted-foreground text-xs tabular-nums">
+                <VideoThumbnail url={video.thumbnailUrl} className={cn("w-16", inPlaylist && "opacity-50")} />
+                <span
+                  className={cn("min-w-0 flex-1 truncate text-sm font-medium", inPlaylist && "text-muted-foreground")}
+                >
+                  {video.title}
+                </span>
+                <span className={cn("text-muted-foreground text-xs tabular-nums", !inPlaylist && "font-mono")}>
                   {inPlaylist ? "In playlist" : formatDuration(video.duration)}
                 </span>
               </div>
             );
           })}
         </div>
-        <DialogFooter>
+        <DialogFooter className="items-center">
+          <span className="text-muted-foreground mr-auto text-sm tabular-nums">{picked.length} selected</span>
+          <DialogCancel />
           <Button
             disabled={picked.length === 0 || pending}
             onClick={() => {

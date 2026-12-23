@@ -1,19 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { Folder } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { FolderSettingsSource } from "#app/features/library/utils/folder-settings";
+import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateFolder } from "#app/features/library/api/folder-mutations";
@@ -30,7 +25,7 @@ interface FolderSettingsDialogProps {
 
 function ColorSwatches({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   return (
-    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-3 p-1">
       {FOLDER_COLORS.map((color) => {
         const checked = color.value.toLowerCase() === value.toLowerCase();
         return (
@@ -45,8 +40,8 @@ function ColorSwatches({ value, onChange }: { value: string; onChange: (color: s
               onChange(color.value);
             }}
             className={cn(
-              "focus-visible:ring-ring size-7 border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              checked && "ring-foreground ring-offset-background ring-2 ring-offset-2",
+              "focus-visible:ring-ring size-5 rounded-full outline-none focus-visible:ring-4",
+              checked && "ring-primary ring-offset-background ring-2 ring-offset-2",
             )}
             style={{ backgroundColor: color.value }}
           />
@@ -108,10 +103,6 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
       <form.Field name="defaultVideoPrivate">
         {(field) => (
           <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
-              <FieldDescription>Videos uploaded here need a signed playback token until made public.</FieldDescription>
-            </FieldContent>
             <Switch
               id="folder-default-private"
               checked={field.state.value}
@@ -119,16 +110,16 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
+            <FieldContent>
+              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
+              <FieldDescription>Videos uploaded here need a signed playback token until made public.</FieldDescription>
+            </FieldContent>
           </Field>
         )}
       </form.Field>
       <form.Field name="pinned">
         {(field) => (
           <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
-              <FieldDescription>Pinned folders come first in their parent folder.</FieldDescription>
-            </FieldContent>
             <Switch
               id="folder-pinned"
               checked={field.state.value}
@@ -136,10 +127,15 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
+            <FieldContent>
+              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
+              <FieldDescription>Pinned folders come first in their parent folder.</FieldDescription>
+            </FieldContent>
           </Field>
         )}
       </form.Field>
       <DialogFooter>
+        <DialogCancel />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Saving...">Save settings</form.SubmitButton>
         </form.AppForm>
@@ -156,10 +152,10 @@ export function FolderSettingsDialog({ open, onOpenChange, folderId }: FolderSet
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
+        <DialogIconHeader icon={Folder}>
           <DialogTitle>Folder settings</DialogTitle>
           <DialogDescription>How the folder looks in the library and what new videos in it start as.</DialogDescription>
-        </DialogHeader>
+        </DialogIconHeader>
         {folder.isPending ? <Skeleton className="h-72 w-full" /> : null}
         {folder.isError ? (
           <ErrorState

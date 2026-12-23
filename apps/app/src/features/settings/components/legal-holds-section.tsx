@@ -47,7 +47,7 @@ export function LegalHoldsSection({ orgId, isOwner }: { orgId: string; isOwner: 
                   <span className="truncate">{video.title}</span>
                   {video.deletedAt ? <Badge variant="outline">In the trash</Badge> : null}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-sm">
                   {video.legalHoldSince ? `On hold since ${formatDate(video.legalHoldSince)}` : "On hold"}
                 </p>
               </div>
