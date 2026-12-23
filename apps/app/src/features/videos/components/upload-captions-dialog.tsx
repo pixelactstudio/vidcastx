@@ -85,7 +85,9 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
       )}
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <form.AppField name="language">
-          {(field) => <field.TextField label="Language" placeholder="en" description="A code such as en, es or pt-BR." />}
+          {(field) => (
+            <field.TextField label="Language" placeholder="en" description="A code such as en, es or pt-BR." />
+          )}
         </form.AppField>
         <form.AppField name="label">
           {(field) => <field.TextField label="Name (optional)" placeholder="English" />}
