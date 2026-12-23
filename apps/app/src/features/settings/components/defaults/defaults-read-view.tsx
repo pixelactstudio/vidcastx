@@ -29,7 +29,7 @@ function Watermark() {
   const { id: orgId } = useActiveOrg();
   const watermark = useQuery(watermarkQueryOptions(orgId));
   if (watermark.isPending) return <RowsSkeleton rows={1} />;
-  if (watermark.isError) {
+  if (watermark.isLoadingError) {
     return (
       <LoadError
         title="The watermark could not be loaded"

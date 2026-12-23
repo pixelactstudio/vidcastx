@@ -40,7 +40,7 @@ export function YourDataSection({ userId }: { userId: string }) {
       description="A JSON file with your profile, sign-in methods, sessions, memberships and the videos you uploaded. We email you when it is ready. It lasts 7 days."
     >
       {exports.isPending ? <RowsSkeleton rows={1} /> : null}
-      {exports.isError ? (
+      {exports.isLoadingError ? (
         <LoadError
           title="Your exports could not be loaded"
           error={exports.error}

@@ -70,7 +70,7 @@ function TranscriptView({
     );
   }
   if (transcript.isPending) return <PanelLines />;
-  if (transcript.isError) {
+  if (transcript.isLoadingError) {
     return (
       <PanelMessage title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
         <Button
@@ -244,7 +244,7 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
         <PanelMessage title="Not ready yet" text="Chapters, summary and transcript appear once the video is ready." />
       );
     }
-    if (insights.isError) {
+    if (insights.isLoadingError) {
       return (
         <PanelMessage
           title="The transcript could not be loaded"

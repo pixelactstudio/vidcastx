@@ -335,7 +335,7 @@ function SidePanel({
             captured: broadcast.captured,
             heard,
             quality: settings.quality,
-            uploadSpeed: speed.isError ? null : speed.data,
+            uploadSpeed: speed.isLoadingError ? null : speed.data,
             recordingEnabled: stream.recordingEnabled,
             captionLanguage: stream.liveCaptions ? captionLanguageLabel(stream.liveCaptionsLanguage) : null,
           })}

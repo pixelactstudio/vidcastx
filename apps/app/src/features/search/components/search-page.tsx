@@ -161,7 +161,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
   const search = useQuery(searchQueryOptions(orgId, q, limit, { scope, match }));
 
   if (search.isPending) return <ResultsSkeleton />;
-  if (search.isError) {
+  if (search.isLoadingError) {
     return (
       <ErrorState
         title="The search did not work"

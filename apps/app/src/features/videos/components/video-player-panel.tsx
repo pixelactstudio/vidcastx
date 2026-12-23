@@ -291,7 +291,7 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
       <Place icon={Loading01} title="Getting permission to play" text="This film is private. It takes a moment." />
     );
   }
-  if (signed && token.isError) {
+  if (signed && token.isLoadingError) {
     return (
       <Place
         icon={AlertCircle}

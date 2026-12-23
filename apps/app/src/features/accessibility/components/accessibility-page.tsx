@@ -148,7 +148,7 @@ export function AccessibilityPage() {
       />
       {report.isPending ? (
         <ReportSkeleton />
-      ) : report.isError ? (
+      ) : report.isLoadingError ? (
         <ErrorState
           title="Could not load the report"
           error={report.error}

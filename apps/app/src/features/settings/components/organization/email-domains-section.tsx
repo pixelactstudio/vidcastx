@@ -32,7 +32,7 @@ export function EmailDomainsSection() {
         description="People who sign up with a verified address at one of these domains join on their own."
       >
         {domains.isPending ? <RowsSkeleton rows={2} /> : null}
-        {domains.isError ? (
+        {domains.isLoadingError ? (
           <LoadError
             title="The domains could not be loaded"
             error={domains.error}

@@ -14,7 +14,7 @@ import { SignedInAs, useSignOut } from "#app/features/auth";
 import { useAcceptInvitation, useDeclineInvitation } from "#app/features/invitations/api/invitation-mutations";
 import { invitationQueryOptions } from "#app/features/invitations/api/invitation-queries";
 import { describeInvitationError, invitationPath } from "#app/features/invitations/utils/invitation-path";
-import { ApiError } from "#app/lib/api-error";
+import { ApiError, isRefusal } from "#app/lib/api-error";
 
 interface AcceptInvitationScreenProps {
   invitationId: string;
@@ -100,7 +100,7 @@ function InvitationDetails({ invitationId, email }: { invitationId: string; emai
 
   if (invitation.isPending) return <LoadingInvitation />;
 
-  if (invitation.isError) {
+  if (invitation.isLoadingError || isRefusal(invitation.error)) {
     return (
       <InvitationProblem
         error={invitation.error}

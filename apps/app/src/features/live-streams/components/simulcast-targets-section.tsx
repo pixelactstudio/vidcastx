@@ -138,7 +138,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         </p>
       </div>
       {targets.isPending ? <Skeleton className="h-16 w-full" /> : null}
-      {targets.isError ? (
+      {targets.isLoadingError ? (
         <LoadFailure
           onRetry={() => {
             void targets.refetch();

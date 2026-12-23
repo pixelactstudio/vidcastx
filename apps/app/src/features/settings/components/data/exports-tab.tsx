@@ -93,7 +93,7 @@ function columns(orgId: string): Column<DataExport>[] {
 export function ExportsTab({ orgId }: { orgId: string }) {
   const exports = useQuery(organizationExportsQueryOptions(orgId));
 
-  if (exports.isError) {
+  if (exports.isLoadingError) {
     return (
       <LoadError
         title="The exports could not be loaded"

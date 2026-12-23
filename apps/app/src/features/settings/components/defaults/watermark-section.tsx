@@ -101,7 +101,7 @@ export function WatermarkSection() {
       description="Text in the picture of every video that is processed from now on. Finished videos stay as they are."
     >
       {watermark.isPending ? <RowsSkeleton /> : null}
-      {watermark.isError ? (
+      {watermark.isLoadingError ? (
         <LoadError
           title="The watermark could not be loaded"
           error={watermark.error}

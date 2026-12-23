@@ -11,7 +11,7 @@ import { SaveScope } from "#app/features/settings/components/shared/save-scope";
 export function RetentionTab({ orgId }: { orgId: string }) {
   const retention = useQuery(retentionQueryOptions(orgId));
   if (retention.isPending) return <RowsSkeleton />;
-  if (retention.isError) {
+  if (retention.isLoadingError) {
     return (
       <LoadError
         title="The retention settings could not be loaded"

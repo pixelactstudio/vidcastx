@@ -20,7 +20,7 @@ export function DiscoveryResults({ orgId, query, onClear }: { orgId: string; que
   const exportAll = useExportMatches(orgId);
   const [holding, setHolding] = useState<HoldRequest | null>(null);
 
-  if (results.isError) {
+  if (results.isLoadingError) {
     return (
       <LoadError
         title="The search did not work"

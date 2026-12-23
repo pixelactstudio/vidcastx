@@ -143,7 +143,7 @@ export function NotYetAccessible({ count }: { count: number }) {
       description="Most viewed first."
       actions={seeAll("max-md:hidden")}
     >
-      {list.isError ? (
+      {list.isLoadingError ? (
         <ErrorState
           title="Could not load the videos"
           error={list.error}

@@ -58,7 +58,7 @@ function AuditLog() {
 
   function body() {
     if (events.isPending) return <AuditEvents events={[]} names={names} loading={8} />;
-    if (events.isError && rows.length === 0) {
+    if (events.isLoadingError) {
       return (
         <ErrorState
           title="The audit log could not be loaded"

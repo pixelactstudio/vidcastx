@@ -36,7 +36,7 @@ export function AiSettingsPage() {
       />
       <MonthSection canEdit={canEdit} />
       {settings.isPending ? <RowsSkeleton /> : null}
-      {settings.isError ? (
+      {settings.isLoadingError ? (
         <LoadError
           title="The AI settings could not be loaded"
           error={settings.error}

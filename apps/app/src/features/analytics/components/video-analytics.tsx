@@ -241,7 +241,7 @@ export function VideoAnalytics(props: VideoAnalyticsProps) {
         }
       />
       {report.isPending ? <Skeleton className="h-96 w-full rounded-xl" /> : null}
-      {report.isError ? (
+      {report.isLoadingError ? (
         <ErrorState
           title="The analytics could not be loaded"
           error={report.error}

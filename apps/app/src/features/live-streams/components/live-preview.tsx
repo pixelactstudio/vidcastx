@@ -13,7 +13,7 @@ function SignedPreview({ stream }: { stream: LiveStream }) {
   const token = useQuery(livePlaybackTokenQueryOptions(orgId, stream.id, true));
 
   if (token.isPending) return <Skeleton className="aspect-video w-full" />;
-  if (token.isError) {
+  if (token.isLoadingError) {
     return (
       <ErrorState
         title="Could not authorize the preview"

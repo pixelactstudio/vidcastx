@@ -220,7 +220,7 @@ export function CallsToAction({ videoId, editable }: { videoId: string; editable
         ) : null
       }
     >
-      {settings.isError ? (
+      {settings.isLoadingError ? (
         <ErrorState
           title="Could not load the calls to action"
           error={settings.error}

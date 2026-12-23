@@ -167,7 +167,7 @@ export function FolderSettingsDialog({ open, onOpenChange, folderId }: FolderSet
           <DialogDescription>How the folder looks, and what new videos in it start as.</DialogDescription>
         </DialogHeader>
         {folder.isPending ? <Skeleton className="h-72 w-full" /> : null}
-        {folder.isError ? (
+        {folder.isLoadingError ? (
           <ErrorState
             title="Could not load the folder"
             error={folder.error}

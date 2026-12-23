@@ -44,7 +44,7 @@ export function NotificationsSection({ userId, email }: { userId: string; email:
       description={`They go to ${email}, for every organization you belong to. A switch counts at once.`}
     >
       {preferences.isPending ? <RowsSkeleton rows={4} /> : null}
-      {preferences.isError ? (
+      {preferences.isLoadingError ? (
         <LoadError
           title="Your notifications could not be loaded"
           note="Emails go out as before."
