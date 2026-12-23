@@ -69,7 +69,9 @@ function Readings({ health, framesInError }: { health: HealthSample; framesInErr
             <dt className="text-muted-foreground text-xs">{reading.label}</dt>
             <dd className="text-foreground flex items-center gap-1.5 font-medium tabular-nums">
               {reading.value}
-              {warned.has(reading.id) ? <AlertTriangle aria-label="Needs a change" className="text-warning size-4" /> : null}
+              {warned.has(reading.id) ? (
+                <AlertTriangle aria-label="Needs a change" className="text-warning size-4" />
+              ) : null}
             </dd>
           </div>
         ))}

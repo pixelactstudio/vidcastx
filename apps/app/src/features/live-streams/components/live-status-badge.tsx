@@ -13,7 +13,5 @@ export function LiveStatusBadge({
   quiet?: boolean;
   className?: string;
 }) {
-  return (
-    <StatusBadge status={LIVE_STATUS_LABELS[status]} quiet={quiet} data-status={status} className={className} />
-  );
+  return <StatusBadge status={LIVE_STATUS_LABELS[status]} quiet={quiet} data-status={status} className={className} />;
 }

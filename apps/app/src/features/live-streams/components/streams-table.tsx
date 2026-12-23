@@ -16,8 +16,8 @@ import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
 import { LiveStatusBadge } from "#app/features/live-streams/components/live-status-badge";
-import { modeLabel, visibilityLabel } from "#app/features/live-streams/utils/stream-labels";
 import { LIVE_STATUS_LABELS } from "#app/features/live-streams/utils/live-status";
+import { modeLabel, visibilityLabel } from "#app/features/live-streams/utils/stream-labels";
 import { useCopy } from "#app/lib/use-copy";
 
 function ModeCell({ stream }: { stream: LiveStream }) {
@@ -68,9 +68,7 @@ function RowMenu({ stream }: { stream: LiveStream }) {
   const navigate = useNavigate();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${stream.name}`} />}
-      >
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${stream.name}`} />}>
         <DotsVertical />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

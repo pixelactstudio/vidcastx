@@ -88,7 +88,7 @@ function DecisionNote({ report, now }: { report: AbuseReport; now: number }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="text-foreground text-sm font-medium">Note</p>
-      <p className="text-foreground text-sm whitespace-pre-wrap wrap-anywhere">{report.resolution ?? "No note"}</p>
+      <p className="text-foreground text-sm wrap-anywhere whitespace-pre-wrap">{report.resolution ?? "No note"}</p>
       <p className="text-muted-foreground text-xs">
         {report.status === "dismissed" ? "Dismissed" : "Actioned"}
         {by}
@@ -144,7 +144,7 @@ export function ReportDialog({ report, now, open, onOpenChange }: ReportDialogPr
           <DialogBody>
             <ReportedVideo report={current} others={detail.data?.otherReports} />
             <div className="bg-secondary flex flex-col gap-2 rounded-lg p-4">
-              <p className="text-foreground text-sm whitespace-pre-wrap wrap-anywhere">
+              <p className="text-foreground text-sm wrap-anywhere whitespace-pre-wrap">
                 {current.details ?? "No details"}
               </p>
               <p className="text-muted-foreground text-xs tabular-nums">

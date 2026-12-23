@@ -49,9 +49,7 @@ export function OrganizationViewsCard({ report, canAnnotate }: { report: Analyti
           </div>
         ) : null
       }
-      empty={
-        report.daily.some((day) => day.views > 0) ? undefined : `No views in these ${String(report.days)} days`
-      }
+      empty={report.daily.some((day) => day.views > 0) ? undefined : `No views in these ${String(report.days)} days`}
     >
       <AreaChart
         label={title}

@@ -21,7 +21,10 @@ export function BroadcastChecklist({ items }: { items: CheckItem[] }) {
         {items.map((item) => {
           const { icon: Icon, className, name } = ICONS[item.state];
           return (
-            <li key={item.label} className="border-border flex items-start gap-3 border-b py-3 last:border-b-0 last:pb-0">
+            <li
+              key={item.label}
+              className="border-border flex items-start gap-3 border-b py-3 last:border-b-0 last:pb-0"
+            >
               <Icon aria-label={name} className={`mt-0.5 size-4 shrink-0 ${className}`} />
               <div className="flex min-w-0 flex-col gap-0.5">
                 <p className="text-foreground text-sm font-medium">{item.label}</p>

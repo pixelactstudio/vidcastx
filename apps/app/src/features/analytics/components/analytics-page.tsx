@@ -107,7 +107,12 @@ export function AnalyticsPage({
           folderLimited ? null : (
             // In its own box, so a phone does not stretch it across the page.
             <div>
-              <SegmentedControl aria-label="Period" value={range} onValueChange={onRangeChange} options={RANGE_OPTIONS} />
+              <SegmentedControl
+                aria-label="Period"
+                value={range}
+                onValueChange={onRangeChange}
+                options={RANGE_OPTIONS}
+              />
             </div>
           )
         }

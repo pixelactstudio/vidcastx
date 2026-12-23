@@ -101,7 +101,8 @@ export function formatPlayed(seconds: number): string {
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0;
   const hours = Math.floor(total / 3600);
   if (hours >= 100_000) return `${formatBig(hours, 0)} h`;
-  if (hours >= 100) return `${hours.toLocaleString("en-US")} h ${String(Math.floor(total / 60) % 60).padStart(2, "0")} min`;
+  if (hours >= 100)
+    return `${hours.toLocaleString("en-US")} h ${String(Math.floor(total / 60) % 60).padStart(2, "0")} min`;
   return formatWatchTime(total);
 }
 

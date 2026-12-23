@@ -284,7 +284,15 @@ function CaptureControls({ broadcaster }: { broadcaster: Broadcaster }) {
   );
 }
 
-function SidePanel({ stream, broadcaster, level }: { stream: LiveStream; broadcaster: Broadcaster; level: number | null }) {
+function SidePanel({
+  stream,
+  broadcaster,
+  level,
+}: {
+  stream: LiveStream;
+  broadcaster: Broadcaster;
+  level: number | null;
+}) {
   const { id: orgId } = useActiveOrg();
   const { broadcast, source, settings } = broadcaster;
   const speed = useQuery(uploadSpeedQueryOptions(orgId, stream.id));
@@ -293,7 +301,10 @@ function SidePanel({ stream, broadcaster, level }: { stream: LiveStream; broadca
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {broadcast.phase === "live" ? (
-        <section aria-label="You are broadcasting" className="border-border flex flex-col items-start gap-3 rounded-xl border p-5">
+        <section
+          aria-label="You are broadcasting"
+          className="border-border flex flex-col items-start gap-3 rounded-xl border p-5"
+        >
           <h2 className="text-foreground text-base font-semibold">You are broadcasting</h2>
           <p className="text-muted-foreground">Keep this page open. If you close it, the broadcast stops.</p>
           <Link
@@ -306,7 +317,10 @@ function SidePanel({ stream, broadcaster, level }: { stream: LiveStream; broadca
           </Link>
         </section>
       ) : (
-        <section aria-label="Go live in three steps" className="border-border flex flex-col gap-4 rounded-xl border p-5">
+        <section
+          aria-label="Go live in three steps"
+          className="border-border flex flex-col gap-4 rounded-xl border p-5"
+        >
           <h2 className="text-foreground text-base font-semibold">Go live in three steps</h2>
           <Steps label="Steps to go live" steps={broadcastSteps(broadcast.phase, broadcast.captured !== null)} />
         </section>

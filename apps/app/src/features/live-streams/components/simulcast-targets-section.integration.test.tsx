@@ -129,7 +129,9 @@ describe("Simulcast targets", () => {
     await user.type(within(dialog).getByLabelText("Stream key"), STREAM_KEY);
     await user.click(within(dialog).getByRole("button", { name: "Add target" }));
 
-    expect(await within(dialog).findByText("Enter a server address that starts with rtmp:// or rtmps://")).toBeVisible();
+    expect(
+      await within(dialog).findByText("Enter a server address that starts with rtmp:// or rtmps://"),
+    ).toBeVisible();
     expect(api.requestsTo("POST", `${BASE}/simulcast-targets`)).toHaveLength(0);
   });
 
