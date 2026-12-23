@@ -153,7 +153,7 @@ export function AuditLogPage() {
       ) : (
         <>
           <PageHeader title="Audit log" description={<Description />} />
-          <RestrictedState what="the audit log" />
+          <RestrictedState what="the audit log" need="if you need to see a change" />
         </>
       )}
     </div>

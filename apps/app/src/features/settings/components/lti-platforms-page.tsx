@@ -76,7 +76,7 @@ export function LtiPlatformsPage() {
           <RegisterDialog orgId={orgId} open={registering} onOpenChange={setRegistering} />
         </>
       ) : (
-        <RestrictedState what="learning platforms" />
+        <RestrictedState what="learning platforms" need="if you want to use the videos in your courses" />
       )}
     </div>
   );
