@@ -120,9 +120,7 @@ describe("Video details form", () => {
     await user.click(save());
 
     await waitFor(() => {
-      expect(api.requestsTo("PATCH", PATH).map((request) => request.body)).toEqual([
-        { tags: ["weekly", "team sync"] },
-      ]);
+      expect(api.requestsTo("PATCH", PATH).map((request) => request.body)).toEqual([{ tags: ["weekly", "team sync"] }]);
     });
   });
 

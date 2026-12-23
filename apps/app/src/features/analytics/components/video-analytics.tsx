@@ -198,7 +198,12 @@ function Breakdowns({ report }: { report: VideoAnalyticsReport }) {
     },
     // Only known when the server's proxy names the country.
     ...(report.countries.length > 0
-      ? [{ title: "Countries", rows: report.countries.map((row) => ({ label: countryName(row.country), views: row.views })) }]
+      ? [
+          {
+            title: "Countries",
+            rows: report.countries.map((row) => ({ label: countryName(row.country), views: row.views })),
+          },
+        ]
       : []),
   ];
   return (
@@ -228,7 +233,9 @@ export function VideoAnalytics(props: VideoAnalyticsProps) {
     <div className="flex flex-col gap-4">
       <SectionHeading
         title="Analytics"
-        actions={<SegmentedControl aria-label="Period" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />}
+        actions={
+          <SegmentedControl aria-label="Period" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
+        }
       />
       {report.isPending ? <Skeleton className="h-96 w-full rounded-xl" /> : null}
       {report.isError ? (

@@ -39,7 +39,7 @@ function Description({ text }: { text: string | null }) {
       <p
         id={id}
         ref={paragraph}
-        className={cn("text-secondary-foreground text-sm whitespace-pre-line wrap-anywhere", !open && "line-clamp-4")}
+        className={cn("text-secondary-foreground text-sm wrap-anywhere whitespace-pre-line", !open && "line-clamp-4")}
       >
         {text}
       </p>

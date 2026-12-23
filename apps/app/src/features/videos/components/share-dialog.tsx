@@ -115,7 +115,12 @@ function Links({ video, currentTime }: { video: VideoDetail; currentTime: number
           Embed code
         </p>
         <div className="max-w-full overflow-x-auto">
-          <SegmentedControl aria-label="Kind of embed code" value={snippet} onValueChange={setSnippet} options={SNIPPETS} />
+          <SegmentedControl
+            aria-label="Kind of embed code"
+            value={snippet}
+            onValueChange={setSnippet}
+            options={SNIPPETS}
+          />
         </div>
         <CodeBlock header={language} code={code}>
           <pre className="break-all whitespace-pre-wrap">
@@ -215,9 +220,7 @@ function SignedLinkForm({ videoId, onCreated }: { videoId: string; onCreated: (l
           </Field>
         )}
       </form.Field>
-      <p className="text-muted-foreground text-xs">
-        The link stops working when it expires, or when you revoke it.
-      </p>
+      <p className="text-muted-foreground text-xs">The link stops working when it expires, or when you revoke it.</p>
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>

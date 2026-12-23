@@ -146,9 +146,7 @@ export function AudioTracks({ video, canManage }: AudioTracksProps) {
   return (
     <Section
       title="Audio tracks"
-      description={
-        video.hasVideo ? "Viewers choose one in the player." : "A file with sound only has one track."
-      }
+      description={video.hasVideo ? "Viewers choose one in the player." : "A file with sound only has one track."}
       actions={
         canAdd ? (
           <Button

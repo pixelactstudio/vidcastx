@@ -3,11 +3,7 @@ import { BarListCard } from "#app/features/analytics/components/bar-list-card";
 import { countryName, deviceLabel, formatCount, formatRate } from "#app/features/analytics/utils/analytics-format";
 
 /** Where, on what and from which countries people watched. */
-export function BreakdownCards({
-  report,
-}: {
-  report: Pick<AnalyticsReport, "referrers" | "devices" | "countries">;
-}) {
+export function BreakdownCards({ report }: { report: Pick<AnalyticsReport, "referrers" | "devices" | "countries"> }) {
   const deviceViews = report.devices.reduce((sum, row) => sum + row.views, 0);
   return (
     <>

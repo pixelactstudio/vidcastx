@@ -206,8 +206,7 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       }}
     />
   );
-  const review = (track: CaptionTrack) =>
-    track.reviewed ? "Reviewed" : <StatusBadge status="Not reviewed" />;
+  const review = (track: CaptionTrack) => (track.reviewed ? "Reviewed" : <StatusBadge status="Not reviewed" />);
 
   const columns: Column<CaptionTrack>[] = [
     {
