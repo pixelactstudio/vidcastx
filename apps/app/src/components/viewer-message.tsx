@@ -41,7 +41,10 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
         {title}
       </h1>
       <p
-        className={cn("text-muted-foreground mt-1 max-w-100 text-balance", framed ? "text-sm [@media(max-height:359px)]:text-xs" : "text-base md:text-sm")}
+        className={cn(
+          "text-muted-foreground mt-1 max-w-100 text-balance",
+          framed ? "text-sm [@media(max-height:359px)]:text-xs" : "text-base md:text-sm",
+        )}
       >
         {description}
       </p>

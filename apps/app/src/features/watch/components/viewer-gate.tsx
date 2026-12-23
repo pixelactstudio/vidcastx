@@ -116,7 +116,9 @@ function PasswordForm({
       <form.AppForm>
         <form.SubmitButton
           pendingLabel="Checking..."
-          className={cn(framed ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:w-full"] : "h-11 md:h-10 max-md:text-base")}
+          className={cn(
+            framed ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:w-full"] : "h-11 max-md:text-base md:h-10",
+          )}
         >
           Watch
         </form.SubmitButton>
