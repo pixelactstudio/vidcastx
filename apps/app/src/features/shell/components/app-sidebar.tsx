@@ -48,7 +48,7 @@ function Brand({ rail, children }: { rail: boolean; children?: ReactNode }) {
     <SidebarHeader>
       <Link
         to="/home"
-        aria-label="Vidcastx home"
+        aria-label={`${env.VITE_PRODUCT_NAME} home`}
         className={cn(
           "focus-visible:ring-sidebar-ring mx-3 flex h-16 items-center rounded-md px-2 outline-none focus-visible:ring-2",
           rail && "justify-center px-0",
@@ -106,7 +106,10 @@ function NavEntry({ item, pathname, count }: { item: NavItem; pathname: string; 
 
 /** The signed-in app's navigation: the app's own, or inside settings the settings area's. */
 export function AppSidebar({ rail = false, onExpand, phone = false }: SidebarProps) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // A page that does not exist marks nothing, whatever its address starts with.
+  const pathname = useRouterState({
+    select: (state) => (state.matches.some((match) => match.routeId === "/$") ? "" : state.location.pathname),
+  });
   const canManage = useCanManage();
   const canEdit = useCanEdit();
   const counts = useNavCounts();
