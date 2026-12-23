@@ -25,6 +25,9 @@ interface ViewerGateProps {
   framed?: boolean;
 }
 
+// An embed is as small as its host draws it: a phone's taller targets only fit a touch screen.
+const FRAMED_HEIGHT = "h-10 pointer-coarse:h-11 [@media(max-height:359px)]:h-9";
+
 function unlockError(error: unknown): string {
   if (error instanceof ApiError && error.status === 403) return "Wrong password";
   if (error instanceof ApiError && error.status === 429) return "Too many tries. Try again later.";
@@ -86,7 +89,7 @@ function PasswordForm({
                   value={field.state.value}
                   aria-invalid={invalid}
                   aria-describedby={invalid ? "viewer-password-error" : undefined}
-                  className={cn("h-11 md:h-10", invalid && "pr-10")}
+                  className={cn(framed ? FRAMED_HEIGHT : "h-11 md:h-10", invalid && "pr-10")}
                   onBlur={field.handleBlur}
                   onChange={(event) => {
                     field.handleChange(event.target.value);
@@ -113,7 +116,7 @@ function PasswordForm({
       <form.AppForm>
         <form.SubmitButton
           pendingLabel="Checking..."
-          className={cn("h-11 md:h-10", framed ? "[@media(min-height:360px)]:w-full" : "max-md:text-base")}
+          className={cn(framed ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:w-full"] : "h-11 md:h-10 max-md:text-base")}
         >
           Watch
         </form.SubmitButton>
@@ -136,7 +139,7 @@ export function ViewerGate({ failure, playbackId, returnTo, onUnlock, framed = f
           search={{ redirect: returnTo }}
           target={framed ? "_blank" : undefined}
           rel={framed ? "noopener" : undefined}
-          className={cn(buttonVariants(), "h-10 max-md:h-11", !framed && "max-md:text-base")}
+          className={cn(buttonVariants(), framed ? FRAMED_HEIGHT : "h-10 max-md:h-11 max-md:text-base")}
         >
           Sign in
           {framed ? <LinkExternal01 aria-label="(opens in a new tab)" /> : null}

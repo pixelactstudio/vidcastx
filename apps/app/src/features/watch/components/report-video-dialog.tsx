@@ -32,6 +32,9 @@ import { publicApi } from "#app/lib/public-api";
 const FRAME =
   "inset-0 max-h-none rounded-none border-0 before:hidden md:inset-0 md:max-h-none md:w-full md:max-w-none md:translate-x-0 md:translate-y-0 md:rounded-none md:border-0";
 
+// An embed is narrower than a tablet but is no phone: its buttons stay in one row, so the form keeps its height.
+const FRAME_FOOTER = "flex-row justify-end max-md:*:h-9 max-md:*:w-auto max-md:*:text-sm pointer-coarse:*:h-11";
+
 function isReason(value: string): value is AbuseReason {
   return (ABUSE_REASONS as readonly string[]).includes(value);
 }
@@ -48,7 +51,7 @@ interface ReportTarget {
   token: string | undefined;
 }
 
-function ReportForm({ playbackId, token, onDone }: ReportTarget & { onDone: () => void }) {
+function ReportForm({ playbackId, token, framed, onDone }: ReportTarget & { framed: boolean; onDone: () => void }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const file = useMutation({
     mutationFn: async (values: ReportValues) =>
@@ -118,7 +121,7 @@ function ReportForm({ playbackId, token, onDone }: ReportTarget & { onDone: () =
           )}
         </form.AppField>
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter className={cn(framed && FRAME_FOOTER)}>
         <DialogCancel />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Sending...">Send report</form.SubmitButton>
@@ -151,13 +154,14 @@ function ReportContent({ playbackId, token, framed }: ReportTarget & { framed: b
         ) : null}
       </DialogHeader>
       {sent ? (
-        <DialogFooter className={cn(framed && "mt-auto")}>
+        <DialogFooter className={cn(framed && [FRAME_FOOTER, "mt-auto"])}>
           <DialogClose render={<Button />}>Done</DialogClose>
         </DialogFooter>
       ) : (
         <ReportForm
           playbackId={playbackId}
           token={token}
+          framed={framed}
           onDone={() => {
             setSent(true);
           }}
