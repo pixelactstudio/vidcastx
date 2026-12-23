@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PageBranding } from "#app/features/watch/utils/viewer-page";
-import {
-  accentVariables,
-  brandedPlayerOptions,
-  embedFramePolicy,
-  siteName,
-} from "#app/features/watch/utils/viewer-page";
+import { brandedPlayerOptions, embedFramePolicy, siteName } from "#app/features/watch/utils/viewer-page";
 
 const BRANDING: PageBranding = { name: "Acme", logoUrl: null, accentColor: "#ff0000", playerColor: "#00ff00" };
 
@@ -48,22 +43,5 @@ describe("brandedPlayerOptions", () => {
   it("changes nothing without a colour", () => {
     expect(brandedPlayerOptions({}, { ...BRANDING, playerColor: null })).toEqual({});
     expect(brandedPlayerOptions({}, null)).toEqual({});
-  });
-});
-
-describe("accentVariables", () => {
-  it("sets the primary colour and a readable text colour on it", () => {
-    expect(accentVariables("#FFCC00")).toEqual({
-      "--primary": "#ffcc00",
-      "--primary-foreground": "#000000",
-      "--ring": "#ffcc00",
-    });
-    expect(accentVariables("#1a237e")).toMatchObject({ "--primary-foreground": "#ffffff" });
-  });
-
-  it("sets nothing without a usable colour", () => {
-    expect(accentVariables(null)).toEqual({});
-    expect(accentVariables("red")).toEqual({});
-    expect(accentVariables("#abc")).toEqual({});
   });
 });

@@ -1,8 +1,9 @@
-import { Code02 } from "@untitledui/icons";
+import { Share07 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -10,30 +11,28 @@ import {
   DialogTrigger,
 } from "@vidcastx/ui/components/dialog";
 
-import { CopyButton } from "#app/components/copy-button";
+import { CodeBlock } from "#app/components/code-block";
+import { CopyField } from "#app/components/copy-field";
 import { env } from "#app/env";
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 
-/** "Embed playlist": the iframe that puts the whole playlist on another site. */
-export function EmbedPlaylistDialog({ playbackId, title }: { playbackId: string; title: string }) {
-  const { iframe } = playlistLinks(env.VITE_APP_URL, playbackId, title);
+/** "Share" for a public playlist: its link, and the iframe that puts it on another site. */
+export function SharePlaylistDialog({ playbackId, title }: { playbackId: string; title: string }) {
+  const { pageUrl, iframe } = playlistLinks(env.VITE_APP_URL, playbackId, title);
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="outline" />}>
-        <Code02 />
-        Embed playlist
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Share playlist" />}>
+        <Share07 />
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Embed this playlist</DialogTitle>
-          <DialogDescription>Copy the code into your own site.</DialogDescription>
+          <DialogTitle>Share this playlist</DialogTitle>
+          <DialogDescription>Send the link, or embed the playlist on your own site.</DialogDescription>
         </DialogHeader>
-        <pre className="bg-code text-code-foreground border-code-border min-w-0 rounded-lg border p-4 font-mono text-xs break-all whitespace-pre-wrap">
-          <code>{iframe}</code>
-        </pre>
-        <div className="flex justify-end">
-          <CopyButton value={iframe} label="Copy embed code" />
-        </div>
+        <DialogBody>
+          <CopyField id="playlist-link" label="Link" value={pageUrl} />
+          <CodeBlock header="Embed code" code={iframe} />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

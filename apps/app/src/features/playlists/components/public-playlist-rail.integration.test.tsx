@@ -37,6 +37,17 @@ describe("public playlist rail", () => {
     expect(await screen.findByRole("button", { name: /Uploads.*Watched/ })).toBeVisible();
   });
 
+  test("opens the list of an embed from its count, and plays the video picked there", async () => {
+    installFakeApi();
+    const { user } = await renderInApp(<PublicPlaylistPage load={{ ok: true, playlist }} embed />);
+
+    await user.click(await screen.findByRole("button", { name: "1 of 2" }));
+    await user.click(await screen.findByRole("button", { name: /Uploads/ }));
+
+    expect(await screen.findByRole("button", { name: "2 of 2" })).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Videos in this playlist" })).not.toBeInTheDocument();
+  });
+
   test("remembers that autoplay was turned off", async () => {
     const { user } = await renderPlaylist();
 

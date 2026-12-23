@@ -4,8 +4,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Public pages (watch, embed, playlist) mark their root `data-public-page`: they are dark whatever the theme. */
-@custom-variant dark (&:is(.dark *, :root:has([data-public-page]) *));
+/* Embeds mark their root `data-embed-page`: they are dark whatever the theme, which they cannot know. */
+@custom-variant dark (&:is(.dark *, :root:has([data-embed-page]) *));
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
@@ -332,13 +332,13 @@
   --code-key: #404040;
 }
 
-:root:has([data-public-page]) {
+:root:has([data-embed-page]) {
   /* Over the inline style the theme script sets. */
   color-scheme: dark !important;
 }
 
 .dark,
-:root:has([data-public-page]) {
+:root:has([data-embed-page]) {
   --canvas: #0a0a0a;
   --background: #111111;
   --foreground: #fafafa;
@@ -480,6 +480,32 @@
   --code-accent: #ff7d43;
   --code-string: #4ade80;
   --code-key: #d4d4d4;
+}
+
+/*
+ * What strangers see (watch page, playlist, embeds) carries the organization's look and none of our orange:
+ * without an accent colour the main button and the player are the text's own colour. A page with one sets
+ * `--primary`, `--primary-foreground` and `--org-player` (`ViewerTheme` in apps/app).
+ */
+:root:has([data-viewer-page]),
+:root:has([data-embed-page]) {
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, #000000);
+  --primary-pressed: color-mix(in srgb, var(--primary) 76%, #000000);
+  --ring: var(--foreground);
+  --brand: var(--foreground);
+  --brand-secondary: var(--foreground);
+  --brand-subtle: var(--accent);
+  --sidebar-primary: var(--foreground);
+  --org-player: var(--media-fg);
+  --player-progress: var(--org-player);
+}
+
+/* The player's `accent-color` attribute, set for an organization or a link with a colour, wins over this. */
+[data-viewer-page] vidcastx-player,
+[data-embed-page] vidcastx-player {
+  --media-accent-color: var(--media-fg);
 }
 
 /* A hairline above and below a scrolling part, shown only where content is hidden. For surfaces that are `raised`. */

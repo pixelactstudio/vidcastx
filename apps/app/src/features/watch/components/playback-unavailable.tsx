@@ -1,34 +1,85 @@
 import type { Icon } from "@vidcastx/ui/lib/icon";
-import { AlertTriangle, Clock, Lock01, Users01, VideoRecorderOff } from "@untitledui/icons";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { AlertCircle, AlertTriangle, Clock, Film01, Lock01, RefreshCw01, User01, Users01 } from "@untitledui/icons";
+
+import { Button } from "@vidcastx/ui/components/button";
 
 import type { PlaybackFailure } from "#app/features/watch/utils/playback-load";
+import { ViewerMessage } from "#app/components/viewer-message";
 import { FAILURE_COPY } from "#app/features/watch/utils/playback-load";
 
 const ICONS: Record<PlaybackFailure, Icon> = {
-  "not-found": VideoRecorderOff,
+  "not-found": Film01,
   "needs-token": Lock01,
   "bad-token": Clock,
   "not-ready": Clock,
   failed: AlertTriangle,
-  unavailable: AlertTriangle,
+  unavailable: AlertCircle,
   password: Lock01,
-  "sign-in": Users01,
+  "sign-in": User01,
   "members-only": Users01,
 };
 
-/** Why a public page or embed has nothing to play. */
-export function PlaybackUnavailable({ failure }: { failure: PlaybackFailure }) {
-  const { title, description } = FAILURE_COPY[failure];
-  const Icon = ICONS[failure];
+/** The failures that asking again can get past. */
+const RETRYABLE: ReadonlySet<PlaybackFailure> = new Set(["not-found", "not-ready", "unavailable"]);
+
+function TryAgain() {
+  const router = useRouter();
   return (
-    <section className="m-auto flex max-w-sm flex-col items-center gap-4 p-4 text-center">
-      <span aria-hidden className="flex size-12 items-center justify-center rounded-lg border shadow-xs">
-        <Icon className="size-6" />
-      </span>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </div>
-    </section>
+    <Button
+      variant="outline"
+      className="max-md:h-11"
+      onClick={() => {
+        void router.invalidate();
+      }}
+    >
+      <RefreshCw01 />
+      Try again
+    </Button>
+  );
+}
+
+/** Signs the viewer out and on to sign-in, which then brings them back to the video. */
+function OtherAccount({ returnTo }: { returnTo: string }) {
+  const navigate = useNavigate();
+  const signInAgain = async () => {
+    // Loaded on the click: a viewer's page carries no sign-in code.
+    const { signOut } = await import("#app/features/auth");
+    const result = await signOut();
+    if (!result.ok) console.error("could not sign out before signing in again", result.message);
+    await navigate({ to: "/sign-in", search: { redirect: returnTo } });
+  };
+  return (
+    <Button
+      variant="outline"
+      className="max-md:h-11"
+      onClick={() => {
+        signInAgain().catch((error: unknown) => {
+          console.error("could not change accounts", error);
+        });
+      }}
+    >
+      Sign in with another account
+    </Button>
+  );
+}
+
+interface PlaybackUnavailableProps {
+  failure: PlaybackFailure;
+  /** The watch page's own path, to come back to after signing in again. */
+  returnTo?: string;
+  /** Inside an embed, which can sign nobody in or out. */
+  framed?: boolean;
+}
+
+/** Why a public page or embed has nothing to play. */
+export function PlaybackUnavailable({ failure, returnTo, framed = false }: PlaybackUnavailableProps) {
+  const { title, description } = FAILURE_COPY[failure];
+  let action = RETRYABLE.has(failure) ? <TryAgain /> : null;
+  if (failure === "members-only" && !framed && returnTo !== undefined) action = <OtherAccount returnTo={returnTo} />;
+  return (
+    <ViewerMessage icon={ICONS[failure]} title={title} description={description} framed={framed}>
+      {action}
+    </ViewerMessage>
   );
 }

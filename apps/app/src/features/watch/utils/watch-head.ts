@@ -114,6 +114,7 @@ export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSourc
       { name: "description", content: summary },
       { property: "og:type", content: "video.other" },
       { property: "og:title", content: title },
+      { property: "og:site_name", content: site },
       { property: "og:description", content: summary },
       ...(posterUrl
         ? [
