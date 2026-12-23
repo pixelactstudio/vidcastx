@@ -26,7 +26,6 @@ export function FolderChecklist({ folders, value, onChange }: FolderChecklistPro
           <li key={line.id} style={{ paddingLeft: line.depth * 16 }}>
             <label className="hover:bg-accent flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 text-sm pointer-coarse:min-h-11">
               <Checkbox
-                aria-label={line.name}
                 checked={value.includes(line.id)}
                 onCheckedChange={(checked) => {
                   onChange(checked ? [...value, line.id] : value.filter((id) => id !== line.id));
