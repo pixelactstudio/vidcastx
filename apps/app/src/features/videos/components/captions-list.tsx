@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  DotsVertical,
-  Download01,
-  MessageTextSquare01,
-  Translate01,
-  Upload01,
-} from "@untitledui/icons";
+import { DotsVertical, Download01, MessageTextSquare01, Translate01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -85,11 +79,7 @@ function TrackActions({ track, videoId, canManage, onEdit, onDelete }: TrackActi
         {canManage ? <DotsVertical /> : <Download01 />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="md:min-w-56">
-        {canManage ? (
-          <DropdownMenuItem onClick={onEdit}>
-            Edit
-          </DropdownMenuItem>
-        ) : null}
+        {canManage ? <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem> : null}
         <DropdownMenuItem
           onClick={() => {
             download.mutate({ language: track.language, format: "vtt" });
@@ -222,7 +212,11 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       header: "Made by",
       cell: (track) => <span className="inline-block w-28">{MADE_BY[track.source]}</span>,
     },
-    { key: "review", header: "Review", cell: (track) => <span className="inline-block w-30">{reviewState(track)}</span> },
+    {
+      key: "review",
+      header: "Review",
+      cell: (track) => <span className="inline-block w-30">{reviewState(track)}</span>,
+    },
     ...(canManage
       ? [
           {

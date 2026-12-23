@@ -20,8 +20,8 @@ import { ChaptersEditor } from "#app/features/videos/components/chapters-editor"
 import { SummaryEditor } from "#app/features/videos/components/summary-editor";
 import { SummaryPanel } from "#app/features/videos/components/summary-panel";
 import { useStoryboard } from "#app/features/videos/hooks/use-storyboard";
-import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { languageName } from "#app/features/videos/utils/ai-status";
+import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { activeIndexAt } from "#app/lib/timeline";
 
 const PANEL_TABS = ["transcript", "chapters", "summary"] as const;

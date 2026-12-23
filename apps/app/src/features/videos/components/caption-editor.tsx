@@ -19,8 +19,8 @@ import { Notice } from "#app/components/notice";
 import { TimeInput } from "#app/components/time-input";
 import { useSaveCaptionCues } from "#app/features/videos/api/video-mutations";
 import { captionCuesQueryOptions } from "#app/features/videos/api/video-queries";
-import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { activeCueIndex, cueProblem, cuesProblem, nextCue } from "#app/features/videos/utils/cues";
+import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { formatClock } from "#app/lib/clock";
 
 interface CueProps {
