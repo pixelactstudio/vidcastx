@@ -76,7 +76,24 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "endReason",
   "endMessage",
   "latency",
+  "peakViewers",
   "recordingVideoId",
+]);
+
+/** A stream as the list and the detail return it: with who is watching and how its sessions went. */
+export const LiveStreamWithActivityResponse = t.Composite([
+  LiveStreamResponse,
+  t.Object({
+    viewers: t.Nullable(
+      t.Integer({
+        minimum: 0,
+        description:
+          "Distinct viewers (by address and browser) who played the stream in the last 30 seconds, plus its WebRTC viewers. Null while the stream is not live, and when it cannot be counted.",
+      }),
+    ),
+    sessionCount: t.Integer({ minimum: 0, description: "How many times the stream has gone live." }),
+    lastSession: t.Nullable(LiveSessionResponse),
+  }),
 ]);
 
 const Name = t.String({ minLength: 1, maxLength: 200 });
@@ -178,7 +195,7 @@ export const LiveStreamListResponse = t.Object({
   limit: t.Numeric(),
   total: t.Numeric(),
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
-  liveStreams: t.Array(LiveStreamResponse),
+  liveStreams: t.Array(LiveStreamWithActivityResponse),
 });
 
 export const ListLiveSessionsQuery = t.Object({
@@ -201,6 +218,17 @@ const LiveStreamStatus = t.Union([
 
 export const LiveStreamHealthResponse = t.Object({
   status: LiveStreamStatus,
+  framesInError: t.Nullable(
+    t.Integer({
+      minimum: 0,
+      description:
+        "Frames of the encoder's stream the ingest server could not read since the encoder connected. Null while the stream is not live, or when the ingest server cannot say.",
+    }),
+  ),
+  bitrateHistory: t.Array(t.Object({ at: t.String({ format: "date-time" }), kbps: t.Number() }), {
+    description:
+      "The video's bitrate over the last 10 minutes of the session, sampled about every 10 seconds, oldest first.",
+  }),
   health: t.Nullable(
     t.Object(
       {
@@ -280,3 +308,8 @@ export const LiveStreamLimitsResponse = t.Object({
 });
 
 export const ErrorResponse = t.Object({ error: t.String() });
+
+/** The browser's upload speed test: the file is read and thrown away. */
+export const UploadTestBody = t.Object({ file: t.File({ maxSize: "2m" }) });
+
+export const UploadTestResponse = t.Object({ bytes: t.Integer({ minimum: 0 }) });

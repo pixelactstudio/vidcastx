@@ -12,9 +12,11 @@ import { ingestServerOf } from "@server/live/placement";
 import { presentLiveStream } from "@server/live/presenter";
 import { PUBLISH_TOKEN_DEFAULT_TTL_SECONDS, signPublishToken } from "@server/live/publish-token";
 import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/recording";
+import { readBitrateHistory, readFramesInError } from "@server/live/session-stats";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { liveUploadTestRateLimiter } from "@server/modules/internal/rate-limiter";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
@@ -38,12 +40,15 @@ import {
   LiveStreamLimitsResponse,
   LiveStreamListResponse,
   LiveStreamResponse,
+  LiveStreamWithActivityResponse,
   LiveStreamWithKeyResponse,
   PublishTokenBody,
   PublishTokenResponse,
   UpdateLiveStreamBody,
+  UploadTestBody,
+  UploadTestResponse,
 } from "./model";
-import { LiveStreamService } from "./service";
+import { LiveStreamService, withActivity } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
 
 /**
@@ -113,14 +118,15 @@ const liveStreamItemController = new Elysia({
 
   .get(
     "/",
-    async function getLiveStream({ liveStream }) {
-      return presentLiveStream(liveStream);
+    async function getLiveStream({ liveStream, status }) {
+      const [stream] = await withActivity([liveStream]);
+      return stream ?? status(404, { error: "Live stream not found" });
     },
     {
       detail: operation("Live Streams", "Get a live stream", {
         description: "The stream's settings and status. The stream key is never returned here.",
       }),
-      response: { 200: LiveStreamResponse, 404: ErrorResponse },
+      response: { 200: LiveStreamWithActivityResponse, 404: ErrorResponse },
     },
   )
 
@@ -178,15 +184,47 @@ const liveStreamItemController = new Elysia({
   .get(
     "/health",
     async function getLiveStreamHealth({ liveStream }) {
-      const health = isLive(liveStream.status) ? await readLiveStreamHealth(liveStream.id) : null;
-      return { status: liveStream.status, health };
+      if (!isLive(liveStream.status)) {
+        return { status: liveStream.status, health: null, framesInError: null, bitrateHistory: [] };
+      }
+      const [health, framesInError, bitrateHistory] = await Promise.all([
+        readLiveStreamHealth(liveStream.id),
+        readFramesInError(liveStream),
+        readBitrateHistory(liveStream.id),
+      ]);
+      return { status: liveStream.status, health, framesInError, bitrateHistory };
     },
     {
       detail: operation("Live Streams", "Get a live stream's health", {
         description:
-          "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so while someone asks. `health` is null when the stream is not live and for the first seconds of a session.",
+          "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so, with the frames the ingest server could not read and the bitrate over the last 10 minutes. `health` is null when the stream is not live and for the first seconds of a session.",
       }),
       response: { 200: LiveStreamHealthResponse, 404: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/upload-test",
+    async function testUploadSpeed({ body, principal, status }) {
+      if (!(await liveUploadTestRateLimiter.isAllowed(`${principal.orgId}:${principal.userId ?? "key"}`))) {
+        return status(429, { error: "Too many speed tests. Try again in a minute." });
+      }
+      return { bytes: body.file.size };
+    },
+    {
+      detail: operation("Live Streams", "Test the upload speed", {
+        description:
+          "Takes a file of up to 2 MB and throws it away, answering with its size: a client times the request to estimate its upload speed before going live from a browser. 12 a minute per member. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      body: UploadTestBody,
+      response: {
+        200: UploadTestResponse,
+        400: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
     },
   )
 

@@ -13,6 +13,7 @@ import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
+import { sampleLiveSessions } from "../../live/session-stats";
 import { liveSettings } from "../../live/settings";
 import { sendWeeklySummaries } from "../../notifications/weekly-summary";
 import { measureStorage } from "../../usage/meter";
@@ -189,6 +190,12 @@ async function measureStorageOnce(): Promise<void> {
   });
 }
 
+/** Peak viewers and bitrate history of the open sessions, guarded by a Redis lock. Does nothing with live off. */
+export async function sampleLiveOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-stats:lock", 30, sampleLiveSessions);
+}
+
 /**
  * Queue webhook deliveries recorded but never queued (AI-09), encrypt
  * signing secrets stored before DATA_ENCRYPTION_KEY was set (DATA-11), and
@@ -273,6 +280,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-stats",
+      pattern: "*/10 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(sampleLiveOnce());
+        if (err) console.error("[CRON ERROR] Failed to sample the live sessions:", err);
       },
     }),
   )

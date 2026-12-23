@@ -57,6 +57,8 @@ export interface IngestPath {
   source: IngestSource | null;
   /** How many readers the path has (for `webrtc/<id>`, the WebRTC viewers). */
   readers: number;
+  /** Frames of the publisher's stream MediaMTX could not read, since the path came online; null when it does not say. */
+  framesInError: number | null;
 }
 
 export interface MediaMtxClient {
@@ -88,6 +90,7 @@ const PathSchema = z.object({
   readyTime: z.string().nullable().optional(),
   source: z.object({ type: z.string(), id: z.string() }).nullable().optional(),
   readers: z.array(z.object({ type: z.string() })).optional(),
+  inboundFramesInError: z.number().int().optional(),
 });
 
 const PathListSchema = z.object({ pageCount: z.number().int(), items: z.array(PathSchema) });
@@ -111,6 +114,7 @@ function toIngestPath(raw: z.infer<typeof PathSchema>): IngestPath {
     onlineSince: Number.isNaN(parsed) ? null : new Date(parsed),
     source: raw.source ?? null,
     readers: raw.readers?.length ?? 0,
+    framesInError: raw.inboundFramesInError ?? null,
   };
 }
 

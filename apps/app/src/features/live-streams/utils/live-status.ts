@@ -9,14 +9,8 @@ export const LIVE_STATUS_LABELS = {
   disabled: "Disabled",
 } as const satisfies Record<LiveStreamStatus, string>;
 
-/** What each status means for someone looking at the stream. */
-export const LIVE_STATUS_DESCRIPTIONS = {
-  idle: "No encoder is connected. Start streaming to go live.",
-  connected: "An encoder is connected. Viewers can watch once the first segments are ready.",
-  active: "Viewers can watch.",
-  disconnected: "The encoder dropped. The session stays open for the reconnect window.",
-  disabled: "Encoders are refused until the stream is enabled.",
-} as const satisfies Record<LiveStreamStatus, string>;
+/** What asks for confirmation before it is done. */
+export type ConfirmableAction = "complete" | "disable" | "delete";
 
 export type LiveStatusTone = "neutral" | "progress" | "live" | "danger";
 
@@ -47,7 +41,7 @@ export type LiveFilter = (typeof LIVE_FILTERS)[number];
 
 export const LIVE_FILTER_LABELS = {
   all: "All",
-  live: "Live now",
+  live: "Live",
   idle: "Idle",
   disabled: "Disabled",
 } as const satisfies Record<LiveFilter, string>;

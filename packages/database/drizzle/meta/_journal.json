@@ -288,6 +288,13 @@
       "when": 1797891043777,
       "tag": "0040_redesign_developers",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797891235698,
+      "tag": "0041_redesign_live",
+      "breakpoints": true
     }
   ]
 }
