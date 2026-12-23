@@ -8,7 +8,6 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { HomeData } from "#app/features/home/api/home-queries";
 import { IconTile } from "#app/components/icon-tile";
-import { Section } from "#app/components/section";
 import { FailedVideoAction } from "#app/features/videos";
 import { formatShortDate } from "#app/lib/format";
 
@@ -153,7 +152,8 @@ function ReviewRow({ reviews }: { reviews: NonNullable<Attention["pendingReviews
 export function AttentionList({ attention, className }: { attention: Attention; className?: string }) {
   const { failedVideos, pendingReviews, openReports, unreadCaptions } = attention;
   return (
-    <Section title="Needs attention" className={cn("gap-1", className)}>
+    <section className={cn("flex flex-col gap-1", className)}>
+      <h2 className="text-foreground text-base font-semibold">Needs attention</h2>
       <ul aria-label="Needs attention">
         <FailedRows failed={failedVideos} />
         {pendingReviews ? <ReviewRow reviews={pendingReviews} /> : null}
@@ -194,6 +194,6 @@ export function AttentionList({ attention, className }: { attention: Attention; 
           />
         ) : null}
       </ul>
-    </Section>
+    </section>
   );
 }

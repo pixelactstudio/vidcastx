@@ -297,6 +297,7 @@ function VideosSection({
   }
   return (
     <Section
+      className="gap-2"
       title="Videos"
       count={playlist.videos.length}
       description={
@@ -454,7 +455,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     setAdding(true);
   };
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         crumbs={crumbs}
         title={data.title}

@@ -27,23 +27,14 @@ export const STATUS_FILTER_LABELS = {
 
 interface SortableFolder {
   name: string;
-  createdAt: Date | string;
   pinned: boolean;
 }
 
-const time = (value: Date | string) => new Date(value).getTime();
 const byName = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
 
-/** Pinned first, then the chosen order. */
-function withPinnedFirst<T extends { pinned: boolean }>(items: readonly T[], compare: (a: T, b: T) => number): T[] {
-  return items.toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || compare(a, b));
-}
-
-/** Folders have no views or duration: those orders sort them by name. */
-export function sortFolders<T extends SortableFolder>(folders: readonly T[], sort: LibrarySort): T[] {
-  if (sort === "newest") return withPinnedFirst(folders, (a, b) => time(b.createdAt) - time(a.createdAt));
-  if (sort === "oldest") return withPinnedFirst(folders, (a, b) => time(a.createdAt) - time(b.createdAt));
-  return withPinnedFirst(folders, (a, b) => byName(a.name, b.name));
+/** Folders keep one order, by name with the pinned first: the sort menu orders the videos. */
+export function sortFolders<T extends SortableFolder>(folders: readonly T[]): T[] {
+  return folders.toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || byName(a.name, b.name));
 }
 
 /** Case-insensitive "contains"; an empty query matches everything. */

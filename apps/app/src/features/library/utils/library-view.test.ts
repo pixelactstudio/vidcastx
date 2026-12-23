@@ -7,19 +7,14 @@ function names(sorted: { name: string }[]) {
 }
 
 describe("sortFolders", () => {
-  const folders = [
-    { name: "Marketing", createdAt: "2026-12-01T10:00:00Z", pinned: false },
-    { name: "archive", createdAt: "2026-12-03T10:00:00Z", pinned: false },
-    { name: "Sales", createdAt: "2026-12-02T10:00:00Z", pinned: true },
-  ];
-
-  it("sorts by name for orders folders have no data for", () => {
-    expect(names(sortFolders(folders, "views"))).toEqual(["Sales", "archive", "Marketing"]);
-  });
-
-  it("sorts by date, pinned first", () => {
-    expect(names(sortFolders(folders, "newest"))).toEqual(["Sales", "archive", "Marketing"]);
-    expect(names(sortFolders(folders, "oldest"))).toEqual(["Sales", "Marketing", "archive"]);
+  it("orders by name, whatever the case and with numbers as numbers, pinned first", () => {
+    const folders = [
+      { name: "Room 10", pinned: false },
+      { name: "archive", pinned: false },
+      { name: "Sales", pinned: true },
+      { name: "Room 9", pinned: false },
+    ];
+    expect(names(sortFolders(folders))).toEqual(["Sales", "archive", "Room 9", "Room 10"]);
   });
 });
 

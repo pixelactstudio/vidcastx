@@ -151,7 +151,7 @@ function ApiLink({ icon: LinkIcon, label, hint }: { icon: Icon; label: ReactNode
   return (
     <>
       <LinkIcon aria-hidden className="text-icon size-5 shrink-0" />
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {label}
         <span className="text-muted-foreground text-sm">{hint}</span>
       </span>
@@ -161,14 +161,14 @@ function ApiLink({ icon: LinkIcon, label, hint }: { icon: Icon; label: ReactNode
 }
 
 const API_ROW =
-  "hover:bg-accent focus-visible:ring-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-1 outline-none focus-visible:ring-2";
+  "hover:bg-accent focus-visible:ring-ring -mx-2 -my-1 flex items-center gap-3 rounded-md px-2 py-1 outline-none focus-visible:ring-2";
 
 /** The ways into the API: keys, webhooks and the reference. */
 export function ApiLinksCard() {
   const docsUrl = env.VITE_DOCS_URL;
   return (
     <SideCard title="Build with the API">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         <Link to="/developers/api-keys" className={API_ROW}>
           <ApiLink
             icon={Key01}

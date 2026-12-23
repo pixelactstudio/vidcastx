@@ -95,10 +95,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const folder = firstPage?.folder ?? null;
   const allFolders = firstPage ? [...firstPage.pinnedFolders, ...firstPage.folders] : [];
   // Folders have no status: a status filter shows videos only.
-  const folders = sortFolders(
-    status === "all" ? allFolders.filter((item) => matchesQuery(item.name, query)) : [],
-    sort,
-  );
+  const folders = sortFolders(status === "all" ? allFolders.filter((item) => matchesQuery(item.name, query)) : []);
   const shownFolders = allShown ? folders : folders.slice(0, FOLDERS_SHOWN);
   const videos = browse.data?.pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]) ?? [];
   const videoCount = firstPage?.videoCount ?? 0;
@@ -241,7 +238,13 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       ) : null}
 
       {view === "grid" && folders.length > 0 ? (
-        <Section title="Folders" count={folders.length} actions={videoCount === 0 && !filtering ? toolbar : undefined}>
+        <Section
+          title="Folders"
+          count={folders.length}
+          actions={videoCount === 0 && !filtering ? toolbar : undefined}
+          // Without the toolbar the heading is only as high as its words.
+          className="gap-3 *:first:min-h-0"
+        >
           <div className={FOLDER_GRID}>
             {shownFolders.map((item) => (
               <FolderCard key={item.id} folder={item} parentName={folderName} canEdit={canEdit} />

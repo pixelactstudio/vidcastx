@@ -151,7 +151,7 @@ export function HomePage({ userName }: { userName: string }) {
   const greeting = firstDay ? "Welcome" : "Welcome back";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title={name ? `${greeting}, ${name}` : greeting}
         description={firstDay ? `${orgName} has no videos yet. Start with one, the rest can wait.` : undefined}
