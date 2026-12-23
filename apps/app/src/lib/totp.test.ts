@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { totpSecret } from "#app/features/settings/utils/totp";
+import { totpSecret } from "#app/lib/totp";
 
 describe("totpSecret", () => {
   it("reads the secret of an otpauth URI, in groups of four", () => {

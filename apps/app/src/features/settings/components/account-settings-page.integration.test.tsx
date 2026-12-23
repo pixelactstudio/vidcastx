@@ -358,7 +358,8 @@ describe("Account settings page", () => {
     await user.type(await screen.findByLabelText("Account password"), "correct-horse");
     await user.click(screen.getByRole("button", { name: "Set up two-factor" }));
 
-    expect(await screen.findByLabelText("Setup key")).toHaveValue("JBSW Y3DP EHPK 3PXP");
+    expect(await screen.findByText("JBSW Y3DP EHPK 3PXP")).toBeVisible();
+    expect(screen.getByRole("img", { name: "QR code of the setup key" })).toBeVisible();
     expect(within(screen.getByRole("list", { name: "Backup codes" })).getByText("aaaa-1111")).toBeVisible();
     await user.type(screen.getByLabelText("Code from the app"), "123456");
     await user.click(screen.getByRole("button", { name: "Turn on" }));

@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { Download01, RefreshCw01, ShieldTick } from "@untitledui/icons";
+import { RefreshCw01, ShieldTick } from "@untitledui/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
-import { Button, buttonVariants } from "@vidcastx/ui/components/button";
+import { Button } from "@vidcastx/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
+import { BackupCodes } from "#app/components/backup-codes";
 import { CopyButton } from "#app/components/copy-button";
-import { CopyField } from "#app/components/copy-field";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { TwoFactorSteps } from "#app/components/two-factor-steps";
 import {
   useConfirmTwoFactor,
   useDisableTwoFactor,
@@ -16,43 +17,12 @@ import {
   useStartTwoFactor,
 } from "#app/features/settings/api/account-mutations";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
-import { totpSecret } from "#app/features/settings/utils/totp";
 import { TotpCodeSchema, TwoFactorPasswordSchema } from "#app/features/settings/validator/settings-schema";
 
 interface TwoFactorSectionProps {
   enabled: boolean;
   /** Whether the account has a password to confirm changes with; provider-only accounts have none. */
   hasPassword: boolean;
-}
-
-/** The one-time backup codes, shown once: each signs in once when the phone is not at hand. */
-export function BackupCodes({ codes }: { codes: string[] }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <ul
-        className="bg-secondary text-foreground grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border p-5 text-center font-mono text-sm font-medium"
-        aria-label="Backup codes"
-      >
-        {codes.map((code) => (
-          <li key={code}>{code}</li>
-        ))}
-      </ul>
-      <div className="flex gap-3 *:flex-1">
-        <a
-          href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${codes.join("\n")}\n`)}`}
-          download="vidcastx-backup-codes.txt"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <Download01 />
-          Download
-        </a>
-        <CopyButton value={codes.join("\n")} size="default" />
-      </div>
-      <p className="text-muted-foreground text-xs">
-        Keep them somewhere safe. Each works once, and they are not shown again.
-      </p>
-    </div>
-  );
 }
 
 /** Asks for the password (when the account has one), then runs `onConfirm` with it. */
@@ -123,16 +93,7 @@ function VerifySetup({ setup, onDone }: { setup: TwoFactorSetup; onDone: () => v
     },
   });
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm">
-        Add this key to an authenticator app (1Password, Google Authenticator, Authy…), or{" "}
-        <a href={setup.totpURI} className="underline underline-offset-4">
-          open it in the app on this device
-        </a>
-        .
-      </p>
-      <CopyField id="totp-secret" label="Setup key" value={totpSecret(setup.totpURI)} />
-      <BackupCodes codes={setup.backupCodes} />
+    <TwoFactorSteps totpURI={setup.totpURI} backupCodes={setup.backupCodes}>
       <form
         className="flex flex-col gap-3 sm:flex-row sm:items-end"
         noValidate
@@ -150,7 +111,7 @@ function VerifySetup({ setup, onDone }: { setup: TwoFactorSetup; onDone: () => v
           <form.SubmitButton pendingLabel="Checking...">Turn on</form.SubmitButton>
         </form.AppForm>
       </form>
-    </div>
+    </TwoFactorSteps>
   );
 }
 
@@ -182,6 +143,7 @@ function BackupCodesDialog({
         {codes ? (
           <>
             <BackupCodes codes={codes} />
+            <CopyButton value={codes.join("\n")} label="Copy codes" />
             <Button
               className="self-end"
               onClick={() => {
