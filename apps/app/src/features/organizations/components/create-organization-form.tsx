@@ -1,25 +1,28 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
-import { FormError } from "#app/components/form/form-error";
+import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { FormNotice } from "#app/components/signed-out-page";
 import { createOrganization } from "#app/features/organizations/api/organization-actions";
 import { slugify } from "#app/features/organizations/utils/slug";
 import { CreateOrganizationSchema } from "#app/features/organizations/validator/organization-schema";
+import { errorNotice } from "#app/lib/error-notice";
 import { DEFAULT_REDIRECT } from "#app/lib/redirect";
 
-export function CreateOrganizationForm() {
+/** `secondary` when there are organizations to open instead: then creating one is not the main action. */
+export function CreateOrganizationForm({ secondary = false }: { secondary?: boolean }) {
   const router = useRouter();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
 
   const form = useAppForm({
     defaultValues: { name: "", slug: "" },
     validators: { onSubmit: CreateOrganizationSchema },
     onSubmit: async ({ value }) => {
-      setSubmitError(null);
+      setRefusal(null);
       const result = await createOrganization({ name: value.name.trim(), slug: value.slug.trim() });
       if (!result.ok) {
-        setSubmitError(result.message);
+        setRefusal(errorNotice(result));
         return;
       }
       await router.invalidate();
@@ -29,7 +32,7 @@ export function CreateOrganizationForm() {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -38,7 +41,13 @@ export function CreateOrganizationForm() {
     >
       <form.AppField name="name">
         {(field) => (
-          <field.TextField label="Organization name" placeholder="Acme Studio" autoFocus autoComplete="organization" />
+          <field.TextField
+            label="Organization name"
+            placeholder="Acme Studio"
+            autoFocus={!secondary}
+            autoComplete="organization"
+            size="lg"
+          />
         )}
       </form.AppField>
       <form.Subscribe selector={(state) => slugify(state.values.name)}>
@@ -49,14 +58,15 @@ export function CreateOrganizationForm() {
                 label="Slug (optional)"
                 placeholder={suggestion || "acme-studio"}
                 description="Lowercase letters, digits and dashes, unique on this server. Left empty, one is made from the name."
+                size="lg"
               />
             )}
           </form.AppField>
         )}
       </form.Subscribe>
-      <FormError message={submitError} />
+      <FormNotice notice={refusal} />
       <form.AppForm>
-        <form.SubmitButton size="lg" pendingLabel="Creating...">
+        <form.SubmitButton size="lg" variant={secondary ? "outline" : "default"} pendingLabel="Creating...">
           Create organization
         </form.SubmitButton>
       </form.AppForm>

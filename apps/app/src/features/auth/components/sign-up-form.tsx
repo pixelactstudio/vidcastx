@@ -4,18 +4,18 @@ import { Link, useRouter } from "@tanstack/react-router";
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import type { SignUpMode } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
-import { FormError } from "#app/components/form/form-error";
+import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
-import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
+import { Notice } from "#app/components/notice";
+import { FormNotice, OrDivider, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
+import { errorNotice } from "#app/lib/error-notice";
 import { safeRedirectPath } from "#app/lib/redirect";
 
 export function SignUpForm({
@@ -36,7 +36,7 @@ export function SignUpForm({
   allowedDomains?: string[];
 }) {
   const router = useRouter();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const answer = useCaptchaAnswer();
 
@@ -44,15 +44,15 @@ export function SignUpForm({
     defaultValues: { name: "", email: "", password: "" },
     validators: { onSubmit: SignUpSchema },
     onSubmit: async ({ value }) => {
-      setSubmitError(null);
+      setRefusal(null);
       if (captcha && !answer.token) {
-        setSubmitError(CAPTCHA_MISSING);
+        setRefusal({ title: CAPTCHA_MISSING });
         return;
       }
       const result = await signUpWithEmail(value, redirectTo, answer.token);
       if (captcha) answer.renew();
       if (!result.ok) {
-        setSubmitError(result.message);
+        setRefusal(errorNotice(result));
         return;
       }
       if (result.signedIn) {
@@ -68,47 +68,47 @@ export function SignUpForm({
   if (registeredEmail) return <CheckEmail email={registeredEmail} />;
 
   return (
-    <AuthLayout
+    <SignedOutPage
       title="Create your account"
-      description="Upload, transcode and share video from your own server."
-      footer={
+      description="Next, you join or create an organization."
+      foot={
         <>
           Already have an account?{" "}
-          <Link to="/sign-in" search={{ redirect: redirectTo }} className={AUTH_LINK}>
+          <Link to="/sign-in" search={{ redirect: redirectTo }} className={TEXT_LINK}>
             Sign in
           </Link>
         </>
       }
     >
       {signUpMode === "invite-only" && (
-        <p className="bg-secondary text-muted-foreground rounded-lg border p-3 text-sm">
-          This server only takes new accounts by invitation. Sign up with the email address your invitation was sent to.
-        </p>
+        <Notice title="Sign-up is by invitation only">Use the address that was invited.</Notice>
       )}
       {allowedDomains.length > 0 && (
-        <p className="bg-secondary text-muted-foreground rounded-lg border p-3 text-sm">
-          New accounts need an address at {allowedDomains.join(", ")}, unless you were invited.
-        </p>
+        <Notice title={`Use your ${allowedDomains.join(" or ")} address`}>Other addresses need an invitation.</Notice>
       )}
-      {socialProviders.length > 0 && (
-        <>
-          <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
-          {passwordEnabled ? <OrDivider /> : null}
-        </>
-      )}
+      {socialProviders.length > 0 && <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />}
+      {socialProviders.length > 0 && passwordEnabled ? <OrDivider /> : null}
       {passwordEnabled ? (
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void form.handleSubmit();
           }}
         >
-          <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
+          <form.AppField name="name">
+            {(field) => <field.TextField label="Name" autoComplete="name" size="lg" />}
+          </form.AppField>
           <form.AppField name="email">
             {(field) => (
-              <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+              <field.TextField
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                size="lg"
+              />
             )}
           </form.AppField>
           <form.AppField name="password">
@@ -117,12 +117,13 @@ export function SignUpForm({
                 label="Password"
                 type="password"
                 autoComplete="new-password"
-                description="Use 8 to 128 characters."
+                description="8 to 128 characters."
+                size="lg"
               />
             )}
           </form.AppField>
           {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-          <FormError message={submitError} />
+          <FormNotice notice={refusal} />
           <form.AppForm>
             <form.SubmitButton size="lg" pendingLabel="Creating account...">
               Create account
@@ -130,6 +131,6 @@ export function SignUpForm({
           </form.AppForm>
         </form>
       ) : null}
-    </AuthLayout>
+    </SignedOutPage>
   );
 }

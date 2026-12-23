@@ -39,7 +39,7 @@ export const SecondFactorSchema = z
     trustDevice: z.boolean(),
   })
   .refine((values) => values.method === "backup" || /^\d{6}$/.test(values.code), {
-    message: "Enter the 6-digit code from your app",
+    message: "Enter all 6 digits",
     path: ["code"],
   });
 export type SecondFactorValues = z.infer<typeof SecondFactorSchema>;

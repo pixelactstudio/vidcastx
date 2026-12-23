@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { env } from "#app/env";
 import { AcceptInvitationScreen } from "#app/features/invitations";
 import { getSession } from "#app/lib/auth.functions";
 
@@ -9,7 +10,7 @@ import { getSession } from "#app/lib/auth.functions";
  */
 export const Route = createFileRoute("/accept-invitation/$invitationId")({
   beforeLoad: async () => ({ session: await getSession() }),
-  head: () => ({ meta: [{ title: "Invitation · Vidcastx" }] }),
+  head: () => ({ meta: [{ title: `Invitation · ${env.VITE_PRODUCT_NAME}` }] }),
   component: AcceptInvitationRoute,
 });
 

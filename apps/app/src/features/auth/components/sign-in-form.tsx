@@ -3,22 +3,21 @@ import { Link, useRouter } from "@tanstack/react-router";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
-import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
-import { FormError } from "#app/components/form/form-error";
+import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signInWithEmail } from "#app/features/auth/api/auth-actions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
-import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
+import { FormNotice, OrDivider, QUIET_LINK, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
+import { env } from "#app/env";
+import { errorNotice } from "#app/lib/error-notice";
 import { safeRedirectPath } from "#app/lib/redirect";
 
 export function SignInForm({
@@ -34,7 +33,7 @@ export function SignInForm({
   passwordEnabled?: boolean;
 }) {
   const router = useRouter();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const answer = useCaptchaAnswer();
 
@@ -42,9 +41,9 @@ export function SignInForm({
     defaultValues: { email: "", password: "", rememberMe: true },
     validators: { onSubmit: SignInSchema },
     onSubmit: async ({ value }) => {
-      setSubmitError(null);
+      setRefusal(null);
       if (captcha && !answer.token) {
-        setSubmitError(CAPTCHA_MISSING);
+        setRefusal({ title: CAPTCHA_MISSING });
         return;
       }
       const result = await signInWithEmail(value, redirectTo, answer.token);
@@ -62,37 +61,30 @@ export function SignInForm({
         setUnverifiedEmail(value.email);
         return;
       }
-      setSubmitError(result.message);
+      setRefusal(errorNotice(result));
     },
   });
 
   if (unverifiedEmail) return <CheckEmail email={unverifiedEmail} />;
 
   return (
-    <AuthLayout
+    <SignedOutPage
       title="Sign in"
-      description="Welcome back to your video library."
-      footer={
+      description={`Welcome back to ${env.VITE_PRODUCT_NAME}.`}
+      foot={
         <>
           No account yet?{" "}
-          <Link to="/sign-up" search={{ redirect: redirectTo }} className={AUTH_LINK}>
+          <Link to="/sign-up" search={{ redirect: redirectTo }} className={TEXT_LINK}>
             Sign up
           </Link>
         </>
       }
     >
-      {socialProviders.length > 0 && (
-        <>
-          <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
-          {passwordEnabled ? <OrDivider /> : null}
-        </>
-      )}
-      {passwordEnabled ? null : (
-        <p className="text-muted-foreground text-sm">This server signs in with the providers above only.</p>
-      )}
+      {socialProviders.length > 0 && <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />}
+      {socialProviders.length > 0 && passwordEnabled ? <OrDivider /> : null}
       {passwordEnabled ? (
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -101,40 +93,52 @@ export function SignInForm({
         >
           <form.AppField name="email">
             {(field) => (
-              <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+              <field.TextField
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                size="lg"
+              />
             )}
           </form.AppField>
-          <form.AppField name="password">
-            {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
-          </form.AppField>
-          <div className="flex items-center justify-between gap-3">
-            <form.Field name="rememberMe">
+          <div className="flex flex-col gap-3">
+            <form.AppField name="password">
               {(field) => (
-                <Field orientation="horizontal">
-                  <Checkbox
-                    id="remember-me"
-                    checked={field.state.value}
-                    onCheckedChange={(checked) => {
-                      field.handleChange(checked);
-                    }}
-                  />
-                  <FieldLabel htmlFor="remember-me">Keep me signed in</FieldLabel>
-                </Field>
+                <field.TextField label="Password" type="password" autoComplete="current-password" size="lg" />
               )}
-            </form.Field>
-            <Link to="/forgot-password" className={cn(AUTH_LINK, "shrink-0 text-sm")}>
-              Forgot password?
-            </Link>
+            </form.AppField>
+            <div className="flex items-center justify-between gap-3">
+              <form.Field name="rememberMe">
+                {(field) => (
+                  <Field orientation="horizontal" className="w-auto">
+                    <Checkbox
+                      id="remember-me"
+                      checked={field.state.value}
+                      onCheckedChange={(checked) => {
+                        field.handleChange(checked);
+                      }}
+                    />
+                    <FieldLabel htmlFor="remember-me">Keep me signed in</FieldLabel>
+                  </Field>
+                )}
+              </form.Field>
+              <Link to="/forgot-password" className={QUIET_LINK}>
+                Forgot your password?
+              </Link>
+            </div>
           </div>
           {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-          <FormError message={submitError} />
+          <FormNotice notice={refusal} />
           <form.AppForm>
             <form.SubmitButton size="lg" pendingLabel="Signing in...">
               Sign in
             </form.SubmitButton>
           </form.AppForm>
         </form>
-      ) : null}
-    </AuthLayout>
+      ) : (
+        <p className="text-muted-foreground text-sm">This server signs in with the providers above only.</p>
+      )}
+    </SignedOutPage>
   );
 }
