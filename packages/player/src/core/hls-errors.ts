@@ -23,19 +23,20 @@ export interface RecoveryAttempts {
  * What to do when hls.js reports a fatal error: network blips are retried a
  * few times, decoder hiccups are recovered once, and a refused or expired URL
  * (or a network error that outlasted its retries) reloads the source from the
- * API, twice at most. Everything else is final.
+ * API, twice at most. Everything else is final. Without a `manifest` there is
+ * nothing to retry or recover: hls.js only asks for it again with a new source.
  */
 export function fatalErrorAction(
   errorType: string | null,
   attempts: RecoveryAttempts,
-  status: number | null = null,
+  { status = null, manifest = true }: { status?: number | null; manifest?: boolean } = {},
 ): FatalErrorAction {
   if (errorType === "networkError") {
     const expired = status !== null && EXPIRED_STATUSES.has(status);
-    if (!expired && attempts.network < MAX_NETWORK_RETRIES) return "retry-load";
+    if (manifest && !expired && attempts.network < MAX_NETWORK_RETRIES) return "retry-load";
     return attempts.reload < MAX_SOURCE_RELOADS ? "reload-source" : "fail";
   }
-  if (errorType === "mediaError" && attempts.media < 1) return "recover-media";
+  if (errorType === "mediaError" && manifest && attempts.media < 1) return "recover-media";
   return "fail";
 }
 
@@ -92,4 +93,11 @@ export function hlsErrorStatus(error: unknown): number | null {
   const { response } = data;
   if (typeof response !== "object" || response === null || !("code" in response)) return null;
   return typeof response.code === "number" ? response.code : null;
+}
+
+/** Whether the error is about the master playlist itself: it did not load, or nothing in it can play. */
+export function hlsManifestFailed(error: unknown): boolean {
+  const data = errorData(error);
+  // `manifestLoadError`, `manifestLoadTimeOut`, `manifestParsingError`, `manifestIncompatibleCodecsError`.
+  return data !== null && "details" in data && typeof data.details === "string" && data.details.startsWith("manifest");
 }

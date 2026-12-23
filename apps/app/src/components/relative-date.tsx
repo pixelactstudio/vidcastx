@@ -11,7 +11,7 @@ export function RelativeDate({ value }: { value: Date | string }) {
   if (Number.isNaN(date.getTime())) return <>—</>;
   return (
     <time dateTime={date.toISOString()} title={hydrated ? formatDateTime(date) : undefined}>
-      {hydrated ? formatRelative(date, now) : formatDate(date)}
+      {hydrated ? formatRelative(date, now) : formatDate(date, "UTC")}
     </time>
   );
 }

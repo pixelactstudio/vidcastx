@@ -112,7 +112,7 @@ export async function heldVideos(orgId: string) {
     rows.map(async ({ playbackId, playbackPolicy, thumbnailKey, ...video }) => ({
       ...video,
       thumbnailUrl: await stillUrl(
-        { playbackId, playbackPolicy },
+        { playbackId, playbackPolicy, deletedAt: video.deletedAt },
         thumbnailKey === null ? undefined : { storageKey: thumbnailKey },
         "thumbnail",
       ),

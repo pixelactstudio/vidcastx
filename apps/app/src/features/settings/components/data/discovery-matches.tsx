@@ -13,6 +13,7 @@ import type { DiscoveryMatch } from "#app/features/settings/api/retention";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { StatusBadge } from "#app/components/status-badge";
+import { Thumbnail } from "#app/components/thumbnail";
 import { formatDate } from "#app/lib/format";
 
 function foundIn(match: DiscoveryMatch): string {
@@ -31,9 +32,12 @@ function columns(onHold: (match: DiscoveryMatch) => void): Column<DiscoveryMatch
       key: "video",
       header: "Video",
       cell: (match) => (
-        <div className="flex flex-col whitespace-normal">
-          <span className="text-foreground font-medium">{match.title}</span>
-          {match.deletedAt ? <span className="text-muted-foreground">In the trash</span> : null}
+        <div className="flex items-center gap-3 whitespace-normal">
+          <Thumbnail url={match.thumbnailUrl} />
+          <div className="flex flex-col">
+            <span className="text-foreground font-medium">{match.title}</span>
+            {match.deletedAt ? <span className="text-muted-foreground">In the trash</span> : null}
+          </div>
         </div>
       ),
     },

@@ -9,6 +9,7 @@ A video can have files viewers download, next to its HLS stream. They are off by
 | -------------- | ---------------------------------------------------------------------------------------------------- |
 | `none`         | None (default).                                                                                      |
 | `capped-1080p` | `highest.mp4`: H.264 and AAC stereo, the source's size up to 1080p, never upscaled. And `audio.m4a`. |
+| `video-only`   | `highest.mp4` alone.                                                                                 |
 | `audio-only`   | `audio.m4a`: the audio as AAC, for podcasts and the like.                                            |
 
 The MP4 has its index at the front, so it plays while it downloads. A source without sound gets no M4A, and an audio-only video no MP4: those show as `skipped`.

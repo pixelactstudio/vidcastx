@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RECOVERY_RESET_SECONDS, RecoveryBudget } from "./hls-errors";
+import {
+  fatalErrorAction,
+  hlsErrorStatus,
+  hlsErrorType,
+  hlsManifestFailed,
+  RECOVERY_RESET_SECONDS,
+  RecoveryBudget,
+} from "./hls-errors";
 
 describe("fatalErrorAction", () => {
   it("retries network errors a few times, then gives up", () => {
@@ -25,19 +32,46 @@ describe("fatalErrorAction on expired segment URLs (WEB-02)", () => {
   const fresh = { network: 0, media: 0, reload: 0 };
 
   it("reloads the source when storage refuses a presigned URL", () => {
-    expect(fatalErrorAction("networkError", fresh, 403)).toBe("reload-source");
-    expect(fatalErrorAction("networkError", fresh, 401)).toBe("reload-source");
-    expect(fatalErrorAction("networkError", fresh, 410)).toBe("reload-source");
+    expect(fatalErrorAction("networkError", fresh, { status: 403 })).toBe("reload-source");
+    expect(fatalErrorAction("networkError", fresh, { status: 401 })).toBe("reload-source");
+    expect(fatalErrorAction("networkError", fresh, { status: 410 })).toBe("reload-source");
   });
 
   it("reloads the source once plain retries are used up", () => {
-    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 }, null)).toBe("reload-source");
-    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 }, 500)).toBe("reload-source");
+    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 })).toBe("reload-source");
+    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 }, { status: 500 })).toBe(
+      "reload-source",
+    );
   });
 
   it("gives up after two reloads in a row", () => {
-    expect(fatalErrorAction("networkError", { network: 0, media: 0, reload: 2 }, 403)).toBe("fail");
-    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 2 }, null)).toBe("fail");
+    expect(fatalErrorAction("networkError", { network: 0, media: 0, reload: 2 }, { status: 403 })).toBe("fail");
+    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 2 })).toBe("fail");
+  });
+});
+
+describe("fatalErrorAction without a master playlist", () => {
+  it.each([404, 500, null])("loads the source again twice, then fails (status %s)", (status) => {
+    const budget = new RecoveryBudget();
+    const next = () => fatalErrorAction("networkError", budget.attempts, { status, manifest: false });
+    expect(next()).toBe("reload-source");
+    budget.recovered("reload", 0);
+    expect(next()).toBe("reload-source");
+    budget.recovered("reload", 0);
+    expect(next()).toBe("fail");
+  });
+
+  it("fails at once when nothing in the playlist can play", () => {
+    expect(fatalErrorAction("mediaError", { network: 0, media: 0, reload: 0 }, { manifest: false })).toBe("fail");
+  });
+});
+
+describe("hlsManifestFailed", () => {
+  it("tells errors of the master playlist from those of what it lists", () => {
+    expect(hlsManifestFailed({ data: { type: "networkError", details: "manifestLoadError" } })).toBe(true);
+    expect(hlsManifestFailed({ data: { type: "networkError", details: "levelLoadError" } })).toBe(false);
+    expect(hlsManifestFailed({ data: { type: "networkError" } })).toBe(false);
+    expect(hlsManifestFailed(null)).toBe(false);
   });
 });
 
@@ -58,7 +92,7 @@ describe("RecoveryBudget (WEB-03)", () => {
     const budget = new RecoveryBudget();
     for (let blip = 0; blip < 10; blip += 1) {
       const at = blip * 60;
-      expect(fatalErrorAction("networkError", budget.attempts, null)).toBe("retry-load");
+      expect(fatalErrorAction("networkError", budget.attempts)).toBe("retry-load");
       budget.recovered("network", at);
       budget.progressed(at + 30);
     }

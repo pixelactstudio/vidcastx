@@ -1,3 +1,4 @@
+import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
 import type { ExtraCodec } from "@vidcastx/queue/types";
 import { objectStorage } from "@server/lib/object-storage";
@@ -22,20 +23,23 @@ type Video = typeof videos.$inferSelect;
  * deleted video) has no captions or transcript, which is then true.
  */
 export interface PresentedRelations {
-  captionTracks?: { forced: boolean; reviewedAt: Date | null }[];
+  captionTracks?: { forced: boolean; reviewedAt: Date | null; source: CaptionSource }[];
   transcripts?: { status: string; deletedAt: Date | null }[];
 }
 
 /** The `with` of a relational query whose rows go to `presentVideo`. */
 export const PRESENTED_RELATIONS = {
   assets: { columns: { type: true, storageKey: true } },
-  captionTracks: { columns: { forced: true, reviewedAt: true } },
+  captionTracks: { columns: { forced: true, reviewedAt: true, source: true } },
   transcripts: { columns: { status: true, deletedAt: true } },
 } as const;
 
-/** A finished transcript that is not deleted. */
-function hasTranscript(transcripts: PresentedRelations["transcripts"]): boolean {
-  return (transcripts ?? []).some((transcript) => transcript.status === "completed" && transcript.deletedAt === null);
+/** A finished transcript that is not deleted, or uploaded captions that stand in for it (`videoTranscript`). */
+function hasTranscript({ transcripts = [], captionTracks = [] }: PresentedRelations): boolean {
+  return (
+    transcripts.some((transcript) => transcript.status === "completed" && transcript.deletedAt === null) ||
+    captionTracks.some((track) => track.source === "uploaded" && !track.forced)
+  );
 }
 
 export interface AssetRef {
@@ -150,7 +154,7 @@ export async function presentVideo(
     audioDescription: video.audioDescription,
     accessibility: accessibilitySummary({
       captionTracks: video.captionTracks ?? [],
-      hasTranscript: hasTranscript(video.transcripts),
+      hasTranscript: hasTranscript(video),
       audioDescription: video.audioDescription,
     }),
     reviewStatus: video.reviewStatus,

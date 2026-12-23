@@ -17,7 +17,7 @@ import { ChaptersEditor } from "#app/features/videos/components/chapters-editor"
 import { SummaryEditor } from "#app/features/videos/components/summary-editor";
 import { SummaryPanel } from "#app/features/videos/components/summary-panel";
 import { useStoryboard } from "#app/features/videos/hooks/use-storyboard";
-import { languageName } from "#app/features/videos/utils/ai-status";
+import { transcriptOrigin } from "#app/features/videos/utils/ai-status";
 import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { activeIndexAt } from "#app/lib/timeline";
 
@@ -45,11 +45,6 @@ interface ViewProps {
   canEdit: boolean;
   currentTime: number;
   onSeek: (seconds: number) => void;
-}
-
-function transcriptOrigin(transcript: NonNullable<VideoInsights["transcript"]>): string {
-  const spoken = `Transcribed from ${languageName(transcript.language)}`;
-  return transcript.confidence === null ? spoken : `${spoken} · ${String(transcript.confidence)}% confidence`;
 }
 
 function TranscriptView({

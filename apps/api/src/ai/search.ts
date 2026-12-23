@@ -1,4 +1,6 @@
+import type { Onlooker } from "@server/modules/v1/videos/folder-filter";
 import type { SQL } from "@vidcastx/database";
+import { shownTo } from "@server/modules/v1/videos/folder-filter";
 
 import {
   and,
@@ -8,7 +10,6 @@ import {
   eq,
   gt,
   ilike,
-  inArray,
   isNotNull,
   isNull,
   lt,
@@ -62,8 +63,8 @@ export type SearchScope = (typeof SEARCH_SCOPES)[number];
 export interface SearchOptions {
   limit: number;
   folderId?: string;
-  /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
-  folderIds?: readonly string[] | null;
+  /** Who searches: matches are only among the videos they are shown. */
+  caller: Onlooker;
   createdAfter?: Date;
   createdBefore?: Date;
   /** `video`: the best match of each video only. Default `passage`: every match. */
@@ -110,16 +111,14 @@ function queryWords(query: string): string[] {
 }
 
 /** Library filters every candidate list shares: the org, no trash, and the caller's filters. */
-function videoFilters(orgId: string, options: SearchOptions): SQL[] {
+function videoFilters(orgId: string, options: SearchOptions): (SQL | undefined)[] {
   return [
     eq(videos.orgId, orgId),
     isNull(videos.deletedAt),
     // A file replacement (MKT-44) is part of the video it replaces.
     isNull(videos.replacesVideoId),
+    shownTo(options.caller),
     ...(options.folderId ? [eq(videos.folderId, options.folderId)] : []),
-    ...(options.folderIds
-      ? [options.folderIds.length > 0 ? inArray(videos.folderId, [...options.folderIds]) : sql`false`]
-      : []),
     ...(options.createdAfter ? [gt(videos.createdAt, options.createdAfter)] : []),
     ...(options.createdBefore ? [lt(videos.createdAt, options.createdBefore)] : []),
   ];

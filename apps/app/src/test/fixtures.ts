@@ -17,7 +17,7 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     playbackId: "pb_weekly",
     playbackPolicy: "signed",
     duration: 600,
-    resolution: "1920x1080",
+    resolution: "1080p",
     aspectRatio: "16:9",
     views: 0,
     scheduledAt: null,

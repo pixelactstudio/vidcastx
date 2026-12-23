@@ -19,7 +19,7 @@ export interface AccessibilityInput {
 /** A video's accessibility, as the API returns it. */
 export interface AccessibilitySummary {
   captions: CaptionStatus;
-  /** A finished transcript exists. */
+  /** A finished transcript exists, or uploaded captions to read it from. */
   transcript: boolean;
   /** As the owners stated it; null: not stated. */
   audioDescription: AudioDescriptionState | null;

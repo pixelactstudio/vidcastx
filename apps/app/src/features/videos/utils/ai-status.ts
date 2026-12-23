@@ -37,6 +37,14 @@ export function languageName(language: string): string {
   }
 }
 
+/** The line under a transcript: what it was made from. */
+export function transcriptOrigin(transcript: NonNullable<VideoInsights["transcript"]>): string {
+  const language = languageName(transcript.language);
+  if (transcript.source === "captions") return `From the ${language} captions`;
+  const spoken = `Transcribed from ${language}`;
+  return transcript.confidence === null ? spoken : `${spoken} · ${String(transcript.confidence)}% confidence`;
+}
+
 /** What the AI card calls a stage: a translation names its language ("Spanish captions"). */
 export function aiStageLabel({ stage, language }: Pick<AiStage, "stage" | "language">): string {
   if (stage === "translate" && language) return `${languageName(language)} captions`;

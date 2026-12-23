@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { db } from "@vidcastx/database/client";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
+import { transcripts } from "@vidcastx/database/schema/transcript-schema";
 import { insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -28,6 +31,15 @@ describe("GET /api/v1/accessibility/videos", () => {
   });
 });
 
+const track = (videoId: string, language: string, more: { reviewedAt?: Date; forced?: boolean } = {}) => ({
+  videoId,
+  language,
+  label: language,
+  source: "generated" as const,
+  storageKey: `captions/${videoId}/${language}.vtt`,
+  ...more,
+});
+
 describe("the accessibility list and report", () => {
   it("lists videos with no stated audio description, most viewed first", async () => {
     const owner = await createSession();
@@ -44,6 +56,45 @@ describe("the accessibility list and report", () => {
 
     expect(await get(1)).toMatchObject({ total: 2, pageSize: 1, videos: [{ id: popular.id, views: 90 }] });
     expect((await get(2))?.videos.map((video) => video.id)).toEqual([quiet.id]);
+  });
+
+  it("counts what the ready videos have and miss", async () => {
+    const owner = await createSession();
+    const ready = async (audioDescription: "included" | "not_needed" | null) =>
+      insertVideo(owner.orgId, { status: "ready", audioDescription });
+    const complete = await ready("included");
+    const undescribed = await ready(null);
+    const unread = await ready("not_needed");
+    const forcedOnly = await ready(null);
+    const queued = await insertVideo(owner.orgId, { status: "queued", audioDescription: "included" });
+    await db
+      .insert(captionTracks)
+      .values([
+        track(complete.id, "en", { reviewedAt: new Date() }),
+        track(complete.id, "nl"),
+        track(undescribed.id, "en", { reviewedAt: new Date() }),
+        track(unread.id, "en"),
+        track(forcedOnly.id, "en", { reviewedAt: new Date(), forced: true }),
+        track(queued.id, "en", { reviewedAt: new Date() }),
+      ]);
+    await db.insert(transcripts).values([
+      { videoId: complete.id, content: "Hello", status: "completed" },
+      { videoId: unread.id, content: "", status: "failed" },
+    ]);
+
+    const { data } = await api.v1.accessibility.report.get({ headers: owner.headers });
+    expect(data).toEqual({
+      total: 4,
+      complete: 1,
+      captions: { none: 1, auto: 1, reviewed: 2 },
+      transcript: 1,
+      audioDescriptionStated: 2,
+    });
+    const empty = await createSession();
+    expect((await api.v1.accessibility.report.get({ headers: empty.headers })).data).toMatchObject({
+      total: 0,
+      captions: { none: 0, auto: 0, reviewed: 0 },
+    });
   });
 
   it("covers only the folders of someone limited to some", async () => {

@@ -71,7 +71,7 @@ export function AuditFilterBar({
           anyLabel="Any time"
           value={period || undefined}
           options={PERIODS}
-          chosenText={filters.since ? `Since ${formatDate(filters.since)}` : "Since a date"}
+          chosenText={filters.since ? `Since ${formatDate(`${filters.since}T00:00:00`)}` : "Since a date"}
           onValueChange={(chosen = "") => {
             const since = chosen === "" || chosen === "date" ? "" : daysAgoDate(Number(chosen));
             onChange({ period: chosen, filters: { ...filters, since } });

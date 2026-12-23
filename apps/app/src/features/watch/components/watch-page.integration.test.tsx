@@ -15,7 +15,7 @@ const playback: PlaybackInfo = {
   description: "Costs and control",
   status: "ready",
   duration: 768,
-  resolution: "1920x1080",
+  resolution: "1080p",
   aspectRatio: "16:9",
   posterUrl: null,
   previewUrl: null,

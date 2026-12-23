@@ -32,12 +32,13 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
 
   .get(
     "/",
-    async function getPlaylist({ playlist }) {
-      return PlaylistService.detail(playlist);
+    async function getPlaylist({ playlist, principal }) {
+      return PlaylistService.detail(playlist, principal);
     },
     {
       detail: operation("Playlists", "Get a playlist", {
-        description: "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`).",
+        description:
+          "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`). Someone limited to some folders gets the videos of those folders only, and changes only their order.",
       }),
       response: { 200: PlaylistDetail, 404: ErrorResponse },
     },
@@ -45,9 +46,9 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
 
   .patch(
     "/",
-    async function updatePlaylist({ playlist, editable, body, status }) {
+    async function updatePlaylist({ playlist, principal, editable, body, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
-      return PlaylistService.detail(await PlaylistService.update(playlist, body));
+      return PlaylistService.detail(await PlaylistService.update(playlist, body), principal);
     },
     {
       detail: operation("Playlists", "Update a playlist", {
@@ -74,11 +75,11 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
 
   .put(
     "/videos",
-    async function setPlaylistVideos({ playlist, editable, body, status }) {
+    async function setPlaylistVideos({ playlist, principal, editable, body, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
-      const result = await PlaylistService.setVideos(playlist, body.videoIds);
+      const result = await PlaylistService.setVideos(playlist, body.videoIds, principal);
       if (!result.ok) return status(result.code, { error: result.error });
-      return PlaylistService.detail(playlist);
+      return PlaylistService.detail(playlist, principal);
     },
     {
       detail: operation("Playlists", "Set a playlist's videos", {
@@ -92,11 +93,11 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
 
   .post(
     "/videos",
-    async function addPlaylistVideo({ playlist, editable, body, status }) {
+    async function addPlaylistVideo({ playlist, principal, editable, body, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
-      const result = await PlaylistService.addVideo(playlist, body.videoId, body.position);
+      const result = await PlaylistService.addVideo(playlist, body.videoId, body.position, principal);
       if (!result.ok) return status(result.code, { error: result.error });
-      return PlaylistService.detail(playlist);
+      return PlaylistService.detail(playlist, principal);
     },
     {
       detail: operation("Playlists", "Add a video to a playlist", {
@@ -120,12 +121,12 @@ const playlistVideoController = new Elysia({ prefix: "/:id/videos/:videoId", nam
 
   .patch(
     "/",
-    async function movePlaylistVideo({ playlist, editable, params, body, status }) {
+    async function movePlaylistVideo({ playlist, principal, editable, params, body, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
-      if (!(await PlaylistService.moveVideo(playlist, params.videoId, body.position))) {
+      if (!(await PlaylistService.moveVideo(playlist, params.videoId, body.position, principal))) {
         return status(404, { error: "The video is not in this playlist" });
       }
-      return PlaylistService.detail(playlist);
+      return PlaylistService.detail(playlist, principal);
     },
     {
       detail: operation("Playlists", "Move a video in a playlist", {
@@ -138,12 +139,12 @@ const playlistVideoController = new Elysia({ prefix: "/:id/videos/:videoId", nam
 
   .delete(
     "/",
-    async function removePlaylistVideo({ playlist, editable, params, status }) {
+    async function removePlaylistVideo({ playlist, principal, editable, params, status }) {
       if (!editable) return status(403, { error: EDIT_PLAYLIST_FORBIDDEN });
-      if (!(await PlaylistService.removeVideo(playlist, params.videoId))) {
+      if (!(await PlaylistService.removeVideo(playlist, params.videoId, principal))) {
         return status(404, { error: "The video is not in this playlist" });
       }
-      return PlaylistService.detail(playlist);
+      return PlaylistService.detail(playlist, principal);
     },
     {
       detail: operation("Playlists", "Remove a video from a playlist"),
@@ -162,7 +163,7 @@ export const playlistController = new Elysia({ prefix: "/playlists", name: "play
   .get(
     "/",
     async function listPlaylists({ principal, query }) {
-      return { playlists: await PlaylistService.list(principal.orgId, query.videoId) };
+      return { playlists: await PlaylistService.list(principal, query.videoId) };
     },
     {
       detail: operation("Playlists", "List playlists", {
@@ -176,9 +177,9 @@ export const playlistController = new Elysia({ prefix: "/playlists", name: "play
   .post(
     "/",
     async function createPlaylist({ principal, body, status }) {
-      const result = await PlaylistService.create(principal.orgId, principal.userId, body);
+      const result = await PlaylistService.create(principal, body);
       if (!result.ok) return status(result.code, { error: result.error });
-      return PlaylistService.detail(result.value);
+      return PlaylistService.detail(result.value, principal);
     },
     {
       detail: operation("Playlists", "Create a playlist", {

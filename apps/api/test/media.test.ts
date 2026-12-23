@@ -22,6 +22,7 @@ describe("the downloads of an mp4Support (MKT-07)", () => {
   it("are none, both, or the audio alone", () => {
     expect(staticRenditionNamesFor("none")).toEqual([]);
     expect(staticRenditionNamesFor("capped-1080p")).toEqual(["highest.mp4", "audio.m4a"]);
+    expect(staticRenditionNamesFor("video-only")).toEqual(["highest.mp4"]);
     expect(staticRenditionNamesFor("audio-only")).toEqual(["audio.m4a"]);
   });
 });

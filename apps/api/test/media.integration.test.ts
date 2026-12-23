@@ -10,12 +10,12 @@ import { db } from "@vidcastx/database/client";
 import { audioTracks, staticRenditions, videoHlsKeys } from "@vidcastx/database/schema/media-schema";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
-import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
 import type { FakeObjectStorage } from "./helpers/fake-storage";
 import { api, useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
+import { createLimitedSession, createSession } from "./helpers/auth";
 import { addWebhookEndpoint, deliveredEventTypes, useRecordedWebhooks } from "./helpers/webhook-events";
 
 const { storage } = useTestApp();
@@ -230,6 +230,17 @@ describe("downloads (MKT-07)", () => {
     expect(storage().objects.has(mp4Key)).toBe(false);
     expect(storage().objects.has(m4aKey)).toBe(true);
     expect(queued).toEqual([]);
+  });
+
+  it("makes the MP4 alone, for a video and as an organization's default", async () => {
+    const session = await createSession();
+    const { video } = await readyVideo(storage(), session);
+    await api.v1.videos({ id: video.id }).patch({ mp4Support: "video-only" }, { headers: session.headers });
+    expect((await rowsOf(video.id)).map((row) => row.name)).toEqual(["highest.mp4"]);
+
+    const settings = api.v1.organization.settings;
+    const { data } = await settings.patch({ defaultMp4Support: "video-only" }, { headers: session.headers });
+    expect(data?.defaultMp4Support).toBe("video-only");
   });
 
   it("keeps the downloads setting when an update leaves it out", async () => {
@@ -494,7 +505,12 @@ describe("replacing a video's file (MKT-44)", () => {
     expect(started.data?.status).toBe("draft");
 
     const detail = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
-    expect(detail.data?.replacement).toEqual({ id: replacementId, status: "draft", failureReason: null });
+    expect(detail.data?.replacement).toEqual({
+      id: replacementId,
+      status: "draft",
+      filename: "v2.mov",
+      failureReason: null,
+    });
     const library = await api.v1.videos.get({ query: {}, headers: session.headers });
     expect(library.data?.videos.map((row) => row.id)).toEqual([video.id]);
 
@@ -521,6 +537,24 @@ describe("replacing a video's file (MKT-44)", () => {
     expect(storage().objects.has(`${dir}/480p_segment000.ts`)).toBe(false);
     expect(storage().objects.has(video.masterAccessUrl ?? "")).toBe(false);
     expect(await deliveredEventTypes(endpoint)).toContain("video.ready");
+  });
+
+  it("lets a member limited to some folders upload the new file of a video in them, and of no other", async () => {
+    const owner = await createSession();
+    const folder = await insertFolder(owner.orgId);
+    const member = await createLimitedSession(owner.orgId, [folder.id]);
+    const { video } = await readyVideo(storage(), owner, { uploaderId: member.userId, folderId: folder.id });
+    const { video: elsewhere } = await readyVideo(storage(), owner);
+    const other = await insertVideo(owner.orgId, { replacesVideoId: elsewhere.id });
+
+    const started = await api.v1
+      .videos({ id: video.id })
+      .replace.post({ filename: "v2.mp4" }, { headers: member.headers });
+    const upload = (id: string) =>
+      api.v1.videos({ id }).multipart.init.post({ contentType: "video/mp4" }, { headers: member.headers });
+
+    expect((await upload(started.data?.replacementId ?? "")).status).toBe(200);
+    expect((await upload(other.id)).status).toBe(404);
   });
 
   it("discards a pending replacement for a new one, and cancels it", async () => {

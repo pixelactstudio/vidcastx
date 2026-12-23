@@ -25,7 +25,7 @@ import type { SkinParts, VidcastxSkinElement } from "./skin";
 import { endCallToAction, overlayAt } from "../core/calls-to-action";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endScreen } from "../core/end-screen";
-import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
+import { fatalErrorAction, hlsErrorStatus, hlsErrorType, hlsManifestFailed, RecoveryBudget } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
   liveHlsSource,
@@ -850,13 +850,18 @@ export class VidcastxPlayerElement extends HTMLElement {
       media && this.#loadedSource !== null && this.#liveState === null
         ? {
             source: this.#loadedSource,
-            time: media.currentTime,
+            time: this.#playhead(media),
             playing: !media.paused,
             budget: null,
             reportView: this.#reportView,
           }
         : null;
     return pickResume(saved, source, current);
+  }
+
+  /** Where the viewer is, or will start once the video has loaded. */
+  #playhead(media: HlsJsVideoElement): number {
+    return this.#pendingStart ?? media.currentTime;
   }
 
   /** Asks the API for playback metadata; a refusal or an unusable answer becomes the failure to show. */
@@ -1677,8 +1682,9 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   /**
-   * A fatal playback error: network blips are retried a few times and a
-   * decoder hiccup is recovered once (hls.js only); anything else is shown.
+   * A fatal playback error: network blips are retried a few times, a decoder
+   * hiccup is recovered once and a source that will not load is loaded again
+   * (hls.js only); anything else is shown.
    */
   #onMediaError(): void {
     const media = this.#media;
@@ -1688,7 +1694,10 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     const engine = media.engine;
-    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, hlsErrorStatus(media.error));
+    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, {
+      status: hlsErrorStatus(media.error),
+      manifest: !hlsManifestFailed(media.error),
+    });
     if (engine && action === "retry-load") {
       this.#budget.recovered("network", media.currentTime);
       this.#store?.dismissError();
@@ -1702,13 +1711,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     if (action === "reload-source" && this.#loadedSource !== null) {
-      // The playlist's presigned segment URLs expired (or kept failing): ask the API for fresh ones
-      // and pick up at the same time.
+      // The master playlist did not load, or its presigned segment URLs expired (or kept failing):
+      // ask the API for fresh ones and pick up at the same time.
       this.#budget.recovered("reload", media.currentTime);
       this.#store?.dismissError();
       this.#resume = {
         source: this.#loadedSource,
-        time: media.currentTime,
+        time: this.#playhead(media),
         playing: this.#viewerWasPlaying,
         budget: this.#budget,
         reportView: this.#reportView,

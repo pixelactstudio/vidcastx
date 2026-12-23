@@ -60,7 +60,7 @@ export const loadViewerPage = createServerFn({ method: "GET" })
     const { playbackId } = data;
     let token = data.token;
     const found = await fetchSettings(playbackId);
-    // A video still being processed has no page settings yet; its metadata says so.
+    // A private video still being processed has no page settings to give; its metadata says so.
     const settings = found === "missing" ? null : found;
 
     let member: MemberCheck | undefined;

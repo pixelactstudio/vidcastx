@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
+import { createLimitedSession, createSession } from "./helpers/auth";
 import { call } from "./helpers/http";
 
 useTestApp();
@@ -208,5 +208,79 @@ describe("playlist videos the public page skips", () => {
     expect((await call("PATCH", path, { headers: other.headers, body: { position: 0 } })).status).toBe(403);
     const missing = `/playlists/${id}/videos/vid_missing`;
     expect((await call("PATCH", missing, { headers: owner.headers, body: { position: 0 } })).status).toBe(404);
+  });
+});
+
+/** A playlist the limited member made, of which they see `b` and `d` only. */
+async function mixedPlaylist() {
+  const owner = await createSession();
+  const theirs = await insertFolder(owner.orgId);
+  const secret = await insertFolder(owner.orgId);
+  const member = await createLimitedSession(owner.orgId, [theirs.id]);
+  const insert = async (title: string, folderId: string | null) =>
+    insertVideo(owner.orgId, { title, folderId, status: "ready", duration: 10 });
+  const a = await insert("Secret A", secret.id);
+  const b = await insert("Open B", theirs.id);
+  const c = await insert("Secret C", null);
+  const d = await insert("Open D", theirs.id);
+  await insertAsset(a.id, "thumbnail", `thumbnails/${owner.orgId}/${a.id}.jpg`);
+  const created = await call("POST", "/playlists", { headers: member.headers, body: { title: "Course" } });
+  const { id } = await json<PlaylistBody>(created);
+  await call("PUT", `/playlists/${id}/videos`, {
+    headers: owner.headers,
+    body: { videoIds: [a.id, b.id, c.id, d.id] },
+  });
+  const order = async (session: typeof owner) => {
+    const response = await call("GET", `/playlists/${id}`, { headers: session.headers });
+    return (await json<PlaylistBody>(response)).videos.map((video) => video.id);
+  };
+  return { owner, member, path: `/playlists/${id}`, a, b, c, d, order };
+}
+
+describe("a playlist with videos outside someone's folders", () => {
+  it("does not show them, in the playlist or in the list", async () => {
+    const { member, path, a, b, d } = await mixedPlaylist();
+
+    const detail = await call("GET", path, { headers: member.headers });
+    const text = await detail.text();
+    expect(text).not.toContain("Secret");
+    expect(JSON.parse(text)).toMatchObject({
+      videoCount: 2,
+      videos: [
+        { id: b.id, position: 0 },
+        { id: d.id, position: 1 },
+      ],
+    });
+    const listed = await call("GET", `/playlists?videoId=${a.id}`, { headers: member.headers });
+    expect(await listed.json()).toMatchObject({
+      playlists: [{ videoCount: 2, duration: 20, thumbnailUrl: null, containsVideo: false }],
+    });
+  });
+
+  it("refuses to add, move or remove them, as if they did not exist", async () => {
+    const { owner, member, path, a, b, c, d, order } = await mixedPlaylist();
+    const { headers } = member;
+
+    expect((await call("POST", `${path}/videos`, { headers, body: { videoId: a.id } })).status).toBe(404);
+    expect((await call("PUT", `${path}/videos`, { headers, body: { videoIds: [a.id] } })).status).toBe(400);
+    expect((await call("POST", "/playlists", { headers, body: { title: "X", videoIds: [a.id] } })).status).toBe(400);
+    expect((await call("PATCH", `${path}/videos/${a.id}`, { headers, body: { position: 1 } })).status).toBe(404);
+    expect((await call("DELETE", `${path}/videos/${a.id}`, { headers })).status).toBe(404);
+    expect(await order(owner)).toEqual([a.id, b.id, c.id, d.id]);
+  });
+
+  it("keeps them in place when the member changes the videos they see", async () => {
+    const { owner, member, path, a, b, c, d, order } = await mixedPlaylist();
+    const { headers } = member;
+
+    await call("PATCH", `${path}/videos/${d.id}`, { headers, body: { position: 0 } });
+    expect(await order(member)).toEqual([d.id, b.id]);
+    expect(await order(owner)).toEqual([a.id, d.id, b.id, c.id]);
+
+    await call("PUT", `${path}/videos`, { headers, body: { videoIds: [b.id, d.id] } });
+    expect(await order(owner)).toEqual([a.id, b.id, d.id, c.id]);
+
+    await call("PUT", `${path}/videos`, { headers, body: { videoIds: [] } });
+    expect(await order(owner)).toEqual([a.id, c.id]);
   });
 });

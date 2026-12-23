@@ -43,7 +43,7 @@ export const viewerProgress = pgTable(
   (table) => [
     uniqueIndex("viewer_progress_videoId_viewerId_idx").on(table.videoId, table.viewerId),
     index("viewer_progress_orgId_viewerId_idx").on(table.orgId, table.viewerId),
-    index("viewer_progress_videoId_updatedAt_idx").on(table.videoId, table.updatedAt.desc()),
+    index("viewer_progress_videoId_updatedAt_idx").on(table.videoId, table.updatedAt.desc().nullsFirst()),
   ],
 );
 

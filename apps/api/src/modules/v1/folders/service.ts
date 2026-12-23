@@ -1,7 +1,8 @@
 import type { Principal } from "@server/auth/principal";
 import type { SQL } from "@vidcastx/database";
-import { canEditVideo } from "@server/auth/principal";
+import { canEdit, canEditVideo } from "@server/auth/principal";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+import { shownTo } from "@server/modules/v1/videos/folder-filter";
 import { stillUrl, toFailureCode, toFailureReason } from "@server/modules/v1/videos/presenter";
 import { VideoService } from "@server/modules/v1/videos/service";
 
@@ -32,7 +33,7 @@ export interface BrowseVideosQuery {
 }
 
 /** Who browses: their role decides what they may change. */
-type BrowseCaller = Pick<Principal, "orgId" | "role" | "userId">;
+type BrowseCaller = Pick<Principal, "orgId" | "role" | "userId" | "folderIds">;
 
 /** The column each sort orders by (after pinned first), and its direction. */
 const SORT_ORDER: Record<BrowseSort, { key: SQL; ascending: boolean; cast: (value: string) => SQL }> = {
@@ -140,9 +141,15 @@ async function getDescendantIds(tx: Transaction, folderId: string, orgId: string
   return res.rows.map((r) => r.id);
 }
 
-/** Videos outside the trash in each of these folders and everything below it; folders without any are absent. */
-async function totalVideoCounts(orgId: string, folderIds: string[]): Promise<Map<string, number>> {
+/** `shownTo` for the raw queries that count a folder's videos as `v`: folders themselves are already limited. */
+function shownInFolder({ role }: BrowseCaller): SQL {
+  return canEdit(role) ? sql`` : sql` AND v.status <> 'draft'`;
+}
+
+/** Videos the caller is shown in each of these folders and everything below it; folders without any are absent. */
+async function totalVideoCounts(caller: BrowseCaller, folderIds: string[]): Promise<Map<string, number>> {
   if (folderIds.length === 0) return new Map();
+  const { orgId } = caller;
   const result = await db.execute<{ root: string; count: number }>(sql`
     WITH RECURSIVE tree AS (
       SELECT f.id AS root, f.id FROM "folder" f
@@ -156,7 +163,7 @@ async function totalVideoCounts(orgId: string, folderIds: string[]): Promise<Map
     )
     SELECT tree.root, count(*)::int AS count
     FROM tree JOIN "video" v ON v.folder_id = tree.id
-    WHERE v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL
+    WHERE v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL${shownInFolder(caller)}
     GROUP BY tree.root`);
   return new Map(result.rows.map((row) => [row.root, row.count]));
 }
@@ -207,9 +214,9 @@ export const FolderService = {
     return rows.rows.map((r) => ({ id: r.id, name: r.name, parentId: r.parentId }));
   },
 
-  async listChildFolders(orgId: string, parentId: string | null): Promise<FolderSummaryRow[]> {
+  async listChildFolders(caller: BrowseCaller, parentId: string | null): Promise<FolderSummaryRow[]> {
     return FolderService.listFoldersWhere(
-      orgId,
+      caller,
       parentId === null ? isNull(folders.parentId) : eq(folders.parentId, parentId),
     );
   },
@@ -218,8 +225,8 @@ export const FolderService = {
    * What someone limited to some folders sees at the top of the library:
    * the folders of their scope whose parent is outside it, and no videos.
    */
-  async browseScopeRoot(orgId: string, scope: readonly string[]) {
-    const all = scope.length > 0 ? await FolderService.listFoldersWhere(orgId, inArray(folders.id, [...scope])) : [];
+  async browseScopeRoot(caller: BrowseCaller, scope: readonly string[]) {
+    const all = scope.length > 0 ? await FolderService.listFoldersWhere(caller, inArray(folders.id, [...scope])) : [];
     const tops = all.filter((folder) => folder.parentId === null || !scope.includes(folder.parentId));
     return {
       folder: null,
@@ -234,20 +241,21 @@ export const FolderService = {
   },
 
   /** Folders of the organization matching `where`, with their counts, most recently changed first. */
-  async listFoldersWhere(orgId: string, where: SQL | undefined): Promise<FolderSummaryRow[]> {
+  async listFoldersWhere(caller: BrowseCaller, where: SQL | undefined): Promise<FolderSummaryRow[]> {
+    const { orgId } = caller;
     const rows = await db
       .select({
         ...folderSummaryCols,
         // The outer table is referenced by its literal name: drizzle renders
         // ${folders.id} unqualified, which binds to the inner table instead.
-        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL)`,
+        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL${shownInFolder(caller)})`,
         subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = "folder"."id" AND c.org_id = ${orgId})`,
       })
       .from(folders)
       .where(and(eq(folders.orgId, orgId), where))
       .orderBy(desc(folders.updatedAt));
     const totals = await totalVideoCounts(
-      orgId,
+      caller,
       rows.map((row) => row.id),
     );
     return rows.map((row) => ({ ...row, totalVideoCount: totals.get(row.id) ?? 0 }));
@@ -266,6 +274,7 @@ export const FolderService = {
       isNull(videos.deletedAt),
       // A file replacement (MKT-44) is part of the video it replaces, not a video of its own.
       isNull(videos.replacesVideoId),
+      shownTo(caller),
       parentId === null ? isNull(videos.folderId) : eq(videos.folderId, parentId),
       query.status === "all" ? undefined : inArray(videos.status, STATUS_GROUPS[query.status]),
       query.q ? ilike(videos.title, `%${escapeLike(query.q)}%`) : undefined,
@@ -356,7 +365,7 @@ export const FolderService = {
       parentId ? FolderService.getByIdIfOwner(parentId, orgId) : Promise.resolve(null),
       FolderService.getAncestors(parentId, orgId),
       // Later pages carry videos only: the folders came with the first.
-      query.cursor ? Promise.resolve([]) : FolderService.listChildFolders(orgId, parentId),
+      query.cursor ? Promise.resolve([]) : FolderService.listChildFolders(caller, parentId),
       FolderService.listChildVideos(caller, parentId, query),
     ]);
 

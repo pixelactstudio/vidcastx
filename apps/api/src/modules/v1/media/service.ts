@@ -409,6 +409,7 @@ export const MediaService = {
         status: "draft",
         masterAccessUrl: `raw/${video.orgId}/${id}.${extension}`,
         replacesVideoId: video.id,
+        replacementFilename: filename,
         mp4Support: video.mp4Support,
         maxResolution: video.maxResolution,
         posterTime: video.posterTime,

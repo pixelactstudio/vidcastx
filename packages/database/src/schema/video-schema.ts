@@ -59,9 +59,9 @@ export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 
 /**
  * Downloadable files of a video (MKT-07): `none`, `capped-1080p` (an MP4 of
- * at most 1080p and the audio as M4A) or `audio-only` (the M4A alone).
+ * at most 1080p and the audio as M4A), `video-only` (the MP4 alone) or `audio-only` (the M4A alone).
  */
-export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "audio-only"] as const;
+export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "video-only", "audio-only"] as const;
 export type Mp4Support = (typeof MP4_SUPPORT_VALUES)[number];
 
 /**
@@ -204,6 +204,8 @@ export const videos = pgTable(
      * once it is ready its media moves onto that video and the draft goes away.
      */
     replacesVideoId: text("replaces_video_id").references((): AnyPgColumn => videos.id, { onDelete: "cascade" }),
+    /** Name of the new file a replacement carries, as it was uploaded; null on any other video. */
+    replacementFilename: text("replacement_filename"),
     /** The id whose folders hold this video's media; null is its own. A replaced video's is its replacement's. */
     storageId: text("storage_id"),
     /** Bytes of every stored file of this video at the last hourly measurement; null until measured. */
@@ -254,9 +256,18 @@ export const videos = pgTable(
       .where(sql`${table.replacesVideoId} IS NOT NULL`),
     index("video_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the library: newest first, id breaks ties.
-    index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
+    index("video_orgId_createdAt_id_idx").on(
+      table.orgId,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     // The library filtered by status, and what is failed, waiting or running on the home page.
-    index("video_orgId_status_createdAt_id_idx").on(table.orgId, table.status, table.createdAt.desc(), table.id.desc()),
+    index("video_orgId_status_createdAt_id_idx").on(
+      table.orgId,
+      table.status,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     index("video_pending_review_idx")
       .on(table.orgId)
       .where(sql`${table.reviewStatus} = 'pending'`),

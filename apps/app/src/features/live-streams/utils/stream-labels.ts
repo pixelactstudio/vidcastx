@@ -31,5 +31,5 @@ export function lastLive(session: Pick<LiveSession, "startedAt" | "endedAt">, no
     const today = `today, ${formatTime(at)}`;
     return { full: today, short: today };
   }
-  return { full: formatDate(at, undefined), short: formatShortDate(at) };
+  return { full: formatDate(at), short: formatShortDate(at) };
 }

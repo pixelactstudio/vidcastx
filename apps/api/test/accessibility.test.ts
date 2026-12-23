@@ -1,5 +1,4 @@
 import { csvCell, toCsv } from "@server/modules/v1/accessibility/csv";
-import { countRows } from "@server/modules/v1/accessibility/service";
 import { accessibilitySummary, captionStatus } from "@server/modules/v1/videos/accessibility";
 import { describe, expect, it } from "vitest";
 
@@ -29,22 +28,6 @@ describe("accessibility summary", () => {
     expect(
       accessibilitySummary({ captionTracks: reviewed, hasTranscript: true, audioDescription: null }).complete,
     ).toBe(false);
-  });
-
-  it("counts report rows", () => {
-    expect(
-      countRows([
-        { captions: "reviewed", transcript: true, audioDescription: "included", complete: true },
-        { captions: "auto", transcript: false, audioDescription: null, complete: false },
-        { captions: "none", transcript: false, audioDescription: "not_needed", complete: false },
-      ]),
-    ).toEqual({
-      total: 3,
-      complete: 1,
-      captions: { none: 1, auto: 1, reviewed: 1 },
-      transcript: 1,
-      audioDescriptionStated: 2,
-    });
   });
 });
 

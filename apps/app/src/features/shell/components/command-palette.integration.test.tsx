@@ -4,7 +4,6 @@ import { describe, expect, test, vi } from "vitest";
 
 import { CommandPalette } from "#app/features/shell/components/command-palette";
 import { installFakeApi, reply } from "#app/test/fake-api";
-import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
 const ROUTES = ["/videos/$videoId", "/search", "/developers/api-keys", "/developers/webhooks"];
@@ -23,6 +22,9 @@ const found = (overrides: Record<string, unknown>) => ({
   videoId: "vid_demo",
   title: "Sales demo",
   playbackId: "pb_demo",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  duration: 65,
+  thumbnailUrl: null,
   startSeconds: 0,
   endSeconds: null,
   snippet: null,
@@ -68,24 +70,22 @@ describe("CommandPalette", () => {
   });
 
   test("finds videos by name and by what is said in them", async () => {
-    installFakeApi()
-      .on(
-        "GET",
-        "/api/v1/search",
-        reply({
-          mode: "hybrid",
-          nextCursor: null,
-          results: [
-            found({}),
-            found({ videoId: "vid_pod", title: "Podcast", startSeconds: 83.4, snippet: "the price stays flat" }),
-          ],
-        }),
-      )
-      .on("GET", "/api/v1/videos/:id", (_request, { id }) => reply(videoDetail({ id })));
+    installFakeApi().on(
+      "GET",
+      "/api/v1/search",
+      reply({
+        mode: "hybrid",
+        nextCursor: null,
+        results: [
+          found({}),
+          found({ videoId: "vid_pod", title: "Podcast", startSeconds: 83.4, snippet: "the price stays flat" }),
+        ],
+      }),
+    );
     const { user, router } = await renderPalette();
 
     await user.type(screen.getByRole("combobox"), "price");
-    expect(await screen.findByRole("option", { name: /Sales demo/ })).toBeVisible();
+    expect(await screen.findByRole("option", { name: /Sales demo.*1:05/ })).toBeVisible();
     await user.click(await screen.findByRole("option", { name: /the price stays flat/ }));
 
     expect(router.state.location.pathname).toBe("/videos/vid_pod");

@@ -81,7 +81,7 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
       "language": "es"
     }
   ],
-  "transcript": { "language": "en" },
+  "transcript": { "source": "speech", "language": "en", "confidence": 94 },
   "summary": {
     "short": "The team reviews Q4 revenue and plans the January launch.",
     "text": "…",
@@ -111,7 +111,7 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
 
 Each stage has its own `status` (`pending`, `processing`, `completed` or `failed`) and `tokensUsed`, the tokens the provider reported for it, or `null`. `audioSeconds` is the audio sent to speech-to-text, and `estimatedCostUsd` the stage's cost from the server's unit prices (`0` when none are set, `null` before it ran). `language` is the target language of a `translate` stage. `aiTags` is empty and `extraction` is `null` until those stages ran. Caption `url`s are presigned for one hour.
 
-`GET /api/v1/videos/{id}/transcript` returns the full text with timed segments, or `404 Transcript not found`:
+`GET /api/v1/videos/{id}/transcript` returns the full text with timed segments, or `404 Transcript not found`. A video without one but with [captions you uploaded](/docs/video/captions) gets its transcript from those, a segment per cue, and `transcript.source` in the insights is `captions` instead of `speech`:
 
 ```json
 {
@@ -229,4 +229,4 @@ No video frames are sent anywhere. With providers that run on your own machines,
 
 ## Without AI
 
-With no provider configured, `status` in the insights is `disabled`, the transcript route answers `404`, the playback metadata has no chapters, and `rerun` answers `409`. You can still upload caption tracks yourself, and [search](/docs/video/search) falls back to matching titles.
+With no provider configured, `status` in the insights is `disabled`, the transcript route answers `404` unless you uploaded captions, the playback metadata has no chapters, and `rerun` answers `409`. You can still upload caption tracks yourself, and [search](/docs/video/search) falls back to matching titles.

@@ -1,5 +1,6 @@
 import type { Setting, SettingKey } from "../core/settings";
 import type { IconName } from "./icons";
+import { menuKeyAction } from "../core/menu-keys";
 import { formatTimestamp } from "../core/tracks";
 import { iconMarkup } from "./icons";
 
@@ -30,27 +31,6 @@ const ICONS: Record<SettingKey, IconName> = {
   quality: "quality",
   speed: "speed",
 };
-
-/** Where an arrow, Home or End key moves focus among `last + 1` items; null for other keys. */
-function nextIndex(key: string, focused: number, last: number): number | null {
-  switch (key) {
-    case "ArrowDown": {
-      return focused >= last ? 0 : focused + 1;
-    }
-    case "ArrowUp": {
-      return focused <= 0 ? last : focused - 1;
-    }
-    case "Home": {
-      return 0;
-    }
-    case "End": {
-      return last;
-    }
-    default: {
-      return null;
-    }
-  }
-}
 
 function span(className: string, text: string): HTMLSpanElement {
   const element = document.createElement("span");
@@ -316,24 +296,22 @@ export class VidcastxMenuElement extends HTMLElement {
     // The player's own shortcuts (Space plays, arrows seek) stay out of the menu.
     event.stopPropagation();
     const view = this.#view;
-    const inPage = view !== "settings" && view !== "chapters";
+    const page = view === "settings" || view === "chapters" ? null : view;
     const active = this.#active();
-    if (event.key === "Escape" || (event.key === "ArrowLeft" && inPage)) {
-      event.preventDefault();
-      if (inPage) this.#back(view);
-      else this.close(true);
-      return;
-    }
-    if (event.key === "ArrowRight" && active && "submenu" in active.dataset) {
-      event.preventDefault();
-      active.click();
-      return;
-    }
     const buttons = this.#buttons();
-    const next = nextIndex(event.key, active ? buttons.indexOf(active) : -1, buttons.length - 1);
-    if (next === null) return;
+    const action = menuKeyAction(event.key, {
+      page: page !== null,
+      submenu: active !== null && "submenu" in active.dataset,
+      focused: active ? buttons.indexOf(active) : -1,
+      count: buttons.length,
+    });
+    if (action === null) return;
     event.preventDefault();
-    buttons[next]?.focus();
+    if (action === "open") active?.click();
+    else if (action === "leave") {
+      if (page) this.#back(page);
+      else this.close(true);
+    } else buttons[action]?.focus();
   }
 }
 

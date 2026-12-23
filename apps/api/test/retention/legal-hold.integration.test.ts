@@ -13,7 +13,7 @@ import { organization } from "@vidcastx/database/schema/auth-schema";
 import { dataExports } from "@vidcastx/database/schema/export-schema";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { transcripts } from "@vidcastx/database/schema/transcript-schema";
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
@@ -226,12 +226,19 @@ describe("discovery (MKT-18)", () => {
     const stranger = await createSession();
     await insertVideo(stranger.orgId, { title: "Falcon elsewhere" });
 
+    const poster = `thumbnails/${owner.orgId}/${byTranscript}.jpg`;
+    await db.insert(assets).values({ videoId: byTranscript, type: "thumbnail", storageKey: poster });
+
     const search = await api.v1.organization.discovery.get({ query: { q: "falcon" }, headers: owner.headers });
     expect(search.data?.more).toBe(false);
     const matches = new Map(search.data?.data.map((match) => [match.id, match]));
     expect([...matches.keys()].toSorted()).toEqual([byTranscript, byTitle].toSorted());
-    expect(matches.get(byTranscript)).toMatchObject({ inTranscript: true, inMetadata: false });
-    expect(matches.get(byTitle)).toMatchObject({ inTranscript: false, inMetadata: true });
+    expect(matches.get(byTranscript)).toMatchObject({
+      inTranscript: true,
+      inMetadata: false,
+      thumbnailUrl: expect.stringContaining(poster) as string,
+    });
+    expect(matches.get(byTitle)).toMatchObject({ inTranscript: false, inMetadata: true, thumbnailUrl: null });
 
     const held = await api.v1.organization.discovery.holds.post({ query: "falcon" }, { headers: owner.headers });
     expect(held.data).toEqual({ changed: 2 });
