@@ -130,6 +130,16 @@ describe("organization exports (DATA-08)", () => {
     expect(sent[0]?.subject).toContain("is ready");
   });
 
+  it("sends whoever exported a discovery to the list the download is in", async () => {
+    const owner = await createSession();
+    await seedOrganization(owner.orgId, owner.userId);
+    await api.v1.organization.discovery.exports.post({ query: "quarterly" }, { headers: owner.headers });
+    await runQueuedExports();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain("/settings/data#exports");
+  });
+
   it("is for owners and admins only", async () => {
     const member = await createSession({ role: "member" });
     expect((await api.v1.organization.exports.post(undefined, { headers: member.headers })).status).toBe(403);

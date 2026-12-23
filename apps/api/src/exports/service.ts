@@ -30,7 +30,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Where an export's download is offered in the web app, by kind. */
 const DOWNLOAD_PAGES: Record<DataExportRow["kind"], string> = {
   organization: "/settings/data#exports",
-  discovery: "/settings/data#discovery",
+  discovery: "/settings/data#exports",
   account: "/settings/account#export",
 };
 
