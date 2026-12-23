@@ -3,7 +3,7 @@ import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode, Ref } from "react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Loading01, SlashCircle01, Trash01, Upload01 } from "@untitledui/icons";
+import { AlertCircle, Film01, Loading01, RefreshCw01, SlashCircle01, Trash01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Progress } from "@vidcastx/ui/components/progress";
@@ -179,6 +179,7 @@ function FailedPlace({ video, canManage, onReplace }: VideoPlayerPanelProps) {
             retry.mutate();
           }}
         >
+          <RefreshCw01 />
           Try again
         </Button>
       )}
@@ -229,6 +230,7 @@ function DraftPlace({ video }: { video: VideoDetail }) {
         }}
       />
       <Button className="mt-2" disabled={busy} onClick={() => input.current?.click()}>
+        <Upload01 />
         Choose the file
       </Button>
     </Place>
@@ -293,11 +295,12 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
   }
   if (signed && token.isLoadingError) {
     return (
+      // On the dark ground of the player it stands in for.
       <Place
-        icon={AlertCircle}
-        failed
+        icon={Film01}
         title="Could not authorize playback"
         text="The server gave no playback token. The film itself is safe."
+        className="dark bg-media-bg border-transparent"
       >
         <Button
           variant="outline"
@@ -306,6 +309,7 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
             void token.refetch();
           }}
         >
+          <RefreshCw01 />
           Try again
         </Button>
       </Place>
