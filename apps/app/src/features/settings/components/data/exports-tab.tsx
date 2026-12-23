@@ -12,7 +12,7 @@ import { StatusBadge } from "#app/components/status-badge";
 import { organizationExportsQueryOptions, useDownloadExport } from "#app/features/settings/api/data-exports";
 import { ExportButton } from "#app/features/settings/components/data/export-button";
 import { LoadError } from "#app/features/settings/components/shared/load-error";
-import { formatBytes, formatDate } from "#app/lib/format";
+import { formatBytes, formatDate, formatShortDate } from "#app/lib/format";
 
 const STATUS = { queued: "Queued", running: "Preparing", ready: "Ready", failed: "Failed" } as const;
 
@@ -25,10 +25,16 @@ function secondLine(item: DataExport): string {
   return `Asked for on ${formatDate(item.createdAt)}`;
 }
 
+/** The row on a phone: what is in the file and how long it stays. */
 function phoneLine(item: DataExport): string {
+  if (item.status === "failed") return item.error ?? "Ask for it again.";
   if (item.status !== "ready") return secondLine(item);
-  const parts = [formatDate(item.createdAt), formatBytes(item.byteSize ?? 0)];
-  if (item.expiresAt) parts.push(`until ${formatDate(item.expiresAt)}`);
+  const videos = item.videoCount ?? 0;
+  const parts = [
+    formatBytes(item.byteSize ?? 0),
+    `${videos.toLocaleString("en-US")} ${videos === 1 ? "video" : "videos"}`,
+  ];
+  if (item.expiresAt) parts.push(`until ${formatShortDate(item.expiresAt)}`);
   return parts.join(" · ");
 }
 
@@ -118,9 +124,12 @@ export function ExportsTab({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-muted-foreground max-w-182 text-sm">
-        An export is one JSON file: members, folders, videos with their transcripts, captions, chapters and summaries,
-        live streams, webhooks and API keys. Secrets are left out, and the original videos are links. We email you when
-        it is ready. The file and its links last 7 days.
+        <span className="max-md:hidden">
+          An export is one JSON file: members, folders, videos with their transcripts, captions, chapters and summaries,
+          live streams, webhooks and API keys. Secrets are left out, and the original videos are links.
+        </span>
+        <span className="md:hidden">One JSON file with everything except secrets.</span> We email you when it is ready.
+        The file and its links last 7 days.
       </p>
       <DataTable
         label="Exports"
