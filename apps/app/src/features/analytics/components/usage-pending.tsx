@@ -2,7 +2,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import { DataTable } from "#app/components/data-table";
 import { Section } from "#app/components/section";
-import { USAGE_COLUMNS } from "#app/features/analytics/components/usage-days";
+import { USAGE_COLUMNS } from "#app/features/analytics/constants/usage-columns";
 
 /** The Usage page while its numbers load: the tiles, the chart and the table in their places. */
 export function UsagePending() {
