@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { BroadcastPage } from "#app/features/live-streams/components/broadcast-page";
@@ -24,7 +24,7 @@ vi.mock("#app/features/live-streams/lib/whip", async (importOriginal) => ({
 
 const ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
 const ITEM = `/api/v1/live-streams/${ID}`;
-const PATHS = ["/live/$liveStreamId"];
+const PATHS = ["/live/$liveStreamId", "/live/streams"];
 const TARGET = {
   token: "jwt.publish",
   expiresAt: "2026-12-09T14:05:00.000Z",
@@ -105,6 +105,73 @@ describe("Broadcast page", () => {
     await user.click(screen.getByRole("button", { name: "Stop broadcasting" }));
     expect(whip.stop).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("button", { name: "Go live" })).toBeEnabled();
+  });
+
+  test("asks before leaving the page ends the broadcast", async () => {
+    getUserMedia.mockResolvedValue(fakeMediaStream());
+    whip.publish.mockResolvedValue({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+    fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
+    const { user, router } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
+    await user.click(await screen.findByRole("button", { name: "Go live" }));
+
+    // The stream's page opens beside this one.
+    expect(await screen.findByRole("link", { name: "Open the stream page" })).toHaveAttribute("target", "_blank");
+    await user.click(screen.getByRole("link", { name: "Live streams" }));
+    const question = within(await screen.findByRole("alertdialog", { name: "Stop broadcasting?" }));
+    expect(router.state.location.pathname).toBe("/");
+    await user.click(question.getByRole("button", { name: "Keep broadcasting" }));
+    expect(whip.stop).not.toHaveBeenCalled();
+    expect(screen.getByText("You are broadcasting.")).toBeInTheDocument();
+  });
+
+  test("does not go live after it was stopped while connecting", async () => {
+    getUserMedia.mockResolvedValue(fakeMediaStream());
+    let connect: (session: unknown) => void = () => undefined;
+    whip.publish.mockReturnValue(
+      new Promise((resolve) => {
+        connect = resolve;
+      }),
+    );
+    fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
+    const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
+    await user.click(await screen.findByRole("button", { name: "Go live" }));
+    await waitFor(() => {
+      expect(whip.publish).toHaveBeenCalledTimes(1);
+    });
+
+    await user.click(screen.getByRole("button", { name: "Stop broadcasting" }));
+    connect({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+
+    await waitFor(() => {
+      expect(whip.stop).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole("status")).toHaveAttribute("data-broadcast-phase", "ready");
+  });
+
+  test("does not go live after the page was left while connecting", async () => {
+    getUserMedia.mockResolvedValue(fakeMediaStream());
+    let connect: (session: unknown) => void = () => undefined;
+    whip.publish.mockReturnValue(
+      new Promise((resolve) => {
+        connect = resolve;
+      }),
+    );
+    fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
+    const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
+    await user.click(await screen.findByRole("button", { name: "Go live" }));
+    await waitFor(() => {
+      expect(whip.publish).toHaveBeenCalledTimes(1);
+    });
+
+    cleanup();
+    connect({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+
+    await waitFor(() => {
+      expect(whip.stop).toHaveBeenCalledTimes(1);
+    });
   });
 
   test("explains a refused camera", async () => {

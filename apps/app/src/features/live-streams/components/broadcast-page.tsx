@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import {
-  ArrowRight,
+  ArrowUpRight,
   Lock01,
   Microphone01,
   MicrophoneOff01,
@@ -28,6 +28,7 @@ import type {
   BroadcastSource,
   CaptureSettings,
 } from "#app/features/live-streams/hooks/use-whip-broadcast";
+import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { Notice } from "#app/components/notice";
@@ -310,10 +311,12 @@ function SidePanel({
           <Link
             to="/live/$liveStreamId"
             params={{ liveStreamId: stream.id }}
+            // Beside this page: leaving it would end the broadcast.
+            target="_blank"
             className={cn(buttonVariants({ variant: "outline" }))}
           >
             Open the stream page
-            <ArrowRight />
+            <ArrowUpRight />
           </Link>
         </section>
       ) : (
@@ -451,10 +454,31 @@ function Unavailable({ stream }: { stream: LiveStream }) {
 
 function AvailableBroadcast({ stream }: { stream: LiveStream }) {
   const broadcaster = useBroadcaster(stream);
+  const { sending } = broadcaster;
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => sending && current.pathname !== next.pathname,
+    enableBeforeUnload: () => sending,
+    disabled: !sending,
+    withResolver: true,
+  });
   return (
     <div className="flex flex-col gap-5">
       <Head stream={stream} phase={broadcaster.broadcast.phase} />
       <Studio stream={stream} broadcaster={broadcaster} />
+      <ConfirmDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+        title="Stop broadcasting?"
+        description="The broadcast stops when you leave this page."
+        cancelLabel="Keep broadcasting"
+        confirmLabel="Stop and leave"
+        destructive
+        onConfirm={() => {
+          blocker.proceed?.();
+        }}
+      />
     </div>
   );
 }
