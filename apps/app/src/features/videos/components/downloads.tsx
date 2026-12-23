@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download01, Film01, MusicNote01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { Column } from "#app/components/data-table";
 import type { StaticRendition, VideoDetail } from "#app/features/videos/types";
@@ -52,7 +53,7 @@ function DownloadControl({ rendition, token }: { rendition: StaticRendition; tok
     <a
       href={withToken(rendition.url, token)}
       download
-      className={buttonVariants({ variant: "outline", size: "xs" })}
+      className={cn(buttonVariants({ variant: "outline", size: "xs" }))}
       aria-label={`Download ${rendition.name}`}
     >
       <Download01 />

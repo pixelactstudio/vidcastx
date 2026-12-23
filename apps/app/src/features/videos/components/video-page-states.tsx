@@ -15,6 +15,8 @@ import { ApiError } from "#app/lib/api-error";
 const FACT_WIDTHS = ["w-16", "w-12", "w-24", "w-20", "w-28"];
 const PANEL_NAMES = ["Transcript", "Chapters", "Summary"];
 const LINE_WIDTHS = ["w-full", "w-11/12", "w-full", "w-10/12", "w-full", "w-11/12"];
+/** More rows than the panel holds; the rest is clipped. */
+const PANEL_LINES = [...LINE_WIDTHS, ...LINE_WIDTHS];
 
 /** A tab's name while its page is still coming: the same place, nothing to press. */
 function StillTab({ label, open, className }: { label: string; open: boolean; className?: string }) {
@@ -56,11 +58,11 @@ export function VideoPageLoading() {
             ))}
           </div>
           <Skeleton className="mt-1 h-3.5 w-45" />
-          <div className="flex flex-col gap-2.5">
+          <div className="mt-1 flex flex-col gap-2.5">
             <Skeleton className="h-2.5 w-10/12" />
             <Skeleton className="h-2.5 w-7/12" />
           </div>
-          <div className="flex flex-col gap-5">
+          <div className="mt-2 flex flex-col gap-5.5">
             {FACT_WIDTHS.map((width) => (
               <div key={width} className="flex gap-12">
                 <Skeleton className="h-2.5 w-22" />
@@ -70,7 +72,7 @@ export function VideoPageLoading() {
           </div>
         </div>
         <div className={cn(panelPlacement(true), "max-xl:hidden")}>
-          <div className="border-border flex gap-1 border-b p-3 pb-2">
+          <div className="border-border flex gap-1 border-b p-3 pb-0.5">
             {PANEL_NAMES.map((name, index) => (
               <StillTab
                 key={name}
@@ -80,9 +82,9 @@ export function VideoPageLoading() {
               />
             ))}
           </div>
-          <div className="flex flex-col gap-8 p-6 pt-5">
-            {LINE_WIDTHS.map((width, index) => (
-              <div key={index} className="flex gap-4">
+          <div className="flex h-0 grow flex-col gap-6 overflow-hidden p-6 pt-4.5">
+            {PANEL_LINES.map((width, index) => (
+              <div key={index} className="flex shrink-0 gap-4">
                 <Skeleton className="h-2.5 w-8" />
                 <div className="flex flex-1 flex-col gap-2.5">
                   <Skeleton className={cn("h-2.5", width)} />
@@ -100,7 +102,7 @@ export function VideoPageLoading() {
 /** A video that is not there, is in a folder someone may not open, or could not be asked for. */
 export function VideoPageFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       <Breadcrumbs items={[{ label: "Library", to: "/library" }]} />
       {error instanceof ApiError && error.status === 404 ? (
         <EmptyState
@@ -108,7 +110,7 @@ export function VideoPageFailed({ error, onRetry }: { error: unknown; onRetry: (
           title="Video not found"
           description="It may have been deleted, or it is in a folder you cannot open. Ask an owner or admin if you think you should see it."
         >
-          <Link to="/library" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/library" className={cn(buttonVariants({ variant: "outline" }))}>
             Open the library
           </Link>
         </EmptyState>

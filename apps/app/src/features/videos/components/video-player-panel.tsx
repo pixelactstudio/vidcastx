@@ -37,7 +37,7 @@ function Place({ icon: PlaceIcon, failed = false, title, text, children, classNa
   return (
     <div
       className={cn(
-        "bg-secondary border-border flex aspect-video flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center",
+        "bg-secondary border-border flex aspect-video flex-col items-center justify-center gap-4 rounded-xl border p-6 text-center",
         "max-md:aspect-auto max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:p-4 max-md:py-8",
         className,
       )}
@@ -167,12 +167,13 @@ function FailedPlace({ video, canManage, onReplace }: VideoPlayerPanelProps) {
   return (
     <Place icon={AlertCircle} failed title={failure.title} text={failure.text}>
       {failure.action === "replace" ? (
-        <Button onClick={onReplace}>
+        <Button className="mt-2" onClick={onReplace}>
           <Upload01 />
           Replace file
         </Button>
       ) : (
         <Button
+          className="mt-2"
           disabled={retry.isPending}
           onClick={() => {
             retry.mutate();
@@ -227,7 +228,7 @@ function DraftPlace({ video }: { video: VideoDetail }) {
           if (file) void onFile(file);
         }}
       />
-      <Button disabled={busy} onClick={() => input.current?.click()}>
+      <Button className="mt-2" disabled={busy} onClick={() => input.current?.click()}>
         Choose the file
       </Button>
     </Place>
@@ -265,7 +266,7 @@ function WorkingPlace({ video }: { video: VideoDetail }) {
       {video.status === "processing" ? (
         <Progress value={video.progress} aria-label="Processing" className="w-full max-w-82" />
       ) : null}
-      <div className="w-full max-w-82 pt-2 text-left">
+      <div className="w-full max-w-84 pt-2 pb-5 text-left">
         <Steps label="Steps to ready" steps={processingSteps(video.status)} />
       </div>
     </Place>
@@ -300,6 +301,7 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
       >
         <Button
           variant="outline"
+          className="mt-2"
           onClick={() => {
             void token.refetch();
           }}
