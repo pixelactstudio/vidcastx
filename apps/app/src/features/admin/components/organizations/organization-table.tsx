@@ -35,25 +35,25 @@ function columns(actions: OrganizationActions): readonly Column<AdminOrganizatio
     {
       key: "status",
       header: "Status",
-      className: "w-36",
+      className: "xl:w-36",
       cell: (organization) => <StatusBadge status={statusOf(organization)} quiet />,
     },
     {
       key: "members",
       header: "Members",
-      className: "w-28 text-right max-lg:hidden",
+      className: "text-right max-lg:hidden xl:w-28",
       cell: (organization) => organization.memberCount.toLocaleString("en-US"),
     },
     {
       key: "videos",
       header: "Videos",
-      className: "w-28 text-right max-lg:hidden",
+      className: "text-right max-lg:hidden xl:w-28",
       cell: (organization) => organization.videoCount.toLocaleString("en-US"),
     },
     {
       key: "storage",
       header: "Storage",
-      className: "w-28 text-right",
+      className: "text-right xl:w-28",
       cell: (organization) => formatBytes(organization.storageBytes),
     },
     {
