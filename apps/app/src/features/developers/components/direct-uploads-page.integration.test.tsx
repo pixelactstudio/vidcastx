@@ -108,7 +108,7 @@ describe("Direct uploads page (CFGO-14)", () => {
     });
     await renderInApp(<Page page={9} />, { paths: PATHS });
 
-    expect((await table()).getByRole("row", { name: /upl_21/ })).toBeVisible();
+    expect(await screen.findByRole("row", { name: /upl_21/ })).toBeVisible();
     expect(screen.getByText("21–21 of 21 uploads")).toBeVisible();
     expect(screen.queryByText("No direct uploads yet")).not.toBeInTheDocument();
   });

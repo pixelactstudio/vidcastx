@@ -112,7 +112,11 @@ describe("Broadcast page", () => {
     getUserMedia.mockResolvedValue(fakeMediaStream());
     whip.publish.mockResolvedValue({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
     fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
-    const { user, router } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+    // At its own address: the router asks nothing when it leaves one that no route has.
+    const { user, router } = await renderInApp(<BroadcastPage liveStreamId={ID} />, {
+      url: `/live/${ID}/broadcast`,
+      paths: [...PATHS, "/live/$liveStreamId/broadcast"],
+    });
     await user.click(await screen.findByRole("button", { name: "Use camera" }));
     await user.click(await screen.findByRole("button", { name: "Go live" }));
 
@@ -120,7 +124,7 @@ describe("Broadcast page", () => {
     expect(await screen.findByRole("link", { name: "Open the stream page" })).toHaveAttribute("target", "_blank");
     await user.click(screen.getByRole("link", { name: "Live streams" }));
     const question = within(await screen.findByRole("alertdialog", { name: "Stop broadcasting?" }));
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe(`/live/${ID}/broadcast`);
     await user.click(question.getByRole("button", { name: "Keep broadcasting" }));
     expect(whip.stop).not.toHaveBeenCalled();
     expect(screen.getByText("You are broadcasting.")).toBeInTheDocument();
