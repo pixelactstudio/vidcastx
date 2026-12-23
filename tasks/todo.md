@@ -386,7 +386,7 @@ In stack order, bottom first:
 - [x] 12 `feat/v4-logic` (#220): what the screens still needed from the API, app and player
 - [x] 13 `feat/v4-fixes` (#221): the 24 findings of a review of the whole change
 - [x] 14 `feat/v4-polish` (#223): one look and behaviour across the areas, smaller first script
-- [x] 15 `feat/v4-check-media` (MEDIA_PR), `feat/v4-check-admin` (#225): every Figma frame compared with the app
+- [x] 15 `feat/v4-check-media` (#226), `feat/v4-check-admin` (#225): every Figma frame compared with the app
 - [x] 16 `feat/v4-docs-images` (#224): docs screenshots and texts
 
 ### Review
