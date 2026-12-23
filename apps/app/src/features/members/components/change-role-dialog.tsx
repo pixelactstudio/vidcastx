@@ -1,8 +1,7 @@
-import type { MemberRow } from "#app/features/members/api/member-queries";
-import type { OrgRole } from "#app/lib/permissions";
-
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
+import type { MemberRow } from "#app/features/members/api/member-queries";
+import type { OrgRole } from "#app/lib/permissions";
 import { RadioCards } from "#app/components/radio-cards";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "#app/features/members/utils/role-labels";
 

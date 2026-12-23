@@ -1,7 +1,7 @@
-import type { AiUsage } from "#app/features/settings/utils/ai-settings";
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import type { AiUsage } from "#app/features/settings/utils/ai-settings";
 import { Notice } from "#app/components/notice";
 import { UsageBar } from "#app/components/usage-bar";
 import { useActiveOrg } from "#app/features/organizations";
@@ -58,7 +58,9 @@ function Month({ usage, canEdit }: { usage: AiUsage; canEdit: boolean }) {
         />
         <UsageBar
           label="Estimated cost"
-          value={limits.monthlyCostUsd === null ? `${cost}, no limit` : `${cost} of ${formatUsd(limits.monthlyCostUsd)}`}
+          value={
+            limits.monthlyCostUsd === null ? `${cost}, no limit` : `${cost} of ${formatUsd(limits.monthlyCostUsd)}`
+          }
           used={shareOf(usage.estimatedCostUsd, limits.monthlyCostUsd)}
         />
       </div>

@@ -1,4 +1,3 @@
-import type { OrgRole } from "#app/lib/permissions";
 import { ChevronDown } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -10,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
+import type { OrgRole } from "#app/lib/permissions";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
 
 /** A role in the table that can be changed where it stands. */

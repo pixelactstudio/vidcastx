@@ -1,8 +1,7 @@
-import type { AiSettings } from "#app/features/settings/utils/ai-settings";
-
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 import { Textarea } from "@vidcastx/ui/components/textarea";
 
+import type { AiSettings } from "#app/features/settings/utils/ai-settings";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { SettingsSection } from "#app/components/settings-section";
 import { SavePart } from "#app/features/settings/components/shared/save-part";
@@ -37,7 +36,9 @@ export function QuestionSection({ settings }: { settings: AiSettings }) {
     <SettingsSection
       title="Your question"
       description={`Write one question, and the AI answers it for each video in the fields you name. ${
-        available ? "The answers are on the video page, in the API and in MCP." : "Needs a language model on this server."
+        available
+          ? "The answers are on the video page, in the API and in MCP."
+          : "Needs a language model on this server."
       }`}
     >
       <SectionForm>

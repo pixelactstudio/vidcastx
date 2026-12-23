@@ -1,8 +1,8 @@
-import type { AiSettings } from "#app/features/settings/utils/ai-settings";
 import { Microphone01, SearchLg, Stars01, Translate01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 
+import type { AiSettings } from "#app/features/settings/utils/ai-settings";
 import { IconTile } from "#app/components/icon-tile";
 import { ListRow } from "#app/components/list-row";
 import { SettingsSection } from "#app/components/settings-section";

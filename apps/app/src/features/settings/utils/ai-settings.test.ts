@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { answerFields, extractionPatch, formatMinutes, formatUsd, limitsPatch, outputsPatch, usageStageName } from "./ai-settings";
+import {
+  answerFields,
+  extractionPatch,
+  formatMinutes,
+  formatUsd,
+  limitsPatch,
+  outputsPatch,
+  usageStageName,
+} from "./ai-settings";
 
 describe("AI settings patches", () => {
   it("turns empty limits into null and numbers into numbers", () => {

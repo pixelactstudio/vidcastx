@@ -1,10 +1,10 @@
-// @vitest-environment jsdom
-import type { MembersSearch } from "#app/features/members/validator/member-schema";
 import { useState } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
+// @vitest-environment jsdom
+import type { MembersSearch } from "#app/features/members/validator/member-schema";
 import { MembersPage } from "#app/features/members/components/members-page";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp, TEST_ORG } from "#app/test/render";

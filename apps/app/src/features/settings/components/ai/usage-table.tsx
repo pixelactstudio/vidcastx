@@ -1,6 +1,5 @@
 import type { Column } from "#app/components/data-table";
 import type { AiUsage } from "#app/features/settings/utils/ai-settings";
-
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { formatCount, formatMinutes, formatUsd, usageStageName } from "#app/features/settings/utils/ai-settings";
@@ -46,9 +45,7 @@ export function UsageTable({ rows }: { rows: readonly Row[] }) {
       columns={COLUMNS}
       rows={rows}
       rowKey={(row) => row.stage}
-      phone={(row) => (
-        <ListRow key={row.stage} wrap title={usageStageName(row.stage)} description={phoneLine(row)} />
-      )}
+      phone={(row) => <ListRow key={row.stage} wrap title={usageStageName(row.stage)} description={phoneLine(row)} />}
     />
   );
 }
