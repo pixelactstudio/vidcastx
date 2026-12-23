@@ -18,8 +18,8 @@ import {
 import type { ThemeMode } from "#app/lib/use-theme";
 import { signOut } from "#app/features/auth";
 import { initialsOf } from "#app/lib/initials";
-import { useTheme } from "#app/lib/use-theme";
 import { useIsPhone } from "#app/lib/use-media-query";
+import { useTheme } from "#app/lib/use-theme";
 
 export interface ShellUser {
   name: string;
