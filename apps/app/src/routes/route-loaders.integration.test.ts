@@ -173,10 +173,11 @@ describe("signed-in screens", () => {
   });
 });
 
-describe("an address no screen answers", () => {
-  const unknown = (router: Awaited<ReturnType<typeof visit>>) =>
-    router.state.matches.find((match) => match.routeId === "/$");
+function unknown(router: Awaited<ReturnType<typeof visit>>) {
+  return router.state.matches.find((match) => match.routeId === "/$");
+}
 
+describe("an address no screen answers", () => {
   test("is not found on its own for a visitor", async () => {
     const page = unknown(await visit("/nowhere/at/all"));
 
