@@ -1369,10 +1369,10 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** `data-controls-hidden` on the element while the controls are off the picture. */
   #mirrorControls(container: HTMLElement, signal: AbortSignal): void {
-    const controls = container.querySelector("media-controls");
+    const controls = container.querySelector<HTMLElement>("media-controls");
     if (!controls) return;
     const observer = new MutationObserver(() => {
-      this.toggleAttribute("data-controls-hidden", !controls.hasAttribute("data-visible"));
+      this.toggleAttribute("data-controls-hidden", controls.dataset.visible === undefined);
     });
     observer.observe(controls, { attributeFilter: ["data-visible"] });
     signal.addEventListener("abort", () => {

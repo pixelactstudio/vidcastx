@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { liveLine } from "./live-line";
 
 const NOW = new Date("2026-12-09T15:00:00Z");
+const ended = (at: string) => liveLine({ startedAt: null, lastSessionEndedAt: at }, NOW, "UTC");
 
 describe("liveLine", () => {
   test("says since when a stream is live", () => {
@@ -11,7 +12,6 @@ describe("liveLine", () => {
   });
 
   test("says when it ended, with the day when that was not today", () => {
-    const ended = (at: string) => liveLine({ startedAt: null, lastSessionEndedAt: at }, NOW, "UTC");
     expect(ended("2026-12-09T13:15:00Z")).toBe("Ended today at 1:15 PM");
     expect(ended("2026-12-06T13:15:00Z")).toBe("Ended Dec 6 at 1:15 PM");
     expect(ended("2025-12-06T13:15:00Z")).toBe("Ended Dec 6, 2025 at 1:15 PM");

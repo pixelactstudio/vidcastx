@@ -14,9 +14,10 @@ import { ReportVideoDialog } from "#app/features/watch/components/report-video-d
 import { ShareDialog } from "#app/features/watch/components/share-dialog";
 import { VideoAbout } from "#app/features/watch/components/video-about";
 import { ViewerGate } from "#app/features/watch/components/viewer-gate";
-import { useWatchPanel, WatchSidePanel } from "#app/features/watch/components/watch-side-panel";
+import { WatchSidePanel } from "#app/features/watch/components/watch-side-panel";
 import { useLiveLine } from "#app/features/watch/hooks/use-live-line";
 import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
+import { useWatchPanel } from "#app/features/watch/hooks/use-watch-panel";
 import { isGateFailure } from "#app/features/watch/utils/playback-load";
 import { brandedPlayerOptions } from "#app/features/watch/utils/viewer-page";
 import { formatDuration, formatViews } from "#app/lib/format";
