@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DotsVertical, Edit02, FolderDownload, Pin01, Pin02, Settings01, Trash01 } from "@untitledui/icons";
+import { DotsVertical, Edit02, Folder, Pin01, Pin02, Settings01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -74,7 +74,7 @@ export function FolderActionsMenu({ folder, parentName, className }: FolderActio
             Rename
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openDialog("move")}>
-            <FolderDownload />
+            <Folder />
             Move to folder
           </DropdownMenuItem>
           {canManage ? (

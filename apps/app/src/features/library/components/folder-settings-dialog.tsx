@@ -113,7 +113,7 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
           <Field orientation="horizontal">
             <FieldContent>
               <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
-              <FieldDescription>
+              <FieldDescription className="text-sm">
                 Videos uploaded here need a signed playback token until they are made public.
               </FieldDescription>
             </FieldContent>
@@ -132,7 +132,7 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
           <Field orientation="horizontal">
             <FieldContent>
               <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
-              <FieldDescription>Pinned folders come first in the folder they are in.</FieldDescription>
+              <FieldDescription className="text-sm">Pinned folders come first in the folder they are in.</FieldDescription>
             </FieldContent>
             <Switch
               id="folder-pinned"
