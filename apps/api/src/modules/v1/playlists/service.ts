@@ -85,11 +85,6 @@ async function checkVideoIds(orgId: string, videoIds: readonly string[], scope: 
   return unknown ? `Video ${unknown} not found` : null;
 }
 
-async function videoCount(playlistId: string): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(playlistItems).where(eq(playlistItems.playlistId, playlistId));
-  return row?.n ?? 0;
-}
-
 const PLAYLIST_FULL = {
   ok: false,
   code: 400,
@@ -97,6 +92,18 @@ const PLAYLIST_FULL = {
 } as const;
 
 type Executor = Pick<typeof db, "select">;
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Runs `change` while nothing else changes the playlist's positions. Every write that touches them
+ * goes through here: two at once would each shift positions the other had read.
+ */
+async function changingPositions<T>(playlistId: string, change: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: playlists.id }).from(playlists).where(eq(playlists.id, playlistId)).for("update");
+    return change(tx);
+  });
+}
 
 /** Every video of a playlist in order, and whether the caller sees it. */
 async function placesOf(executor: Executor, playlistId: string, scope: Scope) {
@@ -258,8 +265,7 @@ export const PlaylistService = {
   async setVideos(playlist: Playlist, requested: string[], scope: Scope): Promise<PlaylistResult<null>> {
     const refusal = await checkVideoIds(playlist.orgId, requested, scope);
     if (refusal) return { ok: false, code: 400, error: refusal };
-    return db.transaction(async (tx): Promise<PlaylistResult<null>> => {
-      await tx.select({ id: playlists.id }).from(playlists).where(eq(playlists.id, playlist.id)).for("update");
+    return changingPositions(playlist.id, async (tx): Promise<PlaylistResult<null>> => {
       const videoIds = [...requested];
       for (const [index, place] of (await placesOf(tx, playlist.id, scope)).entries()) {
         if (!place.seen) videoIds.splice(index, 0, place.videoId);
@@ -285,14 +291,14 @@ export const PlaylistService = {
   ): Promise<PlaylistResult<null>> {
     const [unknown] = await unknownVideos(playlist.orgId, [videoId], scope);
     if (unknown) return { ok: false, code: 404, error: "Video not found" };
-    const size = await videoCount(playlist.id);
-    if (size >= MAX_PLAYLIST_VIDEOS) return PLAYLIST_FULL;
-    await db.transaction(async (tx) => {
+    return changingPositions(playlist.id, async (tx): Promise<PlaylistResult<null>> => {
+      const size = await tx.$count(playlistItems, eq(playlistItems.playlistId, playlist.id));
+      if (size >= MAX_PLAYLIST_VIDEOS) return PLAYLIST_FULL;
       const [existing] = await tx
         .select({ position: playlistItems.position })
         .from(playlistItems)
         .where(and(eq(playlistItems.playlistId, playlist.id), eq(playlistItems.videoId, videoId)));
-      if (existing) return;
+      if (existing) return { ok: true, value: null };
       const at = position === undefined ? size : Math.min(await wholePosition(tx, playlist.id, position, scope), size);
       await tx
         .update(playlistItems)
@@ -300,15 +306,13 @@ export const PlaylistService = {
         .where(and(eq(playlistItems.playlistId, playlist.id), gte(playlistItems.position, at)));
       await tx.insert(playlistItems).values({ playlistId: playlist.id, videoId, position: at });
       await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
+      return { ok: true, value: null };
     });
-    return { ok: true, value: null };
   },
 
   /** Moves one video to `position` (0 is first, past the end is last). False when the playlist does not hold it. */
   async moveVideo(playlist: Playlist, videoId: string, position: number, scope: Scope): Promise<boolean> {
-    return db.transaction(async (tx) => {
-      // One move at a time: two at once would each shift positions the other had read.
-      await tx.select({ id: playlists.id }).from(playlists).where(eq(playlists.id, playlist.id)).for("update");
+    return changingPositions(playlist.id, async (tx) => {
       const inPlaylist = eq(playlistItems.playlistId, playlist.id);
       const item = await itemOf(tx, playlist.id, videoId, scope);
       if (!item) return false;
@@ -334,7 +338,7 @@ export const PlaylistService = {
   },
 
   async removeVideo(playlist: Playlist, videoId: string, scope: Scope): Promise<boolean> {
-    return db.transaction(async (tx) => {
+    return changingPositions(playlist.id, async (tx) => {
       if (!(await itemOf(tx, playlist.id, videoId, scope))) return false;
       const [removed] = await tx
         .delete(playlistItems)
