@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Translate01 } from "@untitledui/icons";
 
 import {
   Dialog,
@@ -109,7 +110,10 @@ function TranslateCaptionsForm({
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Queuing…">Translate</form.SubmitButton>
+          <form.SubmitButton pendingLabel="Queuing…">
+            <Translate01 />
+            Translate
+          </form.SubmitButton>
         </form.AppForm>
       </DialogFooter>
     </form>

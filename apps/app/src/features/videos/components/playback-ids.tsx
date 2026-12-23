@@ -83,6 +83,7 @@ function AddPlaybackIdDialog({
             value={policy}
             options={POLICIES}
             onChange={setPolicy}
+            className="gap-2 sm:grid-cols-2"
           />
           <Field>
             <FieldLabel htmlFor="playback-label">Label (optional)</FieldLabel>

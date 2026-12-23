@@ -28,7 +28,7 @@ export function TimeInput({ id, label, value, onChange, compact = false, classNa
     <Input
       id={id}
       aria-label={label}
-      className={cn("font-mono text-sm tabular-nums", className)}
+      className={cn("tabular-nums", className)}
       value={text}
       onChange={(event) => {
         setText(event.target.value);

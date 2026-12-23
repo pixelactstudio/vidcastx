@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Link01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
@@ -37,7 +38,8 @@ const DESCRIPTIONS = {
   public: "Send the link, or embed the video on your own site.",
   password: "Send the link and the password. Viewers type it on the watch page or in the embed.",
   members: "Only signed-in members of this organization can watch from these.",
-  token: "It is private. Make a signed link for one person or group.",
+  token:
+    "It is private. Make a signed link for one person or group. The link stops working when it expires, or when you revoke it.",
 } as const satisfies Record<ViewerAccess, string>;
 
 const SNIPPETS = [
@@ -220,11 +222,13 @@ function SignedLinkForm({ videoId, onCreated }: { videoId: string; onCreated: (l
           </Field>
         )}
       </form.Field>
-      <p className="text-muted-foreground text-xs">The link stops working when it expires, or when you revoke it.</p>
       <DialogFooter>
         <DialogCancel />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Creating…">Create signed link</form.SubmitButton>
+          <form.SubmitButton pendingLabel="Creating…">
+            <Link01 />
+            Create signed link
+          </form.SubmitButton>
         </form.AppForm>
       </DialogFooter>
     </form>

@@ -102,14 +102,16 @@ function CallToActionForm({ videoId, existing, editing, onDone }: CallToActionFo
         )}
       </form.Field>
       <form.AppField name="text">{(field) => <field.TextField label="Message" />}</form.AppField>
-      <form.AppField name="buttonLabel">{(field) => <field.TextField label="Button" />}</form.AppField>
-      <form.AppField name="url">
-        {(field) => <field.TextField label="Opens" placeholder="https://example.com/course" />}
-      </form.AppField>
+      <div className="grid gap-5 md:grid-cols-2 md:gap-4">
+        <form.AppField name="buttonLabel">{(field) => <field.TextField label="Button" />}</form.AppField>
+        <form.AppField name="url">
+          {(field) => <field.TextField label="Opens" placeholder="https://example.com/course" />}
+        </form.AppField>
+      </div>
       <form.Subscribe selector={(state) => state.values.placement}>
         {(placement) =>
           placement === "overlay" ? (
-            <div className="grid gap-5 md:grid-cols-2 md:gap-3">
+            <div className="grid gap-5 md:grid-cols-2 md:gap-4">
               <form.AppField name="start">
                 {(field) => <field.TextField label="Appears at" placeholder="1:30" />}
               </form.AppField>

@@ -394,7 +394,7 @@ export function useUpdateMediaSettings(videoId: string) {
   return useMutation({
     mutationFn: async (patch: MediaSettingsPatch) => unwrap(await api.api.v1.videos({ id: videoId }).patch(patch)),
     onSuccess: async () => {
-      toast.success("Media settings saved");
+      toast.success("Settings saved");
       await invalidate();
     },
     onError: reportFailure("Could not save the media settings"),
