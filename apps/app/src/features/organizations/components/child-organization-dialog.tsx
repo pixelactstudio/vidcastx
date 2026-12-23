@@ -72,7 +72,7 @@ export function ChildOrganizationDialog({
           }}
         >
           <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="Summer school 2027" autoFocus />}
+            {(field) => <field.TextField label="Name" placeholder="Summer school 2027" />}
           </form.AppField>
           <DialogFooter>
             <DialogCancel />

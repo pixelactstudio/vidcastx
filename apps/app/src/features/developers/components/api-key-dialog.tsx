@@ -91,7 +91,7 @@ export function ApiKeyDialog({ open, onOpenChange, onSubmit, editing }: ApiKeyDi
         >
           <DialogBody>
             <form.AppField name="name">
-              {(field) => <field.TextField label="Name" placeholder="CI pipeline" autoFocus />}
+              {(field) => <field.TextField label="Name" placeholder="CI pipeline" />}
             </form.AppField>
 
             <form.Field name="fullAccess">

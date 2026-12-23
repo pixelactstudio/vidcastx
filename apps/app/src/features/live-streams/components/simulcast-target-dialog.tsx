@@ -74,7 +74,7 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
           }}
         >
           <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="YouTube" autoFocus />}
+            {(field) => <field.TextField label="Name" placeholder="YouTube" />}
           </form.AppField>
           <form.AppField name="url">
             {(field) => (
