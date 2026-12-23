@@ -34,7 +34,9 @@ describe("skinMarkup", () => {
   ])("has the parts the player drives, for a %s", (_kind, markup) => {
     expect(markup).toContain("<vidcastx-menu>");
     expect(markup).toContain('class="menu-shield" hidden');
-    expect(markup).toMatch(/class="control settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" hidden/);
+    expect(markup).toMatch(
+      /class="control settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" hidden/,
+    );
     expect(keysFor(markup, "togglePaused")).toEqual(["Space", "k"]);
     expect(keysFor(markup, "seekStep")).toEqual(["ArrowRight", "ArrowLeft", "l", "j"]);
     expect(keysFor(markup, "toggleFullscreen")).toEqual(["f"]);

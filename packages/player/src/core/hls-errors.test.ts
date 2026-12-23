@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { fatalErrorAction, hlsErrorStatus, hlsErrorType, hlsManifestFailed, RECOVERY_RESET_SECONDS, RecoveryBudget } from "./hls-errors";
+import {
+  fatalErrorAction,
+  hlsErrorStatus,
+  hlsErrorType,
+  hlsManifestFailed,
+  RECOVERY_RESET_SECONDS,
+  RecoveryBudget,
+} from "./hls-errors";
 
 describe("fatalErrorAction", () => {
   it("retries network errors a few times, then gives up", () => {
@@ -32,7 +39,9 @@ describe("fatalErrorAction on expired segment URLs (WEB-02)", () => {
 
   it("reloads the source once plain retries are used up", () => {
     expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 })).toBe("reload-source");
-    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 }, { status: 500 })).toBe("reload-source");
+    expect(fatalErrorAction("networkError", { network: 3, media: 0, reload: 0 }, { status: 500 })).toBe(
+      "reload-source",
+    );
   });
 
   it("gives up after two reloads in a row", () => {

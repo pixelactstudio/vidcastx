@@ -66,14 +66,16 @@ describe("the accessibility list and report", () => {
       storageKey: `captions/${videoId}/${language}.vtt`,
       ...more,
     });
-    await db.insert(captionTracks).values([
-      track(complete.id, "en", { reviewedAt: new Date() }),
-      track(complete.id, "nl"),
-      track(undescribed.id, "en", { reviewedAt: new Date() }),
-      track(unread.id, "en"),
-      track(forcedOnly.id, "en", { reviewedAt: new Date(), forced: true }),
-      track(queued.id, "en", { reviewedAt: new Date() }),
-    ]);
+    await db
+      .insert(captionTracks)
+      .values([
+        track(complete.id, "en", { reviewedAt: new Date() }),
+        track(complete.id, "nl"),
+        track(undescribed.id, "en", { reviewedAt: new Date() }),
+        track(unread.id, "en"),
+        track(forcedOnly.id, "en", { reviewedAt: new Date(), forced: true }),
+        track(queued.id, "en", { reviewedAt: new Date() }),
+      ]);
     await db.insert(transcripts).values([
       { videoId: complete.id, content: "Hello", status: "completed" },
       { videoId: unread.id, content: "", status: "failed" },

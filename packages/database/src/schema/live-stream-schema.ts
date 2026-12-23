@@ -139,7 +139,11 @@ export const liveStreams = pgTable(
     index("live_stream_createdBy_idx").on(table.createdBy),
     index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the list: newest first, id breaks ties.
-    index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
+    index("live_stream_orgId_createdAt_id_idx").on(
+      table.orgId,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
   ],
 );
 
@@ -187,7 +191,11 @@ export const liveSessions = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    index("live_session_streamId_startedAt_id_idx").on(table.liveStreamId, table.startedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
+    index("live_session_streamId_startedAt_id_idx").on(
+      table.liveStreamId,
+      table.startedAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     // Deleting a video sets this to null: without an index every delete scans the table.
     index("live_session_recordingVideoId_idx").on(table.recordingVideoId),
     // At most one open session per stream.

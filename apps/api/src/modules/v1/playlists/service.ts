@@ -8,8 +8,8 @@ import { organization } from "@vidcastx/database/schema/auth-schema";
 import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
-import { posterUrl } from "../playback/urls";
 import type { Onlooker } from "../videos/folder-filter";
+import { posterUrl } from "../playback/urls";
 import { isShownTo, shownTo } from "../videos/folder-filter";
 import { organizationBranding } from "../viewer-access/settings";
 import { MAX_PLAYLIST_VIDEOS } from "./model";
@@ -122,9 +122,7 @@ async function itemOf(executor: Executor, playlistId: string, videoId: string, s
     .select({ id: playlistItems.id, position: playlistItems.position })
     .from(playlistItems)
     .innerJoin(videos, eq(videos.id, playlistItems.videoId))
-    .where(
-      and(eq(playlistItems.playlistId, playlistId), eq(playlistItems.videoId, videoId), shownTo(scope)),
-    );
+    .where(and(eq(playlistItems.playlistId, playlistId), eq(playlistItems.videoId, videoId), shownTo(scope)));
   return item;
 }
 

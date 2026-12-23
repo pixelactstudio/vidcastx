@@ -14,7 +14,10 @@ export interface MenuFocus {
  * What a key does in the menu: `leave` goes back from a page or closes the menu, `open` opens the
  * focused row's page, a number is the button to focus. Null for a key the menu has no use for.
  */
-export function menuKeyAction(key: string, { page, submenu, focused, count }: MenuFocus): "leave" | "open" | number | null {
+export function menuKeyAction(
+  key: string,
+  { page, submenu, focused, count }: MenuFocus,
+): "leave" | "open" | number | null {
   const last = count - 1;
   switch (key) {
     case "Escape": {

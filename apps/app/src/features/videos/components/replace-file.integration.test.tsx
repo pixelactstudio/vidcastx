@@ -54,7 +54,12 @@ describe("Replacing a file", () => {
     const { user } = await renderInApp(
       <ReplacementNotice
         videoId="vid_weekly"
-        replacement={{ id: "vid_new", status: "failed", filename: "cut-4.mov", failureReason: "It could not be read as a video." }}
+        replacement={{
+          id: "vid_new",
+          status: "failed",
+          filename: "cut-4.mov",
+          failureReason: "It could not be read as a video.",
+        }}
         canManage
       />,
     );

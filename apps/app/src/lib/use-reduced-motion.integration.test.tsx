@@ -1,6 +1,6 @@
+import { renderToString } from "react-dom/server";
 // @vitest-environment jsdom
 import { render, renderHook, screen } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { LocalDate } from "#app/components/local-date";

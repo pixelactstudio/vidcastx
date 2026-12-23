@@ -40,6 +40,7 @@ import type { ReplacedMedia } from "../media/replace";
 import type { MediaReport } from "../media/reports";
 import type { OrgDefaults } from "../organization-settings/service";
 import type { CaptionStatus } from "./accessibility";
+import type { Onlooker } from "./folder-filter";
 import type { ListCursor } from "./list-cursor";
 import { deleteReplacedMedia, swapReplacement } from "../media/replace";
 import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
@@ -49,7 +50,6 @@ import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql"
 import { aspectRatioOf } from "./aspect-ratio";
 import { callerFields } from "./caller-fields";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
-import type { Onlooker } from "./folder-filter";
 import { shownTo } from "./folder-filter";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";

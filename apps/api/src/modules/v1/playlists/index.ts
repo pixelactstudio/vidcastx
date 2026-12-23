@@ -37,7 +37,8 @@ const playlistItemController = new Elysia({ prefix: "/:id", name: "playlist-item
     },
     {
       detail: operation("Playlists", "Get a playlist", {
-        description: "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`). Someone limited to some folders gets the videos of those folders only, and changes only their order.",
+        description:
+          "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`). Someone limited to some folders gets the videos of those folders only, and changes only their order.",
       }),
       response: { 200: PlaylistDetail, 404: ErrorResponse },
     },

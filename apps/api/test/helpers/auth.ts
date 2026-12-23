@@ -2,8 +2,8 @@ import { auth } from "@server/auth/server";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { memberFolderAccess } from "@vidcastx/database/schema/access-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 export type TestRole = "owner" | "admin" | "member" | "viewer";
