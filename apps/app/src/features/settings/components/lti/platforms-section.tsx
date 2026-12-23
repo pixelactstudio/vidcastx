@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GraduationHat01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { LtiPlatform } from "#app/features/settings/api/lti-platforms";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -46,12 +47,28 @@ function PlatformRow({ platform, onRemove }: { platform: LtiPlatform; onRemove: 
   );
 }
 
+const ABOUT = "Course links from these platforms open their videos.";
+
+/** The list before the server answered. */
+export function PlatformsPending() {
+  return (
+    <SettingsSection title="Platforms" description={ABOUT}>
+      {[0, 1].map((row) => (
+        <div key={row} className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+      ))}
+    </SettingsSection>
+  );
+}
+
 /** The registered platforms, each removable after a question. */
 export function PlatformsSection({ orgId, platforms }: { orgId: string; platforms: readonly LtiPlatform[] }) {
   const remove = useRemoveLtiPlatform(orgId);
   const [removing, setRemoving] = useState<LtiPlatform | null>(null);
   return (
-    <SettingsSection title="Platforms" description="Course links from these platforms open their videos.">
+    <SettingsSection title="Platforms" description={ABOUT}>
       {platforms.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No platform is registered yet. Enter the tool details below in the platform first. It then shows you a client

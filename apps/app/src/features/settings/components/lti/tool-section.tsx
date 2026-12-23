@@ -1,9 +1,11 @@
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
 import type { LtiPlatformList } from "#app/features/settings/api/lti-platforms";
 import { CopyField } from "#app/components/copy-field";
 import { SettingsSection } from "#app/components/settings-section";
 
-/** The tool's own addresses, to enter in the platform. */
-export function ToolSection({ tool }: { tool: LtiPlatformList["tool"] }) {
+/** The tool's own addresses, to enter in the platform; grey blocks until they are known. */
+export function ToolSection({ tool }: { tool?: LtiPlatformList["tool"] }) {
   return (
     <SettingsSection
       title="Tool details"
@@ -17,10 +19,16 @@ export function ToolSection({ tool }: { tool: LtiPlatformList["tool"] }) {
         </>
       }
     >
-      <CopyField id="lti-login-url" label="OIDC login URL" value={tool.loginUrl} wrap />
-      <CopyField id="lti-launch-url" label="Target link URI and redirect URI" value={tool.launchUrl} wrap />
-      <CopyField id="lti-deep-linking-url" label="Deep Linking URL" value={tool.deepLinkingUrl} wrap />
-      <CopyField id="lti-jwks-url" label="Public JWK set URL" value={tool.jwksUrl} wrap />
+      {tool ? (
+        <>
+          <CopyField id="lti-login-url" label="OIDC login URL" value={tool.loginUrl} wrap />
+          <CopyField id="lti-launch-url" label="Target link URI and redirect URI" value={tool.launchUrl} wrap />
+          <CopyField id="lti-deep-linking-url" label="Deep Linking URL" value={tool.deepLinkingUrl} wrap />
+          <CopyField id="lti-jwks-url" label="Public JWK set URL" value={tool.jwksUrl} wrap />
+        </>
+      ) : (
+        Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)
+      )}
     </SettingsSection>
   );
 }
