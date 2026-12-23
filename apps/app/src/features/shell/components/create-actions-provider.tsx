@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 
 import type { UploadSource } from "#app/features/library";
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 import type { ShortcutId } from "#app/features/shell/utils/shortcuts";
 import { NewFolderDialog, UploadDialog } from "#app/features/library";
-import { useCanEdit } from "#app/features/organizations";
+import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import { CommandPalette } from "#app/features/shell/components/command-palette";
 import { ShortcutsDialog } from "#app/features/shell/components/shortcuts-dialog";
 import { CreateActionsContext } from "#app/features/shell/context/create-actions-context";
 import { useShortcuts } from "#app/features/shell/hooks/use-shortcuts";
+import { folderQueryOptions } from "#app/lib/folder-query";
 
 /** What each "create" shortcut starts. */
 const START = {
@@ -47,16 +49,24 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
     select: (match) => match.search.folder ?? null,
   });
   const folderId = libraryFolder ?? null;
-  const [upload, setUpload] = useState<{ open: boolean; source: UploadSource }>({ open: false, source: "file" });
+  const { id: orgId } = useActiveOrg();
+  const canEdit = useCanEdit();
+  // What the folder's own upload button starts with.
+  const folder = useQuery(folderQueryOptions(orgId, folderId ?? "", canEdit && folderId !== null));
+  const visibility = folder.data?.defaultVideoPrivate === false ? "public" : "private";
+  const [upload, setUpload] = useState<{ open: boolean; source: UploadSource; visibility: "private" | "public" }>({
+    open: false,
+    source: "file",
+    visibility: "private",
+  });
   const [folderOpen, setFolderOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const canEdit = useCanEdit();
 
   const actions = useMemo<CreateActions>(
     () => ({
       upload: (source = "file") => {
-        setUpload({ open: true, source });
+        setUpload({ open: true, source, visibility });
       },
       newFolder: () => {
         setFolderOpen(true);
@@ -68,7 +78,7 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
         setPaletteOpen(true);
       },
     }),
-    [navigate],
+    [navigate, visibility],
   );
 
   function runShortcut(id: ShortcutId) {
@@ -107,6 +117,7 @@ export function CreateActionsProvider({ children }: { children: ReactNode }) {
         }}
         folderId={folderId}
         initialSource={upload.source}
+        defaultVisibility={upload.visibility}
       />
       <NewFolderDialog open={folderOpen} onOpenChange={setFolderOpen} parentId={folderId} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={actions} />
