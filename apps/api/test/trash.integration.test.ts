@@ -72,7 +72,9 @@ describe("the trash list", () => {
 
     const { data } = await api.v1.videos.get({ query: { trashed: true }, headers: admin.headers });
 
-    expect(data?.videos[0]?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${admin.orgId}/${video.id}.jpg?signed=1`);
+    expect(data?.videos[0]?.thumbnailUrl).toBe(
+      `https://storage.test/thumbnails/${admin.orgId}/${video.id}.jpg?signed=1`,
+    );
   });
 });
 
