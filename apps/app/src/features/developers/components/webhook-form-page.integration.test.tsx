@@ -139,7 +139,24 @@ describe("Edit webhook", () => {
       expect(router.state.location.pathname).toBe("/developers/webhooks/wh_prod");
     });
     expect(api.requestsTo("PATCH", "/api/v1/webhooks/wh_prod").map((request) => request.body)).toEqual([
-      { url: "https://example.com/hooks/vidcastx", description: "Staging", enabled: true, events: ["video.ready"] },
+      { url: "https://example.com/hooks/vidcastx", description: "Staging", events: ["video.ready"] },
     ]);
+  });
+
+  test("turns the endpoint off or on only when the switch was used", async () => {
+    const api = installFakeApi()
+      .on("GET", "/api/v1/webhooks", () => reply({ webhooks: [] }))
+      .on("GET", "/api/v1/webhooks/:id", () => reply(webhookDetail()))
+      .on("PATCH", "/api/v1/webhooks/:id", () => reply(webhookEndpoint()));
+    const { user } = await renderInApp(<EditWebhookPage webhookId="wh_prod" />, { paths: PATHS });
+
+    await user.click(await screen.findByRole("switch", { name: "Enabled" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/webhooks/wh_prod").map((request) => request.body)).toEqual([
+        expect.objectContaining({ enabled: false }),
+      ]);
+    });
   });
 });

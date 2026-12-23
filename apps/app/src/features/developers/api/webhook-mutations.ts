@@ -38,7 +38,7 @@ export function useCreateWebhook() {
 export function useUpdateWebhook(webhookId: string) {
   const invalidate = useInvalidateWebhooks();
   return useMutation({
-    mutationFn: async (body: WebhookBody) => unwrap(await api.api.v1.webhooks({ id: webhookId }).patch(body)),
+    mutationFn: async (body: Partial<WebhookBody>) => unwrap(await api.api.v1.webhooks({ id: webhookId }).patch(body)),
     onSuccess: async () => {
       toast.success("Webhook saved");
       await invalidate();

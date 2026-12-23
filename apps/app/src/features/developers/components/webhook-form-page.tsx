@@ -58,9 +58,11 @@ function WebhookForm({ initial, webhookId, title, crumbs }: FormProps) {
   const [exit, setExit] = useState<Exit | null>(null);
   const adding = webhookId === undefined;
 
-  async function save(body: WebhookBody): Promise<Exit> {
+  async function save(body: WebhookBody, switched: boolean): Promise<Exit> {
     if (webhookId !== undefined) {
-      await update.mutateAsync(body);
+      const { enabled, ...rest } = body;
+      // Sent only when somebody used the switch: the endpoint may have been turned off since the page opened.
+      await update.mutateAsync(switched ? { ...rest, enabled } : rest);
       return { webhookId };
     }
     const created = await create.mutateAsync(body);
@@ -71,10 +73,10 @@ function WebhookForm({ initial, webhookId, title, crumbs }: FormProps) {
   const form = useAppForm({
     defaultValues: initial,
     validators: { onSubmit: WebhookFormSchema },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, formApi }) => {
       const body = toWebhookBody(value);
       try {
-        setExit(await save(body));
+        setExit(await save(body, formApi.getFieldMeta("enabled")?.isDirty === true));
       } catch (error) {
         // The mutation shows every other failure in a toast; the page stays so the address can be fixed.
         console.error("webhook form submit failed", error);
