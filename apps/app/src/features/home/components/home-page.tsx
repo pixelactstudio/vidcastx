@@ -33,21 +33,24 @@ function FirstDay() {
   return (
     <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-6">
       <div className="flex min-w-0 flex-col gap-8">
-        <FileDropzone
-          multiple
-          accept={ACCEPT_ATTRIBUTE}
-          title="or drop videos here"
-          description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
-          buttonLabel="Choose files"
-          className="h-57.5 max-md:hidden"
-          onFiles={upload}
-          onReject={(rejected) => {
-            upload(rejected.map(({ file }) => file));
-          }}
-        />
+        {/* A phone has its two buttons instead. */}
+        <div className="max-md:hidden">
+          <FileDropzone
+            multiple
+            accept={ACCEPT_ATTRIBUTE}
+            title="or drop videos here"
+            description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
+            buttonLabel="Choose files"
+            className="h-57.5"
+            onFiles={upload}
+            onReject={(rejected) => {
+              upload(rejected.map(({ file }) => file));
+            }}
+          />
+        </div>
         <div className="flex flex-col gap-2 md:hidden">
           <Button
-            className="h-11"
+            className="h-11 text-base"
             onClick={() => {
               actions.upload("file");
             }}
@@ -57,7 +60,7 @@ function FirstDay() {
           </Button>
           <Button
             variant="outline"
-            className="h-11"
+            className="h-11 text-base"
             onClick={() => {
               actions.upload("url");
             }}
@@ -162,9 +165,10 @@ export function HomePage({ userName }: { userName: string }) {
       <PageHeader
         title={name ? `${greeting}, ${name}` : greeting}
         description={firstDay ? `${orgName} has no videos yet. Start with one, the rest can wait.` : undefined}
+        actionsFromMd
         actions={
           canEdit ? (
-            <div className="flex items-center gap-2 max-md:hidden">
+            <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
