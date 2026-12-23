@@ -11,7 +11,7 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
   await page.goto("/sign-up");
   await page.getByLabel("Name").fill("Grace Browser");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   // A new account has no organization yet, so the app asks for one first.
   await submitPolitely(page, page.getByRole("button", { name: "Create account" }), async () => {
     await expect(page).toHaveURL(/\/create-organization/, { timeout: 5000 });
@@ -26,7 +26,7 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
   await expect(page).toHaveURL(/\/sign-in/);
 
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   // Signing in returns to the page the visitor was sent away from.
   await submitPolitely(page, page.getByRole("button", { name: "Sign in" }), async () => {
     await expect(page).toHaveURL(/\/library/, { timeout: 5000 });
@@ -37,7 +37,7 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
 test("a wrong password keeps the visitor out", async ({ page }) => {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(`${uniqueToken("nobody")}@example.com`);
-  await page.getByLabel("Password").fill("wrong-password-123");
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password-123");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(/invalid email or password/i)).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in/);
