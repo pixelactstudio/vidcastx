@@ -133,13 +133,14 @@ function PlaylistPlayback({ playlist, start, embed }: { playlist: PublicPlaylist
         <ViewerTheme primary={branding.playerColor ?? branding.accentColor} player={branding.playerColor} />
         <div className="peer size-full">{player}</div>
         <Sheet open={listOpen} onOpenChange={setListOpen}>
-          {/* At the top right; on a small player that corner is the player's, so at the top left. It leaves with the controls. */}
+          {/* At the top right; on a small player that corner is the player's, so at the top left. It leaves with the controls,
+              but not from under the pointer: moving onto it leaves the player, which hides them. */}
           <SheetTrigger
             render={
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-media-chip text-media-fg hover:bg-media-chip hover:text-media-fg border-media-edge absolute top-3 right-3 tabular-nums peer-has-[[data-controls-hidden]]:pointer-events-none peer-has-[[data-controls-hidden]]:opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100 max-[511px]:right-auto max-[511px]:left-2 max-[511px]:size-11 max-[511px]:border-transparent max-[511px]:bg-transparent max-[511px]:p-0 pointer-coarse:min-h-11"
+                className="bg-media-chip text-media-fg hover:bg-media-chip hover:text-media-fg border-media-edge absolute top-3 right-3 tabular-nums peer-has-[[data-controls-hidden]]:pointer-events-none peer-has-[[data-controls-hidden]]:opacity-0 peer-has-[[data-controls-hidden]]:hover:pointer-events-auto peer-has-[[data-controls-hidden]]:hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 max-[511px]:top-1 max-[511px]:right-auto max-[511px]:left-1 max-[511px]:size-11 max-[511px]:border-transparent max-[511px]:bg-transparent max-[511px]:p-0 pointer-coarse:min-h-11"
               />
             }
           >
