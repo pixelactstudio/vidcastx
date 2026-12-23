@@ -18,7 +18,7 @@ curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6B
   -d '{"latency": "low"}'
 ```
 
-The change applies from the next session. Each session keeps the latency it opened with and lists it in its `latency` field, so a broadcast never switches halfway. In the dashboard, pick the **Low** option under **Latency** when you create the stream, or with **Edit** on its **Settings** card.
+The change applies from the next session. Each session keeps the latency it opened with and lists it in its `latency` field, so a broadcast never switches halfway. In the dashboard, pick the **Low** option under **Latency** when you create the stream, or with **Edit** on its **Settings** tab.
 
 A stream cannot have both `latency: low` and [live captions](/docs/live/live-captions): the API answers `400` to that combination on create and on update.
 

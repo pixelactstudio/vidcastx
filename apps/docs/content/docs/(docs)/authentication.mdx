@@ -71,7 +71,7 @@ Keep keys on your servers. Never put one in a web page, a mobile app or a reposi
 
 Owners and admins create keys in the web app under **Developers → API keys → Create key**. Give the key a name that says where it is used, choose **Limited access** to pick its access per resource, and choose when it expires. The next dialog shows the key once: copy it then.
 
-![The API keys page in the web app: two keys, each with its name, the start of the key, when it was created and last used, and a Revoke button](/images/dashboard/api-keys.webp)
+![The API keys page in the web app: two keys, each with its name, who created it, the start of the key, its access, when it was created and last used, and when it expires](/images/dashboard/api-keys.webp)
 
 The same page lists every key with its `prefix` (the first 15 characters, enough to tell keys apart), its access, when it expires and when it was last used. The API behind it is [Create an API key](/docs/api-reference/api-keys/create-an-api-key), which needs a signed-in session. It takes `name`, and optionally `scopes` (full access when left out) and `expiresAt`:
 
@@ -110,7 +110,7 @@ There is no rotate action, and none is needed, because an organization can have 
 
 ### Revoke a key
 
-Choose **Revoke** next to the key, or call [Revoke an API key](/docs/api-reference/api-keys/revoke-an-api-key) (`DELETE /api/v1/api-keys/{id}`) from a signed-in session:
+Choose **Revoke** in the key's **⋮** menu, or call [Revoke an API key](/docs/api-reference/api-keys/revoke-an-api-key) (`DELETE /api/v1/api-keys/{id}`) from a signed-in session:
 
 ```json
 { "status": "revoked", "id": "key_V1StGXR8Z5jdHi6BmyT2a" }

@@ -5,9 +5,9 @@ description: See whether the server's database, Redis, storage, workers and opti
 
 **System** (sidebar, **Settings**) shows how the server is doing. Only an owner of the organization can open it. An instance administrator (`INSTANCE_ADMIN_EMAILS`) who is an owner also sees how long the server has been up, the versions, latency and hosts of its dependencies, and where the workers connect from. No password or key is ever shown. The API has the same data at `GET /v1/system/status`.
 
-## Issues
+## What needs you
 
-The first card lists what needs attention, worst first. Each line links to the docs page that explains the fix (the link needs `VITE_DOCS_URL`; without it, the page shows the path).
+**What needs you** lists what is wrong, worst first. **How to fix it** opens the docs page that explains the fix (the link needs `VITE_DOCS_URL`; without it, the page shows the path). With nothing to fix, the page says **Everything is working**.
 
 | Issue                                       | Severity       | What it means                                                                            |
 | ------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
@@ -20,12 +20,13 @@ The first card lists what needs attention, worst first. Each line links to the d
 | Live is on but no live worker is connected  | Error          | Streams cannot start.                                                                    |
 | AI is not configured                        | Note           | No transcripts, captions, chapters, summaries or semantic search. A choice, not a fault. |
 
-When errors or warnings remain, the **Get started** card on **Home** shows a **Fix the server's setup** step that opens this page.
+Before the first video, while errors or warnings remain, the **Get started** card on **Home** shows a **Fix the server's setup** step that opens this page.
 
-## Dependencies, services and queues
+## Queues, connections and optional parts
 
-- **Dependencies**: the release and commit the API runs, and whether PostgreSQL, Redis and object storage answer. These are the checks of `GET /ready`.
-- **Services**: which optional parts are set up: email (its provider), AI (each stage), live streaming, how segments are delivered (presigned storage URLs or a CDN), webhooks, the MCP server and imports from a URL.
-- **Workers and queues**: for each job queue, the workers connected right now and the jobs waiting, running and failed. **Transcoding** with `0` workers means no transcoder runs.
+- **Queues**: for each job queue, the workers connected right now and the jobs waiting, running and failed. **Transcoding** with `0` workers means no transcoder runs.
+- **Connections**: whether PostgreSQL, Redis and object storage answer, and the mail server. The first three are the checks of `GET /ready`.
+- **Optional parts**: which of them are set up: email (its provider), AI (each stage), live streaming, how segments are delivered (presigned storage URLs or a CDN), webhooks, the MCP server and imports from a URL.
+- **Release**: the version and commit the API runs.
 
 **Check again** runs every check once more. The queue counts and workers are the server's, shared by every organization on it.

@@ -3,23 +3,21 @@ title: Account settings
 description: Change your name, email address and password, turn on two-factor authentication, choose your notification emails, export your data, connect Google, GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
 ---
 
-**Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
+**Account** (sidebar, **Settings**), or **Account settings** in the account menu at the top right, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
 
-Under **Profile** you can upload a photo (PNG, JPG or WebP, up to 5 MB). It shows in the menu under your name and in member lists. **Remove** takes it away.
-
-![The account settings page with the profile and password sections](/images/dashboard/account.webp)
+![The account page with the profile, the ways to sign in and two-factor authentication](/images/dashboard/account.webp)
 
 ## Profile
 
-Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is the address you sign in with and receive invitations at.
+Change your **Name** (up to 100 characters) and choose **Save changes**. Your name shows in member lists and invitations. You can also upload a **Photo** (PNG, JPG or WebP, up to 5 MB). It shows in the account menu and in member lists. **Remove** takes it away.
 
 ## Email address
 
-Enter a **New email address** and choose **Change email**. When your current address is verified, Vidcastx sends a link to the new one, and your address changes only once you open it; until then you keep signing in with the old one. On a server that does not verify addresses, the new address replaces the old one at once. An address another account already has is never taken over: the request looks the same, but nothing changes.
+Under **Signing in**, choose **Change email**, enter the **New email address** and choose **Send the link**. When your current address is verified, Vidcastx sends a link to the new one, and your address changes only once you open it; until then you keep signing in with the old one. On a server that does not verify addresses, the new address replaces the old one at once. An address another account already has is never taken over: the request looks the same, but nothing changes.
 
 ## Password
 
-This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 128 characters) and **Confirm the new password**, then choose **Change password**.
+If your account has a password, choose **Change password**, enter the **Current password**, the **New password** (8 to 128 characters) and the **New password again**, then choose **Change password**.
 
 **Sign out every other device** is on by default: every other browser signed in to your account is signed out when the password changes. Turn it off to keep them signed in.
 
@@ -40,35 +38,35 @@ Security notices, such as a changed password, are always sent. Nothing is sent w
 
 ## Export your data
 
-**Request export** writes a JSON file with your profile, sign-in methods, sessions (with their IP addresses and browsers), memberships, notification settings and a list of the videos you uploaded. The videos themselves belong to their organizations: an owner or admin exports them from [Data](/docs/dashboard/data). You get an email when the file is ready; **Download** it within 7 days.
+**Export my data** writes a JSON file with your profile, sign-in methods, sessions (with their IP addresses and browsers), memberships, notification settings and a list of the videos you uploaded. The videos themselves belong to their organizations: an owner or admin exports them from [Data](/docs/dashboard/data). You get an email when the file is ready; **Download** it within 7 days.
 
 ## Sign-in methods
 
-![The sign-in methods and sessions sections, with GitHub and Discord not connected and three signed-in devices](/images/dashboard/account-sign-in-and-sessions.webp)
+![The ways to sign in with GitHub and Discord not connected, two-factor authentication and three signed-in devices](/images/dashboard/account-sign-in-and-sessions.webp)
 
-**Email and password** says **Set** when you have a password, or that you sign in with a connected account. GitHub and Discord appear only when the server has credentials for them ([GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)):
+**Signing in** lists your email address and password. **Password** says **Set** when you have one. GitHub and Discord appear only when the server has credentials for them ([GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)):
 
-- **Connect GitHub** or **Connect Discord** sends you to that site to approve, then lets you sign in with it as well as with your email.
+- **Connect** sends you to that site to approve, then lets you sign in with it as well as with your email.
 - **Disconnect** removes a connected account. Your last way to sign in cannot be removed, so the button is disabled when it is the only one.
 
 ## Two-factor authentication
 
 Two-factor authentication asks for a six-digit code from an authenticator app (such as 1Password, Google Authenticator or Aegis) after your password.
 
-1. Under **Two-factor authentication**, enter your **Account password** (an account that signs in only with a provider has no password field) and choose **Set up two-factor**.
+1. Choose **Set up two-factor**, enter your password (an account that signs in only with a provider has none to enter) and choose **Continue**.
 2. Add the account to your app: copy the **Setup key**, or open the link on a phone that has the app.
 3. Save the ten **Backup codes** somewhere safe. Each one signs you in once when you do not have your phone.
 4. Enter the **Code from the app** and choose **Turn on**.
 
 From then on, signing in with your password opens a second step: enter the code from your app, or choose **Use a backup code instead**. **Trust this browser for 30 days** skips the code on that browser.
 
-**New backup codes** replaces all of them; the old ones stop working. **Turn off two-factor…** turns it off after you enter your password.
+**New backup codes** replaces all of them; the old ones stop working. **Turn off** turns it off after you enter your password.
 
 Two-factor authentication covers email and password sign-in. Signing in with Google, GitHub or Discord relies on that provider's own two-factor. API keys are not affected.
 
 When an organization [requires two-factor sign-in](/docs/organizations#require-two-factor-sign-in), people without it see **Two-factor authentication required** instead of the organization, with a link to set it up.
 
-## Sessions
+## Signed-in devices
 
 Every device signed in to your account has a row, yours first with **This device**. Each shows the browser and system (such as "Chrome on Linux"), the country and IP address when known, and when it signed in. The country appears only when the server sets `CLIENT_COUNTRY_HEADER` and your proxy sends it. **Sign out** signs one device out; **Sign out other devices** signs out all but this one. Sign out any device you do not recognize.
 
