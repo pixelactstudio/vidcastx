@@ -33,8 +33,15 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-1">
       {crumbs ? <Breadcrumbs items={crumbs} /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      {/* On a phone the buttons follow the description and the facts: the row lets them out to be ordered last. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-x-4 gap-y-3",
+          !inlineActions && "max-md:contents",
+        )}
+      >
+        {/* Grows, so a long title wraps beside the actions; under 20rem they drop below it. */}
+        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
           {badges}
         </div>
@@ -42,7 +49,7 @@ export function PageHeader({
           <div
             className={cn(
               "flex flex-wrap items-center gap-2",
-              !inlineActions && "max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              !inlineActions && "max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
             )}
           >
             {actions}
@@ -50,9 +57,7 @@ export function PageHeader({
         ) : null}
       </div>
       {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
-      {facts ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-sm">{facts}</div>
-      ) : null}
+      {facts ? <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">{facts}</div> : null}
     </header>
   );
 }

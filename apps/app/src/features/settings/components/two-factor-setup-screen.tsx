@@ -9,14 +9,15 @@ import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 
 import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
+import { BackupCodes } from "#app/components/backup-codes";
 import { CopyField } from "#app/components/copy-field";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { AUTH_LINK, AuthLayout, signOut } from "#app/features/auth";
 import { useConfirmTwoFactor, useStartTwoFactor } from "#app/features/settings/api/account-mutations";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
-import { BackupCodes, PasswordForm } from "#app/features/settings/components/two-factor-section";
-import { totpSecret } from "#app/features/settings/utils/totp";
+import { PasswordForm } from "#app/features/settings/components/password-form";
 import { TotpCodeSchema } from "#app/features/settings/validator/settings-schema";
+import { totpSecret } from "#app/lib/totp";
 
 function SignOutLink() {
   const router = useRouter();

@@ -20,10 +20,18 @@ interface ChildOrganizationDialogProps {
   onSave: (name: string) => Promise<unknown>;
   /** Renaming instead of creating: the current name. */
   renaming?: string;
+  /** The organization the child belongs to, named when creating one. */
+  parentName: string;
 }
 
 /** Names a new child organization, or renames one (MKT-21). */
-export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }: ChildOrganizationDialogProps) {
+export function ChildOrganizationDialog({
+  open,
+  onOpenChange,
+  onSave,
+  renaming,
+  parentName,
+}: ChildOrganizationDialogProps) {
   const initialName = renaming ?? "";
   const form = useAppForm({
     defaultValues: { name: initialName },
@@ -43,17 +51,16 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
     if (open) form.reset({ name: initialName });
   }, [open, form, initialName]);
 
+  const creatingNew = renaming === undefined;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>
-            {renaming === undefined ? "Create a child organization" : "Rename the organization"}
-          </DialogTitle>
+          <DialogTitle>{creatingNew ? "New child organization" : `Rename ${renaming}`}</DialogTitle>
           <DialogDescription>
-            {renaming === undefined
-              ? "It has its own library, members, keys and settings. You become its owner; this organization's owners and admins manage it too."
-              : "Only the name changes."}
+            {creatingNew
+              ? `It has its own library, members, keys and settings. You become its owner, and the owners and admins of ${parentName} manage it too.`
+              : "Only the name changes. The slug stays."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -64,13 +71,11 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
             void form.handleSubmit();
           }}
         >
-          <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="Acme Europe" autoFocus />}
-          </form.AppField>
+          <form.AppField name="name">{(field) => <field.TextField label="Name" autoFocus />}</form.AppField>
           <DialogFooter>
             <DialogCancel />
             <form.AppForm>
-              {renaming === undefined ? (
+              {creatingNew ? (
                 <form.SubmitButton pendingLabel="Creating...">Create organization</form.SubmitButton>
               ) : (
                 <form.SubmitButton pendingLabel="Saving...">Rename</form.SubmitButton>

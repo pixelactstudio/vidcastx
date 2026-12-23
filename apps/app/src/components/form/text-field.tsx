@@ -58,8 +58,9 @@ export function TextField({ label, type = "text", description, multiline = false
           }}
         />
       )}
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
+      {/* An error takes the place of the help. */}
       {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+      {!invalid && description ? <FieldDescription>{description}</FieldDescription> : null}
     </Field>
   );
 }

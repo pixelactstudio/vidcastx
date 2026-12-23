@@ -69,6 +69,8 @@ interface FilterMenuProps<T extends string> {
   onValueChange: (value: T | undefined) => void;
   /** Says what an applied choice is a choice of: `Status: Failed`. */
   prefix?: string;
+  /** What the button says once applied, when the choice's own name does not say enough. */
+  chosenText?: string;
 }
 
 /** A filter: a quiet button that opens its choices (a sheet on a phone). Applied, it has a ground and a clear button. */
@@ -79,9 +81,11 @@ export function FilterMenu<T extends string>({
   options,
   onValueChange,
   prefix,
+  chosenText,
 }: FilterMenuProps<T>) {
   const chosen = options.find((option) => option.value === value);
-  const applied = chosen && prefix ? `${prefix}: ${chosen.label}` : chosen?.label;
+  const chosenLabel = chosen && prefix ? `${prefix}: ${chosen.label}` : chosen?.label;
+  const text = chosen ? (chosenText ?? chosenLabel) : anyLabel;
   return (
     <span className={cn("inline-flex items-center rounded-md", chosen && "bg-selected")}>
       <DropdownMenu>
@@ -89,7 +93,7 @@ export function FilterMenu<T extends string>({
           aria-label={`${label}: ${chosen?.label ?? anyLabel}`}
           render={<Button variant="ghost" className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground")} />}
         >
-          {applied ?? anyLabel}
+          {text}
           {chosen ? null : <ChevronDown />}
         </DropdownMenuTrigger>
         <DropdownMenuContent>

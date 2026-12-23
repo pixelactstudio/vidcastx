@@ -69,8 +69,6 @@ export interface EmailBranding {
   logoUrl: string | null;
   /** A line under every email: a postal address, a support contact. */
   footerText: string | null;
-  /** The web app's address, named under every email; the API sets it from `APP_URL`. */
-  appUrl?: string | undefined;
 }
 
 export interface EmailSettings {

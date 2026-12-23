@@ -49,7 +49,7 @@ export function ShellFrame({
               if (event.target instanceof Element && event.target.closest("a")) setOpenedAt(null);
             }}
           >
-            {sidebar({})}
+            {sidebar({ phone: true })}
           </div>
         </SheetContent>
       </Sheet>
