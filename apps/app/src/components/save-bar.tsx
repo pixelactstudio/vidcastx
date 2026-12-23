@@ -19,6 +19,10 @@ interface SaveBarProps {
   message?: ReactNode;
   /** What leaving the page would lose. */
   lost?: string;
+  /** Shows the bar although nothing changed yet: a form that is a page of its own. */
+  open?: boolean;
+  discardLabel?: string;
+  saveLabel?: string;
 }
 
 /**
@@ -32,6 +36,9 @@ export function SaveBar({
   form,
   message = "You have changes that are not saved.",
   lost = "Your changes are lost.",
+  open = dirty,
+  discardLabel = "Discard",
+  saveLabel = "Save changes",
 }: SaveBarProps) {
   const blocker = useBlocker({
     // A jump to a section of the same page loses nothing.
@@ -45,7 +52,7 @@ export function SaveBar({
 
   return (
     <>
-      {dirty ? (
+      {open ? (
         <>
           {/* Room under the last field, so the bar covers nothing. */}
           <div aria-hidden className="h-20 shrink-0 max-md:h-24" />
@@ -58,11 +65,11 @@ export function SaveBar({
             <p className="text-secondary-foreground text-sm">{message}</p>
             <div className="flex gap-2 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-base">
               <Button variant="outline" disabled={saving} onClick={onDiscard}>
-                Discard
+                {discardLabel}
               </Button>
               <Button type={form ? "submit" : "button"} form={form} disabled={saving} onClick={onSave}>
                 {saving ? <Spinner /> : null}
-                Save changes
+                {saveLabel}
               </Button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItemText,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -65,7 +66,8 @@ interface FilterMenuProps<T extends string> {
   /** What no filter is called, e.g. "All statuses". */
   anyLabel: string;
   value: T | undefined;
-  options: readonly { value: T; label: string }[];
+  /** `description` is a grey line that says what the choice means. */
+  options: readonly { value: T; label: string; description?: string }[];
   onValueChange: (value: T | undefined) => void;
   /** What the button says once applied, when the choice's own name does not say enough. */
   chosenText?: string;
@@ -102,7 +104,11 @@ export function FilterMenu<T extends string>({
             <DropdownMenuRadioItem value="">{anyLabel}</DropdownMenuRadioItem>
             {options.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>
-                {option.label}
+                {option.description ? (
+                  <DropdownMenuItemText title={option.label} description={option.description} />
+                ) : (
+                  option.label
+                )}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

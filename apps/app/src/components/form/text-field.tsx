@@ -13,12 +13,15 @@ interface TextFieldProps {
   autoComplete?: string;
   multiline?: boolean;
   autoFocus?: boolean;
+  /** A refusal that came from the server, shown like a validation error. */
+  error?: string;
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. */
-export function TextField({ label, type = "text", description, multiline = false, ...inputProps }: TextFieldProps) {
+export function TextField({ label, type = "text", description, multiline = false, error, ...inputProps }: TextFieldProps) {
   const field = useFieldContext<string>();
-  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const unfit = field.state.meta.isTouched && !field.state.meta.isValid;
+  const invalid = unfit || error !== undefined;
   const common = {
     id: field.name,
     name: field.name,
@@ -57,7 +60,8 @@ export function TextField({ label, type = "text", description, multiline = false
         />
       )}
       {/* An error takes the place of the help. */}
-      {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+      {unfit ? <FieldError errors={field.state.meta.errors} /> : null}
+      {!unfit && error !== undefined ? <FieldError>{error}</FieldError> : null}
       {!invalid && description ? <FieldDescription>{description}</FieldDescription> : null}
     </Field>
   );

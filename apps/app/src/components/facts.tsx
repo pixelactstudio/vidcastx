@@ -34,9 +34,9 @@ export function FactList({
 }
 
 /** One fact of a `FactList`. */
-export function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function Fact({ label, children, className }: { label: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-baseline gap-3 py-1.5">
+    <div className={cn("flex items-baseline gap-3 py-1.5", className)}>
       <dt className="text-muted-foreground w-(--fact-label) shrink-0 text-sm">{label}</dt>
       <dd className="text-foreground min-w-0 flex-1 text-sm wrap-anywhere">{children}</dd>
     </div>

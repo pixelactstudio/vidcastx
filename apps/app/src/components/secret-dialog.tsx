@@ -22,6 +22,8 @@ interface SecretDialogProps {
   /** The secret itself, in copy fields or a code block. */
   children: ReactNode;
   onClose: () => void;
+  /** 720 wide, for a key in a code block. */
+  wide?: boolean;
 }
 
 /**
@@ -36,10 +38,11 @@ export function SecretDialog({
   warning,
   children,
   onClose,
+  wide = false,
 }: SecretDialogProps) {
   return (
     <AlertDialog open={open}>
-      <AlertDialogContent size="default" showCloseButton={false}>
+      <AlertDialogContent size="default" showCloseButton={false} className={wide ? "md:w-180" : undefined}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
