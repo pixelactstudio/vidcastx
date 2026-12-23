@@ -844,6 +844,11 @@ media-container[data-layout="wide"] .menu-head-root {
   margin-top: 12px;
 }
 
+.screen-action .icon {
+  width: 20px;
+  height: 20px;
+}
+
 .button {
   gap: 4px;
   height: 36px;
@@ -1152,6 +1157,11 @@ media-container:not([data-layout="wide"]) {
     width: 32px;
     height: 32px;
     stroke-width: 2;
+  }
+
+  .menu-head .icon {
+    width: 20px;
+    height: 20px;
   }
 
   .big-play,
