@@ -139,6 +139,7 @@ describe("All videos page", () => {
     await user.click(screen.getByRole("button", { name: "Clear the type filter" }));
 
     expect(screen.getByRole("button", { name: "Type: Any type" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Type: Any type" })).toHaveFocus();
     await waitFor(() => {
       const last = api.requestsTo("GET", LIST).at(-1);
       expect(last?.query.get("type")).toBeNull();
@@ -171,7 +172,9 @@ describe("All videos page", () => {
     await waitFor(() => {
       expect(api.requestsTo("GET", LIST).at(-1)?.query.get("externalId")).toBe("rec_4821");
     });
-    expect(screen.getByRole("button", { name: "Clear External ID: rec_4821" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Clear External ID: rec_4821" }));
+    expect(screen.getByRole("button", { name: "External ID" })).toHaveFocus();
   });
 
   test("applies an external ID typed in the phone's filter sheet once the field is left", async () => {

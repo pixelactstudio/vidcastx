@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useRef } from "react";
 import { ChevronDown, SearchLg, XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -87,11 +88,13 @@ export function FilterMenu<T extends string>({
 }: FilterMenuProps<T>) {
   const chosen = options.find((option) => option.value === value);
   const chosenLabel = chosen && prefix ? `${prefix}: ${chosen.label}` : chosen?.label;
+  const trigger = useRef<HTMLButtonElement>(null);
   const text = chosen ? (chosenText ?? chosenLabel) : anyLabel;
   return (
     <span className={cn("inline-flex items-center rounded-md", chosen && "bg-selected")}>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={trigger}
           aria-label={`${label}: ${chosen?.label ?? anyLabel}`}
           render={<Button variant="ghost" className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground")} />}
         >
@@ -126,6 +129,8 @@ export function FilterMenu<T extends string>({
           aria-label={`Clear the ${label.toLowerCase()} filter`}
           onClick={() => {
             onValueChange(undefined);
+            // This button goes with the filter; the keyboard goes on from the filter itself.
+            trigger.current?.focus();
           }}
         >
           <XClose />
