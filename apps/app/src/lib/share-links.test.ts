@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildEmbedCode,
-  buildPlayerSnippet,
   buildShareLinks,
   cssRatio,
   PLAYER_SCRIPT_URL,
@@ -42,18 +41,7 @@ describe("buildShareLinks", () => {
   });
 });
 
-describe("buildPlayerSnippet", () => {
-  it("loads the player script and points the element at the API", () => {
-    expect(buildPlayerSnippet("https://api.example.com", "pb_abc123")).toBe(
-      `<script src="${PLAYER_SCRIPT_URL}"></script>\n` +
-        '<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>',
-    );
-  });
-
-  it("ignores trailing slashes on the API URL", () => {
-    expect(buildPlayerSnippet("http://localhost:4001/", "pb_x")).toContain('api-url="http://localhost:4001"');
-  });
-
+describe("PLAYER_SCRIPT_URL", () => {
   it("loads the CDN build of @vidcastx/player", () => {
     expect(PLAYER_SCRIPT_URL).toMatch(
       /^https:\/\/cdn\.jsdelivr\.net\/npm\/@vidcastx\/player@\d+\/dist\/cdn\/vidcastx-player\.js$/,

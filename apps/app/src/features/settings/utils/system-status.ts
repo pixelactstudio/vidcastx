@@ -18,11 +18,6 @@ export function queueLabel(name: string): string {
   return QUEUE_LABELS[name] ?? name;
 }
 
-/** Issues that need action: errors and warnings, not the informational ones. */
-export function needsAttention(issues: readonly { severity: "error" | "warning" | "info" }[]): number {
-  return issues.filter((issue) => issue.severity !== "info").length;
-}
-
 /** `Up 12 days`, `Up 3 hours`, `Up 5 min`. */
 export function uptimeText(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
