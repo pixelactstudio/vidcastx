@@ -16,7 +16,13 @@ interface SectionHeadingProps {
 
 export function SectionHeading({ title, count, description, actions, id, className }: SectionHeadingProps) {
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2", actions ? "min-h-9" : undefined, className)}>
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+        actions ? "min-h-9" : undefined,
+        className,
+      )}
+    >
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 id={id} className="text-foreground flex items-baseline gap-2 text-base font-semibold">
           {title}
