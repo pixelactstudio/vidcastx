@@ -10,9 +10,9 @@ import {
   actorName,
   capitalize,
   detailsSentence,
-  formatWhen,
   targetLine,
 } from "#app/features/audit-log/utils/audit-format";
+import { formatWhen } from "#app/lib/format";
 
 function When({ at }: { at: AuditEvent["createdAt"] }) {
   return <time dateTime={new Date(at).toISOString()}>{formatWhen(at)}</time>;

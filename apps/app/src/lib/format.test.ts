@@ -4,12 +4,15 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
+  formatDayShort,
   formatDuration,
   formatCompact,
   formatLength,
   formatRelative,
+  formatSeen,
   formatViews,
   formatViewsShort,
+  formatWhen,
 } from "#app/lib/format";
 
 describe("formatDuration", () => {
@@ -103,5 +106,34 @@ describe("formatDateTime", () => {
 
   it("shows a dash for a value that is not a date", () => {
     expect(formatDateTime("not a date")).toBe("—");
+  });
+});
+
+describe("formatWhen", () => {
+  const now = new Date(2026, 11, 8, 18, 0);
+
+  it("dates a moment as far as it needs", () => {
+    expect(formatWhen(new Date(2026, 11, 8, 13, 52), now)).toMatch(/^1:52\sPM$/);
+    expect(formatWhen(new Date(2026, 11, 7, 16, 18), now)).toMatch(/^Dec 7, 4:18\sPM$/);
+    expect(formatWhen(new Date(2025, 10, 20, 17, 6), now)).toMatch(/^Nov 20, 2025, 5:06\sPM$/);
+  });
+});
+
+describe("formatSeen", () => {
+  const now = new Date(2026, 11, 8, 18, 0);
+
+  it("gives the time today and the day before that", () => {
+    expect(formatSeen(new Date(2026, 11, 8, 14, 14), now)).toMatch(/^2:14\sPM$/);
+    expect(formatSeen(new Date(2026, 11, 2, 9, 0), now)).toBe("Dec 2, 2026");
+  });
+});
+
+describe("formatDayShort", () => {
+  const now = new Date(2026, 11, 8, 18, 0);
+
+  it("leaves this year out", () => {
+    expect(formatDayShort(new Date(2026, 11, 8, 14, 14), now)).toMatch(/^2:14\sPM$/);
+    expect(formatDayShort(new Date(2026, 11, 2, 9, 0), now)).toBe("Dec 2");
+    expect(formatDayShort(new Date(2025, 2, 9, 9, 0), now)).toBe("Mar 9, 2025");
   });
 });

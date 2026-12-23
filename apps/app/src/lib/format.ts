@@ -83,3 +83,39 @@ export function formatDateTime(value: Date | string, timeZone?: string): string 
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone });
 }
+
+const clock = (at: Date) => at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** `1:52 PM` today, `Dec 7, 4:18 PM` this year, with the year before that. In the viewer's time zone. */
+export function formatWhen(value: string | Date, now = new Date()): string {
+  const at = new Date(value);
+  if (at.toDateString() === now.toDateString()) return clock(at);
+  const day = at.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+  return `${day}, ${clock(at)}`;
+}
+
+/** `Dec 8, 2026` in the viewer's time zone. Only for values shown after a client action. */
+export function formatDay(value: string | Date): string {
+  return new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+/** `2:14 PM` today, else the day: `Dec 2, 2026`. In the viewer's time zone. */
+export function formatSeen(value: string | Date, now = new Date()): string {
+  const at = new Date(value);
+  return at.toDateString() === now.toDateString() ? clock(at) : formatDay(at);
+}
+
+/** A narrow list's date: `2:14 PM` today, `Dec 2` this year, with the year before that. */
+export function formatDayShort(value: string | Date, now = new Date()): string {
+  const at = new Date(value);
+  if (at.toDateString() === now.toDateString()) return clock(at);
+  return at.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}

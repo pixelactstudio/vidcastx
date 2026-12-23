@@ -5,7 +5,6 @@ import {
   actorName,
   daysAgoDate,
   detailsSentence,
-  formatWhen,
 } from "#app/features/audit-log/utils/audit-format";
 
 describe("actionLabel", () => {
@@ -69,13 +68,6 @@ describe("actors and times", () => {
   it("names an actor without the address", () => {
     expect(actorName("Maya Chen <maya@acme.test>")).toBe("Maya Chen");
     expect(actorName("CI (vcx_live_ab…)")).toBe("CI (vcx_live_ab…)");
-  });
-
-  it("dates an event as far as it needs", () => {
-    const now = new Date(2026, 11, 8, 18, 0);
-    expect(formatWhen(new Date(2026, 11, 8, 13, 52), now)).toMatch(/^1:52\sPM$/);
-    expect(formatWhen(new Date(2026, 11, 7, 16, 18), now)).toMatch(/^Dec 7, 4:18\sPM$/);
-    expect(formatWhen(new Date(2025, 10, 20, 17, 6), now)).toMatch(/^Nov 20, 2025, 5:06\sPM$/);
   });
 
   it("counts days back from now", () => {

@@ -102,19 +102,6 @@ export const ACTOR_KINDS: Record<AuditEvent["actorType"], string> = {
   system: "System",
 };
 
-/** `1:52 PM` today, `Dec 7, 4:18 PM` this year, with the year before that. In the viewer's time zone. */
-export function formatWhen(value: string | Date, now = new Date()): string {
-  const at = new Date(value);
-  const time = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  if (at.toDateString() === now.toDateString()) return time;
-  const day = at.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  });
-  return `${day}, ${time}`;
-}
-
 /** The day `days` before `now`, `YYYY-MM-DD`. */
 export function daysAgoDate(days: number, now = Date.now()): string {
   return new Date(now - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
