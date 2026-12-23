@@ -97,10 +97,7 @@ export function FilterMenu<T extends string>({
           ref={trigger}
           aria-label={`${label}: ${chosen?.label ?? anyLabel}`}
           render={
-            <Button
-              variant="ghost"
-              className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground pr-1")}
-            />
+            <Button variant="ghost" className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground pr-1")} />
           }
         >
           {text}

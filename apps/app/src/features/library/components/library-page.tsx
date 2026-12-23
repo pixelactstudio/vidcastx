@@ -133,18 +133,19 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
     ? `Every folder and video of ${orgName}. Drop files anywhere to upload them.`
     : `Every folder and video of ${orgName} you may see.`;
   // The ancestors end with the folder on screen, which the title names.
-  const crumbs: PageCrumb[] | undefined = browse.isPending && folderId !== null
-    ? [{ label: ROOT_LABEL, to: "/library" }]
-    : firstPage && firstPage.ancestors.length > 0
-      ? [
-          { label: ROOT_LABEL, to: "/library" },
-          ...firstPage.ancestors.slice(0, -1).map((ancestor) => ({
-            label: ancestor.name,
-            to: "/library" as const,
-            folder: ancestor.id,
-          })),
-        ]
-      : undefined;
+  const crumbs: PageCrumb[] | undefined =
+    browse.isPending && folderId !== null
+      ? [{ label: ROOT_LABEL, to: "/library" }]
+      : firstPage && firstPage.ancestors.length > 0
+        ? [
+            { label: ROOT_LABEL, to: "/library" },
+            ...firstPage.ancestors.slice(0, -1).map((ancestor) => ({
+              label: ancestor.name,
+              to: "/library" as const,
+              folder: ancestor.id,
+            })),
+          ]
+        : undefined;
 
   const toolbar = (
     <LibraryToolbar

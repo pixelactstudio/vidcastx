@@ -228,14 +228,7 @@ interface SidePanelProps {
 }
 
 /** Transcript, chapters and summary beside the player. */
-export function SidePanel({
-  ready,
-  insights,
-  onEditCaptions,
-  focusEditCaptions,
-  className,
-  ...view
-}: SidePanelProps) {
+export function SidePanel({ ready, insights, onEditCaptions, focusEditCaptions, className, ...view }: SidePanelProps) {
   const [tab, setTab] = useState<PanelTab>("transcript");
   const [query, setQuery] = useState("");
   const data = ready ? insights.data : undefined;

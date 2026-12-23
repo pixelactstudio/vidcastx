@@ -132,7 +132,9 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
           <Field orientation="horizontal">
             <FieldContent>
               <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
-              <FieldDescription className="text-sm">Pinned folders come first in the folder they are in.</FieldDescription>
+              <FieldDescription className="text-sm">
+                Pinned folders come first in the folder they are in.
+              </FieldDescription>
             </FieldContent>
             <Switch
               id="folder-pinned"

@@ -103,7 +103,9 @@ function CallToActionForm({ videoId, existing, editing, onDone }: CallToActionFo
       </form.Field>
       <form.AppField name="text">{(field) => <field.TextField label="Message" />}</form.AppField>
       <div className="grid gap-5 md:grid-cols-2 md:gap-4">
-        <form.AppField name="buttonLabel">{(field) => <field.TextField label="Button" placeholder="Enroll" />}</form.AppField>
+        <form.AppField name="buttonLabel">
+          {(field) => <field.TextField label="Button" placeholder="Enroll" />}
+        </form.AppField>
         <form.AppField name="url">
           {(field) => <field.TextField label="Opens" placeholder="https://example.com/course" />}
         </form.AppField>

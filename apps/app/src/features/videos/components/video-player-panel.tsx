@@ -229,7 +229,11 @@ function DraftPlace({ video }: { video: VideoDetail }) {
           if (file) void onFile(file);
         }}
       />
-      <Button className="mt-2 max-md:h-11 max-md:w-full max-md:text-base" disabled={busy} onClick={() => input.current?.click()}>
+      <Button
+        className="mt-2 max-md:h-11 max-md:w-full max-md:text-base"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
         <Upload01 />
         Choose the file
       </Button>

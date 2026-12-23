@@ -28,6 +28,7 @@ import {
 } from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
+
 import type { PlaylistDetail, PlaylistVideo } from "#app/features/playlists/api/playlist-queries";
 import type { PlaylistValues } from "#app/features/playlists/validator/playlist-schema";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -54,8 +55,8 @@ import { VisibilityField } from "#app/features/playlists/components/playlist-for
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
 import { ApiError, isRefusal } from "#app/lib/api-error";
-import { useIsPhone } from "#app/lib/use-media-query";
 import { formatDuration } from "#app/lib/format";
+import { useIsPhone } from "#app/lib/use-media-query";
 function detailsOf({ title, description, visibility }: PlaylistDetail): PlaylistValues {
   return { title, description: description ?? "", visibility };
 }
@@ -303,7 +304,9 @@ function VideosSection({
         <EmptyState
           icon={Rows01}
           title="No videos yet"
-          description={canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined}
+          description={
+            canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined
+          }
         >
           {canEdit ? <Button onClick={onAdd}>Add videos</Button> : null}
         </EmptyState>

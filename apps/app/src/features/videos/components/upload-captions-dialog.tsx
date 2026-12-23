@@ -101,7 +101,10 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
             // Without a name the track is called after its language.
             <form.AppField name="label">
               {(field) => (
-                <field.TextField label="Name (optional)" placeholder={code.length > 1 ? languageName(code) : "English"} />
+                <field.TextField
+                  label="Name (optional)"
+                  placeholder={code.length > 1 ? languageName(code) : "English"}
+                />
               )}
             </form.AppField>
           )}

@@ -6,12 +6,12 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import { Breadcrumbs } from "#app/components/breadcrumbs";
-import { usePageCrumbs } from "#app/lib/page-crumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { VIDEO_TAB_LABELS, VIDEO_TABS } from "#app/features/videos/utils/video-tabs";
 import { ApiError } from "#app/lib/api-error";
+import { usePageCrumbs } from "#app/lib/page-crumbs";
 
 const FACT_WIDTHS = ["w-16", "w-12", "w-24", "w-20", "w-28"];
 const PANEL_NAMES = ["Transcript", "Chapters", "Summary"];

@@ -1,6 +1,6 @@
+import { useState } from "react";
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { VideoDetail } from "#app/features/videos/types";

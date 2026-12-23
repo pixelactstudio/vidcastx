@@ -35,7 +35,8 @@ const FRAME_HEADER = "border-border relative border-b py-4 pr-14 pl-5 md:pr-14";
 const FRAME_BODY = "m-0 flex-1 px-5 py-5 md:m-0 md:px-5";
 
 // An embed is narrower than a tablet but is no phone: its buttons stay in one row, so the form keeps its height.
-const FRAME_FOOTER = "border-border flex-row justify-end border-t px-5 py-3 max-md:*:h-9 max-md:*:w-auto max-md:*:text-sm pointer-coarse:*:h-11";
+const FRAME_FOOTER =
+  "border-border flex-row justify-end border-t px-5 py-3 max-md:*:h-9 max-md:*:w-auto max-md:*:text-sm pointer-coarse:*:h-11";
 
 function isReason(value: string): value is AbuseReason {
   return (ABUSE_REASONS as readonly string[]).includes(value);

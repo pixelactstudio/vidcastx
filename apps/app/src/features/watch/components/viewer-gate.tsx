@@ -90,7 +90,9 @@ function PasswordForm({
                   aria-invalid={invalid}
                   aria-describedby={invalid ? "viewer-password-error" : undefined}
                   className={cn(
-                    framed ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:placeholder:text-transparent"] : "h-11 md:h-10",
+                    framed
+                      ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:placeholder:text-transparent"]
+                      : "h-11 md:h-10",
                     invalid && "pr-10",
                   )}
                   onBlur={field.handleBlur}

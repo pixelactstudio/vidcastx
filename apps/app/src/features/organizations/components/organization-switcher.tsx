@@ -2,13 +2,7 @@ import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Check, ChevronSelectorVertical, Plus } from "@untitledui/icons";
 
-import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@vidcastx/ui/components/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@vidcastx/ui/components/command";
 import {
   Dialog,
   DialogBody,
