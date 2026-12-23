@@ -6,6 +6,7 @@ import {
   LIST_POLL_MS,
   SESSIONS_POLL_MS,
   STREAM_POLL_MS,
+  pollUnlessFailed,
 } from "#app/features/live-streams/utils/live-status";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
@@ -62,7 +63,7 @@ export function liveStreamListQueryOptions(orgId: string, filters: LiveStreamLis
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
-    refetchInterval: LIST_POLL_MS,
+    refetchInterval: pollUnlessFailed(LIST_POLL_MS),
   });
 }
 
@@ -81,7 +82,7 @@ export function liveStreamQueryOptions(orgId: string, liveStreamId: string) {
     queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "detail"] as const,
     queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).get()),
     // An encoder can connect at any moment: keep the status current.
-    refetchInterval: STREAM_POLL_MS,
+    refetchInterval: pollUnlessFailed(STREAM_POLL_MS),
   });
 }
 
@@ -91,7 +92,7 @@ export function liveSessionsQueryOptions(orgId: string, liveStreamId: string, li
     queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).sessions.get({ query: { limit } })).sessions,
     // Keep the rows on screen while the longer list loads.
     placeholderData: keepPreviousData,
-    refetchInterval: SESSIONS_POLL_MS,
+    refetchInterval: pollUnlessFailed(SESSIONS_POLL_MS),
   });
 }
 

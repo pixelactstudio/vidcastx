@@ -28,6 +28,15 @@ export const HEALTH_POLL_MS = 5000;
 /** How often the sessions table refreshes while live (a recording's video appears after the session). */
 export const SESSIONS_POLL_MS = 10_000;
 
+/**
+ * Polls, except after a first load that failed: each poll would swap the error and
+ * its "Try again" back to the skeleton.
+ */
+export function pollUnlessFailed(ms: number) {
+  return (query: { state: { status: "pending" | "error" | "success"; data?: object } }) =>
+    query.state.status === "error" && query.state.data === undefined ? false : ms;
+}
+
 /** The list's status filter: everything, streams with an open session, idle ones, or disabled ones. */
 export const LIVE_FILTERS = ["all", "live", "idle", "disabled"] as const;
 export type LiveFilter = (typeof LIVE_FILTERS)[number];

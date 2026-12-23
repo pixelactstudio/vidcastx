@@ -1,6 +1,7 @@
 import type { Treaty } from "@elysiajs/eden";
 import { queryOptions } from "@tanstack/react-query";
 
+import { pollUnlessFailed } from "#app/features/live-streams/utils/live-status";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
@@ -18,6 +19,6 @@ export function simulcastTargetsQueryOptions(orgId: string, liveStreamId: string
     queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "simulcast-targets"] as const,
     queryFn: async () =>
       unwrap(await api.api.v1["live-streams"]({ id: liveStreamId })["simulcast-targets"].get()).simulcastTargets,
-    refetchInterval: TARGETS_POLL_MS,
+    refetchInterval: pollUnlessFailed(TARGETS_POLL_MS),
   });
 }
