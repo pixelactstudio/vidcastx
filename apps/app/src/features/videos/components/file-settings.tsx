@@ -11,6 +11,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { VideoDetail } from "#app/features/videos/types";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { MarkedInput } from "#app/components/invalid-mark";
 import { SaveBar } from "#app/components/save-bar";
 import { Section } from "#app/components/section";
 import { SettingRow } from "#app/components/setting-row";
@@ -21,7 +22,6 @@ import { useReportDirty } from "#app/features/videos/hooks/use-report-dirty";
 import { useStoryboard } from "#app/features/videos/hooks/use-storyboard";
 import { mediaSettingsPatch, mediaSettingsValues } from "#app/features/videos/utils/media-settings";
 import { MediaSettingsSchema } from "#app/features/videos/validator/media-schema";
-import { MarkedInput } from "#app/components/invalid-mark";
 
 /** The API's limit for a poster image. */
 const MAX_POSTER_BYTES = 5 * 1024 * 1024;

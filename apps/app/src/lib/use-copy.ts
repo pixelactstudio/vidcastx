@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { failureToast } from "#app/lib/error-notice";
 
+import { failureToast } from "#app/lib/error-notice";
 
 const COPIED_FLASH_MS = 1500;
 

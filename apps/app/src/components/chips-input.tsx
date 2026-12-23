@@ -3,6 +3,7 @@ import { useState } from "react";
 import { XClose } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
+
 import { InvalidMark } from "#app/components/invalid-mark";
 
 interface ChipsInputProps extends Omit<ComponentProps<"input">, "value" | "onChange" | "defaultValue"> {

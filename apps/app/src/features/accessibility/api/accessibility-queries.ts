@@ -4,8 +4,8 @@ import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 const accessibility = api.api.v1.accessibility;
 

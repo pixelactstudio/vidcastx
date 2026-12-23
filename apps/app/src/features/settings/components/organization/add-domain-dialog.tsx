@@ -14,11 +14,11 @@ import { Spinner } from "@vidcastx/ui/components/spinner";
 import type { OrganizationDomainValues } from "#app/features/settings/validator/settings-schema";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { MarkedInput } from "#app/components/invalid-mark";
 import { useActiveOrg } from "#app/features/organizations";
 import { useAddOrganizationDomain } from "#app/features/settings/api/organization-domains";
 import { OrganizationDomainSchema } from "#app/features/settings/validator/settings-schema";
 import { errorMessage } from "#app/lib/api-error";
-import { MarkedInput } from "#app/components/invalid-mark";
 
 const NEW_DOMAIN: OrganizationDomainValues = { domain: "", autoJoinRole: "member" };
 

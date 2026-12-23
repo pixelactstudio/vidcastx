@@ -5,8 +5,8 @@ import type { AiSettingsPatch } from "#app/features/settings/utils/ai-settings";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 export function aiSettingsQueryOptions(orgId: string) {
   return queryOptions({

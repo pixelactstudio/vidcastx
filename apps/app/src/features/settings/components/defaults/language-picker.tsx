@@ -11,9 +11,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/co
 import { fieldSurface } from "@vidcastx/ui/components/input";
 import { cn } from "@vidcastx/ui/lib/utils";
 
+import { InvalidMark } from "#app/components/invalid-mark";
 import { MAX_TRANSLATION_LANGUAGES } from "#app/features/settings/constants/limits";
 import { languageLabel, languageOptions } from "#app/features/settings/utils/language-name";
-import { InvalidMark } from "#app/components/invalid-mark";
 
 /** Several languages from a list. */
 export function LanguagePicker({

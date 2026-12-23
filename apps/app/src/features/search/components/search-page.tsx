@@ -13,6 +13,7 @@ import type { SearchChoices } from "#app/features/search/api/search-queries";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { InvalidMark } from "#app/components/invalid-mark";
 import { PageHeader } from "#app/components/page-header";
 import { FilterMenu } from "#app/components/toolbar";
 import { useActiveOrg } from "#app/features/organizations";
@@ -20,7 +21,6 @@ import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/searc
 import { SearchResultRow } from "#app/features/search/components/search-result-row";
 import { SearchFormSchema } from "#app/features/search/validator/search-schema";
 import { useIsPhone } from "#app/lib/use-media-query";
-import { InvalidMark } from "#app/components/invalid-mark";
 
 const MATCH_OPTIONS = [{ value: "text", label: "Exact words" }] as const;
 

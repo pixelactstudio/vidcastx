@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { organizationExportsQueryOptions } from "#app/features/settings/api/data-exports";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 type RetentionPatch = Parameters<typeof api.api.v1.organization.retention.patch>[0];
 export type DiscoveryMatch = Treaty.Data<(typeof api.api.v1.organization.discovery)["get"]>["data"][number];

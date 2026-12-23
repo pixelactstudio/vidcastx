@@ -3,8 +3,8 @@ import { infiniteQueryOptions, useMutation } from "@tanstack/react-query";
 
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 /** One audit record as the API returns it. */
 export type AuditEvent = Treaty.Data<(typeof api.api.v1)["audit-events"]["get"]>["events"][number];
