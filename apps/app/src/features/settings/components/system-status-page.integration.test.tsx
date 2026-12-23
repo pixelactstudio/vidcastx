@@ -12,8 +12,9 @@ describe("System page (WEB-32)", () => {
     installFakeApi().on("GET", "/api/v1/system/status", reply(systemStatus()));
     await renderInApp(<SystemStatusPage />);
 
-    expect(await screen.findByText("Everything is working.")).toBeVisible();
-    expect(screen.getByText(/Vidcastx v1\.4\.0 \(abcdef1\)/)).toBeVisible();
+    expect(await screen.findByText("Everything is working")).toBeVisible();
+    expect(screen.getByText("1.4.0")).toBeVisible();
+    expect(screen.getByText("abcdef1")).toBeVisible();
     const transcoding = within(screen.getByRole("row", { name: /Transcoding/ }));
     expect(transcoding.getByText("2")).toBeVisible();
   });
@@ -37,8 +38,8 @@ describe("System page (WEB-32)", () => {
     );
     await renderInApp(<SystemStatusPage />);
 
-    expect(await screen.findByText("16.4 · pgvector 0.8.0 · db:5432")).toBeVisible();
-    expect(screen.getByText("7.4.1 · 38.0 MB used · redis:6379")).toBeVisible();
+    expect(await screen.findByText("16.4 · pgvector 0.8.0 · db:5432 · 2 ms")).toBeVisible();
+    expect(screen.getByText("7.4.1 · 38.0 MB used · redis:6379 · 1 ms")).toBeVisible();
     expect(screen.getByText(/Up 12 days/)).toBeVisible();
     expect(screen.getByText("smtp.example.com:587")).toBeVisible();
   });
@@ -75,8 +76,8 @@ describe("System page (WEB-32)", () => {
 
     const issues = within(await screen.findByRole("list", { name: "Issues" }));
     expect(issues.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      expect.stringContaining("Object storage does not answer."),
-      expect.stringContaining("Email is not configured."),
+      expect.stringContaining("Object storage does not answer"),
+      expect.stringContaining("Email is not configured"),
     ]);
     expect(screen.getByText("Down")).toBeVisible();
     expect(screen.getByText("Log only")).toBeVisible();
@@ -89,10 +90,12 @@ describe("System page (WEB-32)", () => {
     expect(await screen.findByText("Database unreachable")).toBeVisible();
   });
 
-  test("is for owners only", async () => {
-    installFakeApi();
+  test("is for owners only, and says who that is", async () => {
+    const owner = { userId: "usr_owner", role: "owner", user: { name: "Olivia Owner", email: "olivia@acme.test" } };
+    installFakeApi().on("GET", "/api/auth/organization/list-members", reply({ members: [owner], total: 1 }));
     await renderInApp(<SystemStatusPage />, { role: "admin" });
 
     expect(screen.getByText("Owners only")).toBeVisible();
+    expect(await screen.findByText("Olivia Owner owns Acme and can see how the server is doing.")).toBeVisible();
   });
 });
