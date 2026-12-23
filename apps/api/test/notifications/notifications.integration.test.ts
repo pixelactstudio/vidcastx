@@ -1,11 +1,13 @@
 import type { MailMessage } from "@vidcastx/auth/email";
 import { queuedMailSender } from "@server/email/sender";
 import { notifyMemberJoined, notifyVideoOutcome, setNotificationSender } from "@server/notifications/notify";
+import { sendWeeklySummaries } from "@server/notifications/weekly-summary";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { user } from "@vidcastx/database/schema/auth-schema";
+import { videoAnalyticsDaily } from "@vidcastx/database/schema/analytics-schema";
+import { member, user } from "@vidcastx/database/schema/auth-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
@@ -48,10 +50,18 @@ describe("notification settings (CFGO-11)", () => {
   it("starts from the defaults and keeps what is not sent", async () => {
     const owner = await createSession();
     const get = await api.v1.me.notifications.get({ headers: owner.headers });
-    expect(get.data).toEqual({ videoFailed: true, videoReady: false, recordingReady: true, memberJoined: true });
+    const defaults = {
+      videoFailed: true,
+      videoReady: false,
+      recordingReady: true,
+      memberJoined: true,
+      reviewRequests: true,
+      weeklySummary: false,
+    };
+    expect(get.data).toEqual(defaults);
 
     const patch = await api.v1.me.notifications.patch({ videoReady: true }, { headers: owner.headers });
-    expect(patch.data).toEqual({ videoFailed: true, videoReady: true, recordingReady: true, memberJoined: true });
+    expect(patch.data).toEqual({ ...defaults, videoReady: true });
     const again = await api.v1.me.notifications.patch({ memberJoined: false }, { headers: owner.headers });
     expect(again.data).toMatchObject({ videoReady: true, memberJoined: false });
   });
@@ -70,7 +80,7 @@ describe("video notifications (CFGO-11)", () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.to).toBe(await emailOf(uploader.userId));
-    expect(sent[0]?.subject).toBe('"Board meeting" could not be processed');
+    expect(sent[0]?.subject).toBe("“Board meeting” could not be processed");
     expect(sent[0]?.text).toContain("Reason: Unsupported codec");
     expect(sent[0]?.text).toContain(`/videos/${video.id}`);
   });
@@ -92,7 +102,7 @@ describe("video notifications (CFGO-11)", () => {
 
     await api.v1.me.notifications.patch({ videoReady: true }, { headers: uploader.headers });
     await notifyVideoOutcome(video.id, "ready");
-    expect(sent.map((message) => message.subject)).toEqual(['"Board meeting" is ready']);
+    expect(sent.map((message) => message.subject)).toEqual(["“Board meeting” is ready"]);
   });
 
   it("tells the live stream's creator that its recording is ready", async () => {
@@ -130,6 +140,68 @@ describe("member notifications (CFGO-11)", () => {
   it("does nothing for someone who is not a member", async () => {
     const owner = await createSession({ role: "owner" });
     await notifyMemberJoined(owner.orgId, generateId("usr"));
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("review requests (MKT-19)", () => {
+  it("emails the owners and admins who want it, never the requester", async () => {
+    const owner = await createSession({ role: "owner" });
+    const admin = await createSession({ role: "admin", orgId: owner.orgId });
+    const requester = await createSession({ role: "admin", orgId: owner.orgId });
+    await api.v1.me.notifications.patch({ reviewRequests: false }, { headers: admin.headers });
+    const video = await insertVideo(owner.orgId, requester.userId, "ready");
+
+    const response = await api.v1
+      .videos({ id: video.id })
+      .review.post({ action: "request", comment: "Ready for a look" }, { headers: requester.headers });
+
+    expect(response.status).toBe(200);
+    expect(sent.map((message) => [message.to, message.subject])).toEqual([
+      [await emailOf(owner.userId), "Review requested: “Board meeting”"],
+    ]);
+    expect(sent[0]?.text).toContain("Comment: Ready for a look");
+    expect(sent[0]?.text).toContain(`/videos/${video.id}`);
+  });
+});
+
+async function watched(orgId: string, videoId: string, day: string, views: number): Promise<void> {
+  await db.insert(videoAnalyticsDaily).values({ orgId, videoId, day, device: "desktop", views });
+}
+
+describe("the weekly summary", () => {
+  // Wednesday: the week summarized is December 7 to 13.
+  const NOW = new Date("2026-12-16T09:00:00Z");
+
+  it("emails subscribers the week's figures, once", async () => {
+    const owner = await createSession({ role: "owner" });
+    await createSession({ role: "member", orgId: owner.orgId });
+    await api.v1.me.notifications.patch({ weeklySummary: true }, { headers: owner.headers });
+    const video = await insertVideo(owner.orgId, owner.userId, "ready");
+    await watched(owner.orgId, video.id, "2026-12-03", 2);
+    await watched(owner.orgId, video.id, "2026-12-09", 3);
+    // The current week is not part of it.
+    await watched(owner.orgId, video.id, "2026-12-15", 40);
+
+    expect(await sendWeeklySummaries(NOW)).toBe(1);
+    expect(await sendWeeklySummaries(NOW)).toBe(0);
+
+    expect(sent.map((message) => message.to)).toEqual([await emailOf(owner.userId)]);
+    expect(sent[0]?.text).toContain("- Views, +50% from the week before: 3");
+    expect(sent[0]?.text).toContain("- Board meeting: 3 views");
+  });
+
+  it("skips an organization with nothing to report, and someone limited to some folders", async () => {
+    const quiet = await createSession({ role: "owner" });
+    await api.v1.me.notifications.patch({ weeklySummary: true }, { headers: quiet.headers });
+    const owner = await createSession({ role: "owner" });
+    const limited = await createSession({ role: "member", orgId: owner.orgId });
+    await db.update(member).set({ folderRestricted: true }).where(eq(member.userId, limited.userId));
+    await api.v1.me.notifications.patch({ weeklySummary: true }, { headers: limited.headers });
+    const video = await insertVideo(owner.orgId, owner.userId, "ready");
+    await watched(owner.orgId, video.id, "2026-12-09", 3);
+
+    expect(await sendWeeklySummaries(NOW)).toBe(0);
     expect(sent).toEqual([]);
   });
 });

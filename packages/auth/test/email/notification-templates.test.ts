@@ -5,8 +5,11 @@ import {
   exportReadyEmail,
   memberJoinedEmail,
   recordingEmail,
+  reviewRequestedEmail,
   videoFailedEmail,
   videoReadyEmail,
+  webhookNoticeEmail,
+  weeklySummaryEmail,
 } from "../../src/email";
 
 const PREFERENCES = "https://app.example.com/settings/account#notifications";
@@ -22,7 +25,7 @@ const VIDEO = {
 describe("product notification emails (CFGO-11)", () => {
   it("says a video failed, why, and how to turn the email off", () => {
     const email = videoFailedEmail({ ...VIDEO, reason: "The file is not a video" });
-    expect(email.subject).toBe('"Quarterly <review>" could not be processed');
+    expect(email.subject).toBe("“Quarterly <review>” could not be processed");
     expect(email.text).toContain("Reason: The file is not a video");
     expect(email.text).toContain(VIDEO.videoUrl);
     expect(email.text).toContain(PREFERENCES);
@@ -35,7 +38,7 @@ describe("product notification emails (CFGO-11)", () => {
 
   it("says a video is ready", () => {
     const email = videoReadyEmail(VIDEO);
-    expect(email.subject).toBe('"Quarterly <review>" is ready');
+    expect(email.subject).toBe("“Quarterly <review>” is ready");
     expect(email.text).toContain("is ready to play");
   });
 
@@ -70,6 +73,76 @@ describe("product notification emails (CFGO-11)", () => {
       expiresAt: new Date("2027-01-12T00:00:00Z"),
     });
     expect(email.subject).toBe("The export of your account data is ready");
-    expect(email.text).toContain("until 12 January 2027");
+    expect(email.text).toContain("until January 12, 2027");
+  });
+
+  it("asks for a review with the title, the requester and their comment, escaped", () => {
+    const email = reviewRequestedEmail({ ...VIDEO, requesterName: "Grace", comment: "Look at <the end>" });
+    expect(email.subject).toBe("Review requested: “Quarterly <review>”");
+    expect(email.text).toContain("Grace asked for a review of “Quarterly <review>” in Acme.");
+    expect(email.text).toContain("Comment: Look at <the end>");
+    expect(email.html).toContain("Look at &lt;the end&gt;");
+    expect(email.text).toContain(VIDEO.videoUrl);
+  });
+
+  it("sums up a week with its change, top videos and new videos", () => {
+    const email = weeklySummaryEmail({
+      brand: DEFAULT_BRANDING,
+      userName: "Ada",
+      organizationName: "Acme",
+      weekStart: new Date("2026-12-07T00:00:00Z"),
+      weekEnd: new Date("2026-12-13T23:59:59Z"),
+      views: 1500,
+      previousViews: 1000,
+      watchSeconds: 7500,
+      previousWatchSeconds: 0,
+      topVideos: [{ title: "Launch <cut>", url: VIDEO.videoUrl, views: 1 }],
+      newVideos: [{ title: "Teaser", url: VIDEO.videoUrl }],
+      newVideoCount: 1,
+      analyticsUrl: "https://app.example.com/analytics",
+      preferencesUrl: PREFERENCES,
+    });
+    expect(email.subject).toBe("Your week in Acme");
+    expect(email.text).toContain("from December 7, 2026 to December 13, 2026");
+    expect(email.text).toContain("- Views, +50% from the week before: 1,500");
+    expect(email.text).toContain("- Watch time, up from none the week before: 2 h 5 min");
+    expect(email.text).toContain("- Launch <cut>: 1 view");
+    expect(email.text).toContain("- Teaser");
+    expect(email.html).toContain("Launch &lt;cut&gt;");
+  });
+
+  it("sums up a quiet week without empty lists", () => {
+    const email = weeklySummaryEmail({
+      brand: DEFAULT_BRANDING,
+      userName: null,
+      organizationName: "Acme",
+      weekStart: new Date("2026-12-07T00:00:00Z"),
+      weekEnd: new Date("2026-12-13T23:59:59Z"),
+      views: 5,
+      previousViews: 10,
+      watchSeconds: 45,
+      previousWatchSeconds: 45,
+      topVideos: [],
+      newVideos: [],
+      newVideoCount: 0,
+      analyticsUrl: "https://app.example.com/analytics",
+      preferencesUrl: PREFERENCES,
+    });
+    expect(email.text).toContain("- Views, -50% from the week before: 5");
+    expect(email.text).toContain("- Watch time, the same as the week before: 45 seconds");
+    expect(email.text).not.toContain("Top videos");
+  });
+
+  it("asks for a review without naming anyone when an API key asked", () => {
+    const email = reviewRequestedEmail({ ...VIDEO, requesterName: null, comment: null });
+    expect(email.text).toContain("Someone asked for a review");
+    expect(email.text).not.toContain("Comment:");
+  });
+
+  it("escapes a webhook notice and refuses a link that is not http(s)", () => {
+    const notice = { brand: DEFAULT_BRANDING, heading: "A webhook endpoint is failing", message: "<x> failed" };
+    const email = webhookNoticeEmail({ ...notice, webhooksUrl: "https://app.example.com/developers/webhooks" });
+    expect(email.html).toContain("&lt;x&gt; failed");
+    expect(() => webhookNoticeEmail({ ...notice, webhooksUrl: "javascript:alert(1)" })).toThrow(TypeError);
   });
 });

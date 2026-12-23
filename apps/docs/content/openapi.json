@@ -53602,7 +53602,7 @@
           "System"
         ],
         "summary": "Get your notification settings",
-        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member. They go to your account's address, in every organization you belong to.",
+        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member, a review request, the weekly summary. They go to your account's address, in every organization you belong to.",
         "security": [
           {
             "sessionCookie": []
@@ -53619,7 +53619,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53636,6 +53638,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }
@@ -53769,6 +53779,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53791,6 +53809,14 @@
                   },
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                     "type": "boolean"
                   }
                 }
@@ -53815,6 +53841,14 @@
                   "memberJoined": {
                     "description": "Someone joined an organization you own or administer. On by default.",
                     "type": "boolean"
+                  },
+                  "reviewRequests": {
+                    "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  },
+                  "weeklySummary": {
+                    "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -53832,7 +53866,9 @@
                     "videoFailed",
                     "videoReady",
                     "recordingReady",
-                    "memberJoined"
+                    "memberJoined",
+                    "reviewRequests",
+                    "weeklySummary"
                   ],
                   "properties": {
                     "videoFailed": {
@@ -53849,6 +53885,14 @@
                     },
                     "memberJoined": {
                       "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "reviewRequests": {
+                      "description": "Someone asked for a review of a video in an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    },
+                    "weeklySummary": {
+                      "description": "Once a week, each of your organizations' views, watch time and videos. Off by default.",
                       "type": "boolean"
                     }
                   }
