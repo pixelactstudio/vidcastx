@@ -1,5 +1,6 @@
 export { signOut } from "./api/auth-actions";
-export { SignedInAs, useSignOut } from "./components/signed-in-as";
+export { SignedInAs } from "./components/signed-in-as";
+export { useSignOut } from "./hooks/use-sign-out";
 export { ForgotPasswordForm } from "./components/forgot-password-form";
 export { ResetPasswordForm } from "./components/reset-password-form";
 export { SignInForm } from "./components/sign-in-form";
