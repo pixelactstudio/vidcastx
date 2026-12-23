@@ -4,7 +4,9 @@ import { errorNotice } from "./error-notice";
 
 describe("errorNotice", () => {
   it("words the refusals the server names", () => {
-    expect(errorNotice({ code: "SIGN_UP_INVITE_ONLY", message: "Sign-up on this server is by invitation only." })).toEqual({
+    expect(
+      errorNotice({ code: "SIGN_UP_INVITE_ONLY", message: "Sign-up on this server is by invitation only." }),
+    ).toEqual({
       title: "This address was not invited",
       text: "Use the link in your invitation email.",
     });

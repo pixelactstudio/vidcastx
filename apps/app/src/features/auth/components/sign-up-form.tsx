@@ -6,6 +6,8 @@ import type { SignUpMode } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { Notice } from "#app/components/notice";
+import { FormNotice, OrDivider, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
@@ -13,8 +15,6 @@ import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
-import { Notice } from "#app/components/notice";
-import { FormNotice, OrDivider, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { errorNotice } from "#app/lib/error-notice";
 import { safeRedirectPath } from "#app/lib/redirect";
 
@@ -86,7 +86,9 @@ export function SignUpForm({
       {allowedDomains.length > 0 && (
         <Notice title={`Use your ${allowedDomains.join(" or ")} address`}>Other addresses need an invitation.</Notice>
       )}
-      {socialProviders.length > 0 && <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />}
+      {socialProviders.length > 0 && (
+        <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />
+      )}
       {socialProviders.length > 0 && passwordEnabled ? <OrDivider /> : null}
       {passwordEnabled ? (
         <form

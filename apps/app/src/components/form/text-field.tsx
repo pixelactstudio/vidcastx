@@ -22,7 +22,14 @@ interface TextFieldProps {
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. A password can be shown. */
-export function TextField({ label, type = "text", description, multiline = false, size, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  type = "text",
+  description,
+  multiline = false,
+  size,
+  ...inputProps
+}: TextFieldProps) {
   const field = useFieldContext<string>();
   const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
   // Under the large fields, help and errors are the size of the text around them.

@@ -6,10 +6,7 @@ export interface ErrorNotice {
 
 /** The refusals the server has a stable code for, in the design's words. */
 const BY_CODE: ReadonlyMap<string, ErrorNotice> = new Map([
-  [
-    "SIGN_UP_INVITE_ONLY",
-    { title: "This address was not invited", text: "Use the link in your invitation email." },
-  ],
+  ["SIGN_UP_INVITE_ONLY", { title: "This address was not invited", text: "Use the link in your invitation email." }],
   [
     "SIGN_UP_DOMAIN_NOT_ALLOWED",
     { title: "This email domain is not allowed", text: "Use your work address or ask for an invitation." },

@@ -7,8 +7,8 @@ import { Kbd } from "@vidcastx/ui/components/kbd";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 import { BrandMark } from "#app/components/brand-mark";
-import { env } from "#app/env";
 import { CrumbLink } from "#app/components/breadcrumbs";
+import { env } from "#app/env";
 import { NewMenu } from "#app/features/shell/components/new-menu";
 import { isSettingsPath } from "#app/features/shell/constants/nav-items";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";

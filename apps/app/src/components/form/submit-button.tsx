@@ -22,7 +22,12 @@ export function SubmitButton({ children, pendingLabel, disabled, className, ...p
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(isSubmitting) => (
-        <Button type="submit" disabled={isSubmitting || disabled} className={cn(isSubmitting && busy, className)} {...props}>
+        <Button
+          type="submit"
+          disabled={isSubmitting || disabled}
+          className={cn(isSubmitting && busy, className)}
+          {...props}
+        >
           {isSubmitting ? <Spinner /> : null}
           {isSubmitting ? (pendingLabel ?? children) : children}
         </Button>

@@ -8,6 +8,8 @@ import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { FormNotice, OrDivider, QUIET_LINK, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
+import { env } from "#app/env";
 import { signInWithEmail } from "#app/features/auth/api/auth-actions";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
@@ -15,8 +17,6 @@ import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
-import { FormNotice, OrDivider, QUIET_LINK, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
-import { env } from "#app/env";
 import { errorNotice } from "#app/lib/error-notice";
 import { safeRedirectPath } from "#app/lib/redirect";
 
@@ -80,7 +80,9 @@ export function SignInForm({
         </>
       }
     >
-      {socialProviders.length > 0 && <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />}
+      {socialProviders.length > 0 && (
+        <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />
+      )}
       {socialProviders.length > 0 && passwordEnabled ? <OrDivider /> : null}
       {passwordEnabled ? (
         <form

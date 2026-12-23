@@ -41,11 +41,7 @@ describe("Create or choose an organization", () => {
   });
 
   test("opens one of the organizations the person has", async () => {
-    const api = installFakeApi().on(
-      "PUT",
-      "/api/v1/me/active-organization",
-      reply({ organizationId: SCHOOLS.id }),
-    );
+    const api = installFakeApi().on("PUT", "/api/v1/me/active-organization", reply({ organizationId: SCHOOLS.id }));
     const { user, router } = await renderInApp(
       <CreateOrganizationScreen organizations={[SCHOOLS]} canGoBack email="ada@example.test" />,
       { paths: PATHS },

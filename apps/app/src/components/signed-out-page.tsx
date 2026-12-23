@@ -56,7 +56,9 @@ export function SignedOutPage({ title, description, icon: Icon, media, children,
             ) : null}
             {children}
           </div>
-          {foot ? <div className="text-muted-foreground border-t py-4 text-center text-sm/6 md:px-8">{foot}</div> : null}
+          {foot ? (
+            <div className="text-muted-foreground border-t py-4 text-center text-sm/6 md:px-8">{foot}</div>
+          ) : null}
         </main>
       </div>
     </div>
