@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { LtiPlatformList } from "#app/features/settings/api/lti-platforms";
@@ -12,10 +13,10 @@ export function ToolSection({ tool }: { tool?: LtiPlatformList["tool"] }) {
       description={
         <>
           <span className="max-md:hidden">
-            Enter these in the platform when you add Vidcastx as an LTI 1.3 tool: a developer key in Canvas, an external
-            tool in Moodle.
+            Enter these in the platform when you add {env.VITE_PRODUCT_NAME} as an LTI 1.3 tool: a developer key in
+            Canvas, an external tool in Moodle.
           </span>
-          <span className="md:hidden">Enter these in the platform to add Vidcastx as a tool.</span>
+          <span className="md:hidden">Enter these in the platform to add {env.VITE_PRODUCT_NAME} as a tool.</span>
         </>
       }
     >

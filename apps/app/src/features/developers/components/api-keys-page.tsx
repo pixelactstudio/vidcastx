@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Edit01, Key01, Plus, SlashCircle01 } from "@untitledui/icons";
@@ -184,7 +185,7 @@ function ApiKeysContent() {
     <>
       <PageHeader
         title="API keys"
-        description="Keys let your servers call the Vidcastx API with an Authorization: Bearer header."
+        description={`Keys let your servers call the ${env.VITE_PRODUCT_NAME} API with an Authorization: Bearer header.`}
         inlineActions
         actions={
           <>

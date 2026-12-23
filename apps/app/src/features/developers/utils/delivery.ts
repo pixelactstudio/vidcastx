@@ -1,5 +1,6 @@
 import type { Step } from "#app/components/steps";
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
+import { env } from "#app/env";
 import { formatWhen } from "#app/lib/format";
 
 export const DELIVERY_STATUS_NAMES = { pending: "Pending", succeeded: "Delivered", failed: "Failed" } as const;
@@ -84,15 +85,15 @@ function givenUpStep(delivery: WebhookDelivery, { maxAttempts, endpointEnabled }
   if (count >= maxAttempts) {
     return {
       title: `${String(count)} attempts in 24 hours, none delivered`,
-      text: `${lastAnswer(delivery)} Vidcastx has stopped trying. Fix the endpoint, then resend.`,
+      text: `${lastAnswer(delivery)} ${env.VITE_PRODUCT_NAME} has stopped trying. Fix the endpoint, then resend.`,
       state: "failed",
     };
   }
   return {
     title: `Stopped after ${String(count)} ${count === 1 ? "attempt" : "attempts"}`,
     text: endpointEnabled
-      ? `${lastAnswer(delivery)} Vidcastx did not try again. Resend it to try once more.`
-      : "The endpoint was turned off, so Vidcastx did not try again. Turn it on, then resend.",
+      ? `${lastAnswer(delivery)} ${env.VITE_PRODUCT_NAME} did not try again. Resend it to try once more.`
+      : `The endpoint was turned off, so ${env.VITE_PRODUCT_NAME} did not try again. Turn it on, then resend.`,
     state: "failed",
   };
 }

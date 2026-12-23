@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -205,7 +206,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
     <>
       <PageHeader
         title="Direct uploads"
-        description="Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to Vidcastx."
+        description={`Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to ${env.VITE_PRODUCT_NAME}.`}
         actions={<ApiReferenceLink variant="outline" />}
       />
 

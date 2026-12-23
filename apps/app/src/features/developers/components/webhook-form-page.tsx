@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -108,7 +109,7 @@ function WebhookForm({ initial, webhookId, title, crumbs }: FormProps) {
       >
         <SettingsSection
           title="Endpoint"
-          description="Where Vidcastx sends the events, as a signed JSON POST."
+          description={`Where ${env.VITE_PRODUCT_NAME} sends the events, as a signed JSON POST.`}
           // On a phone the fields speak for themselves.
           className="max-md:border-b-0 max-md:pt-0 max-md:pb-6 max-md:[&>div:first-child]:sr-only"
         >

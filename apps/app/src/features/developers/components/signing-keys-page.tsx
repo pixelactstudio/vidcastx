@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Copy01, FileLock01, Plus, SlashCircle01 } from "@untitledui/icons";
@@ -70,7 +71,9 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create a signing key</DialogTitle>
-          <DialogDescription>Vidcastx makes an RS256 key pair and shows the private key once.</DialogDescription>
+          <DialogDescription>
+            {env.VITE_PRODUCT_NAME} makes an RS256 key pair and shows the private key once.
+          </DialogDescription>
         </DialogHeader>
         <form
           noValidate

@@ -1,3 +1,4 @@
+import { env } from "#app/env";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, DotsVertical, Edit01, Plus, RefreshCw01, Trash01 } from "@untitledui/icons";
@@ -146,7 +147,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         />
       ) : null}
       {targets.data?.length === 0 ? (
-        <p className="text-muted-foreground">This stream plays only through Vidcastx.</p>
+        <p className="text-muted-foreground">This stream plays only through {env.VITE_PRODUCT_NAME}.</p>
       ) : null}
       {targets.data && targets.data.length > 0 ? (
         <ul aria-label="Simulcast targets">
