@@ -315,3 +315,21 @@ export async function cachedPlaylist(
   if (text !== null) await redis.set(key, text, "EX", PLAYLIST_TTL_SECONDS);
   return text;
 }
+
+const WatchPageDetails = z.object({ views: z.number(), tags: z.array(z.string()), summary: z.string().nullable() });
+
+/** What only the watch page shows of a video. */
+export type WatchPageDetails = z.infer<typeof WatchPageDetails>;
+
+/** A video's watch page details, at most a minute old: a popular page must not ask the database per viewer. */
+export async function cachedWatchPageDetails(
+  playbackId: string,
+  load: () => Promise<WatchPageDetails>,
+): Promise<WatchPageDetails> {
+  const key = `playback:details:${playbackId}`;
+  const cached = await redis.get(key);
+  if (cached) return WatchPageDetails.parse(JSON.parse(cached));
+  const details = await load();
+  await redis.set(key, JSON.stringify(details), "EX", PLAYABLE_TTL_SECONDS);
+  return details;
+}

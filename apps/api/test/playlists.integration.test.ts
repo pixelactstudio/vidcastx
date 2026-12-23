@@ -151,6 +151,7 @@ describe("playlists", () => {
     }>(page);
     expect(body.title).toBe("Showcase");
     expect(body.videos).toHaveLength(1);
+    expect(body).toMatchObject({ branding: { name: null, logoUrl: null } });
     expect(body.videos[0]).toMatchObject({ playbackId: shown.playbackId, title: "Lesson 1" });
     expect(body.videos[0]?.posterUrl).toContain(`/playback/${shown.playbackId}/thumbnail.jpg`);
     expect(JSON.stringify(body)).not.toContain(shown.id);

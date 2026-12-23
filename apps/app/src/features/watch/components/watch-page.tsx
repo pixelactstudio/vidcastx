@@ -1,26 +1,21 @@
 import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import { useRef, useState } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-
 import type { AppPlayerOptions } from "#app/components/app-player";
-import type { PlaybackLoad, ViewerPage } from "#app/features/watch/api/playback.functions";
-import type { PageBranding } from "#app/features/watch/utils/viewer-page";
-import { ChaptersList } from "#app/components/chapters-list";
-import { CopyField } from "#app/components/copy-field";
-import { EmbedSnippets } from "#app/components/embed-snippets";
-import { LocalDate } from "#app/components/local-date";
+import type { PlaybackInfo, PlaybackLoad, ViewerPage } from "#app/features/watch/api/playback.functions";
+import { CopyButton } from "#app/components/copy-button";
+import { PublicShell } from "#app/components/public-shell";
 import { env } from "#app/env";
+import { EmbedDialog } from "#app/features/watch/components/embed-dialog";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
-import { PublicTranscript } from "#app/features/watch/components/public-transcript";
-import { ReportVideoDialog } from "#app/features/watch/components/report-video-dialog";
+import { PublicVideoDetails } from "#app/features/watch/components/public-video-details";
 import { ResumePrompt } from "#app/features/watch/components/resume-prompt";
 import { ViewerGate } from "#app/features/watch/components/viewer-gate";
+import { WatchSidePanel } from "#app/features/watch/components/watch-side-panel";
 import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
 import { isGateFailure } from "#app/features/watch/utils/playback-load";
 import { accentVariables, brandedPlayerOptions, siteName } from "#app/features/watch/utils/viewer-page";
-import { formatDuration } from "#app/lib/format";
 import { buildShareLinks } from "#app/lib/share-links";
 
 interface WatchPageProps {
@@ -38,118 +33,65 @@ interface WatchContentProps {
   options?: AppPlayerOptions;
 }
 
-function ShareSection({
-  playbackId,
-  title,
-  aspectRatio,
-}: {
-  playbackId: string;
-  title: string;
-  aspectRatio: string | null;
-}) {
-  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, playbackId);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Share</CardTitle>
-        <CardDescription>Send the link, or embed the video on your own site.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <CopyField id="watch-link" label="Link" value={watchUrl} />
-        <EmbedSnippets playbackId={playbackId} title={title} aspectRatio={aspectRatio} />
-      </CardContent>
-    </Card>
-  );
-}
-
 function WatchContent({ playback, token, startAt, options }: WatchContentProps) {
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
-  const chapters = playback.chapters ?? [];
   const progress = useViewerProgress(playback.playbackId, token, playback.duration);
   // A link that asks for a start time wins over the saved place.
   const resumeAt = playback.live || startAt !== undefined ? null : progress.resumeAt;
 
   return (
-    <article className="flex flex-col gap-6">
-      <PublicPlayer
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <article className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-4">
+        <div className="overflow-hidden rounded-xl">
+          <PublicPlayer
+            playback={playback}
+            token={token}
+            startAt={startAt}
+            options={options}
+            handle={playerHandle}
+            onTimeUpdate={(seconds) => {
+              setCurrentTime(Math.floor(seconds));
+              if (!playback.live) progress.onTimeUpdate(seconds);
+            }}
+            onPause={progress.flush}
+            onEnded={progress.flush}
+          />
+        </div>
+        {resumeAt === null ? null : (
+          <ResumePrompt
+            at={resumeAt}
+            onResume={() => {
+              playerHandle.current?.seekTo(resumeAt);
+              progress.dismiss();
+            }}
+            onDismiss={progress.dismiss}
+          />
+        )}
+        <PublicVideoDetails playback={playback} token={token} currentTime={currentTime} />
+      </article>
+      <WatchSidePanel
         playback={playback}
         token={token}
-        startAt={startAt}
-        options={options}
-        handle={playerHandle}
-        onTimeUpdate={(seconds) => {
-          setCurrentTime(Math.floor(seconds));
-          if (!playback.live) progress.onTimeUpdate(seconds);
-        }}
-        onPause={progress.flush}
-        onEnded={progress.flush}
-      />
-      {resumeAt === null ? null : (
-        <ResumePrompt
-          at={resumeAt}
-          onResume={() => {
-            playerHandle.current?.seekTo(resumeAt);
-            progress.dismiss();
-          }}
-          onDismiss={progress.dismiss}
-        />
-      )}
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">{playback.title}</h1>
-          <p className="text-muted-foreground text-sm">
-            {playback.duration === null ? null : `${formatDuration(playback.duration)} · `}
-            <LocalDate value={playback.createdAt} />
-          </p>
-        </div>
-        {playback.live ? null : <ReportVideoDialog playbackId={playback.playbackId} token={token} />}
-      </header>
-      {playback.description ? <p className="text-sm whitespace-pre-wrap">{playback.description}</p> : null}
-      {chapters.length > 0 ? (
-        <section className="flex flex-col gap-2" aria-label="Chapters">
-          <h2 className="text-muted-foreground text-sm font-medium">Chapters</h2>
-          <ChaptersList
-            chapters={chapters}
-            currentTime={currentTime}
-            onSeek={(seconds) => {
-              playerHandle.current?.seekTo(seconds);
-            }}
-          />
-        </section>
-      ) : null}
-      <PublicTranscript
-        playbackId={playback.playbackId}
-        token={token}
-        title={playback.title}
         currentTime={currentTime}
         onSeek={(seconds) => {
           playerHandle.current?.seekTo(seconds);
         }}
       />
-      {/* A signed video's link only works with its token, so there is nothing safe to hand out. */}
-      {token ? null : (
-        <ShareSection playbackId={playback.playbackId} title={playback.title} aspectRatio={playback.aspectRatio} />
-      )}
-    </article>
+    </div>
   );
 }
 
-/** The organization's logo and name, else this install's product name. */
-function BrandHeader({ branding }: { branding: PageBranding | null | undefined }) {
-  const name = siteName(branding, env.VITE_PRODUCT_NAME);
+/** The header's "Copy link" and "Embed", for a video whose link anyone can use. */
+function HeaderActions({ playback }: { playback: PlaybackInfo }) {
+  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, playback.playbackId);
   return (
-    <header className="flex items-center gap-2">
-      {branding?.logoUrl ? (
-        <img
-          src={branding.logoUrl}
-          alt=""
-          className="h-6 w-auto max-w-32 object-contain"
-          referrerPolicy="no-referrer"
-        />
-      ) : null}
-      <p className="text-muted-foreground text-sm font-medium tracking-wide">{name}</p>
-    </header>
+    <>
+      <CopyButton value={watchUrl} label="Copy link" size="default" />
+      <div className="max-sm:hidden">
+        <EmbedDialog playbackId={playback.playbackId} title={playback.title} aspectRatio={playback.aspectRatio} />
+      </div>
+    </>
   );
 }
 
@@ -158,11 +100,12 @@ export function WatchPage({ page, startAt, options = {}, onUnlock }: WatchPagePr
   const { load, settings, token } = page;
   const branding = settings?.branding;
   return (
-    <div
-      className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6"
+    <PublicShell
+      brandName={branding?.name}
+      logoUrl={branding?.logoUrl}
       style={accentVariables(branding?.accentColor)}
+      actions={load.ok && !token ? <HeaderActions playback={load.playback} /> : null}
     >
-      <BrandHeader branding={branding} />
       {load.ok ? (
         <WatchContent
           playback={load.playback}
@@ -174,12 +117,13 @@ export function WatchPage({ page, startAt, options = {}, onUnlock }: WatchPagePr
         <ViewerGate
           failure={load.failure}
           playbackId={page.playbackId}
+          organization={siteName(branding, env.VITE_PRODUCT_NAME)}
           returnTo={`/v/${page.playbackId}`}
           onUnlock={onUnlock}
         />
       ) : (
         <PlaybackUnavailable failure={load.failure} />
       )}
-    </div>
+    </PublicShell>
   );
 }

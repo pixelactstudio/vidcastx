@@ -37,6 +37,7 @@ const stored = {
   encodingPreset: null,
   brandName: null,
   brandAccentColor: null,
+  showViewCount: true,
   brandLogoUrl: null,
   brandPlayerColor: null,
   watchPageEnabled: true,
@@ -182,7 +183,12 @@ describe("Defaults page", () => {
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
-        { watchPageEnabled: false, embedEnabled: true, embedDomains: ["example.com", "*.acme.io"] },
+        {
+          watchPageEnabled: false,
+          showViewCount: true,
+          embedEnabled: true,
+          embedDomains: ["example.com", "*.acme.io"],
+        },
       ]);
     });
   });

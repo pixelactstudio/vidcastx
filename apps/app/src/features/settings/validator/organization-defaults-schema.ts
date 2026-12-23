@@ -98,6 +98,7 @@ export type BrandingValues = z.infer<typeof BrandingSchema>;
 
 export const ViewerPagesSchema = z.object({
   watchPageEnabled: z.boolean(),
+  showViewCount: z.boolean(),
   embedEnabled: z.boolean(),
   /** One host name per line; empty: any site. */
   embedDomains: DomainListSchema,

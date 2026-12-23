@@ -4,7 +4,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Public pages (watch, embed, playlist) mark their root `data-public-page`: they are dark whatever the theme. */
+@custom-variant dark (&:is(.dark *, :root:has([data-public-page]) *));
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
@@ -216,7 +217,13 @@
   --code-key: #7dd3fc;
 }
 
-.dark {
+:root:has([data-public-page]) {
+  /* Over the inline style the theme script sets. */
+  color-scheme: dark !important;
+}
+
+.dark,
+:root:has([data-public-page]) {
   --canvas: #000000;
   --background: #090b0c;
   --foreground: #f9fbfb;

@@ -53,6 +53,7 @@ type OwnPart = z.infer<typeof OwnPartSchema>;
 const OrgPartSchema = z.object({
   watchPageEnabled: z.boolean(),
   embedEnabled: z.boolean(),
+  showViewCount: z.boolean(),
   embedDomains: z.array(z.string()).nullable(),
   ipAllowList: z.array(z.string()).nullable(),
   ipDenyList: z.array(z.string()).nullable(),
@@ -79,6 +80,8 @@ export interface ViewerSettings extends PlaybackRestrictions {
   access: ViewerAccessMode;
   watchPage: boolean;
   embed: boolean;
+  /** The organization shows view counts on its public pages. */
+  showViewCount: boolean;
   callsToAction: StoredCallToAction[];
   branding: ViewerBranding;
 }
@@ -124,6 +127,7 @@ async function loadOrgPart(orgId: string): Promise<OrgPart> {
   return {
     watchPageEnabled: row.watchPageEnabled,
     embedEnabled: row.embedEnabled,
+    showViewCount: row.showViewCount,
     embedDomains: row.embedDomains,
     ipAllowList: row.ipAllowList,
     ipDenyList: row.ipDenyList,
@@ -151,6 +155,20 @@ async function cached<T>(key: string, schema: z.ZodType<T>, load: () => Promise<
   return value;
 }
 
+function brandingOf(org: OrgPart): ViewerBranding {
+  return {
+    name: org.brandName,
+    logoUrl: org.brandLogoUrl,
+    accentColor: org.brandAccentColor,
+    playerColor: org.brandPlayerColor ?? org.brandAccentColor,
+  };
+}
+
+/** The organization's look (cached), for pages that show more than one video, such as a playlist. */
+export async function organizationBranding(orgId: string): Promise<ViewerBranding> {
+  return brandingOf(await cached(orgKey(orgId), OrgPartSchema, async () => loadOrgPart(orgId)));
+}
+
 /** The organization's settings fill in what the video leaves null. Pure, for the tests. */
 export function resolveViewerSettings(own: OwnPart, org: OrgPart): ViewerSettings {
   const video = own.video;
@@ -162,13 +180,9 @@ export function resolveViewerSettings(own: OwnPart, org: OrgPart): ViewerSetting
     embedDomains: video?.embedDomains ?? org.embedDomains ?? [],
     ipAllowList: video?.ipAllowList ?? org.ipAllowList ?? [],
     ipDenyList: video?.ipDenyList ?? org.ipDenyList ?? [],
+    showViewCount: org.showViewCount,
     callsToAction: video?.callsToAction ?? [],
-    branding: {
-      name: org.brandName,
-      logoUrl: org.brandLogoUrl,
-      accentColor: org.brandAccentColor,
-      playerColor: org.brandPlayerColor ?? org.brandAccentColor,
-    },
+    branding: brandingOf(org),
   };
 }
 

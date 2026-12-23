@@ -25,6 +25,8 @@ interface AppPlayerProps {
   onTimeUpdate?: (seconds: number) => void;
   /** Called when the video plays to its end (a playlist moves on). */
   onEnded?: () => void;
+  /** Called when playback starts or resumes. */
+  onPlay?: () => void;
   /** Called when playback pauses (progress is reported then). */
   onPause?: () => void;
   /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
@@ -48,6 +50,7 @@ export function AppPlayer({
   onTimeUpdate,
   onEnded,
   onPause,
+  onPlay,
   fill = false,
   countViews = true,
   options = {},
@@ -63,6 +66,7 @@ export function AppPlayer({
       onTimeUpdate={onTimeUpdate}
       onEnded={onEnded}
       onPause={onPause}
+      onPlay={onPlay}
       disableTracking={options.disableTracking === true || !countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(

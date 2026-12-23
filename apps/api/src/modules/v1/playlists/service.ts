@@ -9,6 +9,7 @@ import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-sch
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 import { posterUrl } from "../playback/urls";
+import { organizationBranding } from "../viewer-access/settings";
 import { MAX_PLAYLIST_VIDEOS } from "./model";
 
 type Playlist = typeof playlists.$inferSelect;
@@ -256,6 +257,7 @@ export const PlaylistService = {
         playbackId: playlists.playbackId,
         title: playlists.title,
         description: playlists.description,
+        orgId: playlists.orgId,
       })
       .from(playlists)
       .innerJoin(organization, eq(organization.id, playlists.orgId))
@@ -297,6 +299,7 @@ export const PlaylistService = {
         aspectRatio: row.aspectRatio,
         posterUrl: row.thumbnail === null ? null : posterUrl(row.playbackId),
       })),
+      branding: await organizationBranding(playlist.orgId),
     };
   },
 };

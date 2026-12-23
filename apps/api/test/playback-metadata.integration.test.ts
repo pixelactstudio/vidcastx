@@ -2,6 +2,9 @@ import { app } from "@server/app";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { describe, expect, it } from "vitest";
 
+import { db } from "@vidcastx/database/client";
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
+import { videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { useTestApp } from "./helpers/app";
@@ -72,6 +75,9 @@ describe("GET /api/v1/playback/:playbackId", () => {
       hasVideo: true,
       downloads: [],
       callsToAction: [],
+      views: 0,
+      tags: [],
+      summary: null,
     });
   });
 
@@ -106,6 +112,51 @@ describe("GET /api/v1/playback/:playbackId", () => {
     for (const playbackId of ["pb_doesnotexist", trashed.playbackId, queued.playbackId]) {
       expect((await get(playbackId)).status).toBe(404);
     }
+  });
+});
+
+async function seedDetailed() {
+  const orgId = await createOrganization();
+  const video = await insertVideo(orgId, { status: "ready", visibility: "public", views: 12, tags: ["pricing"] });
+  await db.insert(videoSummaries).values({ videoId: video.id, mediumSummary: "Why we self-host." });
+  return video;
+}
+
+describe("watch page details", () => {
+  interface Details {
+    views?: number;
+    tags?: string[];
+    summary?: string | null;
+  }
+
+  async function detailsOf(playbackId: string) {
+    return (await (await get(playbackId)).json()) as Details;
+  }
+
+  it("gives the view count, tags and AI summary", async () => {
+    const video = await seedDetailed();
+    expect(await detailsOf(video.playbackId)).toMatchObject({
+      views: 12,
+      tags: ["pricing"],
+      summary: "Why we self-host.",
+    });
+  });
+
+  it("leaves the view count out when the organization hides it", async () => {
+    const video = await seedDetailed();
+    await db.insert(organizationSettings).values({ orgId: video.orgId, showViewCount: false });
+    const body = await detailsOf(video.playbackId);
+    expect(body.views).toBeUndefined();
+    expect(body.tags).toEqual(["pricing"]);
+  });
+
+  it("leaves all of them out when the watch page is off", async () => {
+    const video = await seedDetailed();
+    await db.insert(organizationSettings).values({ orgId: video.orgId, watchPageEnabled: false });
+    const body = await detailsOf(video.playbackId);
+    expect(body).not.toHaveProperty("views");
+    expect(body).not.toHaveProperty("tags");
+    expect(body).not.toHaveProperty("summary");
   });
 });
 

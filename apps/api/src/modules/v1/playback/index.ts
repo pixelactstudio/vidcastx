@@ -1,3 +1,4 @@
+import type { ViewerSettings } from "@server/modules/v1/viewer-access/settings";
 import type { ObjectInfo } from "@vidcastx/storage";
 import { recordLiveViewer } from "@server/live/viewers";
 import { WHEP_SESSION_ID } from "@server/live/whep";
@@ -164,6 +165,22 @@ const PlaybackMetadataResponse = t.Object({
     t.String({ description: "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)" }),
   ),
   createdAt: t.Date(),
+  views: t.Optional(
+    t.Integer({
+      description:
+        "Views counted so far. Absent for a live stream, when the watch page is off, or when the organization hides view counts.",
+    }),
+  ),
+  tags: t.Optional(
+    t.Array(t.String(), { description: "The video's tags. Absent for a live stream or when the watch page is off." }),
+  ),
+  summary: t.Optional(
+    t.Nullable(
+      t.String({
+        description: "The AI summary; null when there is none. Absent for a live stream or when the watch page is off.",
+      }),
+    ),
+  ),
   chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
   captions: t.Optional(
     t.Array(
@@ -249,6 +266,13 @@ const PlaybackMetadataResponse = t.Object({
 type HeaderMap = Record<string, string | number>;
 
 type IncomingRequest = Parameters<typeof requestClientIp>[0];
+
+/** The fields only a watch page shows, so only for a video whose watch page is on. */
+async function watchPageFields(videoPlaybackId: string, settings: ViewerSettings | null) {
+  if (!settings?.watchPage) return {};
+  const { views, ...details } = await PlaybackService.watchPageDetails(videoPlaybackId);
+  return settings.showViewCount ? { views, ...details } : details;
+}
 
 /**
  * `PlaybackService.authorize`, then the viewer restrictions of the video or stream (MKT-03, MKT-06):
@@ -674,7 +698,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         PlaybackService.metadata(access.playable, access.grant),
         viewerSettings(params.playbackId),
       ]);
-      return { ...metadata, callsToAction: settings?.callsToAction ?? [] };
+      const details = await watchPageFields(access.playable.videoPlaybackId, settings);
+      return { ...metadata, ...details, callsToAction: settings?.callsToAction ?? [] };
     },
     {
       params: PlaybackParams,
@@ -682,7 +707,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get playback metadata", {
         auth: "public",
         description:
-          "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+          "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action and, while its watch page is on, its view count, tags and AI summary. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
       }),
       response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },

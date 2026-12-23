@@ -15,11 +15,22 @@ function page(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-body{font:15px/1.5 system-ui,sans-serif;margin:24px;color:#111;background:#fff}
-ul{list-style:none;padding:0;margin:16px 0}li{border-bottom:1px solid #ddd;padding:8px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
-button{font:inherit;padding:6px 12px;border:1px solid #888;border-radius:6px;background:#f5f5f5;cursor:pointer}
-input{font:inherit;padding:6px 8px;border:1px solid #888;border-radius:6px}
-.muted{color:#666}
+body{font:14px/1.45 system-ui,sans-serif;margin:0;padding:32px;color:#161b1d;background:#fff}
+h1{font-size:20px;margin:0}p{margin:4px 0;color:#4b585b}
+.top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
+.brand{display:flex;gap:6px;align-items:center;font-weight:600;font-size:16px;color:#161b1d}
+.brand i{width:20px;height:20px;border-radius:6px;background:#ff4d00}
+.search{display:flex;gap:8px;margin:20px 0}
+input[type=search]{flex:1;min-width:0;font:inherit;padding:8px 12px;border:1px solid #d0d6d8;border-radius:8px}
+button{font:inherit;font-weight:600;padding:7px 14px;border:1px solid #d0d6d8;border-radius:8px;background:#fff;color:#394447;cursor:pointer}
+button:hover,button:focus-visible{background:#d83c00;border-color:#d83c00;color:#fff}
+ul{list-style:none;padding:0;margin:0;border:1px solid #e3e7e8;border-radius:12px;overflow:hidden}
+li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid #e3e7e8}li:first-child{border-top:0}
+li .title{flex:1;min-width:0;font-weight:500}
+.time{font-family:ui-monospace,monospace;color:#4b585b}
+.muted{color:#67787c}
+.error{min-height:80vh;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center}
+.error span{display:flex;width:48px;height:48px;align-items:center;justify-content:center;border-radius:50%;background:#ffe4e6;color:#e11d48;font-size:22px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -30,7 +41,10 @@ ${body}
 
 /** A page that tells the person what went wrong, without internals. */
 export function errorPage(message: string): string {
-  return page("Could not open the video", `<h1>Could not open the video</h1><p>${escapeHtml(message)}</p>`);
+  return page(
+    "Could not open the video",
+    `<main class="error"><span aria-hidden="true">&#9888;</span><h1>Could not open the video</h1><p>${escapeHtml(message)}</p></main>`,
+  );
 }
 
 export interface PickableVideo {
@@ -50,16 +64,19 @@ export function pickerPage(options: { session: string; query: string; videos: Pi
   const session = escapeHtml(options.session);
   const items = options.videos
     .map(
-      (video) => `<li><span>${escapeHtml(video.title)} <span class="muted">${duration(video.duration)}</span></span>
-<form method="post" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="hidden" name="videoId" value="${escapeHtml(video.id)}"><button type="submit">Add</button></form></li>`,
+      (
+        video,
+      ) => `<li><span class="title">${escapeHtml(video.title)}</span><span class="time">${duration(video.duration)}</span>
+<form method="post" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="hidden" name="videoId" value="${escapeHtml(video.id)}"><button type="submit">+ Add</button></form></li>`,
     )
     .join("\n");
   const list = options.videos.length > 0 ? `<ul>${items}</ul>` : `<p class="muted">No ready video matches.</p>`;
   return page(
     "Add a video",
-    `<h1>Add a video</h1>
-<form method="get" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="search" name="q" value="${escapeHtml(options.query)}" aria-label="Search videos" placeholder="Search by title"> <button type="submit">Search</button></form>
-${list}`,
+    `<div class="top"><div><h1>Add a video</h1><p>Pick a ready video for this course.</p></div><span class="brand"><i aria-hidden="true"></i>Vidcastx</span></div>
+<form class="search" method="get" action="deep-link"><input type="hidden" name="session" value="${session}"><input type="search" name="q" value="${escapeHtml(options.query)}" aria-label="Search videos" placeholder="Search by title"><button type="submit">Search</button></form>
+${list}
+<p class="muted">Only ready videos are listed.</p>`,
   );
 }
 

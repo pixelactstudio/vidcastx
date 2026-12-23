@@ -786,6 +786,18 @@ function ViewerPagesSection({ settings, canEdit }: SectionProps) {
             />
           )}
         </form.Field>
+        <form.Field name="showViewCount">
+          {(field) => (
+            <SwitchRow
+              id="show-view-count"
+              disabled={!canEdit}
+              label="View counts"
+              description="Off: public pages do not show how often a video was viewed."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
         <form.Field name="embedEnabled">
           {(field) => (
             <SwitchRow

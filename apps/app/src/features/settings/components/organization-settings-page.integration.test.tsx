@@ -31,6 +31,7 @@ const settings = {
   requireTwoFactor: false,
   brandName: null,
   brandAccentColor: null,
+  showViewCount: true,
   brandLogoUrl: null,
   updatedAt: "2026-12-10T00:00:00.000Z",
   instanceDefaults: {
