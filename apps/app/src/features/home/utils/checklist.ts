@@ -24,9 +24,9 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
   const steps: (SetupStep | null)[] = [
     facts.systemIssues === null ? null : { id: "system", done: facts.systemIssues === 0 },
     facts.videos === null ? null : { id: "upload", done: facts.videos > 0 },
+    facts.members === null ? null : { id: "invite", done: facts.members > 1 },
     facts.apiKeys === null ? null : { id: "api-key", done: facts.apiKeys > 0 },
     facts.webhooks === null ? null : { id: "webhook", done: facts.webhooks > 0 },
-    facts.members === null ? null : { id: "invite", done: facts.members > 1 },
     facts.liveStreams === null ? null : { id: "live", done: facts.liveStreams > 0 },
   ];
   return steps.filter((step) => step !== null);

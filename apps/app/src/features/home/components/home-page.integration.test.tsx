@@ -4,49 +4,76 @@ import { describe, expect, test } from "vitest";
 
 import { HomePage } from "#app/features/home/components/home-page";
 import { CreateActionsProvider } from "#app/features/shell";
-import { failure, installFakeApi, reply } from "#app/test/fake-api";
-import { liveStream, systemStatus, videoDetail } from "#app/test/fixtures";
+import { installFakeApi, reply } from "#app/test/fake-api";
+import { systemStatus, videoDetail } from "#app/test/fixtures";
 import { renderInApp, TEST_ORG } from "#app/test/render";
 
 const ROUTES = [
   "/videos",
-  "/library",
-  "/analytics",
   "/videos/$videoId",
-  "/live/streams",
   "/live/$liveStreamId",
   "/developers/api-keys",
   "/developers/webhooks",
-  "/developers/uploads",
   "/members",
+  "/reports",
   "/settings/system",
-  "/settings/usage",
 ];
 
-const COUNTS: Record<string, number> = { all: 12, ready: 9, queued: 1, processing: 1, failed: 1 };
+const NOTHING = { count: 0, items: [] };
 
-const ANALYTICS = {
-  totals: { views: 48_210, uniqueViewers: 0, watchSeconds: 0, completions: 0, completionRate: 0 },
-  previousTotals: { views: 44_600, uniqueViewers: 0, watchSeconds: 0, completions: 0, completionRate: 0 },
+const ATTENTION = {
+  total: 6,
+  failedVideos: {
+    count: 1,
+    items: [
+      {
+        id: "vid_broken",
+        title: "IMG_4471.MOV",
+        thumbnailUrl: null,
+        failureReason: "The file has no video track",
+        failureCode: "no_video_stream",
+        folder: { id: "fld_1", name: "Exhibition films" },
+        createdAt: "2026-12-04T10:00:00.000Z",
+      },
+    ],
+  },
+  unreadCaptions: NOTHING,
+  pendingReviews: {
+    count: 3,
+    oldestRequestedAt: "2026-12-03T10:00:00.000Z",
+    items: [{ id: "vid_1", title: "Quarterly review", thumbnailUrl: null, requestedAt: null, requestedBy: null }],
+  },
+  openReports: {
+    count: 2,
+    items: [],
+  },
 };
 
-function fakeHomeServer({
-  liveOff = false,
-  issues = [],
-}: { liveOff?: boolean; issues?: ReturnType<typeof systemStatus>["issues"] } = {}) {
-  const recent = [
-    videoDetail({ id: "vid_1", title: "Quarterly review" }),
-    videoDetail({ id: "vid_2", title: "Onboarding walkthrough", status: "processing" }),
-  ];
-  const api = installFakeApi()
-    .on("GET", "/api/v1/videos", ({ query }) => {
-      const limit = Number(query.get("limit") ?? "20");
-      const total = COUNTS[query.get("status") ?? "all"] ?? 0;
-      return reply({ page: 1, limit, total, storedBytes: 0, nextCursor: null, videos: limit === 1 ? [] : recent });
-    })
+const HOME = {
+  attention: ATTENTION,
+  inProgress: {
+    count: 2,
+    items: [
+      { id: "vid_2", title: "Low tide walk", thumbnailUrl: null, status: "processing", progress: 64 },
+      { id: "vid_3", title: "Tide talk", thumbnailUrl: null, status: "queued", progress: null, queuePosition: 1 },
+    ],
+  },
+  liveNow: {
+    count: 1,
+    items: [
+      { id: "ls_live", name: "Town hall", playbackId: "pb_live", status: "active", startedAt: null, viewers: 12 },
+    ],
+  },
+};
+
+function fakeHomeServer({ videos = 12, home = HOME }: { videos?: number; home?: object } = {}) {
+  const recent = videos === 0 ? [] : [videoDetail({ id: "vid_1", title: "Quarterly review" })];
+  return installFakeApi()
+    .on("GET", "/api/v1/home", reply(home))
+    .on("GET", "/api/v1/videos", reply({ page: 1, limit: 6, total: videos, storedBytes: 0, videos: recent }))
     .on("GET", "/api/v1/api-keys", reply({ keys: [] }))
     .on("GET", "/api/v1/webhooks", reply({ webhooks: [] }))
-    .on("GET", "/api/v1/system/status", reply(systemStatus({ issues })))
+    .on("GET", "/api/v1/system/status", reply(systemStatus({ issues: [] })))
     .on(
       "GET",
       "/api/auth/organization/list-members",
@@ -57,121 +84,65 @@ function fakeHomeServer({
     )
     .on(
       "GET",
-      "/api/auth/organization/list-invitations",
-      reply([{ id: "inv_1", email: "sam@example.test", role: "member", status: "pending" }]),
-    )
-    .on("GET", "/api/v1/organization/analytics", reply(ANALYTICS))
-    .on("GET", "/api/v1/organization/usage", reply({ storage: { bytes: 2 * 1024 ** 3, measuredOn: "2026-12-21" } }));
-  if (liveOff) api.on("GET", "/api/v1/live-streams", failure(404, "Not found"));
-  else
-    api.on(
-      "GET",
       "/api/v1/live-streams",
-      reply({
-        page: 1,
-        limit: 100,
-        total: 2,
-        nextCursor: null,
-        liveStreams: [
-          liveStream({ id: "ls_live", name: "Town hall", status: "active" }),
-          liveStream({ id: "ls_idle", name: "Weekly standup" }),
-        ],
-      }),
+      reply({ page: 1, limit: 100, total: 0, nextCursor: null, liveStreams: [] }),
     );
-  return api;
 }
 
-async function renderHome() {
+async function renderHome(role: "owner" | "viewer" = "owner") {
   return renderInApp(
     <CreateActionsProvider>
       <HomePage userName="Maya Chen" />
     </CreateActionsProvider>,
-    { paths: ROUTES },
+    { paths: ROUTES, role },
   );
 }
 
 describe("Home page", () => {
-  test("greets the user and sums up the library", async () => {
+  test("says what needs attention, with the way to deal with it", async () => {
     fakeHomeServer();
     await renderHome();
 
-    expect(await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Maya$/ })).toBeVisible();
-    expect(screen.getByText(new RegExp(`^${TEST_ORG.name} · self-hosted on `))).toBeVisible();
-    const glance = within(screen.getByRole("region", { name: "At a glance" }));
-    expect(await glance.findByText("12")).toBeVisible();
-    expect(await glance.findByText("48.2k")).toBeVisible();
-    expect(glance.getByText("+8.1%")).toBeVisible();
-    expect(await glance.findByText("2.0 GB")).toBeVisible();
-    expect(await glance.findByText("1 queued")).toBeVisible();
-    expect(glance.getByRole("link", { name: "Videos processing" })).toHaveAttribute(
-      "href",
-      "/videos?status=processing",
-    );
+    const attention = within(await screen.findByRole("list", { name: "Needs attention" }));
+    expect(attention.getByRole("link", { name: "IMG_4471.MOV failed" })).toHaveAttribute("href", "/videos/vid_broken");
+    expect(attention.getByText(/The file has no video track · Exhibition films · Dec 4/)).toBeInTheDocument();
+    expect(attention.getByRole("button", { name: "Replace file" })).toBeInTheDocument();
+    expect(attention.getByText("3 videos wait for your review")).toBeInTheDocument();
+    expect(attention.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/videos?review=pending");
+    expect(attention.getByRole("link", { name: "Open reports" })).toHaveAttribute("href", "/reports");
   });
 
-  test("shows what is in the pipeline, what runs first", async () => {
+  test("shows what is in progress, who is live and the newest videos", async () => {
     fakeHomeServer();
     await renderHome();
 
-    const rows = within(await screen.findByRole("list", { name: "Pipeline" })).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("Onboarding walkthrough");
-    expect(rows[0]).toHaveTextContent("Transcoding");
-    expect(rows[1]).toHaveTextContent("Quarterly review");
-  });
-
-  test("shows members who is on the team", async () => {
-    fakeHomeServer();
-    await renderHome();
-
-    expect(await screen.findByText("1 member · 1 pending invitation")).toBeVisible();
-  });
-
-  test("lists the newest videos and who is live", async () => {
-    fakeHomeServer();
-    await renderHome();
-
+    const running = within(await screen.findByRole("list", { name: "In progress" }));
+    expect(running.getByText("Processing 64%")).toBeInTheDocument();
+    expect(running.getByText("Queued, next in line")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Live now" })).getByText("12 watching")).toBeInTheDocument();
     const recent = within(await screen.findByRole("list", { name: "Recent videos" }));
     expect(recent.getByRole("link", { name: "Quarterly review" })).toHaveAttribute("href", "/videos/vid_1");
-    const live = within(await screen.findByRole("list", { name: "Live now" }));
-    expect(live.getByText("Town hall")).toBeVisible();
-    expect(live.queryByText("Weekly standup")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All 12 videos" })).toHaveAttribute("href", "/videos");
   });
 
-  test("ticks off the setup steps the organization has done", async () => {
-    fakeHomeServer();
+  test("walks through the setup before the first video", async () => {
+    fakeHomeServer({ videos: 0, home: { attention: null, inProgress: NOTHING, liveNow: null } });
     await renderHome();
 
-    expect(await screen.findByText(/^3 of 6 done/)).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Welcome, Maya" })).toBeInTheDocument();
+    expect(screen.getByText(`${TEST_ORG.name} has no videos yet. Start with one, the rest can wait.`)).toBeInTheDocument();
+    expect(await screen.findByText("1 of 6 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", "/developers/api-keys");
     expect(screen.getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/members");
-    expect(screen.queryByRole("button", { name: "Upload your first video" })).not.toBeInTheDocument();
   });
 
-  test("sends an owner to the System page when the server needs attention (WEB-32)", async () => {
-    fakeHomeServer({
-      issues: [
-        {
-          id: "email-off",
-          severity: "warning",
-          message: "Email is not configured.",
-          docsPath: "/docs/self-hosting/email",
-        },
-      ],
-    });
-    await renderHome();
+  test("gives a viewer the new videos and nothing to change", async () => {
+    fakeHomeServer({ home: { attention: null, inProgress: NOTHING, liveNow: null } });
+    await renderHome("viewer");
 
-    expect(await screen.findByRole("link", { name: "Fix the server's setup" })).toHaveAttribute(
-      "href",
-      "/settings/system",
-    );
-    expect(screen.getByText(/^2 of 6 done/)).toBeVisible();
-  });
-
-  test("leaves live streaming out when the server has it off", async () => {
-    fakeHomeServer({ liveOff: true });
-    await renderHome();
-
-    expect(await screen.findByText(/^2 of 5 done/)).toBeVisible();
-    expect(screen.queryByText("Live now")).not.toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "New videos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Needs attention")).not.toBeInTheDocument();
+    expect(screen.queryByText("Build with the API")).not.toBeInTheDocument();
   });
 });

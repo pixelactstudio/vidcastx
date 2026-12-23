@@ -5,6 +5,8 @@ import {
   formatDate,
   formatDateTime,
   formatDayOrTime,
+  formatShortDate,
+  formatTime,
   formatDuration,
   formatCompact,
   formatLength,
@@ -110,5 +112,17 @@ describe("formatDateTime", () => {
 
   it("shows a dash for a value that is not a date", () => {
     expect(formatDateTime("not a date")).toBe("—");
+  });
+});
+
+describe("formatShortDate and formatTime", () => {
+  it("leave out the year, and say the time of day", () => {
+    expect(formatShortDate("2026-12-04T11:08:00Z", "UTC")).toBe("Dec 4");
+    expect(formatTime("2026-12-04T11:08:00Z", "UTC")).toBe("11:08 AM");
+  });
+
+  it("show a dash for a value that is no date", () => {
+    expect(formatShortDate("soon")).toBe("—");
+    expect(formatTime("soon")).toBe("—");
   });
 });
