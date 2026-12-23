@@ -78,6 +78,19 @@ export function useSetPlaylistVideos(playlistId: string) {
   });
 }
 
+/** Moves one video to a position (0 is first); the API shifts the ones in between. */
+export function useMovePlaylistVideo(playlistId: string) {
+  const store = useStorePlaylist();
+  return useMutation({
+    mutationFn: async ({ videoId, position }: { videoId: string; position: number }) =>
+      unwrap(await playlists({ id: playlistId }).videos({ videoId }).patch({ position })),
+    onSuccess: async (playlist) => {
+      await store(playlist);
+    },
+    onError: reportFailure("Could not move the video"),
+  });
+}
+
 /** Adds several videos to the end of a playlist, in order; the ones it holds already stay where they are. */
 export function useAddToPlaylist() {
   const store = useStorePlaylist();

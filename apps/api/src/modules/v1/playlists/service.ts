@@ -2,7 +2,7 @@ import type { Principal } from "@server/auth/principal";
 import { canEditVideo } from "@server/auth/principal";
 import { stillUrl } from "@server/modules/v1/videos/presenter";
 
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, sql } from "@vidcastx/database";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
 import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-schema";
@@ -40,6 +40,16 @@ function present(playlist: Playlist, videoCount: number) {
     updatedAt: playlist.updatedAt,
     videoCount,
   };
+}
+
+/** Why `publicPlaylist` leaves a video out, or null. */
+function skippedBecause(
+  video: Pick<typeof videos.$inferSelect, "deletedAt" | "takenDownAt" | "status" | "visibility">,
+): "trashed" | "taken_down" | "not_ready" | "private" | null {
+  if (video.deletedAt !== null) return "trashed";
+  if (video.takenDownAt !== null) return "taken_down";
+  if (video.status !== "ready") return "not_ready";
+  return video.visibility === "public" ? null : "private";
 }
 
 /** The same IDs once each, or the first duplicate. */
@@ -120,6 +130,7 @@ export const PlaylistService = {
             playbackId: true,
             playbackPolicy: true,
             deletedAt: true,
+            takenDownAt: true,
           },
           with: { assets: { columns: { type: true, storageKey: true } } },
         },
@@ -140,6 +151,7 @@ export const PlaylistService = {
           "thumbnail",
         ),
         trashed: video.deletedAt !== null,
+        skipped: skippedBecause(video),
       })),
     );
     return { ...present(playlist, presented.length), videos: presented };
@@ -228,6 +240,37 @@ export const PlaylistService = {
       await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
     });
     return { ok: true, value: null };
+  },
+
+  /** Moves one video to `position` (0 is first, past the end is last). False when the playlist does not hold it. */
+  async moveVideo(playlist: Playlist, videoId: string, position: number): Promise<boolean> {
+    return db.transaction(async (tx) => {
+      // One move at a time: two at once would each shift positions the other had read.
+      await tx.select({ id: playlists.id }).from(playlists).where(eq(playlists.id, playlist.id)).for("update");
+      const inPlaylist = eq(playlistItems.playlistId, playlist.id);
+      const [item] = await tx
+        .select({ id: playlistItems.id, position: playlistItems.position })
+        .from(playlistItems)
+        .where(and(inPlaylist, eq(playlistItems.videoId, videoId)));
+      if (!item) return false;
+      const to = Math.min(position, (await tx.$count(playlistItems, inPlaylist)) - 1);
+      if (to === item.position) return true;
+      const up = to < item.position;
+      await tx
+        .update(playlistItems)
+        .set({ position: sql`${playlistItems.position} + ${up ? 1 : -1}::int` })
+        .where(
+          and(
+            inPlaylist,
+            up
+              ? and(gte(playlistItems.position, to), lt(playlistItems.position, item.position))
+              : and(gt(playlistItems.position, item.position), lte(playlistItems.position, to)),
+          ),
+        );
+      await tx.update(playlistItems).set({ position: to }).where(eq(playlistItems.id, item.id));
+      await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, playlist.id));
+      return true;
+    });
   },
 
   async removeVideo(playlist: Playlist, videoId: string): Promise<boolean> {

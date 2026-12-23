@@ -36,7 +36,7 @@ The web app's **Audit log** page shows the real action names next to a readable 
 
 ## Read it with the API
 
-`GET /api/v1/audit-events` answers the newest events first, 50 at a time (`limit` up to 100). Pass `nextCursor` as `cursor` for the next page. Filters, all optional:
+`GET /api/v1/audit-events` answers the newest events first, 50 at a time (`limit` up to 100). Pass `nextCursor` as `cursor` for the next page. `names` gives the names of the folders and videos that `details` mention by ID. Filters, all optional:
 
 | Parameter     | Keeps                                    |
 | ------------- | ---------------------------------------- |

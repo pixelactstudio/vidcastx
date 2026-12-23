@@ -5,8 +5,9 @@ import { masterPlaylistUrl, posterUrl, previewUrl as previewRouteUrl } from "@se
 
 import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
+import type { FailureCode } from "./failure-reasons";
 import { accessibilitySummary } from "./accessibility";
-import { transcoderFailureMessage } from "./failure-reasons";
+import { transcoderFailureCode, transcoderFailureMessage } from "./failure-reasons";
 
 /** A stored codec name the API knows; the column is plain text. */
 function isExtraCodec(value: string): value is ExtraCodec {
@@ -63,6 +64,15 @@ export function toFailureReason(video: Pick<Video, "status" | "errorReason">): s
   if (video.errorReason === INGEST_FAILED_REASON) return INGEST_FAILED_REASON;
   if (video.errorReason === RECORDING_FAILED_REASON) return RECORDING_FAILED_REASON;
   return transcoderFailureMessage(video.errorReason);
+}
+
+/** The machine-readable side of `toFailureReason`. */
+export function toFailureCode(video: Pick<Video, "status" | "errorReason">): FailureCode | null {
+  if (video.status !== "failed") return null;
+  if (video.errorReason === UPLOAD_ABORTED_REASON) return "upload_cancelled";
+  if (video.errorReason === INGEST_FAILED_REASON) return "source_unreachable";
+  if (video.errorReason === RECORDING_FAILED_REASON) return "recording_failed";
+  return transcoderFailureCode(video.errorReason);
 }
 
 /**
@@ -129,6 +139,7 @@ export async function presentVideo(
     playbackId: video.playbackId,
     playbackPolicy: video.playbackPolicy,
     failureReason: toFailureReason(video),
+    failureCode: toFailureCode(video),
     duration: video.duration,
     resolution: video.resolution,
     aspectRatio: video.aspectRatio,

@@ -10,10 +10,10 @@ export async function fetchPlayback(playbackId: string, token: string | undefine
     const response = await serverPublicApi().api.v1.playback({ playbackId }).get({ query: { token } });
     if (response.data) return { ok: true, playback: response.data };
     const status: unknown = response.error.status;
-    if (status !== 404 && status !== 401 && status !== 403) {
+    if (status !== 404 && status !== 401 && status !== 403 && status !== 409) {
       console.error(`playback metadata for ${playbackId} answered ${String(status)}`);
     }
-    return { ok: false, failure: failureForStatus(status) };
+    return { ok: false, failure: failureForStatus(status, response.error.value) };
   } catch (error) {
     console.error(`could not reach the API for the playback of ${playbackId}`, error);
     return { ok: false, failure: "unavailable" };

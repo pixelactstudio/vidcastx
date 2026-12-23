@@ -19,6 +19,57 @@ export function detailsText(details: Record<string, DetailValue>): string {
     .join(" · ");
 }
 
+/** Parts of setting names that are not ordinary words, as they are written. */
+const SPECIAL_WORDS: Record<string, string> = {
+  ai: "AI",
+  av1: "AV1",
+  dvr: "DVR",
+  hevc: "HEVC",
+  hls: "HLS",
+  id: "ID",
+  lti: "LTI",
+  mp4: "MP4",
+  url: "URL",
+};
+
+/** `trashRetentionDays` or `reconnect_window` in words: `trash retention days`. */
+function fieldWords(field: string): string {
+  return field
+    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+    .split(/[\s_]+/)
+    .map((word) => SPECIAL_WORDS[word.toLowerCase()] ?? word.toLowerCase())
+    .join(" ");
+}
+
+/**
+ * The event's details as a person says them: `From Launch to Archive`, `Changed trash retention days`.
+ * `names` (the list's own) turns folder and video IDs into names; an ID without one was deleted since.
+ */
+export function detailsSentence(details: Record<string, DetailValue>, names: Record<string, string>): string {
+  const { from, to, changed, ...rest } = details;
+  const isPlace = [from, to].some((value) => typeof value === "string" && value.startsWith("fld_"));
+  const named = (value: DetailValue): string => {
+    if (value === null) return isPlace ? "no folder" : "none";
+    const text = valueText(value);
+    return names[text] ?? (/^(?:fld|vid)_/.test(text) ? "a deleted folder or video" : text);
+  };
+  return [
+    ...(from === undefined || to === undefined ? [] : [`From ${named(from)} to ${named(to)}`]),
+    ...(typeof changed === "string" && changed !== ""
+      ? [
+          `Changed ${changed
+            .split(",")
+            .map((field) => fieldWords(field))
+            .join(", ")}`,
+        ]
+      : []),
+    ...Object.entries(rest).map(([key, value]) => {
+      const label = fieldWords(key);
+      return `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${named(value)}`;
+    }),
+  ].join(" · ");
+}
+
 /** The name of an actor label such as `Maya Chen <maya@acme.test>`. */
 export function actorName(label: string): string {
   const at = label.indexOf(" <");

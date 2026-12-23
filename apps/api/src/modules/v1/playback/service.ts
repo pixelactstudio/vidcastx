@@ -200,6 +200,8 @@ export interface PlaybackMetadata {
   liveLatency: LivePlayable["latency"] | null;
   /** Seconds a viewer can seek back while the stream is live (0: DVR off); null for a video. */
   dvrWindowSeconds: number | null;
+  /** ISO time the stream's open session started; null while it is not live, or for a video. */
+  startedAt: string | null;
   /** ISO time the stream's most recent session ended; null if never, while a session is open, or for a video. */
   lastSessionEndedAt: string | null;
   /** The playback ID of the most recent ended session's recording once it is ready; else null. */
@@ -556,6 +558,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
     liveStatus: live.status,
     liveLatency: isPlaying(live) ? live.latency : null,
     dvrWindowSeconds: live.dvrWindowSeconds,
+    startedAt: live.sessionStartedAt?.toISOString() ?? null,
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
     recordingPlaybackId: live.recordingPlaybackId,
     recordingToken: await recordingToken(live, grant),
@@ -603,6 +606,35 @@ export const PlaybackService = {
     return { ok: true, playable, token, grant: { token, ...verified } };
   },
 
+  /**
+   * Why a video the caller may watch has nothing to play yet, or null: for a playback ID `authorize`
+   * answers 404 to. Only a public video, or a signed one with a valid `token`, is named; every other
+   * case (private, trashed, taken down, a draft, unknown) stays the same 404.
+   */
+  async notPlayable(playbackId: string, token: string | undefined): Promise<"not_ready" | "failed" | null> {
+    const alias = await findPlaybackAlias(playbackId);
+    const [video] = await db
+      .select({ orgId: videos.orgId, status: videos.status, policy: videos.playbackPolicy })
+      .from(videos)
+      .where(
+        and(
+          eq(videos.playbackId, alias?.videoPlaybackId ?? playbackId),
+          inArray(videos.status, ["uploaded", "queued", "dispatched", "processing", "failed"]),
+          isNull(videos.deletedAt),
+          isNull(videos.takenDownAt),
+          isNull(videos.replacesVideoId),
+          inLiveOrganization(videos.orgId),
+        ),
+      )
+      .limit(1);
+    if (!video) return null;
+    const mayWatch =
+      (alias?.policy ?? video.policy) === "public" ||
+      (token !== undefined && (await verifyPlaybackGrant(token, { playbackId, orgId: video.orgId })) !== null);
+    if (!mayWatch) return null;
+    return video.status === "failed" ? "failed" : "not_ready";
+  },
+
   /** The public watch/embed metadata; every URL carries the token of `grant` for a `signed` video or stream. */
   async metadata(playable: Playable, grant: PlaybackGrant | undefined): Promise<PlaybackMetadata> {
     if (playable.kind === "live") return liveMetadata(playable, grant);
@@ -639,6 +671,7 @@ export const PlaybackService = {
       liveStatus: null,
       liveLatency: null,
       dvrWindowSeconds: null,
+      startedAt: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,

@@ -82,6 +82,15 @@ describe("folder access (MKT-16)", () => {
     expect(root.data?.folders.map((folder) => folder.id)).toEqual([granted.id]);
     expect(root.data?.videos).toEqual([]);
 
+    // Every page of a video outside their folders is as absent as the video.
+    for (const page of ["review", "playback-ids", "viewers", "share-links", "viewer-settings", "audio-tracks"]) {
+      expect(await statusOf("GET", `/videos/${hidden.id}/${page}`, limited.headers), page).toBe(404);
+      expect(await statusOf("GET", `/videos/${seen.id}/${page}`, limited.headers), page).toBe(200);
+    }
+    const analytics = await api.v1.organization.analytics.get({ query: {}, headers: limited.headers });
+    expect(analytics.status).toBe(403);
+    expect(analytics.error?.value).toMatchObject({ code: "full_library_required" });
+
     // Creating at the root, or a direct upload (not filed by folder), is refused.
     const atRootCreate = await api.v1.videos.post(
       { filename: "clip.mp4", title: "Root" },
@@ -175,6 +184,25 @@ describe("the audit log (MKT-15)", () => {
     expect(text).toContain("api_key.created");
 
     expect((await api.v1["audit-events"].get({ query: {}, headers: memberSession.headers })).status).toBe(403);
+  });
+
+  it("names the folders its details mention, never another organization's", async () => {
+    const owner = await createSession();
+    const folder = await insertFolder(owner.orgId, { name: "Launch" });
+    const foreign = await insertFolder(await createOrganization(), { name: "Secret" });
+    const video = await insertVideo(owner.orgId);
+    await api.v1.videos({ id: video.id }).patch({ folderId: folder.id }, { headers: owner.headers });
+    await db.insert(auditEvents).values({
+      orgId: owner.orgId,
+      actorType: "system",
+      actorLabel: "Vidcastx",
+      action: "video.moved",
+      targetType: "video",
+      details: { from: foreign.id, to: null },
+    });
+
+    const { data } = await api.v1["audit-events"].get({ query: {}, headers: owner.headers });
+    expect(data?.names).toEqual({ [folder.id]: "Launch" });
   });
 
   it("keeps each organization's log to itself", async () => {

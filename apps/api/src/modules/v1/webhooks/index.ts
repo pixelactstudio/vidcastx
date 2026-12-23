@@ -16,10 +16,11 @@ import {
   ErrorResponse,
   RetryFailedBody,
   RetryFailedResponse,
+  RotatedSecretResponse,
   RotateSecretBody,
-  SecretResponse,
   TestEventResponse,
   UpdateWebhookBody,
+  WebhookDetailResponse,
   WebhookIdParam,
   WebhookListResponse,
   WebhookResponse,
@@ -61,12 +62,15 @@ const webhookItemController = new Elysia({
   .get(
     "/",
     async function getWebhook({ endpoint }) {
-      return endpoint;
+      return { ...endpoint, ...(await WebhookService.health(endpoint)) };
     },
     {
       requireManager: true,
-      detail: operation("Webhooks", "Get a webhook endpoint"),
-      response: { 200: WebhookResponse, 404: ErrorResponse, ...errors },
+      detail: operation("Webhooks", "Get a webhook endpoint", {
+        description:
+          "The endpoint with how its deliveries go: the success rate, what is being retried or gave up, the last failure, and when a failing endpoint is turned off by itself.",
+      }),
+      response: { 200: WebhookDetailResponse, 404: ErrorResponse, ...errors },
     },
   )
 
@@ -111,8 +115,8 @@ const webhookItemController = new Elysia({
   .post(
     "/rotate-secret",
     async function rotateWebhookSecret({ endpoint, principal, body, request, status }) {
-      const secret = await WebhookService.rotateSecret(principal.orgId, endpoint.id, body?.expiresInSeconds ?? 0);
-      if (!secret) return status(404, { error: "Webhook not found" });
+      const rotated = await WebhookService.rotateSecret(principal.orgId, endpoint.id, body?.expiresInSeconds ?? 0);
+      if (!rotated) return status(404, { error: "Webhook not found" });
       await recordAudit(
         principal,
         request,
@@ -120,7 +124,7 @@ const webhookItemController = new Elysia({
           overlapSeconds: body?.expiresInSeconds ?? 0,
         }),
       );
-      return { secret };
+      return rotated;
     },
     {
       requireManager: true,
@@ -129,7 +133,7 @@ const webhookItemController = new Elysia({
           "Issues a new signing secret, shown only in this response. The old one stops signing at once, or with `expiresInSeconds` keeps signing next to the new one for that long: each delivery then carries two `v1=` signatures, so receivers can switch secrets without rejecting events.",
       }),
       body: RotateSecretBody,
-      response: { 200: SecretResponse, 404: ErrorResponse, ...errors },
+      response: { 200: RotatedSecretResponse, 404: ErrorResponse, ...errors },
     },
   )
 
@@ -156,13 +160,13 @@ const webhookItemController = new Elysia({
   .post(
     "/deliveries/retry-failed",
     async function retryFailedWebhookDeliveries({ endpoint, body }) {
-      return { queued: await WebhookService.retryFailed(endpoint.id, new Date(body.since)) };
+      return { queued: await WebhookService.retryFailed(endpoint.id, body?.since ? new Date(body.since) : undefined) };
     },
     {
       requireManager: true,
       detail: operation("Webhooks", "Resend failed deliveries", {
         description:
-          "Sends again every event whose delivery to this endpoint failed since `since` (at most 1000), unless it was delivered since. Each is a new delivery of the same event, with the same event id.",
+          "Sends again every event whose delivery to this endpoint failed (at most 1000; since `since` when given), unless it was delivered since. Each is a new delivery of the same event, with the same event id.",
       }),
       body: RetryFailedBody,
       response: { 200: RetryFailedResponse, 404: ErrorResponse, ...errors },

@@ -193,20 +193,22 @@ With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveri
 
 `GET /api/v1/webhooks/{id}/deliveries/{deliveryId}` returns one delivery.
 
-| Field              | Type            | Description                                                                                  |
-| ------------------ | --------------- | -------------------------------------------------------------------------------------------- |
-| `id`               | string          | `whd_…`                                                                                      |
-| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                     |
-| `eventType`        | string          | Such as `video.ready`.                                                                       |
-| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                          |
-| `attemptCount`     | integer         | Attempts made so far.                                                                        |
-| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                        |
-| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error. |
-| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                      |
-| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                    |
-| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                             |
-| `createdAt`        | string          | When the delivery was created, which is when the event happened.                             |
-| `payload`          | object          | The envelope that was, or will be, sent.                                                     |
+| Field              | Type            | Description                                                                                                               |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | string          | `whd_…`                                                                                                                   |
+| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                                                  |
+| `eventType`        | string          | Such as `video.ready`.                                                                                                    |
+| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                                                       |
+| `attemptCount`     | integer         | Attempts made so far.                                                                                                     |
+| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                                                     |
+| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error.                              |
+| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                                                   |
+| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                                                 |
+| `finalAttemptAt`   | string or null  | About when the last attempt is made if the endpoint keeps failing. Null once the delivery is settled.                     |
+| `subject`          | object or null  | What the event is about: `type` (`video`, `upload`, `live_stream`, `simulcast_target`), `id` and its `title` at the time. |
+| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                                                          |
+| `createdAt`        | string          | When the delivery was created, which is when the event happened.                                                          |
+| `payload`          | object          | The envelope that was, or will be, sent.                                                                                  |
 
 Deleting an endpoint deletes its delivery log. Settled deliveries are deleted after 30 days (`RETENTION_WEBHOOK_DELIVERY_DAYS` on a self-hosted server).
 
@@ -238,11 +240,11 @@ curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe
 { "queued": 12 }
 ```
 
-It resends each event whose delivery to this endpoint failed since `since` and that has not been delivered, or queued again, since. One call resends up to 1,000 events; call it again for more.
+It resends each event whose delivery to this endpoint failed since `since` (leave it out for every failed delivery in the log) and that has not been delivered, or queued again, since. One call resends up to 1,000 events; call it again for more.
 
 ## Endpoint health
 
-When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows **Failing since** on the endpoint. The API returns the same as `consecutiveFailures` and `failingSince`. The first delivery that succeeds clears both.
+When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows **Failing since** on the endpoint. The API returns the same as `consecutiveFailures` and `failingSince`; `GET /api/v1/webhooks/{id}` adds `successRate24h`, `retrying`, `failedEvents` (what `retry-failed` would send again), `lastFailure` and `turnsOffAt`. The first delivery that succeeds clears both.
 
 An endpoint that keeps failing for 5 days is turned off: `enabled` becomes false, `disabledReason` says why, and the owners and admins get a second email. Fix the endpoint, turn it on again (which clears the reason), and [resend what it missed](#recover-a-failed-delivery). A self-hosted server sets the number of days with `WEBHOOK_AUTO_DISABLE_DAYS`; `0` never turns an endpoint off.
 
@@ -300,7 +302,7 @@ curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe
   -d '{ "expiresInSeconds": 86400 }'
 ```
 
-Until then each delivery carries two signatures, `t=…,v1=<new>,v1=<old>`, and a receiver that checks any `v1=` against its secret accepts it with either. Deploy the new secret within that time. `expiresInSeconds` takes up to 7 days.
+Until then each delivery carries two signatures, `t=…,v1=<new>,v1=<old>`, and a receiver that checks any `v1=` against its secret accepts it with either. Deploy the new secret within that time. `expiresInSeconds` takes up to 7 days; the response says when the old secret stops (`previousSecretExpiresAt`).
 
 Signing secrets are stored encrypted when the server sets `DATA_ENCRYPTION_KEY`.
 

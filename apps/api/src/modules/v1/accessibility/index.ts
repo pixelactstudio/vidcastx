@@ -3,7 +3,7 @@ import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import { toCsv } from "./csv";
-import { ACCESSIBILITY_FILTERS, AccessibilityService } from "./service";
+import { ACCESSIBILITY_PAGE_SIZE, AccessibilityService } from "./service";
 
 const AccessibilityReportResponse = t.Object({
   total: t.Integer({ minimum: 0, description: "Ready videos outside the trash" }),
@@ -28,14 +28,32 @@ const AccessibilityVideoList = t.Object({
       audioDescription: t.Nullable(t.Union([t.Literal("included"), t.Literal("not_needed")])),
       complete: t.Boolean(),
       thumbnailUrl: t.Nullable(t.String()),
+      views: t.Integer({ minimum: 0 }),
       languages: t.Integer({ minimum: 0, description: "Caption languages, forced tracks aside" }),
     }),
   ),
 });
 
 const AccessibilityVideoQuery = t.Object({
-  filter: t.Optional(t.UnionEnum(ACCESSIBILITY_FILTERS, { description: "`attention` (not complete) by default" })),
+  filter: t.Optional(
+    t.Union(
+      [
+        t.Literal("attention"),
+        t.Literal("unreviewed"),
+        t.Literal("no-captions"),
+        t.Literal("audio-description-not-stated"),
+        t.Literal("all"),
+      ],
+      { description: "`attention` (not complete) by default; `unreviewed`: captions no person has checked" },
+    ),
+  ),
+  sort: t.Optional(
+    t.Union([t.Literal("newest"), t.Literal("views")], {
+      description: "`newest` by default; `views`: most viewed first",
+    }),
+  ),
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 25 })),
 });
 
 const CSV_HEADER = [
@@ -61,7 +79,7 @@ export const accessibilityController = new Elysia({ prefix: "/accessibility", na
   .get(
     "/report",
     async function getAccessibilityReport({ principal }) {
-      return AccessibilityService.counts(principal.orgId);
+      return AccessibilityService.counts(principal);
     },
     {
       detail: operation("Accessibility", "Get the accessibility report", {
@@ -75,11 +93,17 @@ export const accessibilityController = new Elysia({ prefix: "/accessibility", na
   .get(
     "/videos",
     async function listAccessibilityVideos({ principal, query }) {
-      return AccessibilityService.list(principal.orgId, query.filter ?? "attention", query.page ?? 1);
+      return AccessibilityService.list(principal, {
+        filter: query.filter ?? "attention",
+        sort: query.sort ?? "newest",
+        page: query.page ?? 1,
+        limit: query.limit ?? ACCESSIBILITY_PAGE_SIZE,
+      });
     },
     {
       detail: operation("Accessibility", "List ready videos by accessibility", {
-        description: "Newest first, 25 a page.",
+        description:
+          "Newest or most viewed first, 25 a page by default. Someone limited to some folders gets the videos of those folders, here and in the report.",
       }),
       query: AccessibilityVideoQuery,
       response: { 200: AccessibilityVideoList },
@@ -89,7 +113,7 @@ export const accessibilityController = new Elysia({ prefix: "/accessibility", na
   .get(
     "/report.csv",
     async function exportAccessibilityReport({ principal }) {
-      const rows = await AccessibilityService.rows(principal.orgId);
+      const rows = await AccessibilityService.rows(principal);
       const csv = toCsv(
         CSV_HEADER,
         rows.map((row) => [

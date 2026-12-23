@@ -1,5 +1,5 @@
 import type { Treaty } from "@elysiajs/eden";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import {
   HEALTH_POLL_MS,
@@ -32,6 +32,36 @@ export function liveStreamsQueryOptions(orgId: string) {
   return queryOptions({
     queryKey: [...queryKeys.liveStreams(orgId), "list"] as const,
     queryFn: async () => unwrap(await liveStreams.get({ query: { limit: LIST_LIMIT } })),
+    refetchInterval: LIST_POLL_MS,
+  });
+}
+
+/** What narrows and orders the list of streams; unset fields are left out of the request. */
+interface LiveStreamListFilters {
+  /** `state`: live first, then reconnecting, connected and the rest. */
+  sort?: "newest" | "state";
+  /** Only streams with an encoder. */
+  live?: boolean;
+  status?: LiveStream["status"];
+  /** Text in the name. */
+  q?: string;
+}
+
+const LIVE_PAGE = 25;
+
+/** The organization's streams a page at a time, sorted and filtered by the API. */
+export function liveStreamListQueryOptions(orgId: string, filters: LiveStreamListFilters) {
+  return infiniteQueryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), "pages", filters] as const,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await liveStreams.get({
+          query: { ...filters, limit: LIVE_PAGE, ...(pageParam === null ? {} : { cursor: pageParam }) },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    placeholderData: keepPreviousData,
     refetchInterval: LIST_POLL_MS,
   });
 }

@@ -80,6 +80,17 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "recordingVideoId",
 ]);
 
+/** A session as the lists return it: a webhook's `live_session.ended` has no `recordingStatus`. */
+const ListedLiveSessionResponse = t.Composite([
+  LiveSessionResponse,
+  t.Object({
+    recordingStatus: t.Union([t.Literal("none"), t.Literal("pending"), t.Literal("ready"), t.Literal("failed")], {
+      description:
+        "`none`: the session was not recorded, or its video was deleted; `pending`: being recorded, saved or processed; `failed`: it could not be saved or processed",
+    }),
+  }),
+]);
+
 /** A stream as the list and the detail return it: with who is watching and how its sessions went. */
 export const LiveStreamWithActivityResponse = t.Composite([
   LiveStreamResponse,
@@ -92,7 +103,7 @@ export const LiveStreamWithActivityResponse = t.Composite([
       }),
     ),
     sessionCount: t.Integer({ minimum: 0, description: "How many times the stream has gone live." }),
-    lastSession: t.Nullable(LiveSessionResponse),
+    lastSession: t.Nullable(ListedLiveSessionResponse),
   }),
 ]);
 
@@ -180,6 +191,16 @@ export const ListLiveStreamsQuery = t.Object({
       t.Literal("disabled"),
     ]),
   ),
+  live: t.Optional(
+    t.BooleanString({ description: "`true`: only streams with an encoder (`connected`, `active`, `disconnected`)" }),
+  ),
+  q: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "Only streams whose name contains this text" })),
+  sort: t.Optional(
+    t.Union([t.Literal("newest"), t.Literal("state")], {
+      description:
+        "`newest` by default. `state`: live streams first, then reconnecting, connected and all others, each newest first. A `cursor` belongs to the sort it came from.",
+    }),
+  ),
   folderId: t.Optional(t.String({ pattern: "^fld_" })),
   externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
   createdAfter: t.Optional(
@@ -205,7 +226,7 @@ export const ListLiveSessionsQuery = t.Object({
 
 export const LiveSessionListResponse = t.Object({
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
-  sessions: t.Array(LiveSessionResponse),
+  sessions: t.Array(ListedLiveSessionResponse),
 });
 
 const LiveStreamStatus = t.Union([
@@ -307,7 +328,7 @@ export const LiveStreamLimitsResponse = t.Object({
   }),
 });
 
-export const ErrorResponse = t.Object({ error: t.String() });
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";
 
 /** The browser's upload speed test: the file is read and thrown away. */
 export const UploadTestBody = t.Object({ file: t.File({ maxSize: "2m" }) });

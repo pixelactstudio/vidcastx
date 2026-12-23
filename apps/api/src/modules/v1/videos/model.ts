@@ -25,6 +25,7 @@ import {
 import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
 import { CAPTION_STATUSES } from "./accessibility";
+import { FAILURE_CODES } from "./failure-reasons";
 import { MAX_METADATA_KEYS, MAX_METADATA_VALUE_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, METADATA_KEY_PATTERN } from "./labels";
 
 /**
@@ -71,6 +72,13 @@ const AccessibilitySchema = t.Object(
   },
   { description: "How accessible the video is, computed from its captions, transcript and audio description" },
 );
+
+/** A new schema each time: Elysia changes the response schemas it compiles, so routes must not share a union. */
+export function failureCodeSchema() {
+  return t.Nullable(
+    t.UnionEnum(FAILURE_CODES, { description: "Why a `failed` video failed, as a stable name; null otherwise" }),
+  );
+}
 
 // Public video shape — an explicit allowlist (fail closed). Internal columns
 // (orgId, uploaderId, errorReason, masterAccessUrl, takenDownBy) never leave the API.
@@ -123,6 +131,7 @@ export const VideoResponse = t.Composite([
       t.String({ description: "Spoken language given for speech-to-text (BCP 47); null lets the model detect it" }),
     ),
     failureReason: t.Nullable(t.String()),
+    failureCode: failureCodeSchema(),
     thumbnailUrl: t.Nullable(t.String()),
     previewUrl: t.Nullable(t.String()),
     // API playback proxy URL (master.m3u8); signed videos need `?token=`.
@@ -331,6 +340,9 @@ export const ListVideosQuery = t.Object({
       description: "Only videos whose title, external ID or a tag contains this text, or whose ID is exactly it.",
     }),
   ),
+  title: t.Optional(
+    t.String({ minLength: 1, maxLength: 200, description: "Only videos whose title contains this text." }),
+  ),
   type: t.Optional(
     t.Union([t.Literal("on-demand"), t.Literal("live")], {
       description: "`live`: recordings of live streams; `on-demand`: uploads, imports and clips.",
@@ -359,6 +371,11 @@ export const ListVideosQuery = t.Object({
     t.Union([t.Literal("complete"), t.Literal("incomplete")], {
       description:
         "Only videos whose accessibility is `complete` (reviewed captions and a stated audio description) or not.",
+    }),
+  ),
+  audioDescription: t.Optional(
+    t.Union([t.Literal("not_stated"), t.Literal("not_needed"), t.Literal("included")], {
+      description: "Only videos whose audio description is `included`, `not_needed`, or was never stated.",
     }),
   ),
   review: t.Optional(
@@ -479,7 +496,22 @@ const TranscodeFields = t.Object({
 });
 
 /** A video as lists return it, with how far its transcode is. */
-const ListedVideoResponse = t.Composite([VideoResponse, TranscodeFields]);
+const ListedVideoResponse = t.Composite([
+  VideoResponse,
+  TranscodeFields,
+  t.Object({
+    canEdit: t.Boolean({
+      description:
+        "Whether you may change this video: owners, admins and API keys any, a member the ones they uploaded, a viewer none",
+    }),
+    deletesAt: t.Nullable(
+      t.Date({
+        description:
+          "When the trash deletes the video for good. Null outside the trash, under a legal hold, and when the trash keeps videos forever.",
+      }),
+    ),
+  }),
+]);
 
 // List response
 export const VideoListResponse = t.Object({

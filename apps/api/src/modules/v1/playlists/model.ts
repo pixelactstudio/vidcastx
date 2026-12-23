@@ -38,6 +38,11 @@ export const PlaylistVideo = t.Composite([
     position: t.Integer({ minimum: 0 }),
     thumbnailUrl: t.Nullable(t.String()),
     trashed: t.Boolean({ description: "The video is in the trash; public pages skip it" }),
+    skipped: t.Nullable(
+      t.Union([t.Literal("trashed"), t.Literal("taken_down"), t.Literal("not_ready"), t.Literal("private")], {
+        description: "Why the playlist's public page and embed leave the video out; null when they show it",
+      }),
+    ),
   }),
 ]);
 
@@ -76,6 +81,10 @@ export const SetPlaylistVideosBody = t.Object({ videoIds: VideoIds });
 export const AddPlaylistVideoBody = t.Object({
   videoId: t.String(),
   position: t.Optional(t.Integer({ minimum: 0, description: "Where to insert it (0 is first); the end by default" })),
+});
+
+export const MovePlaylistVideoBody = t.Object({
+  position: t.Integer({ minimum: 0, description: "Where it goes (0 is first); past the end is last" }),
 });
 
 export const PlaylistIdParam = t.Object({ id: t.String() });

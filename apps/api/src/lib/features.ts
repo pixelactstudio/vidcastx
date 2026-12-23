@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { REFUSAL_CODES } from "./refusal";
 
 /**
  * Optional subsystems an operator can turn off (MCP_ENABLED, URL_INGEST_ENABLED, WEBHOOKS_ENABLED).
@@ -15,4 +16,4 @@ export const features = {
 };
 
 /** The answer of a route whose subsystem is turned off. */
-export const FEATURE_OFF = { error: "Not found" } as const;
+export const FEATURE_OFF = { error: "Not found", code: REFUSAL_CODES.featureOff } as const;

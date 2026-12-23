@@ -3,6 +3,7 @@ import { likePattern } from "@server/ai/search";
 import { env } from "@server/env";
 import { appUrl } from "@server/modules/mcp/watch-link";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { stillUrl } from "@server/modules/v1/videos/presenter";
 import { webhookSettings } from "@server/webhooks/settings";
 import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { errors as joseErrors, jwtVerify, SignJWT } from "jose";
@@ -11,7 +12,7 @@ import { z } from "zod";
 import { and, desc, eq, ilike, isNull, lt, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { ltiPlatforms } from "@vidcastx/database/schema/lti-schema";
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { redis } from "@vidcastx/redis";
 
@@ -343,22 +344,47 @@ export async function pickerContext(session: string): Promise<{ orgId: string; f
   return platform ? { orgId: platform.orgId, frameOrigins: platformOrigins(platform) } : null;
 }
 
-/** The organization's ready videos a picker lists, newest first, matching `query` in the title. */
-export async function pickableVideos(orgId: string, query: string): Promise<PickableVideo[]> {
-  const pattern = likePattern(query);
-  return db
-    .select({ id: videos.id, title: videos.title, duration: videos.duration })
-    .from(videos)
-    .where(
-      and(
-        eq(videos.orgId, orgId),
-        eq(videos.status, "ready"),
-        isNull(videos.deletedAt),
-        query ? ilike(videos.title, pattern) : undefined,
+/** The organization's newest ready videos matching `query` in the title, for a picker, and how many match. */
+export async function pickableVideos(
+  orgId: string,
+  query: string,
+): Promise<{ videos: PickableVideo[]; total: number }> {
+  const matching = and(
+    eq(videos.orgId, orgId),
+    eq(videos.status, "ready"),
+    isNull(videos.deletedAt),
+    // Taken down after a report: the course would open a video that does not play.
+    isNull(videos.takenDownAt),
+    query ? ilike(videos.title, likePattern(query)) : undefined,
+  );
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: videos.id,
+        title: videos.title,
+        duration: videos.duration,
+        playbackId: videos.playbackId,
+        playbackPolicy: videos.playbackPolicy,
+        poster: assets.storageKey,
+      })
+      .from(videos)
+      .leftJoin(assets, and(eq(assets.videoId, videos.id), eq(assets.type, "thumbnail"), isNull(assets.deletedAt)))
+      .where(matching)
+      .orderBy(desc(videos.createdAt))
+      .limit(PICKER_SIZE),
+    db.$count(videos, matching),
+  ]);
+  const found = await Promise.all(
+    rows.map(async ({ poster, playbackId, playbackPolicy, ...video }) => ({
+      ...video,
+      thumbnailUrl: await stillUrl(
+        { playbackId, playbackPolicy },
+        poster === null ? undefined : { storageKey: poster },
+        "thumbnail",
       ),
-    )
-    .orderBy(desc(videos.createdAt))
-    .limit(PICKER_SIZE);
+    })),
+  );
+  return { videos: found, total };
 }
 
 /**

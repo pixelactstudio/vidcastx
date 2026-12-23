@@ -74,6 +74,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `playbackId`       | string          | `pb_…`, set when the video is created and never changed.                                                                                                                                                                                                          |
 | `playbackPolicy`   | string          | `public` for a public video, `signed` for a private one. The database derives it from `visibility`, so the two always agree.                                                                                                                                      |
 | `failureReason`    | string or null  | Set only when `status` is `failed`. See [Failures and retries](#failures-and-retries).                                                                                                                                                                            |
+| `failureCode`      | string or null  | The same reason as a stable name, such as `timed_out`.                                                                                                                                                                                                            |
 | `duration`         | integer or null | Length in whole seconds, once the transcoder has probed the file.                                                                                                                                                                                                 |
 | `resolution`       | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p unless `maxResolution` or the server allows more; see [Renditions and transcoding](/docs/video/transcoding). `null` for an audio-only video. |
 | `aspectRatio`      | string or null  | Not filled in yet: always `null`.                                                                                                                                                                                                                                 |
@@ -204,7 +205,7 @@ A transcode job runs up to three times by default, 30 seconds apart and then twi
 
 A worker reports in at least once a minute while it works. If a video sits in `dispatched` or `processing` without any report for `STALE_JOB_TIMEOUT_MINUTES` (default 180), the API assumes the worker died and puts the video back in the queue, up to `STALE_JOB_MAX_REQUEUES` times (default 2). After that it marks the video `failed`.
 
-`failureReason` is coarse on purpose. The FFmpeg output and the internal cause stay in the logs.
+`failureReason` is coarse on purpose. The FFmpeg output and the internal cause stay in the logs. `failureCode` names the same reason for your code: `unreadable_input`, `no_video_stream`, `input_too_long`, `input_too_large`, `insufficient_storage`, `timed_out`, `storage_error`, `upload_cancelled`, `source_unreachable`, `recording_failed` or `processing_failed` (anything else).
 
 | `failureReason`                     | Cause                                                                                 |
 | ----------------------------------- | ------------------------------------------------------------------------------------- |
@@ -224,6 +225,7 @@ Retry a failed video with `POST /api/v1/videos/{id}/retry` (or **Retry** on its 
 | `status`                        | Videos in that status, such as `ready`.                                                            |
 | `folderId`                      | Videos in that folder (not in its subfolders).                                                     |
 | `externalId`                    | Videos with exactly that `externalId`.                                                             |
+| `title`                         | Videos whose title contains that text. `q` also searches external IDs, tags and the video ID.      |
 | `createdAfter`, `createdBefore` | Videos created strictly after or strictly before an ISO 8601 time, such as `2026-03-01T00:00:00Z`. |
 | `tag`                           | Videos carrying every tag in a comma-separated list, such as `tag=onboarding,2026`.                |
 | `metadata[key]`                 | Videos whose metadata has that key with that value, such as `metadata[customer]=acme`. Up to 10.   |
@@ -232,7 +234,7 @@ Retry a failed video with `POST /api/v1/videos/{id}/retry` (or **Retry** on its 
 | `review`                        | Videos in that review status: `pending`, `approved` or `changes_requested`.                        |
 | `trashed`                       | `true` lists the trash instead, most recently trashed first.                                       |
 
-The response has `videos`, `total` (every video that matches the filters, across all pages), `page`, `limit` and `nextCursor`.
+The response has `videos`, `total` (every video that matches the filters, across all pages), `page`, `limit` and `nextCursor`. Each listed video, like `GET /api/v1/videos/{id}`, also says whether you may change it (`canEdit`) and when the trash deletes it for good (`deletesAt`, `null` outside the trash, under a legal hold, or when the trash keeps videos forever).
 
 There are two ways to page:
 

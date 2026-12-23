@@ -32,6 +32,13 @@ describe("unwrap", () => {
     expect(() => unwrap(failed)).toThrow("Video not found");
   });
 
+  it("keeps the API's code for the reason, when it gave one", () => {
+    const refused = { data: null, error: { status: 403, value: { error: "No", code: "full_library_required" } } };
+    expect(() => unwrap(refused)).toThrow(expect.objectContaining({ code: "full_library_required" }));
+    const plain = { data: null, error: { status: 403, value: { error: "No" } } };
+    expect(() => unwrap(plain)).toThrow(expect.objectContaining({ code: null }));
+  });
+
   it("throws when there is neither data nor an error", () => {
     expect(() => unwrap({ data: null, error: null })).toThrow("empty response");
   });

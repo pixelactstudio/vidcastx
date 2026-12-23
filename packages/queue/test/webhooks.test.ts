@@ -4,6 +4,7 @@ import {
   WEBHOOK_MAX_ATTEMPTS,
   WEBHOOK_MAX_RETRY_DELAY_MS,
   WEBHOOK_RETRY_BASE_DELAY_MS,
+  webhookFinalAttemptAt,
   webhookRetryDelayMs,
 } from "@vidcastx/queue/webhooks";
 
@@ -35,5 +36,20 @@ describe("webhookRetryDelayMs", () => {
     expect(total).toBeGreaterThanOrEqual(24 * HOUR);
     expect(total).toBeLessThan(26 * HOUR);
     expect(WEBHOOK_RETRY_BASE_DELAY_MS).toBe(30_000);
+  });
+});
+
+describe("webhookFinalAttemptAt", () => {
+  const next = new Date("2026-12-01T00:00:00Z");
+
+  it("adds the waits still ahead to the next attempt", () => {
+    const hours = (webhookFinalAttemptAt(next, 0).getTime() - next.getTime()) / HOUR;
+    expect(hours).toBeGreaterThanOrEqual(24);
+    expect(hours).toBeLessThan(26);
+    expect(webhookFinalAttemptAt(next, WEBHOOK_MAX_ATTEMPTS - 2).getTime() - next.getTime()).toBe(HOUR);
+  });
+
+  it("is the next attempt when that is the last one", () => {
+    expect(webhookFinalAttemptAt(next, WEBHOOK_MAX_ATTEMPTS - 1)).toEqual(next);
   });
 });

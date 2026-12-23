@@ -16,7 +16,8 @@ export interface FolderAccess {
   folders: { id: string; name: string }[];
 }
 
-async function grantsOf(orgId: string, userIds: string[]) {
+/** The folders each of these people was given, by name. */
+export async function folderGrants(orgId: string, userIds: string[]) {
   if (userIds.length === 0) return [];
   return db
     .select({ userId: memberFolderAccess.userId, id: folders.id, name: folders.name })
@@ -48,7 +49,7 @@ async function membersOf(orgId: string, userId?: string) {
 }
 
 async function present(orgId: string, rows: Awaited<ReturnType<typeof membersOf>>): Promise<FolderAccess[]> {
-  const grants = await grantsOf(
+  const grants = await folderGrants(
     orgId,
     rows.map((row) => row.userId),
   );

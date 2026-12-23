@@ -29,6 +29,31 @@ export function reportsQueryOptions(orgId: string, filter: ReportFilter) {
   });
 }
 
+/** Reports one page of the list shows. */
+export const REPORT_PAGE_SIZE = 10;
+
+/** One page of the newest 200 reports in a state; `more` says that older ones exist beyond them. */
+export function reportPageQueryOptions(orgId: string, filter: ReportFilter, page: number) {
+  return queryOptions({
+    queryKey: [...queryKeys.moderation(orgId), "reports", filter, page] as const,
+    queryFn: async () =>
+      unwrap(
+        await reports.get({
+          query: { page, limit: REPORT_PAGE_SIZE, ...(filter === "all" ? {} : { status: filter }) },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One report, with who decided it and how many others its video has. */
+export function reportQueryOptions(orgId: string, reportId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.moderation(orgId), "report", reportId] as const,
+    queryFn: async () => unwrap(await reports({ id: reportId }).get()),
+  });
+}
+
 export type Resolution =
   | { status: "dismissed" | "open"; resolution?: string }
   | { status: "actioned"; resolution?: string; takeDown?: boolean };

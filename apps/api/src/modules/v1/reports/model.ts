@@ -31,6 +31,7 @@ export const ReportResponse = t.Object({
   status: t.UnionEnum(ABUSE_REPORT_STATUSES),
   resolution: t.Nullable(t.String()),
   resolvedBy: t.Nullable(t.String({ description: "User who resolved it; null for an API key" })),
+  resolvedByName: t.Nullable(t.String({ description: "Their name; null for an API key or a deleted account" })),
   resolvedAt: t.Nullable(t.Date()),
   createdAt: t.Date(),
   video: t.Object({
@@ -40,16 +41,32 @@ export const ReportResponse = t.Object({
     visibility: t.Union([t.Literal("public"), t.Literal("private")]),
     takenDown: t.Boolean(),
     thumbnailUrl: t.Nullable(t.String({ description: "The video's poster" })),
+    duration: t.Nullable(t.Integer({ description: "Seconds" })),
+    views: t.Integer({ minimum: 0 }),
   }),
 });
 
+export const ReportDetailResponse = t.Composite([
+  ReportResponse,
+  t.Object({ otherReports: t.Integer({ minimum: 0, description: "Other reports of the same video, in any state" }) }),
+]);
+
 export const ReportListQuery = t.Object({
-  status: t.Optional(t.UnionEnum(ABUSE_REPORT_STATUSES, { description: "Only reports in this state" })),
+  // Literals, not t.UnionEnum: in a query Elysia fills an enum's first value in as a default (`open`).
+  status: t.Optional(
+    t.Union([t.Literal("open"), t.Literal("dismissed"), t.Literal("actioned")], {
+      description: "Only reports in this state; every report without it",
+    }),
+  ),
+  page: t.Optional(t.Numeric({ minimum: 1, description: "Page of the newest 200 reports; all of them without it" })),
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, description: "Reports per page, 25 by default" })),
 });
 
 export const ReportListResponse = t.Object({
   open: t.Integer({ minimum: 0, description: "Open reports in the organization" }),
   reports: t.Array(ReportResponse, { description: "Newest first, at most 200" }),
+  total: t.Integer({ minimum: 0, description: "Reports the pages go through: those that match, at most 200" }),
+  more: t.Boolean({ description: "Older reports match beyond the newest 200" }),
 });
 
 export const ResolveReportBody = t.Object({

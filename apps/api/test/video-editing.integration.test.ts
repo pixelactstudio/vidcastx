@@ -32,7 +32,7 @@ describe("a running transcode's details", () => {
 
     await report.put({ worker: "transcoder-2", ffmpegVersion: "7.1", source }, await asTranscoder());
     await report.put({ renditions: ["1080p", "720p"] }, await asTranscoder());
-    expect((await api.v1.playback({ playbackId: video.playbackId }).get()).status).toBe(404);
+    expect((await api.v1.playback({ playbackId: video.playbackId }).get()).status).toBe(409);
     const early = await report.put(
       { playbackKey: `processed/${owner.orgId}/${video.id}/master.m3u8`, duration: 90 },
       await asTranscoder(),

@@ -16,8 +16,9 @@ const API = "http://localhost:4001/api/v1/playback";
 
 interface SeedOptions {
   visibility?: "public" | "private";
-  status?: "ready" | "queued";
+  status?: "ready" | "queued" | "failed" | "draft";
   deletedAt?: Date | null;
+  takenDownAt?: Date;
   assets?: ("hls_playlist" | "thumbnail" | "preview_gif")[];
 }
 
@@ -32,6 +33,7 @@ async function seedVideo(options: SeedOptions = {}) {
     status: options.status ?? "ready",
     visibility: options.visibility ?? "public",
     deletedAt: options.deletedAt ?? null,
+    takenDownAt: options.takenDownAt ?? null,
   });
   for (const type of options.assets ?? ["hls_playlist", "thumbnail", "preview_gif"]) {
     await insertAsset(video.id, type, `assets/${orgId}/${video.id}/${type}`);
@@ -68,6 +70,7 @@ describe("GET /api/v1/playback/:playbackId", () => {
       liveStatus: null,
       liveLatency: null,
       dvrWindowSeconds: null,
+      startedAt: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -106,12 +109,31 @@ describe("GET /api/v1/playback/:playbackId", () => {
     }
   });
 
-  it("404s for unknown, trashed and not-ready videos", async () => {
-    const trashed = await seedVideo({ deletedAt: new Date() });
-    const queued = await seedVideo({ status: "queued" });
-    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, queued.playbackId]) {
+  it("404s for unknown, trashed, taken-down and draft videos", async () => {
+    const trashed = await seedVideo({ status: "queued", deletedAt: new Date() });
+    const takenDown = await seedVideo({ status: "failed", takenDownAt: new Date() });
+    const draft = await seedVideo({ status: "draft" });
+    for (const playbackId of ["pb_doesnotexist", trashed.playbackId, takenDown.playbackId, draft.playbackId]) {
       expect((await get(playbackId)).status).toBe(404);
     }
+  });
+
+  it("says that a public video is not ready, or failed", async () => {
+    const queued = await get((await seedVideo({ status: "queued" })).playbackId);
+    expect(queued.status).toBe(409);
+    expect(await queued.json()).toEqual({ error: "This video is not ready to play yet", code: "not_ready" });
+    const failed = await get((await seedVideo({ status: "failed" })).playbackId);
+    expect(failed.status).toBe(409);
+    expect(await failed.json()).toEqual({ error: "This video could not be processed", code: "failed" });
+  });
+
+  it("names a private video that is not ready only to a viewer with a valid token", async () => {
+    const { playbackId } = await seedVideo({ status: "queued", visibility: "private" });
+    const other = await signPlaybackToken("pb_other", 60);
+    const { token } = await signPlaybackToken(playbackId, 60);
+    expect((await get(playbackId)).status).toBe(404);
+    expect((await get(playbackId, `?token=${other.token}`)).status).toBe(404);
+    expect((await get(playbackId, `?token=${token}`)).status).toBe(409);
   });
 });
 

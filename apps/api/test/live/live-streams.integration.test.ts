@@ -805,3 +805,92 @@ describe("webhooks", () => {
     });
   });
 });
+
+describe("the live stream list for the dashboard", () => {
+  it("sorts by state across pages, newest first within a state", async () => {
+    const session = await createSession();
+    const insert = async (name: string, status: "idle" | "active" | "connected" | "disconnected", day: number) =>
+      insertLiveStream(session.orgId, { name, status, createdAt: new Date(Date.UTC(2026, 10, day)) });
+    await insert("idle new", "idle", 9);
+    await insert("connected", "connected", 8);
+    await insert("active old", "active", 1);
+    await insert("active new", "active", 2);
+    await insert("reconnecting", "disconnected", 3);
+    await insert("idle old", "idle", 4);
+
+    const seen: string[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const { data } = await liveApi.get({
+        query: { sort: "state", limit: 2, ...(cursor ? { cursor } : {}) },
+        headers: session.headers,
+      });
+      seen.push(...(data?.liveStreams.map((stream) => stream.name) ?? []));
+      cursor = data?.nextCursor;
+    } while (cursor && seen.length < 10);
+
+    expect(seen).toEqual(["active new", "active old", "reconnecting", "connected", "idle new", "idle old"]);
+  });
+
+  it("filters by name and by having an encoder, and refuses the other sort's cursor", async () => {
+    const session = await createSession();
+    const { headers } = session;
+    await insertLiveStream(session.orgId, { name: "Town hall", status: "active" });
+    await insertLiveStream(session.orgId, { name: "Town meeting" });
+    await insertLiveStream(session.orgId, { name: "Standup", status: "connected" });
+
+    const live = await liveApi.get({ query: { live: true }, headers });
+    expect(live.data).toMatchObject({ total: 2 });
+    const named = await liveApi.get({ query: { q: "town", limit: 1 }, headers });
+    expect(named.data).toMatchObject({ total: 2, liveStreams: [{ name: "Town meeting" }] });
+    const mixed = await liveApi.get({ query: { sort: "state", cursor: named.data?.nextCursor ?? "" }, headers });
+    expect(mixed.status).toBe(400);
+  });
+
+  it("tells how each session's recording stands", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+    const outcomes = [
+      ["failed", "failed"],
+      ["ready", "ready"],
+      ["processing", "pending"],
+    ] as const;
+    for (const [index, [status]] of outcomes.entries()) {
+      const recording = await insertVideo(session.orgId, { status });
+      await db.insert(liveSessions).values({
+        liveStreamId: stream.id,
+        orgId: session.orgId,
+        recordingEnabled: true,
+        recordingVideoId: recording.id,
+        startedAt: new Date(Date.UTC(2026, 10, 10 - index)),
+        endedAt: new Date(Date.UTC(2026, 10, 10 - index, 1)),
+      });
+    }
+    await db.insert(liveSessions).values({
+      liveStreamId: stream.id,
+      orgId: session.orgId,
+      recordingEnabled: false,
+      startedAt: new Date(Date.UTC(2026, 9, 1)),
+      endedAt: new Date(Date.UTC(2026, 9, 1, 1)),
+    });
+
+    const sessions = await liveApi({ id: stream.id }).sessions.get({ query: {}, headers: session.headers });
+    expect(sessions.data?.sessions.map((row) => row.recordingStatus)).toEqual(["failed", "ready", "pending", "none"]);
+    const detail = await liveApi({ id: stream.id }).get({ headers: session.headers });
+    expect(detail.data?.lastSession?.recordingStatus).toBe("failed");
+  });
+
+  it("refuses someone limited to some folders with a code", async () => {
+    const owner = await createSession();
+    const limited = await createSession({ role: "member", orgId: owner.orgId });
+    const folder = await insertFolder(owner.orgId);
+    await api.v1["folder-access"]({ userId: limited.userId }).put(
+      { restricted: true, folderIds: [folder.id] },
+      { headers: owner.headers },
+    );
+
+    const refused = await liveApi.get({ query: {}, headers: limited.headers });
+    expect(refused.status).toBe(403);
+    expect(refused.error?.value).toMatchObject({ code: "full_library_required" });
+  });
+});

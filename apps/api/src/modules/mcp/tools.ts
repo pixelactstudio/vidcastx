@@ -204,7 +204,7 @@ const listVideos = defineTool({
   run: async (input, { principal }) => {
     const cursor = input.cursor === undefined ? undefined : decodeListCursor(input.cursor);
     if (cursor === null) return refuse("Invalid cursor");
-    const { videos, total, nextCursor } = await VideoService.listByOrg(principal.orgId, {
+    const { videos, total, nextCursor } = await VideoService.listByOrg(principal, {
       page: 1,
       limit: input.limit,
       cursor,
@@ -711,6 +711,7 @@ const listLiveStreams = defineTool({
       limit,
       cursor,
       status,
+      sort: "newest",
     });
     return ok({ total, nextCursor, liveStreams });
   },

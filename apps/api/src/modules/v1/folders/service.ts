@@ -1,6 +1,9 @@
+import type { Principal } from "@server/auth/principal";
 import type { SQL } from "@vidcastx/database";
+import { canEditVideo } from "@server/auth/principal";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
-import { stillUrl } from "@server/modules/v1/videos/presenter";
+import { stillUrl, toFailureCode, toFailureReason } from "@server/modules/v1/videos/presenter";
+import { VideoService } from "@server/modules/v1/videos/service";
 
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -27,6 +30,9 @@ export interface BrowseVideosQuery {
   q?: string;
   cursor?: BrowseCursor;
 }
+
+/** Who browses: their role decides what they may change. */
+type BrowseCaller = Pick<Principal, "orgId" | "role" | "userId">;
 
 /** The column each sort orders by (after pinned first), and its direction. */
 const SORT_ORDER: Record<BrowseSort, { key: SQL; ascending: boolean; cast: (value: string) => SQL }> = {
@@ -80,7 +86,7 @@ export function presentFolder(folder: Folder) {
   };
 }
 
-type FolderSummaryRow = FolderRow & { videoCount: number; subfolderCount: number };
+type FolderSummaryRow = FolderRow & { videoCount: number; totalVideoCount: number; subfolderCount: number };
 
 const folderSummaryCols = {
   id: folders.id,
@@ -132,6 +138,27 @@ async function getDescendantIds(tx: Transaction, folderId: string, orgId: string
     `,
   );
   return res.rows.map((r) => r.id);
+}
+
+/** Videos outside the trash in each of these folders and everything below it; folders without any are absent. */
+async function totalVideoCounts(orgId: string, folderIds: string[]): Promise<Map<string, number>> {
+  if (folderIds.length === 0) return new Map();
+  const result = await db.execute<{ root: string; count: number }>(sql`
+    WITH RECURSIVE tree AS (
+      SELECT f.id AS root, f.id FROM "folder" f
+      WHERE f.org_id = ${orgId} AND f.id IN (${sql.join(
+        folderIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})
+      UNION ALL
+      SELECT tree.root, child.id FROM "folder" child JOIN tree ON child.parent_id = tree.id
+      WHERE child.org_id = ${orgId}
+    )
+    SELECT tree.root, count(*)::int AS count
+    FROM tree JOIN "video" v ON v.folder_id = tree.id
+    WHERE v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL
+    GROUP BY tree.root`);
+  return new Map(result.rows.map((row) => [row.root, row.count]));
 }
 
 export const FolderService = {
@@ -213,13 +240,17 @@ export const FolderService = {
         ...folderSummaryCols,
         // The outer table is referenced by its literal name: drizzle renders
         // ${folders.id} unqualified, which binds to the inner table instead.
-        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL)`,
+        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL AND v.replaces_video_id IS NULL)`,
         subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = "folder"."id" AND c.org_id = ${orgId})`,
       })
       .from(folders)
       .where(and(eq(folders.orgId, orgId), where))
       .orderBy(desc(folders.updatedAt));
-    return rows;
+    const totals = await totalVideoCounts(
+      orgId,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => ({ ...row, totalVideoCount: totals.get(row.id) ?? 0 }));
   },
 
   /**
@@ -227,7 +258,8 @@ export const FolderService = {
    * null): pinned first, then the chosen sort, then id, so a keyset cursor
    * walks it without repeats. Also the number of videos the filters match.
    */
-  async listChildVideos(orgId: string, parentId: string | null, query: BrowseVideosQuery) {
+  async listChildVideos(caller: BrowseCaller, parentId: string | null, query: BrowseVideosQuery) {
+    const { orgId } = caller;
     const order = SORT_ORDER[query.sort];
     const filters = and(
       eq(videos.orgId, orgId),
@@ -262,6 +294,10 @@ export const FolderService = {
           playbackPolicy: true,
           createdAt: true,
           updatedAt: true,
+          uploaderId: true,
+          errorReason: true,
+          requeueCount: true,
+          transcodeInfo: true,
         },
         where: and(filters, query.cursor ? afterCursor(query.cursor) : undefined),
         orderBy: [
@@ -285,14 +321,26 @@ export const FolderService = {
         : null;
 
     const page = await Promise.all(
-      pageRows.map(async ({ assets: refs, sortValue: _sortValue, ...video }) => {
+      pageRows.map(async ({ assets: refs, sortValue: _sortValue, ...row }) => {
+        const { uploaderId, errorReason, requeueCount: _requeueCount, transcodeInfo: _transcodeInfo, ...video } = row;
         const assetMap = new Map(refs.map((a) => [a.type, a]));
-        const [thumbnailUrl, previewUrl] = await Promise.all([
+        const [thumbnailUrl, previewUrl, { progress }] = await Promise.all([
           stillUrl(video, assetMap.get("thumbnail"), "thumbnail"),
           stillUrl(video, assetMap.get("preview_gif"), "preview_gif"),
+          VideoService.presentTranscode(row),
         ]);
         const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
-        return { ...video, thumbnailUrl, previewUrl, playbackUrl };
+        const failure = { status: video.status, errorReason };
+        return {
+          ...video,
+          thumbnailUrl,
+          previewUrl,
+          playbackUrl,
+          failureReason: toFailureReason(failure),
+          failureCode: toFailureCode(failure),
+          progress,
+          canEdit: canEditVideo(caller, { uploaderId }),
+        };
       }),
     );
     return { videos: page, nextCursor, total: counted?.count ?? 0 };
@@ -302,13 +350,14 @@ export const FolderService = {
    * A folder's contents: every child folder, and one page of its videos
    * (see `listChildVideos`), split into pinned and the rest.
    */
-  async browse(orgId: string, parentId: string | null, query: BrowseVideosQuery) {
+  async browse(caller: BrowseCaller, parentId: string | null, query: BrowseVideosQuery) {
+    const { orgId } = caller;
     const [folder, ancestors, children, childVideos] = await Promise.all([
       parentId ? FolderService.getByIdIfOwner(parentId, orgId) : Promise.resolve(null),
       FolderService.getAncestors(parentId, orgId),
       // Later pages carry videos only: the folders came with the first.
       query.cursor ? Promise.resolve([]) : FolderService.listChildFolders(orgId, parentId),
-      FolderService.listChildVideos(orgId, parentId, query),
+      FolderService.listChildVideos(caller, parentId, query),
     ]);
 
     return {

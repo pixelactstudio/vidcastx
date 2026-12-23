@@ -55,6 +55,7 @@ const RESOURCE_BY_SEGMENT: Record<string, ApiKeyResource> = {
   search: "videos",
   ai: "videos",
   playlists: "videos",
+  home: "videos",
   accessibility: "videos",
   reports: "videos",
   uploads: "uploads",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const MessageValueSchema = z.object({ error: z.string() });
+const CodeValueSchema = z.object({ code: z.string() });
 const ValidationValueSchema = z.object({ message: z.string() });
 
 /** Pulls a human message out of whatever the API put in an error body. */
@@ -16,11 +17,14 @@ export function messageFromErrorValue(value: unknown, fallback = "Something went
 /** An error response from the Vidcastx API. */
 export class ApiError extends Error {
   readonly status: number;
+  /** The API's stable name for the reason (`full_library_required`, `feature_off`), when it gave one. */
+  readonly code: string | null;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -37,7 +41,7 @@ export function unwrap<T>(response: TreatyLike<T>): T {
   const { data, error } = response;
   if (error !== null) {
     const status = typeof error.status === "number" ? error.status : 500;
-    throw new ApiError(status, messageFromErrorValue(error.value));
+    throw new ApiError(status, messageFromErrorValue(error.value), CodeValueSchema.safeParse(error.value).data?.code);
   }
   if (data === null) throw new ApiError(500, "The server returned an empty response");
   return data;

@@ -51,6 +51,8 @@ export interface PickableVideo {
   id: string;
   title: string;
   duration: number | null;
+  /** The poster; expires after an hour for a private video. */
+  thumbnailUrl: string | null;
 }
 
 function duration(seconds: number | null): string {
@@ -59,8 +61,16 @@ function duration(seconds: number | null): string {
   return `${String(minutes)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 }
 
+interface PickerOptions {
+  session: string;
+  query: string;
+  videos: PickableVideo[];
+  /** How many videos match, of which `videos` are the newest. */
+  total: number;
+}
+
 /** The video picker a Deep Linking request opens: each video posts back with the session. */
-export function pickerPage(options: { session: string; query: string; videos: PickableVideo[] }): string {
+export function pickerPage(options: PickerOptions): string {
   const session = escapeHtml(options.session);
   const items = options.videos
     .map(

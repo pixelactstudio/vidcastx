@@ -137,6 +137,9 @@ describe("secret rotation with an overlap window (AI-13)", () => {
       .webhooks({ id })
       ["rotate-secret"].post({ expiresInSeconds: 3600 }, { headers: owner.headers });
     const newSecret = data?.secret ?? "";
+    const detail = await api.v1.webhooks({ id }).get({ headers: owner.headers });
+    expect(data?.previousSecretExpiresAt).not.toBeNull();
+    expect(detail.data?.previousSecretExpiresAt).toEqual(data?.previousSecretExpiresAt);
 
     const deliveryId = await sendTestEvent(id);
     await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 });
