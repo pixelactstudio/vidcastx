@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, LinkExternal01, Lock01, User01 } from "@untitledui/icons";
 
@@ -39,22 +40,19 @@ function PasswordForm({
   onUnlock,
   framed,
 }: Pick<ViewerGateProps, "playbackId" | "onUnlock"> & { framed: boolean }) {
+  // Not a field error of the form: the form would then refuse to send the same password again.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const form = useAppForm({
     defaultValues: { password: "" },
-    // A refusal stays on the field until the next try, which the button must still allow.
-    canSubmitWhenInvalid: true,
-    validators: {
-      onSubmit: UnlockSchema,
-      // The server's refusal is the field's error, where the viewer is looking.
-      onSubmitAsync: async ({ value }) => {
-        try {
-          onUnlock(await unlockPlayback(playbackId, value.password));
-          return null;
-        } catch (error) {
-          console.error(`unlocking ${playbackId} failed`, error);
-          return { fields: { password: { message: unlockError(error) } } };
-        }
-      },
+    validators: { onSubmit: UnlockSchema },
+    onSubmit: async ({ value }) => {
+      setRefusal(null);
+      try {
+        onUnlock(await unlockPlayback(playbackId, value.password));
+      } catch (error) {
+        console.error(`unlocking ${playbackId} failed`, error);
+        setRefusal(unlockError(error));
+      }
     },
   });
 
@@ -74,7 +72,7 @@ function PasswordForm({
     >
       <form.Field name="password">
         {(field) => {
-          const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+          const invalid = refusal !== null || (field.state.meta.isTouched && !field.state.meta.isValid);
           return (
             <Field data-invalid={invalid} className="min-w-0 flex-1">
               <FieldLabel htmlFor="viewer-password" className={cn(framed && "[@media(max-height:359px)]:sr-only")}>
@@ -92,6 +90,7 @@ function PasswordForm({
                   className={cn(framed ? FRAMED_HEIGHT : "h-11 md:h-10", invalid && "pr-10")}
                   onBlur={field.handleBlur}
                   onChange={(event) => {
+                    setRefusal(null);
                     field.handleChange(event.target.value);
                   }}
                 />
@@ -105,7 +104,7 @@ function PasswordForm({
               {invalid ? (
                 <FieldError
                   id="viewer-password-error"
-                  errors={field.state.meta.errors}
+                  errors={refusal === null ? field.state.meta.errors : [{ message: refusal }]}
                   className={cn("text-sm", framed && "[@media(max-height:359px)]:text-xs")}
                 />
               ) : null}
