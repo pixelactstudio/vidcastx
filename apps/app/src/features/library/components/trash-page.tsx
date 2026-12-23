@@ -158,13 +158,13 @@ function trashColumns(now: number, canManage: boolean): Column<TrashedVideo>[] {
     {
       key: "trashed",
       header: "Trashed",
-      className: "min-w-32",
+      className: "min-w-36",
       cell: (video) => <LocalDate value={video.deletedAt} timeToday />,
     },
     {
       key: "deletes",
       header: "Deleted for good",
-      className: "min-w-36",
+      className: "min-w-42",
       cell: (video) => (
         <span className={cn(isLastDay(video.deletesAt, now) && "text-destructive font-medium")}>
           {purgeLabel(video.deletesAt, now)}
@@ -219,7 +219,7 @@ export function TrashPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title="Trash"
         description={

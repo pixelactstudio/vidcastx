@@ -136,7 +136,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
               }}
             />
           }
-          className="max-md:[&>div:last-child]:hidden"
+          className="mt-2 -mb-2 max-md:[&>div:last-child]:hidden"
         >
           <VideoSearch
             value={filters.q}

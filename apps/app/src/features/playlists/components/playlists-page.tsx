@@ -37,7 +37,7 @@ const COLUMNS: Column<PlaylistSummary>[] = [
         aria-label={playlist.title}
         className="group focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-xs outline-none focus-visible:ring-2"
       >
-        <IconTile icon={Rows01} />
+        <Rows01 className="text-icon size-5 shrink-0" aria-hidden />
         <span className="min-w-0">
           <span className="text-foreground block truncate font-medium group-hover:underline">{playlist.title}</span>
           {playlist.description ? (
@@ -60,11 +60,11 @@ const COLUMNS: Column<PlaylistSummary>[] = [
       </span>
     ),
   },
-  { key: "visibility", header: "Visibility", className: "min-w-28", cell: visibilityName },
+  { key: "visibility", header: "Visibility", className: "min-w-36", cell: visibilityName },
   {
     key: "updated",
     header: "Updated",
-    className: "min-w-32",
+    className: "min-w-30",
     cell: (playlist) => <LocalDate value={playlist.updatedAt} timeToday />,
   },
 ];
@@ -117,7 +117,7 @@ export function PlaylistsPage() {
   ) : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title="Playlists"
         description="Ordered sets of videos. A public playlist has its own page and embed that play the videos in turn."

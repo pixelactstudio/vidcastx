@@ -86,7 +86,14 @@ function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
     >
       <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
       <form.AppField name="description">
-        {(field) => <field.TextField label="Description, optional" multiline placeholder="What is in this playlist?" />}
+        {(field) => (
+          <field.TextField
+            label="Description, optional"
+            multiline
+            className="min-h-33.5"
+            placeholder="What is in this playlist?"
+          />
+        )}
       </form.AppField>
       <form.Field name="visibility">
         {(field) => (
@@ -161,7 +168,7 @@ function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove,
       {...(canEdit ? drag : {})}
     >
       {canEdit ? <DotsGrid aria-hidden className="text-icon size-4 shrink-0 cursor-grab max-md:hidden" /> : null}
-      <span className="text-muted-foreground w-5 shrink-0 text-sm tabular-nums">{index + 1}</span>
+      <span className="text-muted-foreground w-5 shrink-0 text-right text-sm tabular-nums">{index + 1}</span>
       <Thumbnail url={video.thumbnailUrl} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Link

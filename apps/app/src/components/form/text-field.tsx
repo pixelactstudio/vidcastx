@@ -13,6 +13,8 @@ interface TextFieldProps {
   autoComplete?: string;
   multiline?: boolean;
   autoFocus?: boolean;
+  /** For the input itself, such as a taller textarea. */
+  className?: string;
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. */

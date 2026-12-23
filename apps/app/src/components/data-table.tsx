@@ -89,7 +89,7 @@ export function DataTable<T>({
           <Table aria-hidden>
             <TableHeader>
               <TableRow>
-                {selection ? <TableHead /> : null}
+                {selection ? <TableHead className="min-w-11" /> : null}
                 {columns.map((column) => (
                   <TableHead key={column.key} className={column.className}>
                     {column.header}
@@ -130,7 +130,7 @@ export function DataTable<T>({
           <TableHeader>
             <TableRow>
               {selection ? (
-                <TableHead>
+                <TableHead className="min-w-11">
                   <Checkbox
                     aria-label="Select all"
                     checked={selection.allSelected}
