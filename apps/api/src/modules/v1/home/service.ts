@@ -1,6 +1,6 @@
 import type { Principal } from "@server/auth/principal";
 import type { SQL } from "@vidcastx/database";
-import { canEdit, canManage } from "@server/auth/principal";
+import { canEdit, canManage, hasScope } from "@server/auth/principal";
 import { liveSettings } from "@server/live/settings";
 
 import { and, asc, desc, eq, inArray, isNull, sql } from "@vidcastx/database";
@@ -252,6 +252,8 @@ async function inProgress(principal: Principal) {
 async function liveNow(principal: Principal) {
   // Live streams are not filed by folder: someone limited to some folders cannot open them.
   if (!liveSettings.enabled || principal.folderIds !== null) return null;
+  // The request needed `videos:read` only; the streams have a scope of their own.
+  if (!hasScope(principal, "live:read")) return null;
   const { liveStreams, total } = await LiveStreamService.list(principal.orgId, {
     page: 1,
     limit: SHOWN,
