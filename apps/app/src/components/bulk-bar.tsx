@@ -31,7 +31,13 @@ export function BulkBar({ count, pending = false, onClear, children }: BulkBarPr
         <span aria-hidden className="bg-border h-5 w-px shrink-0 max-md:hidden" />
         {pending ? <Spinner className="size-4 shrink-0" /> : null}
         <div className="flex items-center gap-2 max-md:ml-auto">{children}</div>
-        <Button variant="ghost" size="icon-sm" className="max-md:order-first" aria-label="Clear selection" onClick={onClear}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="max-md:order-first"
+          aria-label="Clear selection"
+          onClick={onClear}
+        >
           <XClose />
         </Button>
       </div>
