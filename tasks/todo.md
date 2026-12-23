@@ -330,3 +330,36 @@ Wave 1 merged on 2026-12-11. Wave 2 runs as seven packages, three at a time, eac
 - [ ] W2-G Data, operations and compliance: MKT-01 (viewer analytics), MKT-20 (usage metering and quotas), DATA-08 (exports), MKT-18 (retention, legal hold, eDiscovery), WEB-32 (status page), CFGO-11 (notification emails and preferences), MKT-38 (encryption at rest options), MKT-39 (compliance docs), MKT-26 (xAPI, cmi5, LTI 1.3), MKT-37 (watermarking; C2PA waits)
 
 Waiting for the owner (new dependency or outside agreement): WEB-19 (i18n), MKT-05 (VAST ads), MKT-04 DRM licences, passkeys, GeoIP, C2PA, Chromecast.
+
+---
+
+# Figma redesign build (2026-12-22)
+
+Build the Figma file `vSE28kvPWVGlEYq1JQUnVO` into `apps/app`, including every "Design-only" annotation, full stack. Decisions: retheme shadcn (no Untitled UI React), edit `packages/ui/src/components` to the Untitled UI look (owner's call), stacked PRs into `dev`.
+
+**UI, one PR per area**
+
+- [ ] Foundation: tokens (light/dark, Vidcastx media/status/code tokens), `packages/ui` restyle, inset-sheet shell, sidebar with Settings pinned and status line, top bar with breadcrumbs, settings layout, shared states
+- [ ] Auth & onboarding (AU1–AU10, mobile)
+- [ ] Home, library & search (01–17, uploads tray, ⌘K, dialogs board)
+- [ ] Video (V1–V9, dialogs board)
+- [ ] Live (L1–L6, dialogs board)
+- [ ] Developers (D1–D4, dialogs board)
+- [ ] Settings & admin (S1–S12, A1, C1–C2, dialogs board)
+- [ ] Public watch, playlist, embed, LTI (P1–P5, LTI1–2), always dark
+- [ ] Emails (E1–E13)
+- [ ] Mobile shell (M1–M2), app states (X1–X5), dark mode pass
+
+**Design-only features, full stack (one PR each, grouped by area)**
+
+- [ ] Analytics: period-over-period change, "All time" range, CSV export, chart annotations, retention curve, views by country, public view count
+- [ ] Live: concurrent viewers, peak viewers per session, dropped frames, bitrate history, browser broadcast (camera+screen, device pickers, quality, pre-flight)
+- [ ] Transcode: per-rendition progress and ETA, worker name and FFmpeg version, job log, early playback at 720p, source codec/frame rate/size
+- [ ] Library: bulk download, type filter (on-demand vs live recording), trash size, undo after move, keyboard shortcuts, upload limit copy
+- [ ] Search scope (titles & tags, transcripts, chapters)
+- [ ] Video: editable chapters and summary, custom poster upload, encoding presets, "Email me when it's ready", transcript confidence
+- [ ] Settings: members' two-factor status, live captions default, legal hold reason, AI keywords, live hours quota, invitation folder scope, child org storage, LMS last launch, avatar upload, session location, review-request and weekly-summary emails, server uptime and dependency details
+- [ ] Auth: "Keep me signed in", "Open email app"
+- [ ] Developers: API key type label, webhook success rate
+- [ ] Public: tags, AI summary, share in embed, playlist embed button, playlist autoplay toggle, watched state
+- [ ] Copy-only fixes: Viewer "comment", "other devices stay signed in"

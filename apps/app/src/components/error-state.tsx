@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -21,9 +21,12 @@ interface ErrorStateProps {
 /** A failed load, with the reason and an optional retry. */
 export function ErrorState({ title = "Something went wrong", error, onRetry }: ErrorStateProps) {
   return (
-    <Empty className="border">
+    <Empty className="bg-card rounded-xl border border-solid py-12 shadow-xs">
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia
+          variant="icon"
+          className="bg-utility-rose-50 text-destructive ring-utility-rose-50/60 rounded-full border-0 shadow-none ring-8"
+        >
           <TriangleAlert />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
@@ -32,6 +35,7 @@ export function ErrorState({ title = "Something went wrong", error, onRetry }: E
       {onRetry ? (
         <EmptyContent>
           <Button variant="outline" onClick={onRetry}>
+            <RefreshCw />
             Try again
           </Button>
         </EmptyContent>

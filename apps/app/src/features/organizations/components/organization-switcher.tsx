@@ -16,6 +16,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@vidcastx/ui/co
 
 import { switchOrganization } from "#app/features/organizations/api/organization-actions";
 import { useActiveOrg } from "#app/features/organizations/hooks/use-active-org";
+import { initialsOf } from "#app/lib/initials";
 
 export function OrganizationSwitcher() {
   const router = useRouter();
@@ -42,17 +43,17 @@ export function OrganizationSwitcher() {
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" disabled={switching} />}>
             <span
               aria-hidden
-              className="bg-muted text-foreground flex size-7 shrink-0 items-center justify-center border text-[11px] font-semibold uppercase"
+              className="bg-primary-solid flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white uppercase"
             >
-              {active.name.slice(0, 1)}
+              {initialsOf(active.name)}
             </span>
-            <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate font-medium">{active.name}</span>
-              <span className="text-muted-foreground truncate text-[11px] capitalize">
+            <span className="grid flex-1 text-left">
+              <span className="text-foreground truncate text-sm font-semibold">{active.name}</span>
+              <span className="text-muted-foreground truncate text-xs font-normal first-letter:uppercase">
                 {active.viaParent ? `${active.role}, through the parent` : active.role}
               </span>
             </span>
-            <ChevronsUpDown className="ml-auto" />
+            <ChevronsUpDown className="ml-auto size-4!" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-56">
             <DropdownMenuGroup>
@@ -67,7 +68,7 @@ export function OrganizationSwitcher() {
                   <span className="flex flex-1 flex-col truncate">
                     <span className="truncate">{organization.name}</span>
                     {organization.parentName ? (
-                      <span className="text-muted-foreground truncate text-[11px]">in {organization.parentName}</span>
+                      <span className="text-muted-foreground truncate text-xs">in {organization.parentName}</span>
                     ) : null}
                   </span>
                   {organization.id === active.id ? <Check /> : null}

@@ -22,10 +22,10 @@ const MEDIA_ITEMS = 2;
 export function NewMenu({ actions }: { actions: CreateActions }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="sm" />}>
+      <DropdownMenuTrigger render={<Button />}>
         <Plus />
         New
-        <ChevronDown className="opacity-70" />
+        <ChevronDown className="opacity-80" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-64">
         <DropdownMenuGroup>

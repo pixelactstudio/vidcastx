@@ -42,6 +42,8 @@ Height is content-driven unless you also set `h-*` / `max-h-*`.
 
 ## Never edit files in `packages/ui/src/components/`
 
+**Exception (2026-12-22, owner's decision):** the components were restyled in place to the Untitled UI look of the Figma redesign (8px radii, 36px controls, 14px text, skeuomorphic button shadows, pill badges). They no longer match any upstream shadcn style, so `pnpm bump-ui` would undo that work: diff its output against the current files and keep the restyle. Change the look through the tokens in `globals.css` first; edit a component only when tokens can't express it, and get approval.
+
 `packages/ui` is the shadcn-derived component library. Treat every file there as **vendored upstream code**. If a shadcn/radix/base-ui/cmdk component misbehaves, fix it at the **use site**, not by modifying the library file.
 
 Reasons:
