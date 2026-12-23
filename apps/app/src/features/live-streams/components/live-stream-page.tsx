@@ -142,18 +142,44 @@ function StreamView({ stream, now, tab, onTabChange }: StreamViewProps) {
   );
 }
 
+function CardSkeleton() {
+  return (
+    <div className="border-border flex flex-col gap-3 rounded-xl border p-5">
+      <Skeleton className="h-4 w-24" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-2/3" />
+      <Skeleton className="h-3 w-4/5" />
+    </div>
+  );
+}
+
+/** The loaded page's places in grey: head, player, tabs with their rows, and the two cards. */
 function PageSkeleton() {
   return (
-    <div role="status" aria-label="Loading the live stream" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-5 w-48" />
-      </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
-        <Skeleton className="aspect-video w-full rounded-xl" />
-        <div className="grid content-start gap-6">
-          <Skeleton className="h-40 w-full rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-xl" />
+    <div className="flex flex-col gap-5">
+      <Breadcrumbs items={[{ label: "Live streams", to: "/live/streams" }]} />
+      <div role="status" aria-label="Loading the live stream" className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+          <div className="flex flex-col gap-4">
+            <Skeleton className="aspect-video w-full rounded-xl" />
+            <Skeleton className="h-8 w-64" />
+            <div className="flex flex-col">
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="border-border flex h-14 items-center justify-between border-b">
+                  <Skeleton className="h-3 w-1/3" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="grid content-start gap-6">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { AccessibilityIcon } from "#app/components/accessibility-icon";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
+import { Section } from "#app/components/section";
 import {
   accessibilityReportQueryOptions,
   useExportAccessibility,
@@ -47,6 +48,48 @@ function NoReadyVideos() {
   );
 }
 
+/** The loaded page's places in grey: the summary, what is missing and the videos. */
+function ReportSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the report" className="flex flex-col gap-6">
+      <div className="border-border flex flex-col gap-4 rounded-xl border p-4 md:p-6">
+        <Skeleton className="h-8 w-80 max-w-full" />
+        <Skeleton className="h-2 w-full" />
+        <Skeleton className="h-4 w-1/2" />
+        <div className="grid gap-4 pt-4 lg:grid-cols-3 lg:gap-8">
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
+        </div>
+      </div>
+      <Section title="What is missing" description="A video can be in more than one group.">
+        <div className="border-border flex flex-col border-t">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="border-border flex items-center gap-3 border-b py-4">
+              <Skeleton className="size-5 shrink-0" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-3 w-1/4" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title="Not yet accessible" description="Most viewed first.">
+        <div className="border-border flex flex-col border-t">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="border-border flex h-14 items-center gap-3 border-b">
+              <Skeleton className="h-9 w-16 shrink-0" />
+              <Skeleton className="h-3 w-1/3" />
+              <Skeleton className="ml-auto h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
 function Report({ report, exportButton }: { report: AccessibilityReport; exportButton: ReactNode }) {
   if (report.total === 0) return <NoReadyVideos />;
   const open = report.total - report.complete;
@@ -75,13 +118,13 @@ export function AccessibilityPage() {
   const { id: orgId } = useActiveOrg();
   const report = useQuery(accessibilityReportQueryOptions(orgId));
   const exportCsv = useExportAccessibility();
-  // Offered when the report did not load too: the export is its own request.
-  const exportable = report.isError || (report.data?.total ?? 0) > 0;
+  // There while the report loads (greyed) and when it did not load: the export is its own request.
+  const exportable = !report.data || report.data.total > 0;
   const exportButton = exportable ? (
     <Button
       variant="outline"
       className="pointer-coarse:h-11"
-      disabled={exportCsv.isPending}
+      disabled={exportCsv.isPending || report.isPending}
       onClick={() => {
         exportCsv.mutate();
       }}
@@ -104,10 +147,7 @@ export function AccessibilityPage() {
         actionsFromMd
       />
       {report.isPending ? (
-        <div role="status" aria-label="Loading the report" className="flex flex-col gap-6">
-          <Skeleton className="h-52 rounded-xl" />
-          <Skeleton className="h-60 rounded-xl" />
-        </div>
+        <ReportSkeleton />
       ) : report.isError ? (
         <ErrorState
           title="Could not load the report"
