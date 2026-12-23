@@ -52,7 +52,7 @@ export function VideoDetailsForm({ video, onDone }: { video: VideoDetail; onDone
     <form
       id="video-details"
       noValidate
-      className="flex max-w-140 flex-col gap-6"
+      className="flex max-w-140 flex-col gap-5 [&_#passthrough]:min-h-15.5 [&_textarea]:min-h-21"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -62,6 +62,7 @@ export function VideoDetailsForm({ video, onDone }: { video: VideoDetail; onDone
         {(untouched) => (
           <SectionHeading
             title="Edit details"
+            className="-mb-1"
             actions={
               untouched ? (
                 <Button type="button" variant="ghost" onClick={onDone}>

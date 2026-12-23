@@ -114,7 +114,7 @@ function Facts({ video }: { video: VideoDetail }) {
   ];
 
   return (
-    <div className="border-border grid gap-x-10 border-t pt-4 md:grid-cols-2">
+    <div className="border-border grid gap-x-10 gap-y-3 border-t pt-5.5 md:grid-cols-2">
       {[left, right].map((facts, column) => (
         <FactList key={column} labelWidth={124}>
           {facts.map(([label, value]) => (

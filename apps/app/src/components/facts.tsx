@@ -18,7 +18,7 @@ export function FactList({
   return (
     // Custom properties are not part of CSSProperties.
     <dl
-      className={cn("flex flex-col", className)}
+      className={cn("flex flex-col gap-3", className)}
       style={{ "--fact-label": `${String(labelWidth)}px` } as CSSProperties}
     >
       {children}
@@ -29,7 +29,7 @@ export function FactList({
 /** One fact of a `FactList`. */
 export function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 py-1.5">
+    <div className="flex items-baseline gap-3">
       <dt className="text-muted-foreground w-(--fact-label) shrink-0 text-sm">{label}</dt>
       <dd className="text-foreground min-w-0 flex-1 text-sm wrap-anywhere">{children}</dd>
     </div>
