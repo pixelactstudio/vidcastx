@@ -69,7 +69,7 @@ function TranscriptLines({
   currentTime,
   onSeek,
 }: Omit<ViewProps, "token"> & { transcript: Transcript; query: string }) {
-  if (transcript.isPending) return <PanelLines className="px-6 md:px-6" />;
+  if (transcript.isPending) return <PanelLines twoLines className="px-6 py-4 md:px-6" />;
   if (transcript.isError || !transcript.data) {
     return (
       <PanelMessage title="The transcript could not be loaded" text="The server did not answer. The film still plays.">

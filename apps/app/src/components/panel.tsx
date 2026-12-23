@@ -93,13 +93,19 @@ export function PanelMessage({ title, text, children }: { title: string; text: R
 }
 
 /** The skeleton of a list of timed lines. */
-export function PanelLines({ className }: { className?: string }) {
+export function PanelLines({ className, twoLines = false }: { className?: string; twoLines?: boolean }) {
+  const widths = ["w-full", "w-4/5", "w-full", "w-3/4", "w-full", "w-2/3"];
+  // Lines of a transcript mostly wrap, so their placeholders are two high and fill more of the panel.
+  const rows = twoLines ? [...widths, ...widths.slice(0, 3)] : widths;
   return (
     <div role="status" aria-label="Loading" className={cn("flex flex-col gap-5 py-2 md:px-3", className)}>
-      {["w-full", "w-4/5", "w-full", "w-3/4", "w-full", "w-2/3"].map((width, index) => (
+      {rows.map((width, index) => (
         <div key={index} className="flex gap-3">
           <Skeleton className="h-3 w-9 shrink-0" />
-          <Skeleton className={cn("h-3", width)} />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className={cn("h-3", width)} />
+            {twoLines ? <Skeleton className={cn("h-3", index % 2 === 0 ? "w-3/5" : "w-2/5")} /> : null}
+          </div>
         </div>
       ))}
     </div>

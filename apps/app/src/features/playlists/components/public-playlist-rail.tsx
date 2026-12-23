@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { PublicPlaylist } from "#app/features/playlists/api/public-playlist.functions";
@@ -45,8 +47,20 @@ function statusOf(index: number, current: number, watched: boolean): string | nu
 
 /** The videos of a playlist in playing order, numbered. */
 export function PublicPlaylistRail({ videos, current, onSelect, share, watched, className }: PlaylistRailProps) {
+  const list = useRef<HTMLOListElement>(null);
+
+  // Brings the playing video into the list's own view; the page never moves (scrollIntoView would).
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.children[current];
+    if (!box || !row) return;
+    const rows = box.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < rows.top || bottom > rows.bottom) box.scrollTop += top - rows.top;
+  }, [current]);
+
   return (
-    <ol aria-label="Videos in this playlist" className={cn("flex flex-col p-2 lg:p-3", className)}>
+    <ol ref={list} aria-label="Videos in this playlist" className={cn("flex flex-col p-2 lg:p-3", className)}>
       {videos.map((video, index) => {
         const playing = index === current;
         const status = statusOf(index, current, watched(video.playbackId));
