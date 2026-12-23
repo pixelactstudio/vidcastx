@@ -246,14 +246,20 @@ export function CaptionsList(props: CaptionsListProps) {
 
   return (
     <Section
-      title="Captions"
-      count={tracks.length > 0 ? tracks.length : undefined}
+      title={
+        // One piece, so the count stays beside the word on a phone too, where the buttons take the far end.
+        <span>
+          Captions
+          {tracks.length > 0 ? <span className="text-muted-foreground ml-2 font-normal">{tracks.length}</span> : null}
+        </span>
+      }
       actions={
         canManage && (tracks.length > 0 || captions.isLoadingError) ? (
           <>
             {canTranslate ? (
               <Button
                 variant="outline"
+                className="max-md:[&_svg]:hidden"
                 onClick={() => {
                   setDialog("translate");
                 }}
@@ -264,6 +270,7 @@ export function CaptionsList(props: CaptionsListProps) {
             ) : null}
             <Button
               variant="outline"
+              className="max-md:[&_svg]:hidden"
               onClick={() => {
                 setDialog("upload");
               }}
@@ -314,9 +321,13 @@ export function CaptionsList(props: CaptionsListProps) {
             <ListRow
               key={track.language}
               title={track.label}
-              badges={track.reviewed ? null : <StatusBadge status="Not reviewed" />}
               description={line([track.language, MADE_BY[track.source], ...flags(track)])}
-              end={actions(track)}
+              end={
+                <>
+                  {track.reviewed ? null : <StatusBadge status="Not reviewed" />}
+                  {actions(track)}
+                </>
+              }
             />
           )}
         />

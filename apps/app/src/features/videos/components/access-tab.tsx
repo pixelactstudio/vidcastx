@@ -69,10 +69,10 @@ function OverrideSelect({
   onChange: (value: Override) => void;
 }) {
   return (
-    <SettingRow title={title} description={description} htmlFor={id}>
+    <SettingRow title={title} description={description} htmlFor={id} stacked>
       <NativeSelect
         id={id}
-        className="w-50 max-md:w-36"
+        className="w-50 max-md:w-full"
         value={value}
         onChange={(event) => {
           onChange(overrideOf(event.target.value));
