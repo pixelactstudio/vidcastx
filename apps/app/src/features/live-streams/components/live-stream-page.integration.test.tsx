@@ -166,6 +166,31 @@ describe("Live stream page", () => {
     expect(await screen.findByRole("heading", { name: "Town hall live" })).toBeVisible();
   });
 
+  test("lets a stream give up a DVR window the server no longer allows", async () => {
+    const api = fakeStreamServer({ dvrWindowSeconds: 1800 }).on(
+      "GET",
+      "/api/v1/live-streams/limits",
+      reply({ dvrMaxSeconds: 0 }),
+    );
+    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    await openTab(user, "Settings");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const form = within(await screen.findByRole("form", { name: "Live stream settings" }));
+    await user.click(form.getByRole("button", { name: "Save settings" }));
+
+    // The refused section opens by itself, on the field that has to change.
+    expect(await form.findByText("DVR is off on this server: use 0")).toBeVisible();
+    expect(api.requestsTo("PATCH", ITEM)).toHaveLength(0);
+    await user.clear(form.getByLabelText("DVR window"));
+    await user.type(form.getByLabelText("DVR window"), "0");
+    await user.click(form.getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", ITEM).map((request) => request.body)).toEqual([{ dvrWindowSeconds: 0 }]);
+    });
+  });
+
   test("shows members the settings without an editor", async () => {
     fakeStreamServer({ liveCaptions: true, liveCaptionsLanguage: "es", dvrWindowSeconds: 1800 });
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { role: "member" });
