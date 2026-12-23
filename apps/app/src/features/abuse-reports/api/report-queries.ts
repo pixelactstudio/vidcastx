@@ -1,5 +1,6 @@
 import type { Treaty } from "@elysiajs/eden";
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
@@ -16,7 +17,7 @@ export type ReportFilter = ReportStatus | "all";
 export const REPORT_FILTERS = ["open", "actioned", "dismissed", "all"] as const satisfies readonly ReportFilter[];
 export const REPORT_FILTER_LABELS = {
   open: "Open",
-  actioned: "Dealt with",
+  actioned: "Actioned",
   dismissed: "Dismissed",
   all: "All",
 } as const satisfies Record<ReportFilter, string>;
@@ -29,19 +30,15 @@ export function reportsQueryOptions(orgId: string, filter: ReportFilter) {
   });
 }
 
-/** Reports one page of the list shows. */
+/** Reports one page of the list shows, unless the person picks another size. */
 export const REPORT_PAGE_SIZE = 10;
 
 /** One page of the newest 200 reports in a state; `more` says that older ones exist beyond them. */
-export function reportPageQueryOptions(orgId: string, filter: ReportFilter, page: number) {
+export function reportPageQueryOptions(orgId: string, filter: ReportFilter, page: number, limit = REPORT_PAGE_SIZE) {
   return queryOptions({
-    queryKey: [...queryKeys.moderation(orgId), "reports", filter, page] as const,
+    queryKey: [...queryKeys.moderation(orgId), "reports", filter, page, limit] as const,
     queryFn: async () =>
-      unwrap(
-        await reports.get({
-          query: { page, limit: REPORT_PAGE_SIZE, ...(filter === "all" ? {} : { status: filter }) },
-        }),
-      ),
+      unwrap(await reports.get({ query: { page, limit, ...(filter === "all" ? {} : { status: filter }) } })),
     placeholderData: keepPreviousData,
   });
 }
@@ -60,7 +57,7 @@ export type Resolution =
 
 const RESOLVED_COPY = {
   dismissed: "Report dismissed",
-  actioned: "Report marked dealt with",
+  actioned: "Report actioned",
   open: "Report reopened",
 } as const satisfies Record<Resolution["status"], string>;
 
@@ -68,11 +65,24 @@ const RESOLVED_COPY = {
 export function useResolveReport() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: async ({ reportId, body }: { reportId: string; body: Resolution }) =>
       unwrap(await reports({ id: reportId }).patch(body)),
-    onSuccess: async (_report, { body }) => {
-      toast.success("takeDown" in body && body.takeDown ? "Video taken down" : RESOLVED_COPY[body.status]);
+    onSuccess: async ({ video }, { body }) => {
+      if ("takeDown" in body && body.takeDown) {
+        toast.success("Video taken down", {
+          description: `“${video.title}” no longer plays anywhere. Its report is marked actioned.`,
+          action: {
+            label: "Open the video",
+            onClick: () => {
+              void navigate({ to: "/videos/$videoId", params: { videoId: video.id } });
+            },
+          },
+        });
+      } else {
+        toast.success(RESOLVED_COPY[body.status]);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.moderation(orgId) }),
         // A takedown changes the video too.
