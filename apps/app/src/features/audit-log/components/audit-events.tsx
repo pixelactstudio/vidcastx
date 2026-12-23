@@ -27,18 +27,19 @@ function TwoLines({ first, second }: { first: ReactNode; second: ReactNode }) {
   );
 }
 
+// The set widths need 720px before "On" has any: under 1280 the columns size themselves.
 function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
   return [
     {
       key: "when",
       header: "When",
-      className: "w-36 max-lg:w-24 max-lg:whitespace-normal",
+      className: "w-36 max-xl:w-24 max-xl:whitespace-normal",
       cell: (event) => <When at={event.createdAt} />,
     },
     {
       key: "who",
       header: "Who",
-      className: "w-64 whitespace-normal max-lg:w-auto",
+      className: "w-64 whitespace-normal max-xl:w-auto",
       cell: (event) => (
         <TwoLines
           first={<span title={event.actorLabel}>{actorName(event.actorLabel)}</span>}
@@ -49,7 +50,7 @@ function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
     {
       key: "what",
       header: "What",
-      className: "w-80 whitespace-normal max-lg:w-auto",
+      className: "w-80 whitespace-normal max-xl:w-auto",
       cell: (event) => (
         <TwoLines
           first={actionLabel(event.action)}
