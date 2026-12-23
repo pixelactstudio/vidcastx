@@ -94,6 +94,27 @@ media-poster:not([data-visible]) {
   display: none;
 }
 
+/* A file with sound only has no picture: say so where one would be. The big play button lies over it. */
+.sound-only {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  place-items: center;
+  color: #fff;
+}
+
+.sound-only .icon {
+  width: 24px;
+  height: 24px;
+}
+
+:host([data-sound-only]) .sound-only {
+  display: grid;
+}
+
 media-poster img {
   display: block;
   width: 100%;

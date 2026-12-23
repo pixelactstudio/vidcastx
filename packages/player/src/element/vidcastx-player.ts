@@ -677,12 +677,14 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#applyStartTime();
       this.#applyPlaybackRate();
       this.#applyCaptions();
+      this.#syncSoundOnly(media);
     });
     on(media, "seeked", () => {
       const end = parseStartTime(this.endTime);
       if (end === null || media.currentTime < end) this.#stoppedAtEnd = false;
     });
     on(media, "resize", () => {
+      this.#syncSoundOnly(media);
       this.#onResize(media);
     });
     for (const type of FORWARDED_EVENTS) {
@@ -1863,6 +1865,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (!reachedEnd(media.currentTime, parseStartTime(this.endTime))) return;
     this.#stoppedAtEnd = true;
     media.pause();
+  }
+
+  #syncSoundOnly(media: HlsJsVideoElement): void {
+    this.#skin?.toggleAttribute("data-sound-only", nativeVideo(media)?.videoWidth === 0);
   }
 
   #onResize(media: HlsJsVideoElement): void {
