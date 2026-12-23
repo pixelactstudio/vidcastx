@@ -48,11 +48,15 @@ function joinNames(names: readonly string[]): string {
   return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
 }
 
-/** The save bar's sentence: what is wrong or failed, else `message`. */
+/** The save bar's sentence: what is being saved, wrong or failed, else `message`. */
 export function saveMessage(
   summary: SaveSummary,
   { failed, listSections, message }: { failed: boolean; listSections: boolean; message: string },
 ): string {
+  if (summary.saving) {
+    const where = listSections && summary.changed.length > 0 ? ` in ${joinNames(summary.changed)}` : "";
+    return `Saving your changes${where}.`;
+  }
   if (summary.invalid > 0) {
     const subject =
       listSections && summary.changed.length > 0 ? `Changes in ${joinNames(summary.changed)} are` : "Your changes are";

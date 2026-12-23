@@ -35,6 +35,11 @@ describe("saveMessage", () => {
     );
   });
 
+  it("says what is being saved", () => {
+    expect(saveMessage({ ...summary, saving: true }, plain)).toBe("Saving your changes in Media and Retention.");
+    expect(saveMessage({ ...summary, saving: true }, { ...plain, listSections: false })).toBe("Saving your changes.");
+  });
+
   it("is the page's own sentence otherwise", () => {
     expect(saveMessage({ ...summary, invalid: 0 }, plain)).toBe("You have changes that are not saved.");
   });

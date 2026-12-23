@@ -74,9 +74,16 @@ export function SaveBar({
               <Button variant="outline" disabled={saving} onClick={onDiscard}>
                 {discardLabel}
               </Button>
-              <Button type={form ? "submit" : "button"} form={form} disabled={saving} onClick={onSave}>
+              <Button
+                type={form ? "submit" : "button"}
+                form={form}
+                disabled={saving}
+                // A busy button keeps its colour instead of fading.
+                className="disabled:bg-primary-hover disabled:opacity-100"
+                onClick={onSave}
+              >
                 {saving ? <Spinner /> : null}
-                {saveLabel}
+                {saving ? "Saving" : saveLabel}
               </Button>
             </div>
           </div>
