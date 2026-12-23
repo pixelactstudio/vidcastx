@@ -11,7 +11,7 @@ const FILLED = "border-edge shadow-(--elevation-button)";
 // Icon buttons are smaller than a finger: on touch screens their target reaches past their edge to 44px.
 const TOUCH = "relative pointer-coarse:after:absolute";
 
-const buttonVariants = cva(
+const variants = cva(
   "group/button focus-visible:ring-ring focus-visible:ring-offset-background inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-sm font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
@@ -58,13 +58,18 @@ const buttonVariants = cva(
   },
 );
 
+/** `cva` only joins classes. Merged, so a variant's border or colour beats the base class for every caller. */
+function buttonVariants(props?: Parameters<typeof variants>[0]): string {
+  return cn(variants(props));
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}: ButtonPrimitive.Props & VariantProps<typeof variants>) {
+  return <ButtonPrimitive data-slot="button" className={buttonVariants({ variant, size, className })} {...props} />;
 }
 
 export { Button, buttonVariants };
