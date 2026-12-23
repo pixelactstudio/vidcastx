@@ -267,8 +267,16 @@ export function VideoAnalytics(props: VideoAnalyticsProps) {
     <div className="flex flex-col gap-4">
       <SectionHeading
         title="Analytics"
+        className="max-md:[&>div:last-child]:w-full"
         actions={
-          <SegmentedControl aria-label="Period" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
+          <SegmentedControl
+            aria-label="Period"
+            value={range}
+            onValueChange={setRange}
+            options={RANGE_OPTIONS}
+            // Five periods are wider than a phone at the control's own padding.
+            className="max-md:flex max-md:w-full max-md:*:grow max-md:*:px-1"
+          />
         }
       />
       {report.isPending ? <ReportSkeleton /> : null}
