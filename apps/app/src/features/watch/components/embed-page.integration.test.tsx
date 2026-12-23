@@ -10,8 +10,21 @@ import { renderInApp } from "#app/test/render";
 
 // The player's settings menu as plain buttons: what the embed put into it.
 vi.mock("@vidcastx/player/react", () => ({
-  VidcastxPlayer: ({ menuLinks = [], menuAction, onMenuAction }: VidcastxPlayerProps) => (
+  VidcastxPlayer: ({ menuLinks = [], menuAction, onMenuAction, onPlay, onTimeUpdate }: VidcastxPlayerProps) => (
     <div>
+      <button
+        type="button"
+        onClick={() => {
+          onPlay?.();
+          onTimeUpdate?.(83.4, 768);
+        }}
+      >
+        Play to 1:23
+      </button>
+      {/* A menu that was opened a minute ago and still shows its row. */}
+      <button type="button" onClick={() => onMenuAction?.("Copy link at 0:23")}>
+        Older row
+      </button>
       {[...menuLinks, ...(menuAction ? [menuAction] : [])].map((label) => (
         <button
           key={label}
@@ -68,6 +81,18 @@ describe("EmbedPage", () => {
     await user.click(screen.getByRole("button", { name: "Copy link" }));
 
     expect(write).toHaveBeenCalledWith(expect.stringMatching(/\/v\/pb_talk$/));
+  });
+
+  test("copies the link at the time its row says", async () => {
+    const { user } = await renderEmbed();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+
+    await user.click(screen.getByRole("button", { name: "Play to 1:23" }));
+    await user.click(screen.getByRole("button", { name: "Copy link at 1:23" }));
+    expect(write).toHaveBeenLastCalledWith(expect.stringMatching(/\/v\/pb_talk\?t=83$/));
+
+    await user.click(screen.getByRole("button", { name: "Older row" }));
+    expect(write).toHaveBeenLastCalledWith(expect.stringMatching(/\/v\/pb_talk\?t=23$/));
   });
 
   test("opens the report form from the settings menu", async () => {
