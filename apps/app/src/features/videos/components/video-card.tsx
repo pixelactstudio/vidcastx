@@ -22,15 +22,15 @@ export interface VideoCardData {
   duration: number | null;
   views: number;
   pinned?: boolean;
-  /** Shows "Private" with a lock instead of the views. */
-  isPrivate?: boolean;
+  /** A private video shows "Private" with a lock instead of the views. */
+  visibility?: "private" | "public";
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
   createdAt: Date | string;
   /** Percent of the running transcode, where the listing knows it. */
   progress?: number | null;
   /** Why processing failed, where the listing knows it. */
-  error?: string | null;
+  failureReason?: string | null;
 }
 
 interface VideoCardProps {
@@ -63,8 +63,8 @@ function Waiting({ video, action }: { video: VideoCardData; action?: ReactNode }
           className="w-30 *:data-[slot=progress-track]:h-2"
         />
       )}
-      {video.status === "failed" && video.error ? (
-        <p className="text-secondary-foreground line-clamp-2 text-sm">{video.error}</p>
+      {video.status === "failed" && video.failureReason ? (
+        <p className="text-secondary-foreground line-clamp-2 text-sm">{video.failureReason}</p>
       ) : null}
       {video.status === "failed" && action ? <div className="pointer-events-auto">{action}</div> : null}
     </div>
@@ -151,13 +151,13 @@ export function VideoCard({ video, actions, failedAction, selection }: VideoCard
             {video.title}
           </p>
           <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-sm">
-            {ready && video.isPrivate ? (
+            {ready && video.visibility === "private" ? (
               <>
                 <Lock01 className="size-3.5" aria-hidden />
                 Private ·
               </>
             ) : null}
-            {ready && !video.isPrivate ? <>{formatViewsShort(video.views)} ·</> : null}
+            {ready && video.visibility !== "private" ? <>{formatViewsShort(video.views)} ·</> : null}
             <RelativeDate value={video.createdAt} />
           </p>
         </div>

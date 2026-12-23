@@ -92,17 +92,20 @@ interface StatusBadgeProps {
   /** Words other than the state's name, e.g. "Processing 64%". */
   children?: ReactNode;
   className?: string;
+  /** The state as the API names it, which the system suite waits on. */
+  "data-status"?: string;
 }
 
 /** The one badge for the state of anything. */
-export function StatusBadge({ status, quiet = false, size, children, className }: StatusBadgeProps) {
+export function StatusBadge({ status, quiet = false, size, children, className, ...data }: StatusBadgeProps) {
   const style: StatusStyle = STATUSES[status];
   const label = children ?? status;
   if (status === "Live") {
     return (
       <span
+        {...data}
         className={cn(
-          "bg-destructive-solid inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium text-white",
+          "bg-destructive-solid inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-primary-foreground text-xs font-medium",
           className,
         )}
       >
@@ -111,10 +114,16 @@ export function StatusBadge({ status, quiet = false, size, children, className }
       </span>
     );
   }
-  if (quiet && style.normal) return <span className={className}>{label}</span>;
+  if (quiet && style.normal) {
+    return (
+      <span {...data} className={className}>
+        {label}
+      </span>
+    );
+  }
   const Icon = style.icon;
   return (
-    <Badge variant={VARIANTS[style.tone]} size={size} className={className}>
+    <Badge {...data} variant={VARIANTS[style.tone]} size={size} className={className}>
       {Icon ? <Icon className={cn(Icon === Loading01 && "motion-safe:animate-spin")} /> : null}
       {label}
     </Badge>

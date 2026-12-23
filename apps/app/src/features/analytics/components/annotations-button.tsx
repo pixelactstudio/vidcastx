@@ -11,9 +11,9 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 
 import type { AnalyticsReport } from "#app/features/analytics/api/analytics";
+import { DateField } from "#app/components/date-field";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useAddAnnotation, useDeleteAnnotation } from "#app/features/analytics/api/annotation-mutations";
@@ -87,15 +87,13 @@ export function AnnotationsButton({ annotations, videoId, today }: AnnotationsBu
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel htmlFor="annotation-day">Day</FieldLabel>
-                    <Input
+                    <DateField
                       id="annotation-day"
-                      type="date"
                       max={today}
+                      required
                       aria-invalid={invalid}
                       value={field.state.value}
-                      onChange={(event) => {
-                        field.handleChange(event.target.value);
-                      }}
+                      onValueChange={field.handleChange}
                     />
                     {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
                   </Field>

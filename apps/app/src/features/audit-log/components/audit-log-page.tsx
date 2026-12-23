@@ -5,13 +5,13 @@ import { Download01, FilterLines, Key01, SearchLg, Server01 } from "@untitledui/
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Input } from "@vidcastx/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
 import type { AuditEvent, AuditFilters } from "#app/features/audit-log/api/audit-queries";
+import { DateField } from "#app/components/date-field";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -130,13 +130,12 @@ function FilterBar({
         ))}
       </NativeSelect>
       {period === "date" ? (
-        <Input
-          type="date"
-          aria-label="Since"
-          className="w-auto"
+        <DateField
+          label="Since"
+          className="w-40"
           value={filters.since}
-          onChange={(event) => {
-            onChange({ ...filters, since: event.target.value });
+          onValueChange={(since) => {
+            onChange({ ...filters, since });
           }}
         />
       ) : null}
