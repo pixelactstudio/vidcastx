@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 
+import { Checkbox } from "@vidcastx/ui/components/checkbox";
+import { Field, FieldLabel } from "@vidcastx/ui/components/field";
+import { cn } from "@vidcastx/ui/lib/utils";
+
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
@@ -12,6 +16,7 @@ import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
@@ -34,7 +39,7 @@ export function SignInForm({
   const answer = useCaptchaAnswer();
 
   const form = useAppForm({
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "", password: "", rememberMe: true },
     validators: { onSubmit: SignInSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
@@ -66,11 +71,11 @@ export function SignInForm({
   return (
     <AuthLayout
       title="Sign in"
-      description="Welcome back to Vidcastx."
+      description="Welcome back to your video library."
       footer={
         <>
           No account yet?{" "}
-          <Link to="/sign-up" search={{ redirect: redirectTo }} className="underline underline-offset-4">
+          <Link to="/sign-up" search={{ redirect: redirectTo }} className={AUTH_LINK}>
             Sign up
           </Link>
         </>
@@ -83,7 +88,7 @@ export function SignInForm({
         </>
       )}
       {passwordEnabled ? null : (
-        <p className="text-muted-foreground text-xs">This server signs in with the providers above only.</p>
+        <p className="text-muted-foreground text-sm">This server signs in with the providers above only.</p>
       )}
       {passwordEnabled ? (
         <form
@@ -102,16 +107,31 @@ export function SignInForm({
           <form.AppField name="password">
             {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
           </form.AppField>
-          <Link
-            to="/forgot-password"
-            className="text-muted-foreground -mt-2 self-end text-xs underline underline-offset-4"
-          >
-            Forgot your password?
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <form.Field name="rememberMe">
+              {(field) => (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="remember-me"
+                    checked={field.state.value}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(checked);
+                    }}
+                  />
+                  <FieldLabel htmlFor="remember-me">Keep me signed in</FieldLabel>
+                </Field>
+              )}
+            </form.Field>
+            <Link to="/forgot-password" className={cn(AUTH_LINK, "shrink-0 text-sm")}>
+              Forgot password?
+            </Link>
+          </div>
           {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
           <FormError message={submitError} />
           <form.AppForm>
-            <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>
+            <form.SubmitButton size="lg" pendingLabel="Signing in...">
+              Sign in
+            </form.SubmitButton>
           </form.AppForm>
         </form>
       ) : null}

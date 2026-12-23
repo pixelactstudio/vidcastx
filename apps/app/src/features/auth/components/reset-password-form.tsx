@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
+import { KeyRound, Unlink } from "lucide-react";
 import { toast } from "sonner";
+
+import { buttonVariants } from "@vidcastx/ui/components/button";
 
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { resetPassword } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { resetLinkState } from "#app/features/auth/utils/reset-link";
 import { ResetPasswordSchema } from "#app/features/auth/validator/auth-schema";
 
@@ -24,16 +28,18 @@ export function ResetPasswordForm({ token, error }: ResetPasswordFormProps) {
 function InvalidLink() {
   return (
     <AuthLayout
+      icon={Unlink}
+      tone="warning"
       title="This link no longer works"
       description="Reset links expire after one hour and work once. Ask for a new one."
       footer={
-        <Link to="/sign-in" className="underline underline-offset-4">
+        <Link to="/sign-in" className={AUTH_LINK}>
           Back to sign in
         </Link>
       }
     >
-      <Link to="/forgot-password" className="text-sm underline underline-offset-4">
-        Send me a new link
+      <Link to="/forgot-password" className={buttonVariants({ size: "lg" })}>
+        Send a new link
       </Link>
     </AuthLayout>
   );
@@ -59,7 +65,11 @@ function NewPasswordForm({ token }: { token: string }) {
   });
 
   return (
-    <AuthLayout title="Choose a new password" description="You will be signed out everywhere else.">
+    <AuthLayout
+      icon={KeyRound}
+      title="Set a new password"
+      description="Resetting it signs you out on every other device."
+    >
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -74,7 +84,7 @@ function NewPasswordForm({ token }: { token: string }) {
               label="New password"
               type="password"
               autoComplete="new-password"
-              description="8 to 128 characters."
+              description="Use 8 to 128 characters."
               autoFocus
             />
           )}
@@ -84,7 +94,9 @@ function NewPasswordForm({ token }: { token: string }) {
         </form.AppField>
         <FormError message={submitError} />
         <form.AppForm>
-          <form.SubmitButton pendingLabel="Saving...">Update password</form.SubmitButton>
+          <form.SubmitButton size="lg" pendingLabel="Saving...">
+            Reset password
+          </form.SubmitButton>
         </form.AppForm>
       </form>
     </AuthLayout>

@@ -16,5 +16,5 @@ export const Route = createFileRoute("/accept-invitation/$invitationId")({
 function AcceptInvitationRoute() {
   const { invitationId } = Route.useParams();
   const { session } = Route.useRouteContext();
-  return <AcceptInvitationScreen invitationId={invitationId} signedIn={session !== null} />;
+  return <AcceptInvitationScreen invitationId={invitationId} signedIn={session !== null} email={session?.user.email} />;
 }

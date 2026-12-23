@@ -43,7 +43,8 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("Join Acme")).toBeVisible();
-    expect(screen.getByText("olivia@acme.test invited you to Acme as admin.")).toBeVisible();
+    expect(screen.getByText("olivia@acme.test invited you to the Acme video library.")).toBeVisible();
+    expect(screen.getByText("admin")).toBeVisible();
   });
 
   test("joins the organization and opens its home page", async () => {
@@ -87,7 +88,7 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("This invitation is for another email address")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Sign out and use another account" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in as someone else" })).toBeVisible();
   });
 
   test("explains an expired or used invitation without offering to switch account", async () => {
@@ -95,7 +96,7 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("This invitation is no longer valid")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sign out and use another account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in as someone else" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to your library" })).toBeVisible();
   });
 });
