@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -11,28 +11,40 @@ import { ProviderIcon } from "#app/features/auth/components/provider-icon";
 
 const NAMES: Record<SocialProvider, string> = { google: "Google", github: "GitHub", discord: "Discord" };
 
+function showFailure(provider: SocialProvider, passwordEnabled: boolean) {
+  toast.error(`Could not sign in with ${NAMES[provider]}`, {
+    id: `sign-in-${provider}`,
+    description: passwordEnabled ? "Try again, or use your email and password." : "Try again.",
+    duration: Infinity,
+  });
+}
+
 /** One button per configured provider; `OrDivider` belongs next to it only when `providers` is not empty. */
 export function SocialButtons({
   providers,
   redirectTo,
   passwordEnabled,
+  failed,
 }: {
   providers: SocialProvider[];
   redirectTo?: string;
   /** Whether there is also the password form to fall back on. */
   passwordEnabled: boolean;
+  /** The provider that just sent the browser back without a session. */
+  failed?: SocialProvider;
 }) {
   const [pending, setPending] = useState<SocialProvider | null>(null);
+
+  useEffect(() => {
+    if (failed) showFailure(failed, passwordEnabled);
+  }, [failed, passwordEnabled]);
 
   async function start(provider: SocialProvider) {
     setPending(provider);
     const result = await signInWithProvider(provider, redirectTo);
     if (!result.ok) {
       console.error(`could not sign in with ${provider}`, result.message);
-      toast.error(`Could not sign in with ${NAMES[provider]}`, {
-        description: passwordEnabled ? "Try again, or use your email and password." : "Try again.",
-        duration: Infinity,
-      });
+      showFailure(provider, passwordEnabled);
       setPending(null);
     }
   }

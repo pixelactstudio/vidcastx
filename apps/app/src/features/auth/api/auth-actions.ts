@@ -94,10 +94,16 @@ export async function signUpWithEmail(
   }
 }
 
-/** Redirects the browser to the OAuth provider. */
+/** Redirects the browser to the OAuth provider; one that refuses sends it back to the sign-in page. */
 export function signInWithProvider(provider: SocialProvider, redirectTo: string | undefined): Promise<AuthResult> {
+  const back = new URLSearchParams({ failed: provider, ...(redirectTo ? { redirect: redirectTo } : {}) });
   return run(
-    () => auth.signIn.social({ provider, callbackURL: callbackUrl(redirectTo) }),
+    () =>
+      auth.signIn.social({
+        provider,
+        callbackURL: callbackUrl(redirectTo),
+        errorCallbackURL: `${env.VITE_APP_URL}/sign-in?${back.toString()}`,
+      }),
     `Could not sign in with ${provider}`,
   );
 }

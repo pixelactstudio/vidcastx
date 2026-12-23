@@ -7,3 +7,4 @@ export { SignInForm } from "./components/sign-in-form";
 export { SignUpForm } from "./components/sign-up-form";
 export { TwoFactorForm } from "./components/two-factor-form";
 export { ProviderIcon } from "./components/provider-icon";
+export { SOCIAL_PROVIDERS } from "./utils/social-providers";

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Toaster } from "@vidcastx/ui/components/sonner";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
@@ -53,6 +54,19 @@ describe("Sign in", () => {
     expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
     expect(screen.getByText("This server signs in with the providers above only.")).toBeVisible();
     expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+  });
+
+  test("says which provider sent the browser back without a session", async () => {
+    await renderInApp(
+      <>
+        <SignInForm socialProviders={["github"]} captcha={null} failedProvider="github" />
+        <Toaster />
+      </>,
+      { paths: PATHS },
+    );
+
+    expect(await screen.findByText("Could not sign in with GitHub")).toBeVisible();
+    expect(screen.getByText("Try again, or use your email and password.")).toBeVisible();
   });
 });
 

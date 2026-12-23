@@ -25,12 +25,15 @@ export function SignInForm({
   socialProviders,
   captcha,
   passwordEnabled = true,
+  failedProvider,
 }: {
   redirectTo?: string;
   socialProviders: SocialProvider[];
   captcha: CaptchaConfig | null;
   /** False when the server signs in with OAuth only (`PASSWORD_SIGN_IN_ENABLED=false`). */
   passwordEnabled?: boolean;
+  /** The provider that just refused this sign-in. */
+  failedProvider?: SocialProvider;
 }) {
   const router = useRouter();
   const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
@@ -81,7 +84,12 @@ export function SignInForm({
       }
     >
       {socialProviders.length > 0 && (
-        <SocialButtons providers={socialProviders} redirectTo={redirectTo} passwordEnabled={passwordEnabled} />
+        <SocialButtons
+          providers={socialProviders}
+          redirectTo={redirectTo}
+          passwordEnabled={passwordEnabled}
+          failed={failedProvider}
+        />
       )}
       {socialProviders.length > 0 && passwordEnabled ? <OrDivider /> : null}
       {passwordEnabled ? (
