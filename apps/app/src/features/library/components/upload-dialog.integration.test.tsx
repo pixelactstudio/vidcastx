@@ -5,10 +5,11 @@ import { afterAll, describe, expect, test, vi } from "vitest";
 
 import type { BrowseResult } from "#app/features/library/types";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
+import { queryKeys } from "#app/lib/query-keys";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { installFakeS3 } from "#app/test/fake-s3";
 import { videoDetail } from "#app/test/fixtures";
-import { renderInApp } from "#app/test/render";
+import { renderInApp, TEST_ORG } from "#app/test/render";
 
 const ROUTES = ["/videos/$videoId", "/library"];
 const VIDEO = "/api/v1/videos/vid_new";
@@ -135,13 +136,19 @@ describe("Upload dialog", () => {
   test("uploads the file in parts into the shown folder and offers to open the video", async () => {
     const api = fakeUploadServer();
     const s3 = installFakeS3();
-    const { user } = await renderDialog("fld_marketing");
+    const { user, queryClient } = await renderDialog("fld_marketing");
+    // The new video's own page, open in the cache while its file is on the way.
+    const detail = [...queryKeys.videos(TEST_ORG.id), "vid_new", "detail"];
+    queryClient.setQueryData(detail, videoDetail({ id: "vid_new", status: "draft" }));
 
     await choose(clip());
     await user.selectOptions(screen.getByLabelText("Visibility"), "Public");
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
     expect(await screen.findByText("Team sync.final is uploaded")).toBeVisible();
+    await waitFor(() => {
+      expect(queryClient.getQueryState(detail)?.isInvalidated).toBe(true);
+    });
     expect(api.requestsTo("POST", "/api/v1/videos").map((request) => request.body)).toEqual([
       {
         filename: "Team sync.final.mp4",

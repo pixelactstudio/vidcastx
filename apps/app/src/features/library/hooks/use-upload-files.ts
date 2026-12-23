@@ -1,10 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
-import { useActiveOrg } from "#app/features/organizations";
 import { startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
-import { queryKeys } from "#app/lib/query-keys";
+import { useInvalidateVideos } from "#app/features/videos";
 
 interface UploadTarget {
   folderId: string | null;
@@ -15,8 +13,7 @@ interface UploadTarget {
 
 /** Uploads files that were dropped or chosen outside the upload dialog, each named after its file. */
 export function useUploadFiles({ folderId, folderName, visibility }: UploadTarget) {
-  const queryClient = useQueryClient();
-  const { id: orgId } = useActiveOrg();
+  const refreshVideos = useInvalidateVideos();
 
   return (files: File[]) => {
     const accepted = files.filter((file) => validateUploadFile(file) === null);
@@ -27,7 +24,7 @@ export function useUploadFiles({ folderId, folderName, visibility }: UploadTarge
         folderId,
         visibility,
         onSettled: () => {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
+          void refreshVideos();
         },
       });
     }
