@@ -11,7 +11,7 @@ import { ChaptersList } from "#app/components/chapters-list";
 import { PanelLines, PanelMessage, PanelSearch, PanelTabs } from "#app/components/panel";
 import { StoryboardFrame } from "#app/components/storyboard-frame";
 import { TranscriptList } from "#app/components/transcript-list";
-import { fetchStoryboard, fetchTranscript } from "#app/features/watch/api/public-media";
+import { fetchStoryboard, type fetchTranscript } from "#app/features/watch/api/public-media";
 import { transcriptFileName, transcriptText } from "#app/features/watch/utils/transcript-file";
 import { activeIndexAt } from "#app/lib/timeline";
 
