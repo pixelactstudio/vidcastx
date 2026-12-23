@@ -128,7 +128,10 @@ export function EventPicker({
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <SearchInput label="Search events" placeholder="Search events" value={query} onValueChange={setQuery} />
-        <p aria-live="polite" className={cn("text-sm tabular-nums", error ? "text-destructive" : "text-secondary-foreground")}>
+        <p
+          aria-live="polite"
+          className={cn("text-sm tabular-nums", error ? "text-destructive" : "text-secondary-foreground")}
+        >
           {value.length} of {WEBHOOK_EVENT_TYPES.length} selected
         </p>
         {value.length > 0 ? (
@@ -144,9 +147,7 @@ export function EventPicker({
           </Button>
         ) : null}
       </div>
-      <fieldset
-        className={cn("min-w-0 overflow-hidden rounded-lg border", error ? "border-invalid" : "border-border")}
-      >
+      <fieldset className={cn("min-w-0 overflow-hidden rounded-lg border", error ? "border-invalid" : "border-border")}>
         <legend className="sr-only">Selected events</legend>
         {groups.length === 0 ? (
           <p className="text-muted-foreground px-4 py-3 text-sm">No event matches “{query.trim()}”.</p>

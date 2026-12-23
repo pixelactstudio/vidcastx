@@ -20,7 +20,10 @@ function DirectUploadsRoute() {
       page={page}
       status={status}
       onChange={(next) => {
-        void navigate({ search: { status: next.status, page: next.page === 1 ? undefined : next.page }, replace: true });
+        void navigate({
+          search: { status: next.status, page: next.page === 1 ? undefined : next.page },
+          replace: true,
+        });
       }}
     />
   );

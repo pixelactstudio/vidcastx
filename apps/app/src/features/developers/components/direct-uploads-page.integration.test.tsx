@@ -108,9 +108,7 @@ describe("Direct uploads page (CFGO-14)", () => {
   });
 
   test("shows a viewer the list without a way to cancel", async () => {
-    installFakeApi().on("GET", "/api/v1/uploads", () =>
-      reply({ page: 1, limit: 20, total: 1, uploads: [upload()] }),
-    );
+    installFakeApi().on("GET", "/api/v1/uploads", () => reply({ page: 1, limit: 20, total: 1, uploads: [upload()] }));
     await renderInApp(<Page />, { paths: PATHS, role: "viewer" });
 
     const rows = await table();

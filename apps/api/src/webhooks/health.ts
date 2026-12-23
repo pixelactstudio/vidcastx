@@ -37,11 +37,7 @@ async function managers(orgId: string): Promise<{ email: string; organizationNam
 }
 
 /** Tell the organization's owners and admins; a mail that cannot be sent is logged, never thrown. */
-async function notifyManagers(
-  orgId: string,
-  endpoint: { id: string; url: string },
-  turnedOff: boolean,
-): Promise<void> {
+async function notifyManagers(orgId: string, endpoint: { id: string; url: string }, turnedOff: boolean): Promise<void> {
   const recipients = await managers(orgId);
   const results = await Promise.allSettled(
     recipients.map(async ({ email, organizationName }) =>

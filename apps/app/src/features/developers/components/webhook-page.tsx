@@ -142,15 +142,7 @@ function EndpointNotice({ endpoint, onTurnOn }: { endpoint: WebhookDetail; onTur
 }
 
 /** Asks before an endpoint receives again, and whether to send what it missed. */
-function TurnOnDialog({
-  endpoint,
-  open,
-  onClose,
-}: {
-  endpoint: WebhookDetail;
-  open: boolean;
-  onClose: () => void;
-}) {
+function TurnOnDialog({ endpoint, open, onClose }: { endpoint: WebhookDetail; open: boolean; onClose: () => void }) {
   const setEnabled = useSetWebhookEnabled();
   const retry = useRetryFailedDeliveries(endpoint.id);
   const [resend, setResend] = useState(true);

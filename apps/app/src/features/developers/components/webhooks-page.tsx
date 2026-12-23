@@ -116,9 +116,7 @@ function endpointColumns(actions: RowActions): readonly Column<WebhookEndpoint>[
           >
             {endpoint.url}
           </Link>
-          {endpoint.description ? (
-            <span className="text-muted-foreground truncate">{endpoint.description}</span>
-          ) : null}
+          {endpoint.description ? <span className="text-muted-foreground truncate">{endpoint.description}</span> : null}
         </div>
       ),
     },
@@ -233,7 +231,11 @@ function WebhooksContent() {
           }}
         />
       ) : empty ? (
-        <EmptyState icon={Code02} title="No webhooks yet" description="Add an endpoint to be told when a video is ready.">
+        <EmptyState
+          icon={Code02}
+          title="No webhooks yet"
+          description="Add an endpoint to be told when a video is ready."
+        >
           <AddWebhookLink />
         </EmptyState>
       ) : (

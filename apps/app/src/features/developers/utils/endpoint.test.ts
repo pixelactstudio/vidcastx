@@ -29,9 +29,7 @@ describe("an endpoint", () => {
 describe("urlProblem", () => {
   it("turns the API's refusal of an address into the field's sentence", () => {
     const privateAddress = new ApiError(400, "URL must not point to a private, loopback or link-local address");
-    expect(urlProblem(privateAddress)).toBe(
-      "The address must be public. This one points into a private network.",
-    );
+    expect(urlProblem(privateAddress)).toBe("The address must be public. This one points into a private network.");
     expect(urlProblem(new ApiError(400, "URL host could not be resolved"))).toBe("URL host could not be resolved.");
   });
 

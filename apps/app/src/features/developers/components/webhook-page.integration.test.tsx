@@ -97,9 +97,7 @@ describe("Webhook page", () => {
   });
 
   test("counts the deliveries waiting for another attempt", async () => {
-    fakeEndpoint(
-      webhookDetail({ retrying: 3, lastFailure: { at: new Date(), responseCode: 503, error: null } }),
-    );
+    fakeEndpoint(webhookDetail({ retrying: 3, lastFailure: { at: new Date(), responseCode: 503, error: null } }));
     await renderInApp(<Page />, { paths: PATHS });
 
     expect(await screen.findByText("3 deliveries wait for their next attempt")).toBeVisible();

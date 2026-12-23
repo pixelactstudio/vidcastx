@@ -3,16 +3,11 @@ import { RadioGroup, RadioGroupItem } from "@vidcastx/ui/components/radio-group"
 import type { ResourceAccess } from "#app/features/developers/utils/api-key-access";
 import { ACCESS_LEVELS, API_KEY_RESOURCES } from "#app/features/developers/utils/api-key-access";
 
-const COLUMNS = "grid grid-cols-[minmax(0,1fr)_3rem_3rem_6rem] items-center max-sm:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_5.5rem]";
+const COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_3rem_3rem_6rem] items-center max-sm:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_5.5rem]";
 
 /** A key's access as a table: per resource one of None, Read, or Read & write (writing includes reading). */
-export function AccessTable({
-  value,
-  onChange,
-}: {
-  value: ResourceAccess;
-  onChange: (value: ResourceAccess) => void;
-}) {
+export function AccessTable({ value, onChange }: { value: ResourceAccess; onChange: (value: ResourceAccess) => void }) {
   return (
     <div className="flex flex-col">
       <div aria-hidden className={`${COLUMNS} border-border text-muted-foreground border-b pb-2 text-xs font-medium`}>

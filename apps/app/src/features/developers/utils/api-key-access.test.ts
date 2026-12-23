@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  accessFromScopes,
-  expiryFrom,
-  noAccess,
-  scopeLines,
-  scopesFromAccess,
-  scopeSummary,
-} from "./api-key-access";
+import { accessFromScopes, expiryFrom, noAccess, scopeLines, scopesFromAccess, scopeSummary } from "./api-key-access";
 
 describe("scopesFromAccess", () => {
   it("sends admin alone for full access", () => {

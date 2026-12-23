@@ -55,9 +55,7 @@ function lastAnswer({ lastResponseCode, lastError }: Answered): string {
 
 /** The wait doubles from 30 seconds and stops growing at an hour (`@vidcastx/queue` webhooks). */
 function waitAfter(attempt: number): string {
-  return 30 * 2 ** (attempt - 1) >= 3600
-    ? "After that once an hour."
-    : "After that with longer waits, up to an hour.";
+  return 30 * 2 ** (attempt - 1) >= 3600 ? "After that once an hour." : "After that with longer waits, up to an hour.";
 }
 
 const FINAL_TEXT = "If it fails too, the delivery is marked as failed. You can still resend it then.";
@@ -71,8 +69,7 @@ interface StepsContext {
 }
 
 function arrivedStep(delivery: WebhookDelivery, now: Date): Step {
-  const which =
-    delivery.attemptCount === 1 ? "on the first attempt" : `on attempt ${String(delivery.attemptCount)}`;
+  const which = delivery.attemptCount === 1 ? "on the first attempt" : `on attempt ${String(delivery.attemptCount)}`;
   const when = delivery.deliveredAt ? `, ${formatWhen(delivery.deliveredAt, now)}` : "";
   return {
     title: `Delivered ${which}${when}`,

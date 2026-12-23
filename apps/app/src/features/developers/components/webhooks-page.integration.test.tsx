@@ -98,9 +98,7 @@ describe("Webhooks page", () => {
     const api = fakeWebhookServer([webhookEndpoint()]);
     const { user } = await renderInApp(<WebhooksPage />, { paths: PATHS });
 
-    await user.click(
-      (await table()).getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }),
-    );
+    await user.click((await table()).getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }));
     await user.click(await screen.findByRole("menuitem", { name: "Send test event" }));
 
     await waitFor(() => {
@@ -112,9 +110,7 @@ describe("Webhooks page", () => {
     const api = fakeWebhookServer([webhookEndpoint()]);
     const { user } = await renderInApp(<WebhooksPage />, { paths: PATHS });
 
-    await user.click(
-      (await table()).getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }),
-    );
+    await user.click((await table()).getByRole("button", { name: "Actions for https://example.com/hooks/vidcastx" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete this webhook?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete webhook" }));

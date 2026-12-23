@@ -164,9 +164,7 @@ function keyColumns(onRevoke: OnRevoke): readonly Column<SigningKeyItem>[] {
       header: "Created",
       className: "w-32",
       cell: (key) => (
-        <span title={key.createdBy ? `Created by ${key.createdBy.name}` : undefined}>
-          {formatDay(key.createdAt)}
-        </span>
+        <span title={key.createdBy ? `Created by ${key.createdBy.name}` : undefined}>{formatDay(key.createdAt)}</span>
       ),
     },
     {

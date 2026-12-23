@@ -3,9 +3,9 @@ import { LinkExternal01 } from "@untitledui/icons";
 import { CodeBlock } from "#app/components/code-block";
 import { Section } from "#app/components/section";
 import { env } from "#app/env";
+import { JsonTokens } from "#app/features/developers/components/json-tokens";
 import { apiReferenceUrl, SIGNED_PLAYBACK_PATH } from "#app/features/developers/utils/docs-url";
 import { jsonTokens } from "#app/features/developers/utils/json-tokens";
-import { JsonTokens } from "#app/features/developers/components/json-tokens";
 
 /** What the server signs: the header names the key, the payload one video's playback ID. */
 export function PlaybackTokenExample({ keyId }: { keyId: string | undefined }) {

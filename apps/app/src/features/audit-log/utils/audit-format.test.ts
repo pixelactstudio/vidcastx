@@ -1,11 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 
-import {
-  actionLabel,
-  actorName,
-  daysAgoDate,
-  detailsSentence,
-} from "#app/features/audit-log/utils/audit-format";
+import { actionLabel, actorName, daysAgoDate, detailsSentence } from "#app/features/audit-log/utils/audit-format";
 
 describe("actionLabel", () => {
   test("names the actions the API records", () => {

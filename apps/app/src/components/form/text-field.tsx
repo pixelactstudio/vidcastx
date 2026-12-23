@@ -18,7 +18,14 @@ interface TextFieldProps {
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. */
-export function TextField({ label, type = "text", description, multiline = false, error, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  type = "text",
+  description,
+  multiline = false,
+  error,
+  ...inputProps
+}: TextFieldProps) {
   const field = useFieldContext<string>();
   const unfit = field.state.meta.isTouched && !field.state.meta.isValid;
   const invalid = unfit || error !== undefined;

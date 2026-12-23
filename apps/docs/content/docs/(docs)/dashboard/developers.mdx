@@ -49,11 +49,11 @@ A webhook endpoint is a URL on your server that Vidcastx sends a signed JSON `PO
 
 Choose **Add webhook**:
 
-| Field                      | Meaning                                                                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Endpoint URL**           | A public `https://` (or `http://`) address, up to 2,048 characters.                                                                                 |
-| **Description (optional)** | A note for your team, such as "Production", up to 500 characters.                                                                                   |
-| **Enabled**                | On by default. Turned off, the endpoint receives nothing, and missed events are not kept.                                                           |
+| Field                      | Meaning                                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Endpoint URL**           | A public `https://` (or `http://`) address, up to 2,048 characters.                                                                           |
+| **Description (optional)** | A note for your team, such as "Production", up to 500 characters.                                                                             |
+| **Enabled**                | On by default. Turned off, the endpoint receives nothing, and missed events are not kept.                                                     |
 | **Events**                 | **All events** by default, which includes ones added to Vidcastx later, or **Selected events** from a list in six groups that you can search. |
 
 [Webhook events](/docs/integrations/webhook-events) lists every event with its payload.
@@ -64,12 +64,12 @@ After **Add webhook**, the new endpoint's page shows **Your signing secret** onc
 
 A notice at the top says when deliveries have failed since a date (with **Resend failed**), when some wait for their next attempt, or why the endpoint is turned off (with **Turn on**, which can resend the events that failed). Beside the deliveries are the URL, the endpoint ID, the share of the last 24 hours' deliveries that arrived, and the subscribed events.
 
-| Action              | What it does                                                                                                                                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Send test event** | Queues a `webhook.test` event for this endpoint, whatever its event filter, so you can check that your server answers and verifies the signature. Not while the endpoint is turned off.                            |
-| **Edit**            | Changes the URL, description, **Enabled** and the events. Saved with **Save changes**.                                                                                                                              |
-| **Rotate secret**   | Makes a new signing secret and shows it once. The old one stops working right away, after 24 hours (the default) or after 7 days; until then deliveries carry both signatures.                                       |
-| **Delete**          | After you confirm, stops sending events to the endpoint and removes its delivery log.                                                                                                                              |
+| Action              | What it does                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Send test event** | Queues a `webhook.test` event for this endpoint, whatever its event filter, so you can check that your server answers and verifies the signature. Not while the endpoint is turned off. |
+| **Edit**            | Changes the URL, description, **Enabled** and the events. Saved with **Save changes**.                                                                                                  |
+| **Rotate secret**   | Makes a new signing secret and shows it once. The old one stops working right away, after 24 hours (the default) or after 7 days; until then deliveries carry both signatures.          |
+| **Delete**          | After you confirm, stops sending events to the endpoint and removes its delivery log.                                                                                                   |
 
 ### The delivery log
 
@@ -77,13 +77,13 @@ A notice at the top says when deliveries have failed since a date (with **Resend
 
 Newest first, narrowed by status and event, with **Load more** for older ones and **Refresh** to read them again:
 
-| Column       | Meaning                                                       |
-| ------------ | ------------------------------------------------------------- |
-| **Event**    | The event type and what it is about, such as a video's title. |
-| **Status**   | **Pending**, **Delivered** or **Failed**.                     |
+| Column       | Meaning                                                        |
+| ------------ | -------------------------------------------------------------- |
+| **Event**    | The event type and what it is about, such as a video's title.  |
+| **Status**   | **Pending**, **Delivered** or **Failed**.                      |
 | **Response** | The status code of the last answer, and when it is tried next. |
-| **Attempts** | How many times Vidcastx has tried.                            |
-| **Created**  | When the delivery was created.                                |
+| **Attempts** | How many times Vidcastx has tried.                             |
+| **Created**  | When the delivery was created.                                 |
 
 ![A delivery's page: its attempts, response and JSON payload](/images/dashboard/webhook-delivery-payload.webp)
 
