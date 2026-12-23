@@ -11,7 +11,7 @@ import {
   EmptyTitle,
 } from "@vidcastx/ui/components/empty";
 
-import { ApiError, errorMessage } from "#app/lib/api-error";
+import { failureReason, isRefusal } from "#app/lib/api-error";
 
 interface ErrorStateProps {
   title?: string;
@@ -34,7 +34,6 @@ export function ErrorState({
   action,
   note,
 }: ErrorStateProps) {
-  const refused = error instanceof ApiError && error.status < 500;
   return (
     <Empty>
       <EmptyHeader>
@@ -43,7 +42,7 @@ export function ErrorState({
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>
-          {description && !refused ? description : errorMessage(error, "Unexpected error")} {note}
+          {description && !isRefusal(error) ? description : failureReason(error)} {note}
         </EmptyDescription>
       </EmptyHeader>
       {action || onRetry ? (
