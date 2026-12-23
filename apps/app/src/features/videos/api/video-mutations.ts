@@ -76,10 +76,13 @@ function useOptimisticListing() {
 type BrowseData = Treaty.Data<typeof api.api.v1.folders.browse.get>;
 type ListingSnapshot = [QueryKey, BrowseData | undefined][];
 
-export function reportFailure(message: string) {
+export function reportFailure(message: string, retry?: () => void) {
   return (error: unknown) => {
     console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
+    toast.error(errorMessage(error, message), {
+      duration: Infinity,
+      ...(retry ? { action: { label: "Try again", onClick: retry } } : {}),
+    });
   };
 }
 
@@ -166,10 +169,18 @@ export function useMoveVideo() {
 
 export function useTrashVideo() {
   const invalidate = useInvalidateVideos();
+  const { mutate: restore } = useRestoreVideo();
   return useMutation({
     mutationFn: async (videoId: string) => unwrap(await api.api.v1.videos({ id: videoId }).delete()),
-    onSuccess: async () => {
-      toast.success("Moved to the trash");
+    onSuccess: async (_result, videoId) => {
+      toast.success("Moved to trash", {
+        action: {
+          label: "Restore",
+          onClick: () => {
+            restore(videoId);
+          },
+        },
+      });
       await invalidate();
     },
     onError: reportFailure("Could not move the video to the trash"),
@@ -508,7 +519,7 @@ export function useCancelReplacement(videoId: string) {
 /** Saves the caption editor's cues: the track becomes an uploaded, reviewed one. */
 export function useSaveCaptionCues(videoId: string) {
   const invalidate = useInvalidateVideos();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async (input: {
       language: string;
       cues: { start: number; end: number; text: string; settings?: string }[];
@@ -516,12 +527,17 @@ export function useSaveCaptionCues(videoId: string) {
       unwrap(
         await api.api.v1.videos({ id: videoId }).captions({ language: input.language }).cues.put({ cues: input.cues }),
       ),
-    onSuccess: async (track) => {
-      toast.success(`${track.label} captions saved`);
+    onSuccess: async () => {
+      toast.success("Captions saved");
       await invalidate();
     },
-    onError: reportFailure("Could not save the captions"),
+    onError: (error, input) => {
+      reportFailure("Could not save the captions", () => {
+        mutation.mutate(input);
+      })(error);
+    },
   });
+  return mutation;
 }
 
 /** Downloads a caption track as a WebVTT or SRT file. */

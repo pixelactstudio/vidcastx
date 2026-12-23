@@ -51,6 +51,7 @@ function renderEditor() {
       onLanguageChange={vi.fn()}
       currentTime={0}
       onSeek={vi.fn()}
+      onClose={vi.fn()}
     />,
   );
 }
@@ -94,10 +95,25 @@ describe("Caption editor", () => {
     );
     const { user } = await renderEditor();
 
-    await user.type(await screen.findByLabelText("Find in captions"), "pric");
+    await user.click(await screen.findByRole("button", { name: "Find in captions" }));
+    await user.type(screen.getByLabelText("Words to find"), "pric");
 
-    expect(screen.getByLabelText("Text of cue 2")).toHaveValue("Pricing next");
-    expect(screen.queryByLabelText("Text of cue 1")).not.toBeInTheDocument();
+    // The cue playing at the start is open; the other one that is left matches.
+    expect(screen.getByRole("button", { name: /Edit cue 2: .*Pricing next/ })).toBeVisible();
+  });
+
+  test("asks before closing over changes", async () => {
+    installFakeApi().on(
+      "GET",
+      CUES,
+      reply({ language: "en", label: "English", cues: [{ start: 0, end: 2, text: "Hello" }] }),
+    );
+    const { user } = await renderEditor();
+
+    await user.type(await screen.findByLabelText("Text of cue 1"), "!");
+    await user.click(screen.getByRole("button", { name: "Close the caption editor" }));
+
+    expect(await screen.findByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
   });
 
   test("refuses a cue without text instead of saving it", async () => {

@@ -1,8 +1,10 @@
+import { useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { MoveVideoDialog } from "#app/features/library";
 import { PlaylistsSubmenu } from "#app/features/playlists";
+import type { VideoTab } from "#app/features/videos";
 import { VIDEO_TABS, VideoPage } from "#app/features/videos";
 import { parseStartTime } from "#app/lib/start-time";
 
@@ -22,15 +24,21 @@ export const Route = createFileRoute("/_authenticated/_app/videos/$videoId")({
 function VideoRoute() {
   const { videoId } = Route.useParams();
   const { t, tab } = Route.useSearch();
+  const { session } = Route.useRouteContext();
   const navigate = Route.useNavigate();
+  const showTab = useCallback(
+    (next: VideoTab) => {
+      void navigate({ search: (search) => ({ ...search, tab: next === "details" ? undefined : next }) });
+    },
+    [navigate],
+  );
   return (
     <VideoPage
       videoId={videoId}
       startAt={t}
-      tab={tab ?? "overview"}
-      onTabChange={(next) => {
-        void navigate({ search: (search) => ({ ...search, tab: next === "overview" ? undefined : next }) });
-      }}
+      tab={tab ?? "details"}
+      onTabChange={showTab}
+      userName={session.user.name}
       moveDialog={(video, open, onOpenChange) => (
         <MoveVideoDialog
           open={open}

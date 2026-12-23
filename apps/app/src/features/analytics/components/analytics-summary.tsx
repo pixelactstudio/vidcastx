@@ -12,7 +12,7 @@ import {
   formatWatchTime,
 } from "#app/features/analytics/utils/analytics-format";
 
-function Change({ change }: { change: string | null }) {
+export function Change({ change }: { change: string | null }) {
   if (change === null || change === "0%") return null;
   const down = change.startsWith("-");
   const Icon = down ? TrendDown01 : TrendUp01;

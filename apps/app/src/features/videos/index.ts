@@ -1,6 +1,7 @@
 export { VideoCard } from "./components/video-card";
 export { VideoPage } from "./components/video-page";
 export { VIDEO_TABS } from "./utils/video-tabs";
+export type { VideoTab } from "./utils/video-tabs";
 export {
   useDeleteVideoPermanently,
   useImportVideo,

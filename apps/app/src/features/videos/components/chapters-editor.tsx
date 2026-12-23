@@ -48,13 +48,14 @@ export function ChaptersEditor({ videoId, chapters, duration, currentTime, onDon
         });
       }}
     >
-      <ol aria-label="Chapters" className="flex max-h-80 flex-col gap-2 overflow-y-auto p-1">
+      <ol aria-label="Chapters" className="flex flex-col gap-2">
         {rows.map((row, index) => {
           const which = `chapter ${String(index + 1)}`;
           return (
             // Chapters have no ID; the position is the identity while editing.
             <li key={index} className="flex items-center gap-2">
               <TimeInput
+                compact
                 label={`Start of ${which}`}
                 className="w-24 px-2 text-xs"
                 value={row.start}

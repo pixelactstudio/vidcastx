@@ -5,19 +5,14 @@ import { countryName, deviceLabel, formatCount, formatRate } from "#app/features
 /** Where, on what and from which countries people watched. */
 export function BreakdownCards({
   report,
-  sitesTitle,
-  sitesDescription,
 }: {
   report: Pick<AnalyticsReport, "referrers" | "devices" | "countries">;
-  sitesTitle: string;
-  sitesDescription?: string;
 }) {
   const deviceViews = report.devices.reduce((sum, row) => sum + row.views, 0);
   return (
     <>
       <BarListCard
-        title={sitesTitle}
-        description={sitesDescription}
+        title="Referring sites"
         empty="No views yet."
         rows={report.referrers.map((row) => ({
           label: row.referrer ?? "Direct or unknown",

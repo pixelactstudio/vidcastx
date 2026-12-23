@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 export interface BarRow {
@@ -12,19 +12,17 @@ export interface BarRow {
 
 interface BarListCardProps {
   title: string;
-  description?: string;
   rows: readonly BarRow[];
   empty: string;
 }
 
 /** A ranking: names with their figure and a bar, the longest being the largest. */
-export function BarListCard({ title, description, rows, empty }: BarListCardProps) {
+export function BarListCard({ title, rows, empty }: BarListCardProps) {
   const top = Math.max(1, ...rows.map((row) => row.value));
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (

@@ -11,15 +11,18 @@ export function activeCueIndex(cues: readonly EditorCue[], time: number): number
   return cues.findLastIndex((cue) => time >= cue.start && time < cue.end);
 }
 
+/** What is wrong with one cue, as the end of a sentence about it; null when nothing is. */
+export function cueProblem(cue: EditorCue): string | null {
+  if (cue.end <= cue.start) return "must end after it starts";
+  return cue.text.trim() === "" ? "has no text" : null;
+}
+
 /** Why the cues cannot be saved yet, or null. Mirrors the API's checks so the editor says it first. */
 export function cuesProblem(cues: readonly EditorCue[]): string | null {
   if (cues.length === 0) return "Add at least one cue";
-  for (const [index, cue] of cues.entries()) {
-    const which = `Cue ${String(index + 1)}`;
-    if (cue.end <= cue.start) return `${which} must end after it starts`;
-    if (cue.text.trim() === "") return `${which} has no text`;
-  }
-  return null;
+  const index = cues.findIndex((cue) => cueProblem(cue) !== null);
+  const cue = cues[index];
+  return cue ? `Cue ${String(index + 1)} ${String(cueProblem(cue))}` : null;
 }
 
 /** A new cue after the last one (or at `time` when that is later), two seconds long. */

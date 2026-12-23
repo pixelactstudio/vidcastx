@@ -13,16 +13,13 @@ export const MediaSettingsSchema = z.object({
   mp4Support: z.enum(["", "none", "capped-1080p", "audio-only"]),
   maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
   encodingPreset: z.enum(["", "economy", "standard", "high"]),
-});
-export type MediaSettingsValues = z.infer<typeof MediaSettingsSchema>;
-
-/** Seconds into the video to take the poster at, as `0:14` or seconds; `""` is automatic. */
-export const PosterTimeSchema = z.object({
+  /** Seconds into the video to take the poster at, as `0:14` or seconds; `""` is automatic. */
   posterTime: z
     .string()
     .trim()
     .refine((value) => value === "" || parseClock(value) !== null, "Enter a time, such as 0:12, or leave it empty"),
 });
+export type MediaSettingsValues = z.infer<typeof MediaSettingsSchema>;
 
 export const ClipSchema = z
   .object({
