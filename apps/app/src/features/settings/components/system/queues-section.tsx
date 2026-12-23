@@ -52,6 +52,15 @@ function line({ counts }: Queue): string {
   ].join(" · ");
 }
 
+/** The queues' table before the server answered. */
+export function QueuesPending() {
+  return (
+    <Section title="Queues">
+      <DataTable label="Queues" columns={COLUMNS} rows={[]} rowKey={() => ""} loading={6} phone={() => null} />
+    </Section>
+  );
+}
+
 /** The job queues: what waits, what runs, and who takes the jobs. */
 export function QueuesSection({ status }: { status: SystemStatus }) {
   const queues = Object.entries(status.queues).map(([name, counts]) => ({

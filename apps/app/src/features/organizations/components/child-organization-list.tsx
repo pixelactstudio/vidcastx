@@ -49,25 +49,25 @@ function columns(actions: ChildListActions): readonly Column<ChildOrganization>[
     {
       key: "status",
       header: "Status",
-      className: "w-36",
+      className: "xl:w-36",
       cell: (child) => <StatusBadge status={child.suspended ? "Suspended" : "Active"} quiet />,
     },
     {
       key: "members",
       header: "Members",
-      className: "w-28 text-right",
+      className: "text-right xl:w-28",
       cell: (child) => child.memberCount.toLocaleString("en-US"),
     },
     {
       key: "videos",
       header: "Videos",
-      className: "w-28 text-right",
+      className: "text-right xl:w-28",
       cell: (child) => child.videoCount.toLocaleString("en-US"),
     },
     {
       key: "storage",
       header: "Storage",
-      className: "w-28 text-right max-lg:hidden",
+      className: "w-28 text-right max-xl:hidden",
       cell: (child) => (child.storageBytes === null ? "—" : formatBytes(child.storageBytes)),
     },
     {

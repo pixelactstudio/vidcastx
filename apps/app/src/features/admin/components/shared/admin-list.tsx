@@ -9,6 +9,7 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { SearchInput } from "#app/components/toolbar";
 import { ADMIN_PAGE_SIZE } from "#app/features/admin/api/admin-api";
+import { useExistingPage } from "#app/lib/use-existing-page";
 
 interface AdminListProps {
   one: string;
@@ -20,6 +21,8 @@ interface AdminListProps {
   onRetry: () => void;
   /** What the search looks at. */
   hint: string;
+  /** What a failed load has not harmed. */
+  kept: string;
   /** Shown when there is none at all. */
   none: { title: string; description: string };
   children: ReactNode;
@@ -57,10 +60,21 @@ function Foot({ one, many, paging, total }: Pick<AdminListProps, "one" | "many" 
 }
 
 /** A searchable, paged list of the server's: the field, the rows or why there are none, and the count. */
-export function AdminList({ one, many, paging, total, error, onRetry, hint, none, children }: AdminListProps) {
+export function AdminList(props: AdminListProps) {
+  const { one, many, paging, total, error, onRetry, hint, kept, none, children } = props;
+  // The last row of the last page can be deleted: step back to a page that exists.
+  useExistingPage({
+    page: paging.offset / ADMIN_PAGE_SIZE + 1,
+    size: ADMIN_PAGE_SIZE,
+    total,
+    onPageChange: (page) => {
+      paging.setOffset((page - 1) * ADMIN_PAGE_SIZE);
+    },
+  });
+
   function body() {
     if (total === undefined && error) {
-      return <ErrorState title={`The ${many} could not be loaded`} error={error} onRetry={onRetry} />;
+      return <ErrorState title={`The ${many} could not be loaded`} error={error} note={kept} onRetry={onRetry} />;
     }
     if (total === 0) {
       return paging.searched.trim() === "" ? (

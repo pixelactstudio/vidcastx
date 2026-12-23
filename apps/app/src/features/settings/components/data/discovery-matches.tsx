@@ -83,7 +83,7 @@ export function DiscoveryMatches({
       phone={(match) => (
         <ListRow
           key={match.id}
-          wrap
+          lead={<Thumbnail url={match.thumbnailUrl} />}
           title={match.title}
           description={phoneLine(match)}
           end={

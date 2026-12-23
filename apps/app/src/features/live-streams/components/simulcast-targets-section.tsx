@@ -15,6 +15,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { StatusBadge } from "#app/components/status-badge";
+import { env } from "#app/env";
 import {
   useCreateSimulcastTarget,
   useDeleteSimulcastTarget,
@@ -146,7 +147,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         />
       ) : null}
       {targets.data?.length === 0 ? (
-        <p className="text-muted-foreground">This stream plays only through Vidcastx.</p>
+        <p className="text-muted-foreground">This stream plays only through {env.VITE_PRODUCT_NAME}.</p>
       ) : null}
       {targets.data && targets.data.length > 0 ? (
         <ul aria-label="Simulcast targets">

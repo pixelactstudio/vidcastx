@@ -150,7 +150,7 @@ async function platformFor(
     : eq(ltiPlatforms.issuer, issuer);
   const rows = await db.select().from(ltiPlatforms).where(where).limit(2);
   const [platform] = rows;
-  if (!platform) return { ok: false, error: "This learning platform is not registered with Vidcastx" };
+  if (!platform) return { ok: false, error: "This learning platform is not registered here" };
   if (rows.length > 1) return { ok: false, error: "The platform must send client_id: several are registered" };
   return { ok: true, platform };
 }
@@ -180,7 +180,7 @@ export async function startLogin(request: LoginRequest): Promise<Result<{ locati
   if (!found.ok) return found;
   const { platform } = found;
   if (platform.deploymentId && request.lti_deployment_id && request.lti_deployment_id !== platform.deploymentId) {
-    return { ok: false, error: "This deployment is not registered with Vidcastx" };
+    return { ok: false, error: "This deployment is not registered here" };
   }
   const state = randomToken();
   const nonce = randomToken();
@@ -219,7 +219,7 @@ async function verifyLaunch(platform: LtiPlatformRow, idToken: string): Promise<
       algorithms: [TOOL_ALGORITHM],
     });
     const claims = LaunchClaims.safeParse(payload);
-    if (!claims.success) return { ok: false, error: "The launch is not an LTI 1.3 launch Vidcastx understands" };
+    if (!claims.success) return { ok: false, error: "This is not a valid LTI 1.3 launch" };
     return { ok: true, claims: claims.data };
   } catch (error) {
     if (error instanceof joseErrors.JOSEError) {
@@ -303,7 +303,7 @@ export async function completeLaunch(idToken: string, state: string): Promise<La
   }
   const deploymentId = claims[CLAIM.deploymentId];
   if (platform.deploymentId && deploymentId !== platform.deploymentId) {
-    return { kind: "error", error: "This deployment is not registered with Vidcastx" };
+    return { kind: "error", error: "This deployment is not registered here" };
   }
   await noteLaunch(platform.id);
 

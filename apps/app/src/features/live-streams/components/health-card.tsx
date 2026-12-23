@@ -139,7 +139,8 @@ function LiveHealth({ stream }: { stream: LiveStream }) {
   const [last, setLast] = useState(measured);
   if (measured && measured !== last) setLast(measured);
 
-  if (health.isLoadingError) {
+  // Not `isLoadingError`: each poll after a failed first read would swap this for "Measuring" again.
+  if (health.data === undefined && health.errorUpdateCount > 0) {
     return (
       <HealthFrame>
         <p className="text-muted-foreground">Health is unavailable right now. The stream itself is not affected.</p>

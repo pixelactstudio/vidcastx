@@ -156,6 +156,17 @@ describe("Webhook page", () => {
     expect((await log()).getByRole("row", { name: /Tide talk/ })).toBeVisible();
   });
 
+  test("keeps the phone's combined filter menu open for a second choice", async () => {
+    fakeEndpoint(webhookDetail());
+    const { user } = await renderInApp(<Page />, { paths: PATHS });
+    await log();
+
+    await user.click(screen.getByRole("button", { name: "Filter deliveries" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Failed/ }));
+
+    expect(screen.getByRole("menuitemradio", { name: "All events" })).toBeVisible();
+  });
+
   test("loads older deliveries a page at a time", async () => {
     const api = fakeEndpoint(webhookDetail());
     api.on("GET", "/api/v1/webhooks/:id/deliveries", ({ query }) => {

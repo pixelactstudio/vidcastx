@@ -110,6 +110,7 @@ export function ConnectPanel({ stream, canManage }: { stream: LiveStream; canMan
         title="Reset the stream key?"
         description="The current key stops working for new connections at once. An encoder that is already streaming is not cut off, but it needs the new key to reconnect."
         confirmLabel="Reset key"
+        destructive
         pending={reset.isPending}
         onConfirm={() => {
           reset.mutate(undefined, {

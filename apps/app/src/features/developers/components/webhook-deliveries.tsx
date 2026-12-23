@@ -70,9 +70,11 @@ function RadioFilter<T extends string>({ label, anyLabel, value, options, onValu
           onValueChange(options.find((option) => option.value === next)?.value);
         }}
       >
-        <DropdownMenuRadioItem value="">{anyLabel}</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="" closeOnClick={false}>
+          {anyLabel}
+        </DropdownMenuRadioItem>
         {options.map((option) => (
-          <DropdownMenuRadioItem key={option.value} value={option.value}>
+          <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick={false}>
             {option.description ? (
               <DropdownMenuItemText title={option.label} description={option.description} />
             ) : (

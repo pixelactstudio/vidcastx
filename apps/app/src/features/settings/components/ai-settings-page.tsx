@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { aiSettingsQueryOptions } from "#app/features/settings/api/ai-settings";
@@ -10,7 +11,6 @@ import { MonthSection } from "#app/features/settings/components/ai/month-section
 import { QuestionSection } from "#app/features/settings/components/ai/question-section";
 import { ServerSection } from "#app/features/settings/components/ai/server-section";
 import { TagsSection } from "#app/features/settings/components/ai/tags-section";
-import { LoadError } from "#app/features/settings/components/shared/load-error";
 import { RowsSkeleton } from "#app/features/settings/components/shared/rows-skeleton";
 import { SaveScope } from "#app/features/settings/components/shared/save-scope";
 
@@ -34,17 +34,20 @@ export function AiSettingsPage() {
           </>
         }
       />
-      <MonthSection canEdit={canEdit} />
-      {settings.isPending ? <RowsSkeleton /> : null}
+      {/* Without the settings the page has nothing to say, the month included. */}
       {settings.isLoadingError ? (
-        <LoadError
+        <ErrorState
           title="The AI settings could not be loaded"
           error={settings.error}
+          note="Nothing was changed."
           onRetry={() => {
             void settings.refetch();
           }}
         />
-      ) : null}
+      ) : (
+        <MonthSection canEdit={canEdit} />
+      )}
+      {settings.isPending ? <RowsSkeleton /> : null}
       {settings.data ? (
         <div className="flex flex-col">
           {canEdit ? (

@@ -73,9 +73,7 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
             void form.handleSubmit();
           }}
         >
-          <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="YouTube" autoFocus />}
-          </form.AppField>
+          <form.AppField name="name">{(field) => <field.TextField label="Name" placeholder="YouTube" />}</form.AppField>
           <form.AppField name="url">
             {(field) => (
               <field.TextField
@@ -114,8 +112,11 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
                       </InputGroupAddon>
                     ) : null}
                   </InputGroup>
-                  <FieldDescription id={`${field.name}-help`}>{keyHelp(target)}</FieldDescription>
-                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                  {invalid ? (
+                    <FieldError id={`${field.name}-help`} errors={field.state.meta.errors} />
+                  ) : (
+                    <FieldDescription id={`${field.name}-help`}>{keyHelp(target)}</FieldDescription>
+                  )}
                 </Field>
               );
             }}

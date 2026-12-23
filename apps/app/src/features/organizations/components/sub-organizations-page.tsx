@@ -133,7 +133,7 @@ function Children() {
     return (
       <ChildOrganizationList
         items={items}
-        loading={children.isPending ? 3 : undefined}
+        loading={children.isPending ? 4 : undefined}
         onOpen={(child) => {
           void open(child.id);
         }}
@@ -200,12 +200,12 @@ export function SubOrganizationsPage() {
       return (
         <>
           <PageHeader title="Child organizations" description={<Description />} />
-          <RestrictedState what="child organizations" />
+          <RestrictedState what="child organizations" need="if you need one" />
         </>
       );
     }
     return parent === null ? <Children /> : <IsChild parent={parent} />;
   }
 
-  return <div className="flex w-full flex-col gap-6">{content()}</div>;
+  return <div className="flex w-full flex-col gap-4 md:gap-5">{content()}</div>;
 }

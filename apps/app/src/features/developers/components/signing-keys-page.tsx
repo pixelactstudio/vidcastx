@@ -27,6 +27,7 @@ import { ListRow } from "#app/components/list-row";
 import { PageHeader } from "#app/components/page-header";
 import { SecretDialog } from "#app/components/secret-dialog";
 import { StatusBadge } from "#app/components/status-badge";
+import { env } from "#app/env";
 import { useCreateSigningKey, useRevokeSigningKey } from "#app/features/developers/api/signing-key-mutations";
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
 import { ApiReferenceLink } from "#app/features/developers/components/api-reference-link";
@@ -70,7 +71,9 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create a signing key</DialogTitle>
-          <DialogDescription>Vidcastx makes an RS256 key pair and shows the private key once.</DialogDescription>
+          <DialogDescription>
+            {env.VITE_PRODUCT_NAME} makes an RS256 key pair and shows the private key once.
+          </DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -80,9 +83,7 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
           }}
         >
           <form.AppField name="name">
-            {(field) => (
-              <field.TextField label="Name" description="Name it after the server that will hold it." autoFocus />
-            )}
+            {(field) => <field.TextField label="Name" description="Name it after the server that will hold it." />}
           </form.AppField>
           <DialogFooter>
             <DialogCancel />

@@ -4,7 +4,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { LiveStreamPage } from "#app/features/live-streams/components/live-stream-page";
-import { failure, installFakeApi, reply } from "#app/test/fake-api";
+import { deferred } from "#app/test/deferred";
+import { failure, installFakeApi, reply, type FakeReply } from "#app/test/fake-api";
 import { liveStream, liveStreamWithKey } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
@@ -250,6 +251,24 @@ describe("Live stream page", () => {
     expect(screen.getByText("Healthy")).toBeVisible();
     expect(screen.getByText(/Measured \d+ s ago/)).toBeVisible();
     expect(screen.queryByText(/Keyframes are too/)).not.toBeInTheDocument();
+  });
+
+  test("keeps saying health is unavailable while it asks again", async () => {
+    const api = fakeStreamServer({ status: "active" });
+    api.on("GET", `${ITEM}/health`, failure(500, "Internal server error"));
+    const { queryClient } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+    expect(await screen.findByText(/Health is unavailable right now/)).toBeVisible();
+
+    const answer = deferred<FakeReply>();
+    api.on("GET", `${ITEM}/health`, () => answer.promise);
+    void queryClient.refetchQueries({ predicate: (query) => query.queryKey.includes("health") });
+    await waitFor(() => {
+      expect(api.requestsTo("GET", `${ITEM}/health`)).toHaveLength(2);
+    });
+
+    expect(screen.getByText(/Health is unavailable right now/)).toBeVisible();
+    answer.resolve(reply({ status: "active", ...MEASURED }));
+    expect(await healthCell("Bitrate")).toHaveTextContent("Bitrate5,980 kbps");
   });
 
   test("lists the bitrate history and names its dip", async () => {

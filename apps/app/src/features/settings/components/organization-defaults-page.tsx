@@ -7,6 +7,7 @@ import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#a
 import { AiSection } from "#app/features/settings/components/defaults/ai-section";
 import { BrandingSection } from "#app/features/settings/components/defaults/branding-section";
 import { DefaultsReadView } from "#app/features/settings/components/defaults/defaults-read-view";
+import { DefaultsSkeleton } from "#app/features/settings/components/defaults/defaults-skeleton";
 import { LiveSection } from "#app/features/settings/components/defaults/live-section";
 import { MediaSection } from "#app/features/settings/components/defaults/media-section";
 import { NewVideosSection } from "#app/features/settings/components/defaults/new-videos-section";
@@ -15,7 +16,6 @@ import { RetentionTokensSection } from "#app/features/settings/components/defaul
 import { SectionAside, SectionMenu } from "#app/features/settings/components/defaults/section-nav";
 import { ViewerPagesSection } from "#app/features/settings/components/defaults/viewer-pages-section";
 import { WatermarkSection } from "#app/features/settings/components/defaults/watermark-section";
-import { RowsSkeleton } from "#app/features/settings/components/shared/rows-skeleton";
 import { SaveScope } from "#app/features/settings/components/shared/save-scope";
 
 function DefaultsForms({ settings }: { settings: OrganizationSettings }) {
@@ -42,7 +42,6 @@ export function OrganizationDefaultsPage() {
 
   return (
     <SaveScope listSections>
-      {settings.data ? <SectionMenu /> : null}
       <PageHeader
         title="Defaults"
         description={
@@ -51,11 +50,13 @@ export function OrganizationDefaultsPage() {
             : "What every new video and live stream starts with. Only owners and admins can change this."
         }
       />
-      {settings.isPending ? <RowsSkeleton rows={6} /> : null}
+      {settings.data ? <SectionMenu /> : null}
+      {settings.isPending ? <DefaultsSkeleton /> : null}
       {settings.isLoadingError ? (
         <ErrorState
           title="The settings could not be loaded"
           error={settings.error}
+          note="Nothing was changed."
           onRetry={() => {
             void settings.refetch();
           }}

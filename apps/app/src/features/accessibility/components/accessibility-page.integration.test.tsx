@@ -60,6 +60,16 @@ describe("Accessibility page", () => {
     });
   });
 
+  test("offers a viewer only to see the videos", async () => {
+    installFakeApi()
+      .on("GET", "/api/v1/accessibility/report", reply(REPORT))
+      .on("GET", "/api/v1/accessibility/videos", reply({ total: 3, pageSize: 7, videos: [VIDEO] }));
+    await renderInApp(<AccessibilityPage />, { paths: PATHS, role: "viewer" });
+
+    expect(await screen.findAllByRole("link", { name: "See videos" })).toHaveLength(3);
+    expect(screen.queryByRole("link", { name: "Add captions" })).not.toBeInTheDocument();
+  });
+
   test("says when nothing is missing", async () => {
     installFakeApi().on(
       "GET",

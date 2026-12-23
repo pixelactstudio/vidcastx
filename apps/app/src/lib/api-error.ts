@@ -33,6 +33,15 @@ export function isRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status < 500;
 }
 
+/** What the API answers when it broke and has nothing to say. */
+const NO_REASON = new Set(["Internal server error", "Something went wrong", "The server returned an empty response"]);
+
+/** Why a load failed, as a sentence: the reason the API gave, else that the server did not answer. */
+export function failureReason(error: unknown): string {
+  if (!(error instanceof ApiError) || NO_REASON.has(error.message)) return "The server did not answer.";
+  return /[.!?]$/.test(error.message) ? error.message : `${error.message}.`;
+}
+
 interface TreatyLike<T> {
   data: T | null;
   error: { status: unknown; value: unknown } | null;

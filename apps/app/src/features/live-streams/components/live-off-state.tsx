@@ -1,4 +1,4 @@
-import { VideoRecorderOff } from "@untitledui/icons";
+import { Signal01 } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -10,7 +10,7 @@ import { env } from "#app/env";
 export function LiveOffState() {
   return (
     <EmptyState
-      icon={VideoRecorderOff}
+      icon={Signal01}
       title="Live streaming is off"
       description="This server does not run live streaming. Its owner can turn it on with LIVE_ENABLED and the live profile."
     >

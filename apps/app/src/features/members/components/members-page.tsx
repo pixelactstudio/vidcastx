@@ -83,6 +83,7 @@ export function MembersPage({ currentUserId, emailDelivery, search, onSearchChan
   return (
     <>
       <PageHeader
+        tight
         title="Members"
         description={
           canManage ? (

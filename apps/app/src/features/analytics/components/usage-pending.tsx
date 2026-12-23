@@ -1,20 +1,26 @@
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-/** The Usage page while its numbers load, in the same places. */
+import { DataTable } from "#app/components/data-table";
+import { Section } from "#app/components/section";
+import { TilesPending } from "#app/features/analytics/components/tiles-pending";
+import { USAGE_COLUMNS } from "#app/features/analytics/constants/usage-columns";
+
+/** The Usage page while its numbers load: the tiles, the chart and the table in their places. */
 export function UsagePending() {
   return (
-    <div role="status" aria-label="Loading the usage" className="flex flex-col gap-6 md:gap-8">
-      <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4 xl:gap-6">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-30 rounded-xl" />
-        ))}
-      </div>
-      <Skeleton className="h-64 w-full rounded-xl" />
-      <div className="flex flex-col gap-3">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
-      </div>
+    <div className="flex flex-col gap-6 md:gap-8">
+      <TilesPending className="gap-2 md:gap-3 xl:gap-6" />
+      <Section title="Per day">
+        <Skeleton className="h-66 w-full rounded-xl" />
+        <DataTable
+          label="Usage per day"
+          columns={USAGE_COLUMNS}
+          rows={[]}
+          rowKey={() => ""}
+          loading={6}
+          phone={() => null}
+        />
+      </Section>
     </div>
   );
 }

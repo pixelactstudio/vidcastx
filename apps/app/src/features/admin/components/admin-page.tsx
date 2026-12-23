@@ -23,7 +23,7 @@ export function AdminPage({ section }: { section: keyof typeof SECTIONS }) {
   const stats = useQuery(adminStatsQueryOptions());
   const count = section === "domains" ? undefined : stats.data?.[section];
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-4 md:gap-5">
       <PageHeader
         title={title}
         description={

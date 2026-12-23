@@ -65,6 +65,7 @@ export function DomainsSection() {
         void domains.refetch();
       }}
       hint="The search looks at domain names."
+      kept="Nothing was changed."
       none={{ title: "No email domains yet", description: "Owners and admins add them under Organization." }}
     >
       <DataTable

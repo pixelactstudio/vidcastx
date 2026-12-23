@@ -1,34 +1,14 @@
 import { Pagination } from "@vidcastx/ui/components/pagination";
 
-import type { Column } from "#app/components/data-table";
-import type { OrganizationUsage } from "#app/features/analytics/api/usage";
+import type { UsageDay } from "#app/features/analytics/constants/usage-columns";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
+import { USAGE_COLUMNS } from "#app/features/analytics/constants/usage-columns";
 import { formatCount, formatDay, formatExactTime } from "#app/features/analytics/utils/analytics-format";
 import { isoDay } from "#app/features/analytics/utils/usage-chart-data";
-import { formatBytes, formatViews } from "#app/lib/format";
-
-type Day = OrganizationUsage["daily"][number];
+import { formatViews } from "#app/lib/format";
 
 const USAGE_PAGE_SIZES = [20, 50, 100] as const;
-
-const COLUMNS: readonly Column<Day>[] = [
-  { key: "day", header: "Day", cell: (day) => <span className="font-medium">{formatDay(day.day)}</span> },
-  {
-    key: "storage",
-    header: "Storage",
-    className: "text-right",
-    cell: (day) => (day.storageBytes === null ? "—" : formatBytes(day.storageBytes)),
-  },
-  {
-    key: "transcoded",
-    header: "Transcoded",
-    className: "text-right",
-    cell: (day) => formatExactTime(day.encodedSeconds),
-  },
-  { key: "played", header: "Played", className: "text-right", cell: (day) => formatExactTime(day.deliveredSeconds) },
-  { key: "views", header: "Views", className: "text-right", cell: (day) => formatCount(day.views) },
-];
 
 /** The days anything was used, newest first, a page at a time. */
 export function UsageDays({
@@ -37,7 +17,7 @@ export function UsageDays({
   size,
   onPageChange,
 }: {
-  days: readonly Day[];
+  days: readonly UsageDay[];
   page: number;
   size: number;
   onPageChange: (page: number, size: number) => void;
@@ -50,7 +30,7 @@ export function UsageDays({
     <>
       <DataTable
         label="Usage per day"
-        columns={COLUMNS}
+        columns={USAGE_COLUMNS}
         rows={rows}
         rowKey={(day) => isoDay(day.day)}
         phone={(day) => (

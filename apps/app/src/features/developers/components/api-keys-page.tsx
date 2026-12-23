@@ -17,6 +17,7 @@ import { ListRow } from "#app/components/list-row";
 import { PageHeader } from "#app/components/page-header";
 import { SecretDialog } from "#app/components/secret-dialog";
 import { StatusBadge } from "#app/components/status-badge";
+import { env } from "#app/env";
 import { useCreateApiKey, useRevokeApiKey, useUpdateApiKey } from "#app/features/developers/api/api-key-mutations";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
 import { ApiKeyDialog } from "#app/features/developers/components/api-key-dialog";
@@ -184,7 +185,7 @@ function ApiKeysContent() {
     <>
       <PageHeader
         title="API keys"
-        description="Keys let your servers call the Vidcastx API with an Authorization: Bearer header."
+        description={`Keys let your servers call the ${env.VITE_PRODUCT_NAME} API with an Authorization: Bearer header.`}
         inlineActions
         actions={
           <>
