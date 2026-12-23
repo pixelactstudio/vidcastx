@@ -22,7 +22,14 @@ interface EmptyStateProps {
   destructive?: boolean;
 }
 
-export function EmptyState({ icon: Icon, title, description, children, bare = false, destructive = false }: EmptyStateProps) {
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  children,
+  bare = false,
+  destructive = false,
+}: EmptyStateProps) {
   return (
     <Empty className={cn(bare && "border-0")}>
       <EmptyHeader>

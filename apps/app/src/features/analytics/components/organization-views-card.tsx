@@ -34,10 +34,16 @@ export function OrganizationViewsCard({ report, canAnnotate }: { report: Analyti
   }));
   const keys = series.map((point) => point.key);
   const axis = weekly
-    ? spread(keys.map((key) => formatMonth(key)), AXIS_LABELS)
+    ? spread(
+        keys.map((key) => formatMonth(key)),
+        AXIS_LABELS,
+      )
     : keys.length <= 7
       ? keys.map((key) => formatWeekdayShort(key))
-      : spread(keys.map((key) => formatDay(key)), AXIS_LABELS);
+      : spread(
+          keys.map((key) => formatDay(key)),
+          AXIS_LABELS,
+        );
   const last = report.daily.at(-1);
   const title = weekly ? "Views per week" : "Views per day";
 

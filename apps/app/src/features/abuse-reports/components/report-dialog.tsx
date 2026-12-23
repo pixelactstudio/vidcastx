@@ -70,10 +70,12 @@ function ReportedVideo({ report, others }: { report: AbuseReport; others: number
       <Link
         to="/videos/$videoId"
         params={{ videoId: video.id }}
-        className={cn(buttonVariants({
-          variant: "outline",
-          className: "col-span-2 pointer-coarse:h-11 md:col-span-1 md:col-start-2 md:justify-self-start",
-        }))}
+        className={cn(
+          buttonVariants({
+            variant: "outline",
+            className: "col-span-2 pointer-coarse:h-11 md:col-span-1 md:col-start-2 md:justify-self-start",
+          }),
+        )}
       >
         Open the video
         <ArrowUpRight />
