@@ -53,13 +53,3 @@ export function FactId({ value, label }: { value: string; label: string }) {
     </span>
   );
 }
-
-/** A label at the left, a value at the right, a hairline under: a `dt`/`dd` pair inside a `dl`. */
-export function DetailRow({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="border-border flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0">
-      <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="text-foreground min-w-0 text-right text-sm wrap-anywhere">{children}</dd>
-    </div>
-  );
-}
