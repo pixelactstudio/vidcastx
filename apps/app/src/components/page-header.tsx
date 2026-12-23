@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@vidcastx/ui/lib/utils";
+
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { Breadcrumbs } from "#app/components/breadcrumbs";
 
@@ -12,12 +14,22 @@ interface PageHeaderProps {
   facts?: ReactNode;
   /** Buttons, the primary one last. On a phone they take the full width; a menu trigger stays small. */
   actions?: ReactNode;
+  /** A phone shows the actions somewhere else on the page. */
+  actionsFromMd?: boolean;
   /** A detail page's way back, shown above the title and as the phone's back arrow. */
   crumbs?: readonly PageCrumb[];
 }
 
 /** The head of every page. */
-export function PageHeader({ title, badges, description, facts, actions, crumbs }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  badges,
+  description,
+  facts,
+  actions,
+  actionsFromMd = false,
+  crumbs,
+}: PageHeaderProps) {
   return (
     <header className="flex flex-col gap-1">
       {crumbs ? <Breadcrumbs items={crumbs} className="mb-1" /> : null}
@@ -27,7 +39,12 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
           {badges}
         </div>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1">
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              actionsFromMd && "max-md:hidden",
+            )}
+          >
             {actions}
           </div>
         ) : null}

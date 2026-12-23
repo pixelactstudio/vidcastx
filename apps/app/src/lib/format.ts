@@ -77,6 +77,27 @@ export function formatDate(value: Date | string | null | undefined, timeZone: st
   return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
+/** `Dec 4`, in the viewer's zone: a recent day, where the year goes without saying. */
+export function formatShortDate(value: Date | string, timeZone?: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
+}
+
+/** `11:08 AM`, in the viewer's zone. */
+export function formatTime(value: Date | string, timeZone?: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+}
+
+/** The time for a moment of today (`1:52 PM`), the date for any other (`Dec 8, 2026`), in the viewer's zone. */
+export function formatDayOrTime(value: Date | string, now: number): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toDateString() === new Date(now).toDateString() ? formatTime(date) : formatDate(date, undefined);
+}
+
 /** Date and time in the viewer's zone, e.g. `Dec 8, 2026, 3:04 PM`. Only for values shown after a client action. */
 export function formatDateTime(value: Date | string, timeZone?: string): string {
   const date = typeof value === "string" ? new Date(value) : value;

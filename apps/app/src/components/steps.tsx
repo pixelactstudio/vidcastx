@@ -4,6 +4,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 export interface Step {
   title: string;
+  /** Other words where the screen is a phone's. */
+  phoneTitle?: string;
   text?: string;
   state: "done" | "current" | "waiting" | "failed";
 }
@@ -52,7 +54,8 @@ export function Steps({ label, steps }: { label: string; steps: readonly Step[] 
               )}
             >
               <span className="sr-only">{STATE_NAMES[step.state]}: </span>
-              {step.title}
+              <span className={cn(step.phoneTitle && "max-md:hidden")}>{step.title}</span>
+              {step.phoneTitle ? <span className="md:hidden">{step.phoneTitle}</span> : null}
             </p>
             {step.text ? <p className="text-muted-foreground text-sm">{step.text}</p> : null}
           </div>

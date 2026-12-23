@@ -19,6 +19,10 @@ interface SecretDialogProps {
   /** What to do with the secret, now that it will not be shown again. */
   warningTitle: string;
   warning?: ReactNode;
+  /** The warning stands above the secret instead of below it, where the secret is long. */
+  warningFirst?: boolean;
+  /** Further buttons, before the one that closes. */
+  actions?: ReactNode;
   /** The secret itself, in copy fields or a code block. */
   children: ReactNode;
   onClose: () => void;
@@ -34,9 +38,16 @@ export function SecretDialog({
   description,
   warningTitle,
   warning,
+  warningFirst = false,
+  actions,
   children,
   onClose,
 }: SecretDialogProps) {
+  const notice = (
+    <Notice kind="warning" title={warningTitle}>
+      {warning}
+    </Notice>
+  );
   return (
     <AlertDialog open={open}>
       <AlertDialogContent size="default" showCloseButton={false}>
@@ -45,12 +56,12 @@ export function SecretDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex min-w-0 flex-col gap-4">
+          {warningFirst ? notice : null}
           {children}
-          <Notice kind="warning" title={warningTitle}>
-            {warning}
-          </Notice>
+          {warningFirst ? null : notice}
         </div>
         <AlertDialogFooter>
+          {actions}
           <AlertDialogAction onClick={onClose}>I have saved it</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
