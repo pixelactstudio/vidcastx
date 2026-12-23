@@ -98,7 +98,13 @@ function PasswordForm({
                   />
                 ) : null}
               </div>
-              {invalid ? <FieldError id="viewer-password-error" errors={field.state.meta.errors} /> : null}
+              {invalid ? (
+                <FieldError
+                  id="viewer-password-error"
+                  errors={field.state.meta.errors}
+                  className={cn("text-sm", framed && "[@media(max-height:359px)]:text-xs")}
+                />
+              ) : null}
             </Field>
           );
         }}
@@ -106,7 +112,7 @@ function PasswordForm({
       <form.AppForm>
         <form.SubmitButton
           pendingLabel="Checking..."
-          className={cn("h-11 md:h-10", framed && "[@media(min-height:360px)]:w-full")}
+          className={cn("h-11 md:h-10", framed ? "[@media(min-height:360px)]:w-full" : "max-md:text-base")}
         >
           Watch
         </form.SubmitButton>
@@ -129,7 +135,7 @@ export function ViewerGate({ failure, playbackId, returnTo, onUnlock, framed = f
           search={{ redirect: returnTo }}
           target={framed ? "_blank" : undefined}
           rel={framed ? "noopener" : undefined}
-          className={cn(buttonVariants(), "max-md:h-11")}
+          className={cn(buttonVariants(), "h-10 max-md:h-11", !framed && "max-md:text-base")}
         >
           Sign in
           {framed ? <LinkExternal01 aria-label="(opens in a new tab)" /> : null}

@@ -106,7 +106,7 @@ function ReportForm({ playbackId, token, onDone }: ReportTarget & { onDone: () =
           )}
         </form.Field>
         <form.AppField name="details">
-          {(field) => <field.TextField label="What is wrong? (optional)" multiline />}
+          {(field) => <field.TextField label="What is wrong? (optional)" multiline className="min-h-33.5" />}
         </form.AppField>
         <form.AppField name="email">
           {(field) => (

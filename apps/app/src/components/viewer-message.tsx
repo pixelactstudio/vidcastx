@@ -18,7 +18,7 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
   return (
     <section
       aria-label={title}
-      className={cn("flex w-full flex-col items-center px-4 text-center", framed ? "m-auto py-3" : "pt-16 pb-8 md:pt-40")}
+      className={cn("flex w-full flex-col items-center text-center", framed ? "m-auto px-4 py-3" : "px-6 pt-16 pb-8 md:pt-40")}
     >
       <span
         aria-hidden

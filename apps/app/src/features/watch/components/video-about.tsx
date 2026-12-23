@@ -38,8 +38,8 @@ export function VideoAbout({
 }: VideoAboutProps) {
   const shown = facts.filter((fact) => fact !== null && fact !== undefined);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-6">
+    <div className="flex flex-col gap-3 max-md:gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-xl font-semibold wrap-anywhere md:text-2xl">{title}</h1>
           {shown.length > 0 ? (
