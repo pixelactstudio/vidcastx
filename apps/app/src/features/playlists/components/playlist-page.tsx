@@ -133,7 +133,7 @@ function SkippedBadge({ video }: { video: PlaylistVideo }) {
     case "private": {
       return <StatusBadge status="Private">Not public</StatusBadge>;
     }
-    default: {
+    case null: {
       return null;
     }
   }

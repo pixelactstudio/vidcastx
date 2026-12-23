@@ -9,7 +9,7 @@ import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
 import { Thumbnail } from "#app/components/thumbnail";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { VideoStatusBadge } from "#app/features/library/components/video-status-badge";
+import { ListStatusBadge } from "#app/features/library/components/list-status-badge";
 import { formatViews } from "#app/lib/format";
 import { useLongPress } from "#app/lib/use-long-press";
 
@@ -68,7 +68,7 @@ export function PhoneVideoRow({ video, selection }: { video: PhoneVideo; selecti
       }
       description={
         <span className="flex flex-col items-start gap-0.5">
-          {video.status === "ready" ? null : <VideoStatusBadge video={video} />}
+          {video.status === "ready" ? null : <ListStatusBadge video={video} />}
           <span className="tabular-nums">
             {video.visibility === "private" ? "Private" : formatViews(video.views)} ·{" "}
             <LocalDate value={video.createdAt} timeToday />

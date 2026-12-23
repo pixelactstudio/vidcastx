@@ -12,7 +12,7 @@ import { Thumbnail } from "#app/components/thumbnail";
 import { FolderActionsMenu } from "#app/features/library/components/folder-actions-menu";
 import { PhoneVideoRow } from "#app/features/library/components/phone-video-row";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
-import { VideoStatusBadge } from "#app/features/library/components/video-status-badge";
+import { ListStatusBadge } from "#app/features/library/components/list-status-badge";
 import { folderCounts } from "#app/features/library/utils/browse";
 import { formatDuration } from "#app/lib/format";
 
@@ -135,7 +135,7 @@ export function LibraryTable({
       key: "status",
       header: "Status",
       className: "xl:min-w-36",
-      cell: (row) => (row.kind === "video" ? <VideoStatusBadge video={row.video} /> : null),
+      cell: (row) => (row.kind === "video" ? <ListStatusBadge video={row.video} /> : null),
     },
     {
       key: "duration",
@@ -188,7 +188,7 @@ export function LibraryTable({
       rowKey={(row) => (row.kind === "video" ? row.video.id : row.folder.id)}
       selection={selection}
       rowLabel={(row) => (row.kind === "video" ? row.video.title : row.folder.name)}
-      isSelectable={(row) => row.kind === "video" && row.video.canEdit !== false}
+      isSelectable={(row) => row.kind === "video" && row.video.canEdit}
       loading={loading}
       phone={(row) =>
         row.kind === "folder" ? (

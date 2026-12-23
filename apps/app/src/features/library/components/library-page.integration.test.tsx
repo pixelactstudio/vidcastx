@@ -78,10 +78,12 @@ describe("Library page", () => {
   });
 });
 
+function failed(id: string, title: string, failureCode: "no_video_stream" | "timed_out") {
+  return videoDetail({ id, title, status: "failed", failureCode, failureReason: "It did not work" });
+}
+
 /** A root folder with one of each failure: theirs to replace, and ours to try again. */
 function fakeFailures() {
-  const failed = (id: string, title: string, failureCode: string) =>
-    videoDetail({ id, title, status: "failed", failureCode, failureReason: "It did not work" });
   return installFakeApi()
     .on(
       "GET",

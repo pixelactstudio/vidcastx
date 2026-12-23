@@ -14,7 +14,6 @@ import { IconTile } from "#app/components/icon-tile";
 import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
-import { StatusBadge } from "#app/components/status-badge";
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 import { useCreatePlaylist } from "#app/features/playlists/api/playlist-mutations";
 import { playlistsQueryOptions } from "#app/features/playlists/api/playlist-queries";
