@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { SettingsSection } from "#app/components/settings-section";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { SettingsSection } from "#app/components/settings-section";
 import { organizationSettingsQueryOptions } from "#app/features/organizations";
 import { useUpdateRetention } from "#app/features/settings/api/retention";
 import { SavePart } from "#app/features/settings/components/shared/save-part";

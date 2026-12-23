@@ -1,6 +1,6 @@
-import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { useQuery } from "@tanstack/react-query";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { PageHeader } from "#app/components/page-header";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
 import { DeleteAccountSection } from "#app/features/settings/components/account/delete-account-section";

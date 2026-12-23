@@ -1,9 +1,9 @@
-import type { DataTab } from "#app/features/settings/constants/data-tabs";
 import { useQuery } from "@tanstack/react-query";
 import { Lock01 } from "@untitledui/icons";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
+import type { DataTab } from "#app/features/settings/constants/data-tabs";
 import { EmptyState } from "#app/components/empty-state";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";

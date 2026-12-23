@@ -1,5 +1,5 @@
-import { Fact, FactList } from "#app/components/facts";
 import { CopyField } from "#app/components/copy-field";
+import { Fact, FactList } from "#app/components/facts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { SettingsSection } from "#app/components/settings-section";
 import { useActiveOrg } from "#app/features/organizations";
@@ -11,7 +11,9 @@ import { OrganizationSchema } from "#app/features/settings/validator/settings-sc
 
 function OrganizationId() {
   const { id } = useActiveOrg();
-  return <CopyField id="organization-id" label="Organization ID" value={id} description="For the API and for support." />;
+  return (
+    <CopyField id="organization-id" label="Organization ID" value={id} description="For the API and for support." />
+  );
 }
 
 function GeneralForm({ name, slug }: { name: string; slug: string }) {

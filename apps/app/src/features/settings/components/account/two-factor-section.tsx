@@ -28,9 +28,7 @@ export function TwoFactorSection({ enabled, hasPassword }: TwoFactorSectionProps
       <SettingRow
         title={enabled ? "On" : "Off"}
         description={
-          enabled
-            ? "Lost your phone? Sign in with a backup code."
-            : "Some organizations require it before they open."
+          enabled ? "Lost your phone? Sign in with a backup code." : "Some organizations require it before they open."
         }
         className="max-md:flex-col max-md:gap-3"
       >

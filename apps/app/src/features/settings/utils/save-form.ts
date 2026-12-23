@@ -55,9 +55,7 @@ export function saveMessage(
 ): string {
   if (summary.invalid > 0) {
     const subject =
-      listSections && summary.changed.length > 0
-        ? `Changes in ${joinNames(summary.changed)} are`
-        : "Your changes are";
+      listSections && summary.changed.length > 0 ? `Changes in ${joinNames(summary.changed)} are` : "Your changes are";
     const count = COUNTS[summary.invalid] ?? String(summary.invalid);
     return `${subject} not saved. ${count} ${summary.invalid === 1 ? "field is" : "fields are"} not right yet.`;
   }

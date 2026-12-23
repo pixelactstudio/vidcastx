@@ -1,4 +1,3 @@
-import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lock01, Mail01 } from "@untitledui/icons";
@@ -6,6 +5,7 @@ import { Lock01, Mail01 } from "@untitledui/icons";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { IconTile } from "#app/components/icon-tile";
 import { ListRow } from "#app/components/list-row";
 import { SettingsSection } from "#app/components/settings-section";

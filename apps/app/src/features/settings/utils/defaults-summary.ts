@@ -62,9 +62,7 @@ export function defaultsSummary(
       { label: "Folder", value: folderName },
       {
         label: "Review before publishing",
-        value: settings.requireReview
-          ? "On. Your videos stay private until an owner or admin approves them."
-          : "Off",
+        value: settings.requireReview ? "On. Your videos stay private until an owner or admin approves them." : "Off",
       },
     ],
     media: [
