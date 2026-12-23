@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Pin01 } from "@untitledui/icons";
 
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
 import type { Column } from "#app/components/data-table";
 import type { FolderSummary, LibraryVideo } from "#app/features/library/types";
 import type { Selection } from "#app/lib/use-selection";
@@ -130,7 +132,18 @@ export function LibraryTable({
   const video = (row: Row) => (row.kind === "video" ? row.video : null);
 
   const columns: Column<Row>[] = [
-    { key: "name", header: "Name", className: "w-full max-w-0", cell: (row) => <NameCell row={row} /> },
+    {
+      key: "name",
+      header: "Name",
+      className: "w-full max-w-0",
+      cell: (row) => <NameCell row={row} />,
+      skeleton: (
+        <span className="flex items-center gap-3">
+          <Skeleton className="h-10 w-18 shrink-0 rounded-sm" />
+          <Skeleton className="h-4 w-1/3" />
+        </span>
+      ),
+    },
     {
       key: "status",
       header: "Status",
@@ -173,6 +186,7 @@ export function LibraryTable({
       key: "actions",
       header: <span className="sr-only">Actions</span>,
       className: "text-right",
+      skeleton: null,
       cell: (row) => {
         if (row.kind === "video") return <VideoActionsMenu video={row.video} />;
         return canEdit ? <FolderActionsMenu folder={row.folder} parentName={parentName} /> : null;

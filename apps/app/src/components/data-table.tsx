@@ -15,6 +15,8 @@ export interface Column<T> {
   sortable?: boolean;
   /** For both the head and the cells: a width, `text-right`, or hiding under a width (`max-xl:hidden`). */
   className?: string;
+  /** What a loading row shows here instead of one grey bar; `null` for nothing. */
+  skeleton?: ReactNode;
 }
 
 export interface TableSort {
@@ -100,10 +102,18 @@ export function DataTable<T>({
             <TableBody>
               {grey.map((index) => (
                 <TableRow key={index}>
-                  {selection ? <TableCell /> : null}
+                  {selection ? (
+                    <TableCell>
+                      <Checkbox disabled />
+                    </TableCell>
+                  ) : null}
                   {columns.map((column, at) => (
                     <TableCell key={column.key} className={column.className}>
-                      <Skeleton className={cn("h-4", at === 0 ? "w-2/3" : "inline-block w-16")} />
+                      {column.skeleton === undefined ? (
+                        <Skeleton className={cn("h-4", at === 0 ? "w-2/3" : "inline-block w-16")} />
+                      ) : (
+                        column.skeleton
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>
