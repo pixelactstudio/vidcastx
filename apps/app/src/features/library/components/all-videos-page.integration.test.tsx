@@ -174,6 +174,20 @@ describe("All videos page", () => {
     expect(screen.getByRole("button", { name: "Clear External ID: rec_4821" })).toBeVisible();
   });
 
+  test("applies an external ID typed in the phone's filter sheet once the field is left", async () => {
+    const api = fakeListServer(2);
+    const { user } = await renderInApp(<Harness />, { paths: ROUTES });
+    await listed(/Episode 1$/);
+
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.type(await screen.findByLabelText("External ID"), "rec_4821");
+    await user.tab();
+
+    await waitFor(() => {
+      expect(api.requestsTo("GET", LIST).at(-1)?.query.get("externalId")).toBe("rec_4821");
+    });
+  });
+
   test("changes the page size and goes back to the first page", async () => {
     const api = fakeListServer(60);
     const { user } = await renderInApp(<Harness initial={{ ...DEFAULTS, page: 2 }} />, { paths: ROUTES });

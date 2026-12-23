@@ -136,7 +136,16 @@ function TagSearch({
   );
 }
 
-function ExternalIdForm({ value, onApply }: { value: string; onApply: (value: string | undefined) => void }) {
+/** `inSheet`: no button of its own; the value applies when the field is left, as the other choices apply at once. */
+function ExternalIdForm({
+  value,
+  onApply,
+  inSheet = false,
+}: {
+  value: string;
+  onApply: (value: string | undefined) => void;
+  inSheet?: boolean;
+}) {
   const form = useAppForm({
     defaultValues: { externalId: value },
     validators: { onSubmit: ExternalIdSchema },
@@ -152,6 +161,13 @@ function ExternalIdForm({ value, onApply }: { value: string; onApply: (value: st
         event.preventDefault();
         void form.handleSubmit();
       }}
+      onBlur={
+        inSheet
+          ? () => {
+              if (form.state.values.externalId.trim() !== value) void form.handleSubmit();
+            }
+          : undefined
+      }
     >
       <form.AppField name="externalId">
         {(field) => (
@@ -159,13 +175,15 @@ function ExternalIdForm({ value, onApply }: { value: string; onApply: (value: st
             label="External ID"
             placeholder="main-hall-31"
             description="The whole ID, as your app sent it."
-            autoFocus
+            autoFocus={!inSheet}
           />
         )}
       </form.AppField>
-      <form.AppForm>
-        <form.SubmitButton pendingLabel="Applying...">Apply</form.SubmitButton>
-      </form.AppForm>
+      {inSheet ? null : (
+        <form.AppForm>
+          <form.SubmitButton pendingLabel="Applying...">Apply</form.SubmitButton>
+        </form.AppForm>
+      )}
     </form>
   );
 }
@@ -400,15 +418,18 @@ export function FilterSheet({ filters, onFiltersChange, total }: VideoFiltersPro
                 apply({ access });
               }}
             />
-            <SheetSelect
-              label="Review"
-              anyLabel="Any review state"
-              value={filters.review}
-              options={REVIEW_OPTIONS}
-              onValueChange={(review) => {
-                apply({ review });
-              }}
-            />
+            {/* The home page's links set it, so it is offered only while it is on. */}
+            {filters.review ? (
+              <SheetSelect
+                label="Review"
+                anyLabel="Any review state"
+                value={filters.review}
+                options={REVIEW_OPTIONS}
+                onValueChange={(review) => {
+                  apply({ review });
+                }}
+              />
+            ) : null}
             <SheetSelect
               label="Type"
               anyLabel="Any type"
@@ -419,6 +440,7 @@ export function FilterSheet({ filters, onFiltersChange, total }: VideoFiltersPro
               }}
             />
             <ExternalIdForm
+              inSheet
               key={filters.externalId ?? ""}
               value={filters.externalId ?? ""}
               onApply={(externalId) => {

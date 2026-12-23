@@ -8,7 +8,9 @@ import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
@@ -19,6 +21,7 @@ import { MoveVideoDialog } from "#app/features/library/components/move-video-dia
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo, useTrashVideo } from "#app/features/videos";
 import { trashRetentionDays } from "#app/lib/trash";
+import { useIsPhone } from "#app/lib/use-media-query";
 
 interface VideoActionsMenuProps {
   video: Pick<LibraryVideo, "id" | "title" | "folderId" | "pinned"> & { canEdit?: boolean };
@@ -72,6 +75,8 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
   const [moving, setMoving] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const pin = usePinVideo();
+  // A phone shows the menu as a sheet from below, which says whose menu it is.
+  const phone = useIsPhone();
 
   return (
     <>
@@ -82,6 +87,13 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
           <DotsVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {phone ? (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-foreground truncate text-base font-semibold">
+                {video.title}
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+          ) : null}
           <DropdownMenuItem render={<Link to="/videos/$videoId" params={{ videoId: video.id }} />}>
             <ArrowUpRight />
             Open
