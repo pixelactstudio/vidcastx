@@ -1,11 +1,18 @@
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, FilterLines, XClose } from "@untitledui/icons";
+import { Check, ChevronDown, FilterLines, XClose } from "@untitledui/icons";
 import { z } from "zod";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@vidcastx/ui/components/command";
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "@vidcastx/ui/components/command";
 import {
   Dialog,
   DialogBody,
@@ -59,14 +66,17 @@ interface VideoFiltersProps {
 interface TagOption {
   value: string;
   label: string;
+  /** How many videos have it; not known for a tag that only a shared link still names. */
+  count?: number;
 }
 
 function useTagOptions(current: string | undefined): TagOption[] {
   const { id: orgId } = useActiveOrg();
   const tags = useQuery(videoTagsQueryOptions(orgId));
-  const options = (tags.data ?? []).map((entry) => ({
+  const options: TagOption[] = (tags.data ?? []).map((entry) => ({
     value: entry.tag,
     label: `${entry.tag} (${String(entry.count)})`,
+    count: entry.count,
   }));
   // A tag nobody uses any more can still be in a shared link.
   if (current && !options.some((option) => option.value === current))
@@ -131,11 +141,21 @@ function TagSearch({
         Any tag
         <ChevronDown />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
+      <PopoverContent align="start" className="w-80 p-0">
         <Command>
           <CommandInput placeholder="Find a tag" aria-label="Find a tag" />
-          <CommandList>
+          <CommandList className="max-h-96">
             <CommandEmpty>No such tag</CommandEmpty>
+            {/* This branch has no tag chosen, so "Any tag" is the current choice. */}
+            <CommandItem
+              value="Any tag"
+              onSelect={() => {
+                setOpen(false);
+              }}
+            >
+              Any tag
+              <Check className="text-brand ml-auto" />
+            </CommandItem>
             {options.map((option) => (
               <CommandItem
                 key={option.value}
@@ -146,7 +166,8 @@ function TagSearch({
                   onValueChange(option.value);
                 }}
               >
-                {option.label}
+                <span className="min-w-0 truncate">{option.value}</span>
+                <CommandShortcut className="tabular-nums">{option.count}</CommandShortcut>
               </CommandItem>
             ))}
           </CommandList>
@@ -264,7 +285,8 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
     row.current?.querySelector("button")?.focus();
   };
   return (
-    <div ref={row} className="max-md:hidden">
+    // With room for every filter, the row takes what the search field leaves and wraps one filter at a time.
+    <div ref={row} className="min-w-0 max-md:hidden min-[1360px]:flex-1">
       <ToolbarFilters>
         <FilterMenu
           label="Status"
@@ -345,12 +367,12 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
             }}
           />
         ) : null}
-        {isNarrowed(filters) ? (
+        {/* A title typed in the search field narrows the list too. */}
+        {filters.q !== undefined || isNarrowed(filters) ? (
           <Button
             variant="link"
-            className="ml-2"
             onClick={() => {
-              clear(NO_FILTERS);
+              clear({ ...NO_FILTERS, q: undefined });
             }}
           >
             Clear filters

@@ -96,7 +96,12 @@ export function FilterMenu<T extends string>({
         <DropdownMenuTrigger
           ref={trigger}
           aria-label={`${label}: ${chosen?.label ?? anyLabel}`}
-          render={<Button variant="ghost" className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground")} />}
+          render={
+            <Button
+              variant="ghost"
+              className={cn("pr-2.5 pointer-coarse:h-11", chosen && "text-foreground pr-1")}
+            />
+          }
         >
           {text}
           {chosen ? null : <ChevronDown />}
@@ -125,7 +130,7 @@ export function FilterMenu<T extends string>({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="mr-1"
+          className="mr-0.5"
           aria-label={`Clear the ${label.toLowerCase()} filter`}
           onClick={() => {
             onValueChange(undefined);
