@@ -238,70 +238,76 @@ export function FileSettings({ video, canManage, onDirtyChange }: FileSettingsPr
                 />
               )}
             </form.Field>
-            <form.Field name="maxResolution">
-              {(field) => (
-                <ChoiceRow
-                  id="video-max-resolution"
-                  title="Highest resolution"
-                  description="Never above the source. Counts from the next file on."
-                  value={field.state.value}
-                  options={RESOLUTIONS}
-                  fallback={organization?.maxResolution ? `${String(organization.maxResolution)}p` : undefined}
-                  onChange={field.handleChange}
-                />
-              )}
-            </form.Field>
+            {video.hasVideo ? (
+              <form.Field name="maxResolution">
+                {(field) => (
+                  <ChoiceRow
+                    id="video-max-resolution"
+                    title="Highest resolution"
+                    description="Never above the source. Counts from the next file on."
+                    value={field.state.value}
+                    options={RESOLUTIONS}
+                    fallback={organization?.maxResolution ? `${String(organization.maxResolution)}p` : undefined}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            ) : null}
           </>
         ) : null}
-        <form.Field name="posterTime">
-          {(field) => {
-            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
-            return (
-              <SettingRow
-                title="Poster"
-                description={
-                  video.customPoster
-                    ? "Your own image is used; a frame is taken again when you remove it and replace the file."
-                    : "The second the picture is taken from. Counts from the next file on."
-                }
-                htmlFor="video-poster-time"
-                className={ROW}
-              >
-                <div className={cn("flex flex-col gap-1.5", CONTROL)}>
-                  <Input
-                    id="video-poster-time"
-                    placeholder="Automatic"
-                    className="tabular-nums"
-                    aria-invalid={invalid}
-                    value={field.state.value}
-                    onChange={(event) => {
-                      field.handleChange(event.target.value);
-                    }}
-                    onBlur={field.handleBlur}
-                  />
-                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
-                </div>
-              </SettingRow>
-            );
-          }}
-        </form.Field>
+        {video.hasVideo ? (
+          <form.Field name="posterTime">
+            {(field) => {
+              const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+              return (
+                <SettingRow
+                  title="Poster"
+                  description={
+                    video.customPoster
+                      ? "Your own image is used; a frame is taken again when you remove it and replace the file."
+                      : "The second the picture is taken from. Counts from the next file on."
+                  }
+                  htmlFor="video-poster-time"
+                  className={ROW}
+                >
+                  <div className={cn("flex flex-col gap-1.5", CONTROL)}>
+                    <Input
+                      id="video-poster-time"
+                      placeholder="Automatic"
+                      className="tabular-nums"
+                      aria-invalid={invalid}
+                      value={field.state.value}
+                      onChange={(event) => {
+                        field.handleChange(event.target.value);
+                      }}
+                      onBlur={field.handleBlur}
+                    />
+                    {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                  </div>
+                </SettingRow>
+              );
+            }}
+          </form.Field>
+        ) : null}
         <PosterImageRow video={video} />
         {canManage ? (
           <>
             {video.status === "ready" && !video.takenDownAt ? <PreviewsRow video={video} /> : null}
-            <form.Field name="encodingPreset">
-              {(field) => (
-                <ChoiceRow
-                  id="video-encoding-preset"
-                  title="Encoding"
-                  description="Smaller files or a finer picture. Counts from the next file on."
-                  value={field.state.value}
-                  options={PRESETS}
-                  fallback={organization ? presetDefault : undefined}
-                  onChange={field.handleChange}
-                />
-              )}
-            </form.Field>
+            {video.hasVideo ? (
+              <form.Field name="encodingPreset">
+                {(field) => (
+                  <ChoiceRow
+                    id="video-encoding-preset"
+                    title="Encoding"
+                    description="Smaller files or a finer picture. Counts from the next file on."
+                    value={field.state.value}
+                    options={PRESETS}
+                    fallback={organization ? presetDefault : undefined}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            ) : null}
           </>
         ) : null}
       </form>

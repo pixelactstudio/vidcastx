@@ -22,7 +22,8 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
     <header className="flex flex-col gap-1">
       {crumbs ? <Breadcrumbs items={crumbs} className="mb-0.5" /> : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        {/* Grows, so a long title wraps beside the actions; under 20rem they drop below it. */}
+        <div className="flex min-h-9 min-w-0 grow basis-80 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
           {badges}
         </div>

@@ -48,7 +48,7 @@ function Description({ text }: { text: string | null }) {
           type="button"
           variant="ghost"
           size="sm"
-          className="-ml-3"
+          className="-ml-3.5"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => {
