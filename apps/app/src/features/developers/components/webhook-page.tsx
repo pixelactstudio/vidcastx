@@ -119,9 +119,11 @@ function OffNotice({ endpoint, onTurnOn }: { endpoint: WebhookDetail; onTurnOn: 
       </Notice>
     );
   }
+  // Today the short date is a time: "at 2:14 PM", not "on".
+  const preposition = failure && new Date(failure.at).toDateString() === new Date().toDateString() ? "at" : "on";
   const last =
     failure &&
-    `The last answer was ${failure.responseCode ? `HTTP ${String(failure.responseCode)}` : "none"} on ${formatDayShort(failure.at)}. `;
+    `The last answer was ${failure.responseCode ? `HTTP ${String(failure.responseCode)}` : "none"} ${preposition} ${formatDayShort(failure.at)}. `;
   return (
     <Notice kind="error" title={endpoint.disabledReason} action={turnOn}>
       {last}Nothing has been sent since, and events in the meantime were not kept for this endpoint.
