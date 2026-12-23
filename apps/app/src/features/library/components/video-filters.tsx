@@ -111,10 +111,7 @@ function TagSearch({
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        autoFocus={cleared}
-        render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}
-      >
+      <PopoverTrigger autoFocus={cleared} render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
         Any tag
         <ChevronDown />
       </PopoverTrigger>
@@ -217,10 +214,7 @@ function ExternalIdFilter({
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        autoFocus={cleared}
-        render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}
-      >
+      <PopoverTrigger autoFocus={cleared} render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}>
         External ID
         <ChevronDown />
       </PopoverTrigger>

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildEmbedCode,
-  buildShareLinks,
-  cssRatio,
-  PLAYER_SCRIPT_URL,
-  withToken,
-} from "./share-links";
+import { buildEmbedCode, buildShareLinks, cssRatio, PLAYER_SCRIPT_URL, withToken } from "./share-links";
 
 describe("buildShareLinks", () => {
   it("builds the watch link, embed link and iframe", () => {

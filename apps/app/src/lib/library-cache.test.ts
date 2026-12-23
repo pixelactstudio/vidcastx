@@ -29,7 +29,11 @@ const listing = (): Page => ({
 
 /** Patches the first of two loaded pages, the shape the library's infinite query stores. */
 function patched(page: Page, videoId: string, patch: ListedVideoPatch): Page {
-  const later: Page = { ...page, videos: [{ ...video("vid_later"), folderId: page.folder?.id ?? null }], pinnedVideos: [] };
+  const later: Page = {
+    ...page,
+    videos: [{ ...video("vid_later"), folderId: page.folder?.id ?? null }],
+    pinnedVideos: [],
+  };
   const next = patchListedVideo({ pages: [page, later], pageParams: [null, "next"] }, videoId, patch);
   expect(next.pageParams).toEqual([null, "next"]);
   expect(next.pages[1]).toBe(later);

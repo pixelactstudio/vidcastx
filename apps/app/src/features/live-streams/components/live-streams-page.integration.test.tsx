@@ -176,7 +176,12 @@ describe("Live streams page", () => {
     await user.click(screen.getByRole("button", { name: "Load more" }));
 
     await waitFor(() => {
-      expect(queryClient.getQueryCache().getAll().map((query) => query.state.status)).toContain("error");
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map((query) => query.state.status),
+      ).toContain("error");
     });
     expect(screen.getAllByText("Town hall").length).toBeGreaterThan(0);
     expect(screen.queryByText("Could not load the live streams")).not.toBeInTheDocument();

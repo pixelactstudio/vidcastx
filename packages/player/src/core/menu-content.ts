@@ -18,7 +18,12 @@ export type MenuView = "settings" | "chapters" | SettingKey;
 export function viewSignature(view: MenuView, content: MenuContent): string {
   const { settings, chapters, chapter, links, action } = content;
   if (view === "settings") {
-    return JSON.stringify([view, settings.map((setting) => [setting.key, setting.label, setting.value]), links, action]);
+    return JSON.stringify([
+      view,
+      settings.map((setting) => [setting.key, setting.label, setting.value]),
+      links,
+      action,
+    ]);
   }
   if (view === "chapters") return JSON.stringify([view, chapters, chapter]);
   return JSON.stringify([view, settings.find((setting) => setting.key === view)]);
