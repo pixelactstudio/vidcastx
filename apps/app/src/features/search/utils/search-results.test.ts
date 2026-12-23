@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SearchHit } from "#app/features/search/utils/search-results";
-import { groupByVideo, highlightParts, resultTarget, resultTimestamp } from "#app/features/search/utils/search-results";
+import { highlightParts, resultTarget, resultTimestamp } from "#app/features/search/utils/search-results";
 
 const hit: SearchHit = {
   videoId: "vid_abc",
@@ -26,19 +26,6 @@ describe("resultTarget", () => {
   it("ignores a nonsense start", () => {
     expect(resultTarget({ ...hit, startSeconds: -3 }).t).toBeUndefined();
     expect(resultTarget({ ...hit, startSeconds: Number.NaN }).t).toBeUndefined();
-  });
-});
-
-describe("groupByVideo", () => {
-  it("gathers a video's moments under its best match, in the order of the results", () => {
-    const other = { ...hit, videoId: "vid_other", title: "Other", score: null };
-    const groups = groupByVideo([hit, { ...other, snippet: null }, { ...hit, startSeconds: 200, score: 0.944 }]);
-
-    expect(groups.map((group) => [group.videoId, group.match, group.moments.length])).toEqual([
-      ["vid_abc", 94, 2],
-      // A title match has no moment to jump to.
-      ["vid_other", null, 0],
-    ]);
   });
 });
 

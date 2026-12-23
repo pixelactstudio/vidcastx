@@ -42,7 +42,7 @@ describe("watchHead", () => {
   it("titles the page and uses the poster as the social image", () => {
     const { meta } = watchHead(ready());
     expect(meta[0]).toEqual({ title: "Launch keynote · Vidcastx" });
-    expect(find(meta, "property", "og:title")).toBe("Launch keynote");
+    expect(find(meta, "property", "og:title")).toBe("Launch keynote · Vidcastx");
     expect(find(meta, "property", "og:image")).toBe("https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg");
     expect(find(meta, "name", "twitter:card")).toBe("summary_large_image");
   });
@@ -78,6 +78,15 @@ describe("watchHead", () => {
     expect(watchHead({ ok: false, failure: "password" }, undefined, "Acme").meta[0]).toEqual({
       title: "This video is password protected · Acme",
     });
+  });
+
+  it("names the organization on a link card, also for a video that does not play", () => {
+    for (const load of [ready(), { ok: false, failure: "needs-token" } as const]) {
+      const { meta } = watchHead(load, undefined, "Acme");
+      expect(find(meta, "property", "og:site_name")).toBe("Acme");
+      expect(find(meta, "property", "og:title")).toBe(meta[0]?.title);
+      expect(find(meta, "property", "og:description")).toBeTruthy();
+    }
   });
 
   describe("link cards", () => {

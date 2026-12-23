@@ -52,7 +52,6 @@ export function outputsPatch(values: AiOutputsValues): AiSettingsPatch {
 
 export function extractionValues(settings: AiSettings): AiExtractionValues {
   return {
-    extract: settings.extractionPrompt !== null,
     extractionPrompt: settings.extractionPrompt ?? "",
     extractionSchema: settings.extractionSchema ? JSON.stringify(settings.extractionSchema, null, 2) : "",
   };
@@ -70,7 +69,7 @@ function jsonObject(text: string): Record<string, unknown> | null {
 
 export function extractionPatch(values: AiExtractionValues): AiSettingsPatch {
   return {
-    extractionPrompt: values.extract ? blankToNull(values.extractionPrompt) : null,
+    extractionPrompt: blankToNull(values.extractionPrompt),
     extractionSchema: jsonObject(values.extractionSchema),
   };
 }
@@ -90,18 +89,17 @@ export function formatCount(value: number): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-/** How much of a limit is used, 0 to 100; null when there is no limit. */
-export function percentOf(used: number, limit: number | null): number | null {
-  if (limit === null) return null;
-  if (limit === 0) return 100;
-  return Math.min(100, Math.round((used / limit) * 100));
+/** The names of the answer's fields, for those who read the question but cannot change it. */
+export function answerFields(schema: AiSettings["extractionSchema"]): string {
+  const properties = schema && "properties" in schema ? schema.properties : null;
+  return typeof properties === "object" && properties !== null ? Object.keys(properties).join(", ") : "";
 }
 
 const STAGE_NAMES: Record<string, string> = {
   transcribe: "Transcript and captions",
   generate_metadata: "Chapters and summary",
   generate_tags: "Tags",
-  extract: "Extraction",
+  extract: "Answers to your question",
   embed: "Search index",
   translate: "Translation",
 };

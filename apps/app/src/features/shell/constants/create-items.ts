@@ -8,6 +8,8 @@ export interface CreateItem {
   description: string;
   /** Where the palette words it shorter. */
   paletteDescription?: string;
+  /** Where the New menu's sheet on a phone words it differently. */
+  phoneDescription?: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   run: (actions: CreateActions) => void;
 }
@@ -18,6 +20,7 @@ export const CREATE_ITEMS: CreateItem[] = [
     label: "Upload video",
     description: "One or many files from this computer",
     paletteDescription: "Files from this computer",
+    phoneDescription: "Files from this phone",
     icon: Upload01,
     run: (actions) => {
       actions.upload("file");

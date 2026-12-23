@@ -52,12 +52,15 @@ export function useRequestExport(owner: ExportOwner) {
   return useMutation({
     mutationFn: async () => requestExport(owner),
     onSuccess: async () => {
-      toast.success("Export started. We email you when it is ready.");
+      toast.success("Export started", { description: "We email you when it is ready." });
       await queryClient.invalidateQueries({ queryKey: listKey(owner) });
     },
     onError: (error) => {
       console.error("Could not start the export", error);
-      toast.error(errorMessage(error, "Could not start the export"), { duration: Infinity });
+      toast.error("Could not start the export", {
+        description: errorMessage(error, "The server did not answer."),
+        duration: Infinity,
+      });
     },
   });
 }

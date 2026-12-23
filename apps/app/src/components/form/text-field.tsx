@@ -13,6 +13,8 @@ interface TextFieldProps {
   autoComplete?: string;
   multiline?: boolean;
   autoFocus?: boolean;
+  /** For the input itself, such as a taller textarea. */
+  className?: string;
 }
 
 /** A labelled text input (or textarea) bound to the surrounding TanStack Form field. */
@@ -56,8 +58,9 @@ export function TextField({ label, type = "text", description, multiline = false
           }}
         />
       )}
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
+      {/* An error takes the place of the help. */}
       {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+      {!invalid && description ? <FieldDescription>{description}</FieldDescription> : null}
     </Field>
   );
 }

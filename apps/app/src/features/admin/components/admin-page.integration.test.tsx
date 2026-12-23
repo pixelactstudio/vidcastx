@@ -63,9 +63,9 @@ describe("Instance administration page", () => {
     const { user } = await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
 
     const row = within(await screen.findByRole("row", { name: /maya@acme\.test/ }));
-    await user.click(row.getByRole("button", { name: "Actions for maya@acme.test" }));
+    await user.click(row.getByRole("button", { name: "Actions for Maya Member" }));
     await user.click(await screen.findByRole("menuitem", { name: "Suspend" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Suspend maya@acme.test?" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Suspend Maya Member?" }));
     await user.click(dialog.getByRole("button", { name: "Suspend account" }));
 
     await waitFor(() => {
@@ -82,16 +82,45 @@ describe("Instance administration page", () => {
       instanceAdmin: true,
     });
 
-    expect(await screen.findByText("6,412")).toBeVisible();
+    expect(await screen.findByText(/^6,412 videos/)).toBeVisible();
+    expect(screen.getByText("1 organization")).toBeVisible();
     const row = within(await screen.findByRole("row", { name: /Acme/ }));
     expect(row.getByText("5.0 GB")).toBeVisible();
 
     await user.click(row.getByRole("button", { name: "Actions for Acme" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Domains" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Email domains" }));
     await user.click(await screen.findByRole("button", { name: "Verify acme.test" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${ADMIN}/organizations/:id/domains/:domainId/verify`)).toHaveLength(1);
     });
+  });
+
+  test("says in the question why an account was not deleted", async () => {
+    fakeAdminServer().on("DELETE", `${ADMIN}/users/:id`, reply({ error: "Acme needs another owner first." }, 409));
+    const { user } = await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
+
+    const row = within(await screen.findByRole("row", { name: /maya@acme\.test/ }));
+    await user.click(row.getByRole("button", { name: "Actions for Maya Member" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete account" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete the account of Maya Member?" }));
+    await user.click(dialog.getByRole("button", { name: "Delete account" }));
+
+    expect(await dialog.findByText("Acme needs another owner first.")).toBeVisible();
+    expect(dialog.getByText("Not deleted")).toBeVisible();
+  });
+
+  test("offers to clear a search that finds nothing", async () => {
+    installFakeApi()
+      .on("GET", `${ADMIN}/stats`, reply({ accounts: 1, organizations: 1, videos: 0, storageBytes: 0 }))
+      .on("GET", `${ADMIN}/users`, ({ query }) =>
+        reply(query.get("search") ? { users: [], total: 0 } : { users: [maya], total: 1 }),
+      );
+    const { user } = await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
+
+    await user.type(await screen.findByRole("searchbox", { name: "Search accounts" }), "zed");
+    expect(await screen.findByText("No accounts match “zed”")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(await screen.findByRole("row", { name: /maya@acme\.test/ })).toBeVisible();
   });
 });

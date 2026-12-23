@@ -12,14 +12,15 @@ test("an invited person signs up from the email and joins the organization", asy
 
   await signInAs(page, owner);
   await page.goto("/members");
-  await page.getByRole("button", { name: "Invite member" }).click();
-  const dialog = page.getByRole("dialog", { name: "Invite a member" });
+  await page.getByRole("button", { name: "Invite people" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite people" });
   await dialog.getByLabel("Email").fill(invitee);
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   const created = page.getByRole("dialog", { name: "Invitation created" });
-  const shown = await created.getByRole("textbox", { name: "Invitation link" }).inputValue();
+  const shown = await created.getByRole("textbox", { name: "Link" }).inputValue();
   await created.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("region", { name: "Pending invitations" }).getByText(invitee)).toBeVisible();
+  await page.getByRole("tab", { name: /Invitations/ }).click();
+  await expect(page.getByRole("table", { name: "Invitations" }).getByText(invitee)).toBeVisible();
 
   const email = await waitForEmail(invitee);
   const link = linkIn(email, `${urls.app}/accept-invitation/`);
@@ -43,7 +44,8 @@ test("an invited person signs up from the email and joins the organization", asy
   await expect(theirs).toHaveURL(/\/home/);
   await context.close();
 
-  await page.reload();
+  await page.goto("/members");
   await expect(page.getByRole("row", { name: /Ivy Invitee/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Pending invitations" })).toHaveCount(0);
+  await page.getByRole("tab", { name: /Invitations/ }).click();
+  await expect(page.getByText("No open invitations")).toBeVisible();
 });

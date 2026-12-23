@@ -6,3 +6,4 @@ export { ResetPasswordForm } from "./components/reset-password-form";
 export { SignInForm } from "./components/sign-in-form";
 export { SignUpForm } from "./components/sign-up-form";
 export { TwoFactorForm } from "./components/two-factor-form";
+export { ProviderIcon } from "./components/provider-icon";

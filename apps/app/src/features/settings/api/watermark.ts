@@ -21,7 +21,11 @@ export function useUpdateWatermark(orgId: string) {
     mutationFn: async (patch: WatermarkPatch) => unwrap(await api.api.v1.organization.watermark.patch(patch)),
     onSuccess: (watermark) => {
       queryClient.setQueryData(watermarkQueryOptions(orgId).queryKey, watermark);
-      toast.success("Watermark saved");
+      // The same words and id as the rest of the page's save, so one toast shows.
+      toast.success("Settings saved", {
+        id: "settings-saved",
+        description: "They apply to the next video that is processed.",
+      });
     },
     onError: (error) => {
       console.error("Could not save the watermark", error);

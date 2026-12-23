@@ -1,38 +1,39 @@
-import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Rows01 } from "@untitledui/icons";
+import { PlusSquare, Rows01 } from "@untitledui/icons";
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
 import { useActiveOrg } from "#app/features/organizations";
 import { useAddToPlaylist } from "#app/features/playlists/api/playlist-mutations";
 import { playlistsQueryOptions } from "#app/features/playlists/api/playlist-queries";
 
-interface AddVideosToPlaylistMenuProps {
+interface AddVideosToPlaylistSubmenuProps {
   videoIds: readonly string[];
-  trigger: ReactElement;
   onAdded: () => void;
 }
 
-/** Adds several videos to the end of one playlist (the library's selection bar). */
-export function AddVideosToPlaylistMenu({ videoIds, trigger, onAdded }: AddVideosToPlaylistMenuProps) {
+/** Adds several videos to the end of one playlist (the selection bar's menu). */
+export function AddVideosToPlaylistSubmenu({ videoIds, onAdded }: AddVideosToPlaylistSubmenuProps) {
   const { id: orgId } = useActiveOrg();
   const playlists = useQuery(playlistsQueryOptions(orgId));
   const add = useAddToPlaylist();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent align="center" side="top" className="max-h-80 overflow-y-auto">
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <PlusSquare />
+        Add to playlist
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-h-80 min-w-56 overflow-y-auto">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Playlists</DropdownMenuLabel>
           {playlists.isPending ? <DropdownMenuItem disabled>Loading...</DropdownMenuItem> : null}
@@ -53,7 +54,7 @@ export function AddVideosToPlaylistMenu({ videoIds, trigger, onAdded }: AddVideo
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link to="/playlists" />}>Manage playlists</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

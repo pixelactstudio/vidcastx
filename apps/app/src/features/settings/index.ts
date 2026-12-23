@@ -4,6 +4,8 @@ export { OrganizationDefaultsPage } from "./components/organization-defaults-pag
 export { SystemStatusPage } from "./components/system-status-page";
 export { systemStatusQueryOptions } from "./api/system-status";
 export { DataSettingsPage } from "./components/data-settings-page";
+export { DATA_TABS } from "./constants/data-tabs";
 export { AiSettingsPage } from "./components/ai-settings-page";
 export { TwoFactorSetupScreen } from "./components/two-factor-setup-screen";
 export { LtiPlatformsPage } from "./components/lti-platforms-page";
+export { SettingsIndexPage } from "./components/settings-index-page";

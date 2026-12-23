@@ -83,12 +83,13 @@ export function toFailureCode(video: Pick<Video, "status" | "errorReason">): Fai
  * the whole video, not just its poster.
  */
 export async function stillUrl(
-  video: Pick<Video, "playbackId" | "playbackPolicy">,
+  video: Pick<Video, "playbackId" | "playbackPolicy"> & { deletedAt?: Date | null },
   asset: Pick<AssetRef, "storageKey"> | undefined,
   type: "thumbnail" | "preview_gif",
 ): Promise<string | null> {
   if (!asset) return null;
-  if (video.playbackPolicy === "public") {
+  // The playback routes refuse a trashed video, so its stills are presigned whatever its policy.
+  if (video.playbackPolicy === "public" && !video.deletedAt) {
     return type === "thumbnail" ? posterUrl(video.playbackId) : previewRouteUrl(video.playbackId);
   }
   return objectStorage().signedGetUrl(asset.storageKey);

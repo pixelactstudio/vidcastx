@@ -84,10 +84,23 @@ interface FileDropOverlayProps {
   disabled?: boolean;
   /** What the overlay says while files are dragged over the window. */
   label: string;
+  /** A second line under it, such as the formats taken. */
+  description?: ReactNode;
+  /** Where it lies: the whole window unless this narrows it to a part, such as beside a sidebar. */
+  className?: string;
 }
 
-/** Takes files dropped anywhere on the page, showing a full-window overlay while they are dragged in. */
-export function FileDropOverlay({ onFiles, onReject, accept, maxSize, disabled, label }: FileDropOverlayProps) {
+/** Takes files dropped anywhere on the page, marking where they land while they are dragged in. */
+export function FileDropOverlay({
+  onFiles,
+  onReject,
+  accept,
+  maxSize,
+  disabled,
+  label,
+  description,
+  className,
+}: FileDropOverlayProps) {
   return (
     <FileInput
       value={[]}
@@ -104,11 +117,17 @@ export function FileDropOverlay({ onFiles, onReject, accept, maxSize, disabled, 
     >
       <FileInputDropzone
         target="document"
-        className="bg-background/80 pointer-events-none fixed inset-0 z-50 hidden items-center justify-center p-6 backdrop-blur-sm data-dragging:flex"
+        className={cn(
+          "bg-background/80 border-brand pointer-events-none fixed inset-4 z-50 hidden items-center justify-center rounded-xl border-2 p-6 data-dragging:flex",
+          className,
+        )}
       >
-        <div className="border-brand bg-background flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-12 text-center shadow-lg">
-          <UploadCloud02 className="text-brand size-8" />
+        <div className="bg-raised border-border-raised flex max-w-md flex-col items-center gap-1 rounded-xl border px-8 py-6 text-center shadow-xl">
+          <span className="bg-background text-icon border-border mb-2 flex size-10 items-center justify-center rounded-md border shadow-xs">
+            <UploadCloud02 className="size-5" />
+          </span>
           <p className="text-base font-semibold">{label}</p>
+          {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
         </div>
       </FileInputDropzone>
     </FileInput>

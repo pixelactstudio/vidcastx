@@ -37,7 +37,9 @@ export function SaveBar({
   lost = "Your changes are lost.",
 }: SaveBarProps) {
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
+    // A jump to a section of the same page loses nothing.
+    shouldBlockFn: ({ current, next }) =>
+      dirty && (current.pathname !== next.pathname || JSON.stringify(current.search) !== JSON.stringify(next.search)),
     enableBeforeUnload: () => dirty,
     disabled: !dirty,
     withResolver: true,

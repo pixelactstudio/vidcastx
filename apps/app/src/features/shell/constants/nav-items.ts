@@ -29,6 +29,7 @@ import {
 } from "@untitledui/icons";
 
 import { AccessibilityIcon } from "#app/components/accessibility-icon";
+import { isNavItemActive } from "#app/features/shell/utils/nav-active";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
 
@@ -133,6 +134,14 @@ function forRole(groups: NavGroup[], { canManage, canEdit }: Role): NavGroup[] {
 /** The sidebar's navigation for a role. */
 export function sidebarGroupsFor(role: Role): NavGroup[] {
   return forRole(NAV_GROUPS, role);
+}
+
+/** Whether `pathname` belongs to the settings area, members and all. */
+export function isSettingsPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/settings") ||
+    SETTINGS_GROUPS.some((group) => group.items.some((item) => isNavItemActive(pathname, item)))
+  );
 }
 
 /** The settings navigation for a role. */

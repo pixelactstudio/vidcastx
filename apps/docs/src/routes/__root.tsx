@@ -38,7 +38,13 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body className="flex min-h-screen flex-col">
-        <RootProvider search={{ SearchDialog: StaticSearchDialog }}>{children}</RootProvider>
+        <RootProvider
+          search={{ SearchDialog: StaticSearchDialog }}
+          // The library's "Try in Playground" leaves no room for the path on a phone.
+          i18n={{ translations: { "Try in Playground(playground)": "Test" } }}
+        >
+          {children}
+        </RootProvider>
         <Scripts />
       </body>
     </html>

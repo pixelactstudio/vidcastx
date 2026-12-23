@@ -18,6 +18,7 @@ import {
 import type { ThemeMode } from "#app/lib/use-theme";
 import { signOut } from "#app/features/auth";
 import { initialsOf } from "#app/lib/initials";
+import { useIsPhone } from "#app/lib/use-media-query";
 import { useTheme } from "#app/lib/use-theme";
 
 export interface ShellUser {
@@ -51,6 +52,8 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
   const queryClient = useQueryClient();
   const { mode, setTheme } = useTheme();
 
+  const phone = useIsPhone();
+
   async function handleSignOut() {
     const result = await signOut();
     if (!result.ok) {
@@ -61,6 +64,27 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
     await router.invalidate();
     router.history.push("/sign-in");
   }
+
+  const themeRow = (
+    <div className="flex h-10 items-center justify-between gap-4 px-2 max-md:h-12">
+      <span aria-hidden className="text-secondary-foreground text-sm font-medium">
+        Theme
+      </span>
+      <DropdownMenuSegments
+        aria-label="Theme"
+        value={mode}
+        onValueChange={(value: unknown) => {
+          if (isThemeMode(value)) setTheme(value);
+        }}
+      >
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <DropdownMenuSegment key={value} value={value} aria-label={label} title={label}>
+            <Icon />
+          </DropdownMenuSegment>
+        ))}
+      </DropdownMenuSegments>
+    </div>
+  );
 
   return (
     <DropdownMenu>
@@ -79,6 +103,8 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
           </span>
         </div>
         <DropdownMenuSeparator />
+        {/* A phone's sheet starts with the theme. */}
+        {phone ? themeRow : null}
         <DropdownMenuItem render={<Link to="/settings/account" />}>
           <User01 />
           Account settings
@@ -93,24 +119,7 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
             Instance administration
           </DropdownMenuItem>
         ) : null}
-        <div className="flex h-10 items-center justify-between gap-4 px-2 max-md:h-12">
-          <span aria-hidden className="text-secondary-foreground text-sm font-medium">
-            Theme
-          </span>
-          <DropdownMenuSegments
-            aria-label="Theme"
-            value={mode}
-            onValueChange={(value: unknown) => {
-              if (isThemeMode(value)) setTheme(value);
-            }}
-          >
-            {THEMES.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuSegment key={value} value={value} aria-label={label} title={label}>
-                <Icon />
-              </DropdownMenuSegment>
-            ))}
-          </DropdownMenuSegments>
-        </div>
+        {phone ? null : themeRow}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {

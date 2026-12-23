@@ -29,6 +29,7 @@ describe("product notification emails (CFGO-11)", () => {
     expect(email.text).toContain("Reason: The file is not a video");
     expect(email.text).toContain(VIDEO.videoUrl);
     expect(email.text).toContain(PREFERENCES);
+    expect(email.html).toContain(`href="${PREFERENCES}"`);
     expect(email.html).toContain("Quarterly &lt;review&gt;");
   });
 
@@ -73,7 +74,7 @@ describe("product notification emails (CFGO-11)", () => {
       expiresAt: new Date("2027-01-12T00:00:00Z"),
     });
     expect(email.subject).toBe("The export of your account data is ready");
-    expect(email.text).toContain("until January 12, 2027");
+    expect(email.text).toContain("until 12 January 2027");
   });
 
   it("asks for a review with the title, the requester and their comment, escaped", () => {
@@ -103,7 +104,7 @@ describe("product notification emails (CFGO-11)", () => {
       preferencesUrl: PREFERENCES,
     });
     expect(email.subject).toBe("Your week in Acme");
-    expect(email.text).toContain("from December 7, 2026 to December 13, 2026");
+    expect(email.text).toContain("from 7 December 2026 to 13 December 2026");
     expect(email.text).toContain("- Views, +50% from the week before: 1,500");
     expect(email.text).toContain("- Watch time, up from none the week before: 2 h 5 min");
     expect(email.text).toContain("- Launch <cut>: 1 view");
@@ -139,10 +140,40 @@ describe("product notification emails (CFGO-11)", () => {
     expect(email.text).not.toContain("Comment:");
   });
 
-  it("escapes a webhook notice and refuses a link that is not http(s)", () => {
-    const notice = { brand: DEFAULT_BRANDING, heading: "A webhook endpoint is failing", message: "<x> failed" };
-    const email = webhookNoticeEmail({ ...notice, webhooksUrl: "https://app.example.com/developers/webhooks" });
-    expect(email.html).toContain("&lt;x&gt; failed");
-    expect(() => webhookNoticeEmail({ ...notice, webhooksUrl: "javascript:alert(1)" })).toThrow(TypeError);
+  const webhook = {
+    brand: { ...DEFAULT_BRANDING, productName: "Acme Video" },
+    organizationName: "Acme",
+    endpointUrl: "https://hooks.example.com/<x>",
+    autoDisableDays: 5,
+    webhooksUrl: "https://app.example.com/developers/webhooks",
+  };
+
+  it("says a webhook endpoint is failing, under the server's own name", () => {
+    const email = webhookNoticeEmail({ ...webhook, turnedOff: false });
+    expect(email.subject).toBe("A webhook endpoint is failing");
+    expect(email.text).toContain("Endpoint: https://hooks.example.com/<x>");
+    expect(email.text).toContain("Acme Video keeps sending new events. If the endpoint keeps failing for 5 days");
+    expect(email.text).toContain("you are an owner or admin of Acme.");
+    expect(email.text).not.toContain("Vidcastx");
+    expect(email.html).toContain("https://hooks.example.com/&lt;x&gt;");
+  });
+
+  it("does not threaten to turn an endpoint off when the server never does", () => {
+    const email = webhookNoticeEmail({ ...webhook, turnedOff: false, autoDisableDays: 0 });
+    expect(email.text).toContain("Check the delivery log.");
+  });
+
+  it("says a webhook endpoint was turned off and what to do", () => {
+    const email = webhookNoticeEmail({ ...webhook, turnedOff: true });
+    expect(email.subject).toBe("A webhook endpoint was turned off");
+    expect(email.text).toContain("turned off after 5 days of failing deliveries");
+    expect(email.text).toContain("Open the endpoint:\nhttps://app.example.com/developers/webhooks");
+  });
+
+  it("refuses a link that is not http(s)", () => {
+    expect(() => webhookNoticeEmail({ ...webhook, turnedOff: true, webhooksUrl: "javascript:alert(1)" })).toThrow(
+      TypeError,
+    );
+    expect(() => videoReadyEmail({ ...VIDEO, preferencesUrl: "javascript:alert(1)" })).toThrow(TypeError);
   });
 });
