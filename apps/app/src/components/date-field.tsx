@@ -9,6 +9,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import { parseDayValue, toDayValue } from "#app/lib/day-value";
 import { formatDateTime } from "#app/lib/format";
+import { InvalidMark } from "#app/components/invalid-mark";
 
 /** The time a day gets until one is typed. */
 const DEFAULT_TIME = "09:00";
@@ -71,6 +72,7 @@ export function DateField({
         <span id={valueId} className={cn("truncate tabular-nums", picked ? null : "text-muted-foreground")}>
           {shown}
         </span>
+        {aria["aria-invalid"] ? <InvalidMark className="ml-auto" /> : null}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
         <Calendar

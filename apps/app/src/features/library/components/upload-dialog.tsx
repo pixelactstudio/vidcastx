@@ -17,7 +17,6 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Progress } from "@vidcastx/ui/components/progress";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -48,6 +47,7 @@ import { useImportVideo } from "#app/features/videos";
 import { errorMessage } from "#app/lib/api-error";
 import { formatBytes } from "#app/lib/format";
 import { queryKeys } from "#app/lib/query-keys";
+import { MarkedInput } from "#app/components/invalid-mark";
 
 interface UploadDialogProps {
   open: boolean;
@@ -621,7 +621,7 @@ export function UploadDialog({
                           return (
                             <Field data-invalid={invalid}>
                               <FieldLabel htmlFor="upload-url">Video URL</FieldLabel>
-                              <Input
+                              <MarkedInput
                                 id="upload-url"
                                 type="url"
                                 inputMode="url"

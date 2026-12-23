@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { FieldError } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Spinner } from "@vidcastx/ui/components/spinner";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -22,6 +21,7 @@ import { useReportDirty } from "#app/features/videos/hooks/use-report-dirty";
 import { useStoryboard } from "#app/features/videos/hooks/use-storyboard";
 import { mediaSettingsPatch, mediaSettingsValues } from "#app/features/videos/utils/media-settings";
 import { MediaSettingsSchema } from "#app/features/videos/validator/media-schema";
+import { MarkedInput } from "#app/components/invalid-mark";
 
 /** The API's limit for a poster image. */
 const MAX_POSTER_BYTES = 5 * 1024 * 1024;
@@ -271,7 +271,7 @@ export function FileSettings({ video, canManage, onDirtyChange }: FileSettingsPr
                   className={ROW}
                 >
                   <div className={cn("flex flex-col gap-1.5", CONTROL)}>
-                    <Input
+                    <MarkedInput
                       id="video-poster-time"
                       placeholder="Automatic"
                       className="tabular-nums"

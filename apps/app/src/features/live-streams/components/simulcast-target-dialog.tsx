@@ -19,6 +19,7 @@ import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live-streams/utils/simulcast-form";
 import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
+import { InvalidMark } from "#app/components/invalid-mark";
 
 /** What the key's field says: the API masks all but the last characters, and none of a short key. */
 function keyHelp(target: SimulcastTarget | null): string {
@@ -107,6 +108,11 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
                         field.handleChange(event.target.value);
                       }}
                     />
+                    {invalid ? (
+                      <InputGroupAddon align="inline-end">
+                        <InvalidMark />
+                      </InputGroupAddon>
+                    ) : null}
                   </InputGroup>
                   <FieldDescription id={`${field.name}-help`}>{keyHelp(target)}</FieldDescription>
                   {invalid ? <FieldError errors={field.state.meta.errors} /> : null}

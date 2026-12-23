@@ -20,6 +20,7 @@ import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/searc
 import { SearchResultRow } from "#app/features/search/components/search-result-row";
 import { SearchFormSchema } from "#app/features/search/validator/search-schema";
 import { useIsPhone } from "#app/lib/use-media-query";
+import { InvalidMark } from "#app/components/invalid-mark";
 
 const MATCH_OPTIONS = [{ value: "text", label: "Exact words" }] as const;
 
@@ -89,6 +90,11 @@ function SearchBox({ q, scope, match }: SearchPageProps) {
                     field.handleChange(event.target.value);
                   }}
                 />
+                {invalid ? (
+                  <InputGroupAddon align="inline-end">
+                    <InvalidMark />
+                  </InputGroupAddon>
+                ) : null}
               </InputGroup>
               {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
             </div>

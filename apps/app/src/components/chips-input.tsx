@@ -3,6 +3,7 @@ import { useState } from "react";
 import { XClose } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
+import { InvalidMark } from "#app/components/invalid-mark";
 
 interface ChipsInputProps extends Omit<ComponentProps<"input">, "value" | "onChange" | "defaultValue"> {
   value: readonly string[];
@@ -72,6 +73,7 @@ export function ChipsInput({ value, onChange, normalize, className, disabled, ..
           props.onBlur?.(event);
         }}
       />
+      {props["aria-invalid"] ? <InvalidMark className="mr-1" /> : null}
     </div>
   );
 }

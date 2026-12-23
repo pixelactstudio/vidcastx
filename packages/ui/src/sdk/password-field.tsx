@@ -66,9 +66,7 @@ export function PasswordField({
           size === "lg" && "px-3.25 text-base",
         )}
       />
-      {size === "lg" && invalid ? (
-        <AlertCircle aria-hidden className="text-destructive size-4 shrink-0 self-center" />
-      ) : null}
+      {invalid ? <AlertCircle aria-hidden className="text-destructive size-4 shrink-0 self-center" /> : null}
       <PasswordInputToggle
         aria-label="Show password"
         className={cn(

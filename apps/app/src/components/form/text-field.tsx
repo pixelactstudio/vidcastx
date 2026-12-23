@@ -1,13 +1,10 @@
-import { AlertCircle } from "@untitledui/icons";
-
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { Textarea } from "@vidcastx/ui/components/textarea";
-import { cn } from "@vidcastx/ui/lib/utils";
 import { PasswordField } from "@vidcastx/ui/sdk/password-field";
 
 import { DateField } from "#app/components/date-field";
 import { useFieldContext } from "#app/components/form/form-context";
+import { MarkedInput } from "#app/components/invalid-mark";
 
 interface TextFieldProps {
   label: string;
@@ -82,23 +79,15 @@ export function TextField({
           size={size}
         />
       ) : (
-        <div className="relative">
-          <Input
-            {...common}
-            size={size}
-            type={type}
-            className={cn(size === "lg" && invalid && "pr-10", className)}
-            onChange={(event) => {
-              field.handleChange(event.target.value);
-            }}
-          />
-          {size === "lg" && invalid ? (
-            <AlertCircle
-              aria-hidden
-              className="text-destructive pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2"
-            />
-          ) : null}
-        </div>
+        <MarkedInput
+          {...common}
+          size={size}
+          type={type}
+          className={className}
+          onChange={(event) => {
+            field.handleChange(event.target.value);
+          }}
+        />
       )}
       {/* An error takes the place of the help. */}
       {unfit ? <FieldError className={hintClass} errors={field.state.meta.errors} /> : null}

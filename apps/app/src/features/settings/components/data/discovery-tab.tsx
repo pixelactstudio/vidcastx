@@ -9,6 +9,7 @@ import { EmptyState } from "#app/components/empty-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { DiscoveryResults } from "#app/features/settings/components/data/discovery-results";
 import { DiscoverySchema } from "#app/features/settings/validator/data-settings-schema";
+import { InvalidMark } from "#app/components/invalid-mark";
 
 /** Find every video that mentions something, trash included, to hold or export them (MKT-18). */
 export function DiscoveryTab({ orgId }: { orgId: string }) {
@@ -56,6 +57,11 @@ export function DiscoveryTab({ orgId }: { orgId: string }) {
                         field.handleChange(event.target.value);
                       }}
                     />
+                    {invalid ? (
+                      <InputGroupAddon align="inline-end">
+                        <InvalidMark />
+                      </InputGroupAddon>
+                    ) : null}
                   </InputGroup>
                   <Button type="submit" variant={query === "" ? "default" : "outline"} className="max-md:sr-only">
                     Search
