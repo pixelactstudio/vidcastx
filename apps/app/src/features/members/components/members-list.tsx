@@ -1,10 +1,9 @@
+import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
+
 import type { Column } from "#app/components/data-table";
 import type { MemberRow } from "#app/features/members/api/member-queries";
 import type { MembersSearch } from "#app/features/members/validator/member-schema";
 import type { OrgRole } from "#app/lib/permissions";
-
-import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
-
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";

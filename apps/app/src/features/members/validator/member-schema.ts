@@ -33,6 +33,9 @@ export const MembersSearchSchema = z.object({
   role: z.enum(ORG_ROLES).optional().catch(undefined),
   sort: z.enum(["name", "joined"]).optional().catch(undefined),
   page: z.number().int().min(2).optional().catch(undefined),
-  size: z.union([z.literal(50), z.literal(100)]).optional().catch(undefined),
+  size: z
+    .union([z.literal(50), z.literal(100)])
+    .optional()
+    .catch(undefined),
 });
 export type MembersSearch = z.infer<typeof MembersSearchSchema>;

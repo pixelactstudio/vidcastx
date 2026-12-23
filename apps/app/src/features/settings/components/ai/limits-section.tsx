@@ -1,5 +1,4 @@
 import type { AiSettings } from "#app/features/settings/utils/ai-settings";
-
 import { useAppForm } from "#app/components/form/use-app-form";
 import { SettingsSection } from "#app/components/settings-section";
 import { SavePart } from "#app/features/settings/components/shared/save-part";

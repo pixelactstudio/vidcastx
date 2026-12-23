@@ -1,5 +1,4 @@
 import type { AiSettings } from "#app/features/settings/utils/ai-settings";
-
 import { Fact, FactList } from "#app/components/facts";
 import { SettingsSection } from "#app/components/settings-section";
 import { answerFields, formatCount, formatUsd } from "#app/features/settings/utils/ai-settings";
@@ -27,7 +26,9 @@ export function AiReadView({ settings }: { settings: AiSettings }) {
       <SettingsSection title="Your question">
         <FactList labelWidth={208} lines className={NARROW}>
           <Fact label="Question">{settings.extractionPrompt ?? "None"}</Fact>
-          <Fact label="Fields of the answer">{answerFields(settings.extractionSchema) || "One answer in free text"}</Fact>
+          <Fact label="Fields of the answer">
+            {answerFields(settings.extractionSchema) || "One answer in free text"}
+          </Fact>
         </FactList>
       </SettingsSection>
     </>

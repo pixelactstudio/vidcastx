@@ -1,7 +1,6 @@
-import type { AiSettings } from "#app/features/settings/utils/ai-settings";
-
 import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
 
+import type { AiSettings } from "#app/features/settings/utils/ai-settings";
 import { ChipsInput } from "#app/components/chips-input";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { SettingsSection } from "#app/components/settings-section";
@@ -62,7 +61,12 @@ export function TagsSection({ settings }: { settings: AiSettings }) {
             return (
               <Field data-invalid={invalid}>
                 <FieldLabel htmlFor="ai-keywords">Keywords</FieldLabel>
-                <ChipsInput id="ai-keywords" value={field.state.value} aria-invalid={invalid} onChange={field.handleChange} />
+                <ChipsInput
+                  id="ai-keywords"
+                  value={field.state.value}
+                  aria-invalid={invalid}
+                  onChange={field.handleChange}
+                />
                 {invalid ? (
                   <FieldError errors={field.state.meta.errors} />
                 ) : (

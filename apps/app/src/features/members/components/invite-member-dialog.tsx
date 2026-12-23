@@ -1,15 +1,9 @@
-import type { CreatedInvitation } from "#app/features/members/components/invitation-created";
 import type { ComponentProps } from "react";
 import { useState } from "react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
+import type { CreatedInvitation } from "#app/features/members/components/invitation-created";
 import { InvitationCreated } from "#app/features/members/components/invitation-created";
 import { InviteForm } from "#app/features/members/components/invite-form";
 

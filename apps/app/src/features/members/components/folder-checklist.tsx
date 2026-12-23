@@ -1,7 +1,6 @@
-import type { FolderOption } from "#app/features/members/api/folder-access";
-
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 
+import type { FolderOption } from "#app/features/members/api/folder-access";
 import { folderTree } from "#app/features/members/utils/folder-tree";
 
 interface FolderChecklistProps {

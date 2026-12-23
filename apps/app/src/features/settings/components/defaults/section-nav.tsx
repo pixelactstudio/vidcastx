@@ -60,7 +60,9 @@ export function SectionMenu() {
             onValueChange={(next: unknown) => {
               const section = sections.find((entry) => entry.id === next);
               if (section) {
-                document.querySelector(`#${section.id}`)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+                document
+                  .querySelector(`#${section.id}`)
+                  ?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
               }
             }}
           >
