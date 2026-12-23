@@ -38,15 +38,15 @@ export function SearchResultRow({ hit, query }: { hit: SearchHit; query: string 
   const { videoId, t } = resultTarget(hit);
   const timestamp = resultTimestamp(hit);
   return (
-    <li className="border-border border-b last:border-b-0">
+    <li>
       <Link
         to="/videos/$videoId"
         params={{ videoId }}
         search={{ t }}
-        className="hover:bg-accent focus-visible:ring-ring -mx-3 flex items-start gap-4 rounded-md px-3 py-3 outline-none focus-visible:ring-2"
+        className="hover:bg-accent focus-visible:ring-ring -mx-3 flex items-start gap-4 rounded-xl p-3 outline-none focus-visible:ring-2"
       >
-        <Thumbnail large url={video?.thumbnailUrl} duration={video?.duration} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Thumbnail large url={video?.thumbnailUrl} duration={video?.duration} className="md:w-40" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:pt-2">
           <span className="text-foreground truncate text-sm font-medium">{hit.title}</span>
           {video ? (
             <span className="text-muted-foreground text-sm">
@@ -58,15 +58,17 @@ export function SearchResultRow({ hit, query }: { hit: SearchHit; query: string 
               <Badge variant="secondary">Title</Badge>
             </span>
           ) : (
-            <span className="text-secondary-foreground line-clamp-2 text-sm">
-              <span className="text-brand-secondary mr-2 font-medium tabular-nums">{timestamp}</span>
-              {hit.snippet === null ? (
-                <>
-                  Chapter: <Highlighted text={hit.chapter ?? ""} query={query} />
-                </>
-              ) : (
-                <Highlighted text={hit.snippet} query={query} />
-              )}
+            <span className="flex gap-3 pt-1.5 text-sm">
+              <span className="text-brand-secondary min-w-9 shrink-0 font-medium tabular-nums">{timestamp}</span>
+              <span className="text-secondary-foreground line-clamp-2 min-w-0">
+                {hit.snippet === null ? (
+                  <>
+                    Chapter: <Highlighted text={hit.chapter ?? ""} query={query} />
+                  </>
+                ) : (
+                  <Highlighted text={hit.snippet} query={query} />
+                )}
+              </span>
             </span>
           )}
         </span>

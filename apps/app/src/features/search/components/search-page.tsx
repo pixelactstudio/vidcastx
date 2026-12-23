@@ -104,10 +104,10 @@ function SearchBox({ q, scope, match }: SearchPageProps) {
 
 function ResultsSkeleton() {
   return (
-    <div role="status" aria-label="Searching" className="flex flex-col">
+    <div role="status" aria-label="Searching" className="flex max-w-190 flex-col gap-4">
       {Array.from({ length: 5 }, (_, index) => (
-        <div key={index} className="border-border flex gap-4 border-b py-3 last:border-b-0">
-          <Skeleton className="aspect-video w-32 shrink-0 rounded-md" />
+        <div key={index} className="flex gap-4">
+          <Skeleton className="aspect-video w-32 shrink-0 rounded-md md:w-40" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-4 w-2/3" />
@@ -168,7 +168,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
   }
   const { results, mode } = search.data;
   return (
-    <section className="flex flex-col gap-4" aria-label="Results">
+    <section className="-mt-3 flex max-w-190 flex-col gap-2" aria-label="Results">
       <ResultsLine
         q={q}
         scope={scope}
@@ -182,13 +182,10 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
           description="Titles and descriptions can be found right away. What is said can be found once the transcript is ready."
         />
       ) : (
-        <ul aria-label="Matches" className="flex flex-col">
-          {results.map((hit) => (
-            <SearchResultRow
-              key={`${hit.videoId}:${String(hit.startSeconds)}:${hit.chapter ?? ""}`}
-              hit={hit}
-              query={q}
-            />
+        <ul aria-label="Matches" className="flex flex-col gap-1">
+          {results.map((hit, index) => (
+            // Two matches of a video can share a second (words and a chapter); the order is the API's and stable.
+            <SearchResultRow key={`${hit.videoId}:${String(index)}`} hit={hit} query={q} />
           ))}
         </ul>
       )}
@@ -196,7 +193,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
       {results.length === limit && limit < RESULT_MAX ? (
         <Button
           variant="outline"
-          className="self-center"
+          className="mt-2 self-center"
           disabled={search.isFetching}
           onClick={() => {
             setLimit(RESULT_MAX);
@@ -212,9 +209,9 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
 
 export function SearchPage({ q, scope, match }: SearchPageProps) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader title="Search" description="Find the moment in a video where something was said." />
-      <SearchBox key={q ?? ""} q={q} scope={scope} match={match} />
+      <SearchBox key={`box:${q ?? ""}`} q={q} scope={scope} match={match} />
       {q ? (
         // A new query starts again from the first page, and from a skeleton rather than the last results.
         <Results key={q} q={q} scope={scope} match={match} />
