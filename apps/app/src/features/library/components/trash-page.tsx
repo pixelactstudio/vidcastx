@@ -152,19 +152,19 @@ function trashColumns(now: number, canManage: boolean): Column<TrashedVideo>[] {
     {
       key: "duration",
       header: "Duration",
-      className: "min-w-26 text-right max-lg:hidden",
+      className: "xl:min-w-26 text-right max-lg:hidden",
       cell: (video) => (video.duration === null ? "–" : formatDuration(video.duration)),
     },
     {
       key: "trashed",
       header: "Trashed",
-      className: "min-w-36",
+      className: "xl:min-w-36",
       cell: (video) => <LocalDate value={video.deletedAt} timeToday />,
     },
     {
       key: "deletes",
       header: "Deleted for good",
-      className: "min-w-42",
+      className: "xl:min-w-42",
       cell: (video) => (
         <span className={cn(isLastDay(video.deletesAt, now) && "text-destructive font-medium")}>
           {purgeLabel(video.deletesAt, now)}

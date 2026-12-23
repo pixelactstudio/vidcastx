@@ -61,11 +61,11 @@ const COLUMNS: Column<PlaylistSummary>[] = [
       </span>
     ),
   },
-  { key: "visibility", header: "Visibility", className: "min-w-36", cell: visibilityName },
+  { key: "visibility", header: "Visibility", className: "xl:min-w-36", cell: visibilityName },
   {
     key: "updated",
     header: "Updated",
-    className: "min-w-30",
+    className: "xl:min-w-30",
     cell: (playlist) => <LocalDate value={playlist.updatedAt} timeToday />,
   },
 ];

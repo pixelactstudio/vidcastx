@@ -134,13 +134,13 @@ export function LibraryTable({
     {
       key: "status",
       header: "Status",
-      className: "min-w-36",
+      className: "xl:min-w-36",
       cell: (row) => (row.kind === "video" ? <VideoStatusBadge video={row.video} /> : null),
     },
     {
       key: "duration",
       header: "Duration",
-      className: "min-w-26 text-right max-lg:hidden",
+      className: "xl:min-w-26 text-right max-lg:hidden",
       cell: (row) => {
         const item = video(row);
         if (!item) return null;
@@ -150,7 +150,7 @@ export function LibraryTable({
     {
       key: "views",
       header: "Views",
-      className: "min-w-26 text-right max-lg:hidden",
+      className: "xl:min-w-26 text-right max-lg:hidden",
       cell: (row) => {
         const item = video(row);
         if (!item) return null;
@@ -160,13 +160,13 @@ export function LibraryTable({
     {
       key: "visibility",
       header: "Visibility",
-      className: "min-w-26 max-xl:hidden",
+      className: "xl:min-w-26 max-xl:hidden",
       cell: (row) => (row.kind === "video" ? (row.video.visibility === "public" ? "Public" : "Private") : null),
     },
     {
       key: "created",
       header: "Created",
-      className: "min-w-32",
+      className: "xl:min-w-32",
       cell: (row) => <LocalDate value={row.kind === "video" ? row.video.createdAt : row.folder.createdAt} timeToday />,
     },
     {
