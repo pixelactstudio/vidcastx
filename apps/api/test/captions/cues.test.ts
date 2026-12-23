@@ -60,6 +60,10 @@ describe("spokenText", () => {
     expect(spokenText("<v Ada>Hello <i>there</i>\n  you")).toBe("Hello there you");
   });
 
+  it("leaves no tag behind when tags are nested", () => {
+    expect(spokenText("<<i>script>Hello")).toBe("script>Hello");
+  });
+
   it("reads escapes once", () => {
     expect(spokenText("Salt &amp; pepper&nbsp;&lt;3 &amp;lt;")).toBe("Salt & pepper <3 &lt;");
   });

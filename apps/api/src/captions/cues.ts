@@ -60,8 +60,10 @@ export function cuesFromWebVtt(vtt: string): EditableCue[] {
 
 /** A cue's words alone, on one line: no WebVTT tags (`<v Ada>`, `<i>`), escapes read. */
 export function spokenText(text: string): string {
-  return text
-    .replaceAll(/<[^<>]*>/g, "")
+  // Cut at every "<", so that no tag can form from what is left around a removed one.
+  const [first = "", ...rest] = text.split("<");
+  return [first, ...rest.map((part) => part.slice(part.indexOf(">") + 1))]
+    .join("")
     .replaceAll("&nbsp;", " ")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
