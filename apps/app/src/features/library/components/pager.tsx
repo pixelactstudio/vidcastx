@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { cn } from "@vidcastx/ui/lib/utils";

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Folder as FolderIcon } from "lucide-react";
+import { ChevronRight, Folder } from "@untitledui/icons";
 
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
@@ -85,7 +85,7 @@ function FolderList({ folders, disabledId, onOpen }: FolderListProps) {
               onOpen(folder.id);
             }}
           >
-            <FolderIcon className="text-quaternary size-4 shrink-0" />
+            <Folder className="text-quaternary size-4 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{folder.name}</span>
               <span className="text-muted-foreground block text-xs">

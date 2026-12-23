@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderInput, MoreVertical, Pencil, Pin, PinOff, Settings2, Trash2 } from "lucide-react";
+import { DotsVertical, Edit02, FolderDownload, Pin01, Pin02, Settings01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -46,34 +46,34 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
             <Button variant="ghost" size="icon-sm" className={className} aria-label={`Actions for ${folder.name}`} />
           }
         >
-          <MoreVertical />
+          <DotsVertical />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
               pin.mutate({ pinned: !folder.pinned });
             }}
           >
-            {folder.pinned ? <PinOff /> : <Pin />}
+            {folder.pinned ? <Pin02 /> : <Pin01 />}
             {folder.pinned ? "Unpin" : "Pin to the top"}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openDialog("settings")}>
-            <Settings2 />
+            <Settings01 />
             Settings
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openDialog("rename")}>
-            <Pencil />
+            <Edit02 />
             Rename
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openDialog("move")}>
-            <FolderInput />
+            <FolderDownload />
             Move to folder
           </DropdownMenuItem>
           {canManage ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={openDialog("delete")}>
-                <Trash2 />
+                <Trash01 />
                 Delete folder
               </DropdownMenuItem>
             </>
@@ -83,7 +83,6 @@ export function FolderActionsMenu({ folder, className }: { folder: FolderSummary
 
       <FolderNameDialog
         {...dialogProps("rename")}
-        icon={Pencil}
         title="Rename folder"
         initialName={folder.name}
         submitLabel="Rename"

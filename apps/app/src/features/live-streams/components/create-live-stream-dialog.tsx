@@ -1,12 +1,19 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Radio } from "lucide-react";
+import { ChevronDown } from "@untitledui/icons";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import {
   CaptionFields,
@@ -67,13 +74,13 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-xl">
-        <DialogIconHeader icon={Radio}>
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Create a live stream</DialogTitle>
           <DialogDescription>
             You get a server URL and a stream key for your encoder. The key is shown once, right after it is created.
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         <form
           className="flex flex-col gap-4"
           noValidate

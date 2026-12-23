@@ -42,7 +42,7 @@ export function discoveryQueryOptions(orgId: string, query: string) {
 function reportError(what: string) {
   return (error: unknown) => {
     console.error(`Could not ${what}`, error);
-    toast.error(errorMessage(error, `Could not ${what}`));
+    toast.error(errorMessage(error, `Could not ${what}`), { duration: Infinity });
   };
 }
 

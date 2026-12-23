@@ -107,7 +107,7 @@ describe("API keys page", () => {
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new API key" });
     expect(within(reveal).getByLabelText("API key")).toHaveValue(SECRET);
-    expect(within(reveal).getByText(/It is not shown again/)).toBeVisible();
+    expect(within(reveal).getByText(/shown only this once/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/api-keys").map((request) => request.body)).toEqual([
       { name: "Deploy script", scopes: ["admin"] },
     ]);

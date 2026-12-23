@@ -37,7 +37,7 @@ export function useUpdateAiSettings() {
     },
     onError: (error) => {
       console.error("Could not save the AI settings", error);
-      toast.error(errorMessage(error, "Could not save the AI settings"));
+      toast.error(errorMessage(error, "Could not save the AI settings"), { duration: Infinity });
     },
   });
 }

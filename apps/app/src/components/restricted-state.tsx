@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Lock01 } from "@untitledui/icons";
 
 import { EmptyState } from "#app/components/empty-state";
 
@@ -6,10 +6,9 @@ import { EmptyState } from "#app/components/empty-state";
 export function RestrictedState({ what }: { what: string }) {
   return (
     <EmptyState
-      icon={Lock}
+      icon={Lock01}
       title="Owners and admins only"
       description={`Ask an owner or admin of this organization if you need to manage ${what}.`}
-      bare
     />
   );
 }

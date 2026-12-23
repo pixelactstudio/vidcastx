@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, CloudUpload, KeyRound, Radio, ServerCog, UserRoundPlus, Webhook } from "lucide-react";
+import { Check, Code02, Key01, Server05, Signal01, UploadCloud01, UserPlus01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
@@ -28,42 +28,42 @@ interface GettingStartedCardProps {
 
 const COPY = {
   system: {
-    icon: ServerCog,
+    icon: Server05,
     action: "Review",
     title: "Fix the server's setup",
     description: "Something on this server needs attention.",
   },
   upload: {
-    icon: CloudUpload,
+    icon: UploadCloud01,
     action: "Upload",
     title: "Upload your first video",
     description: "Drop a file or import one from a link.",
   },
   "api-key": {
-    icon: KeyRound,
+    icon: Key01,
     action: "Create key",
     title: "Create an API key",
     description: "Call the API from your own servers.",
   },
   webhook: {
-    icon: Webhook,
+    icon: Code02,
     action: "Add endpoint",
     title: "Add a webhook endpoint",
     description: "Hear the moment a video is ready.",
   },
   invite: {
-    icon: UserRoundPlus,
+    icon: UserPlus01,
     action: "Invite",
     title: "Invite a teammate",
     description: "Share the library with your team.",
   },
   live: {
-    icon: Radio,
+    icon: Signal01,
     action: "Create stream",
     title: "Create a live stream",
     description: "Go live from OBS or the browser.",
   },
-} as const satisfies Record<SetupStepId, { icon: LucideIcon; action: string; title: string; description: string }>;
+} as const satisfies Record<SetupStepId, { icon: Icon; action: string; title: string; description: string }>;
 
 /** Where the steps that are pages lead. */
 const STEP_LINKS = {

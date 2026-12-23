@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Upload } from "lucide-react";
+import { ArrowRight, Upload01 } from "@untitledui/icons";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -68,7 +68,7 @@ export function RecentVideosCard({
                   actions.upload("file");
                 }}
               >
-                <Upload />
+                <Upload01 />
                 Upload a video
               </Button>
             ) : null}

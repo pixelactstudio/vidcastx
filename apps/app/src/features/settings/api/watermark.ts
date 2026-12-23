@@ -25,7 +25,7 @@ export function useUpdateWatermark(orgId: string) {
     },
     onError: (error) => {
       console.error("Could not save the watermark", error);
-      toast.error(errorMessage(error, "Could not save the watermark"));
+      toast.error(errorMessage(error, "Could not save the watermark"), { duration: Infinity });
     },
   });
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Copy, FolderInput, MoreVertical, Pin, PinOff, Play, Trash2 } from "lucide-react";
+import { Copy01, DotsVertical, FolderDownload, Pin01, Pin02, Play, Trash01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -28,7 +28,7 @@ async function copyVideoId(videoId: string) {
     toast.success("Video ID copied");
   } catch (error) {
     console.error("could not copy the video id", error);
-    toast.error("Could not copy to the clipboard");
+    toast.error("Could not copy to the clipboard", { duration: Infinity });
   }
 }
 
@@ -52,9 +52,9 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
             />
           }
         >
-          <MoreVertical />
+          <DotsVertical />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem render={<Link to="/videos/$videoId" params={{ videoId: video.id }} />}>
             <Play />
             Open
@@ -64,7 +64,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
               pin.mutate({ videoId: video.id, pinned: !video.pinned });
             }}
           >
-            {video.pinned ? <PinOff /> : <Pin />}
+            {video.pinned ? <Pin02 /> : <Pin01 />}
             {video.pinned ? "Unpin" : "Pin to the top"}
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -72,7 +72,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
               setMoving(true);
             }}
           >
-            <FolderInput />
+            <FolderDownload />
             Move to folder
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -80,7 +80,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
               void copyVideoId(video.id);
             }}
           >
-            <Copy />
+            <Copy01 />
             Copy video ID
           </DropdownMenuItem>
           {canManage ? (
@@ -92,7 +92,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
                   setTrashing(true);
                 }}
               >
-                <Trash2 />
+                <Trash01 />
                 Move to trash
               </DropdownMenuItem>
             </>

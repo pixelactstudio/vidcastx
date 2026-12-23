@@ -1,12 +1,12 @@
-import type { LucideIcon } from "lucide-react";
-import { X } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
+import { XClose } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 
 import { formatBytes } from "#app/lib/format";
 
 /** The file picked in a dialog, before it is sent. */
-export function ChosenFile({ file, icon: Icon, onRemove }: { file: File; icon: LucideIcon; onRemove: () => void }) {
+export function ChosenFile({ file, icon: Icon, onRemove }: { file: File; icon: Icon; onRemove: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-lg border px-3 py-2">
       <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
@@ -15,7 +15,7 @@ export function ChosenFile({ file, icon: Icon, onRemove }: { file: File; icon: L
       </span>
       <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${file.name}`} onClick={onRemove}>
-        <X />
+        <XClose />
       </Button>
     </div>
   );

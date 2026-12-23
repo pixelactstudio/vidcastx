@@ -40,7 +40,7 @@ export function SettingsSection({
         <h2 className={cn("font-semibold", danger ? "text-destructive" : "text-foreground")}>{title}</h2>
         <p className="text-muted-foreground">{description}</p>
       </div>
-      <Card className={cn("py-5", footer ? "pb-0" : undefined, danger && "border-utility-rose-200")}>
+      <Card className={cn("py-5", footer ? "pb-0" : undefined, danger && "border-utility-red-200")}>
         {onSubmit ? (
           <form
             className="contents"

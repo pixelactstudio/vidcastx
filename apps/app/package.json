@@ -27,6 +27,7 @@
     "@tanstack/react-router": "~1.170.42",
     "@tanstack/react-router-devtools": "^1.167.2",
     "@tanstack/react-start": "~1.168.60",
+    "@untitledui/icons": "0.0.23",
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
     "@vidcastx/auth": "workspace:^",
@@ -34,11 +35,11 @@
     "@vidcastx/player": "workspace:*",
     "@vidcastx/ui": "workspace:*",
     "better-auth": "~1.7.0",
-    "lucide-react": "^0.577.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sonner": "^2.0.7",
     "tailwindcss": "^4.2.2",
+    "uqr": "0.1.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {

@@ -1,9 +1,9 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@vidcastx/ui/lib/icon";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarClock, Flag, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarDate, Flag01, RefreshCcw01, Trash01 } from "@untitledui/icons";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -24,7 +24,7 @@ import { useHydrated } from "#app/lib/use-hydrated";
 
 interface BannerProps {
   tone: "neutral" | "danger" | "brand";
-  icon: LucideIcon;
+  icon: Icon;
   title: string;
   children: ReactNode;
   actions?: ReactNode;
@@ -33,8 +33,8 @@ interface BannerProps {
 const TONES = {
   neutral: { box: "bg-secondary border-input", icon: "bg-background text-muted-foreground", title: "text-foreground" },
   danger: {
-    box: "border-utility-rose-200 bg-utility-rose-50",
-    icon: "bg-utility-rose-200/60 text-destructive",
+    box: "border-utility-red-200 bg-utility-red-50",
+    icon: "bg-utility-red-200/60 text-destructive",
     title: "text-destructive",
   },
   brand: {
@@ -87,7 +87,7 @@ export function TrashedBanner({
     <>
       <Banner
         tone="neutral"
-        icon={Trash2}
+        icon={Trash01}
         title="This video is in the trash"
         actions={
           canManage ? (
@@ -107,7 +107,7 @@ export function TrashedBanner({
                   restore.mutate(video.id);
                 }}
               >
-                <RotateCcw />
+                <RefreshCcw01 />
                 Restore
               </Button>
             </>
@@ -143,7 +143,7 @@ export function TakenDownBanner({ video, canManage }: { video: VideoDetail; canM
   return (
     <Banner
       tone="danger"
-      icon={Flag}
+      icon={Flag01}
       title="This video is taken down"
       actions={
         canManage ? (
@@ -186,7 +186,7 @@ export function ScheduledBanner({
   return (
     <Banner
       tone="brand"
-      icon={CalendarClock}
+      icon={CalendarDate}
       title={`Publishes ${formatDateTime(scheduledAt, hydrated ? undefined : "UTC")}`}
       actions={
         canEdit ? (

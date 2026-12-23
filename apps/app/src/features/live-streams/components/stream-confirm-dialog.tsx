@@ -1,5 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Ban, Square, Trash2 } from "lucide-react";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import type { ConfirmableAction } from "#app/features/live-streams/utils/live-status";
@@ -8,21 +7,18 @@ import { useDeleteLiveStream, useLiveStreamAction } from "#app/features/live-str
 
 const CONFIRM_COPY = {
   complete: {
-    icon: Square,
     title: "End the session now?",
     description:
       "Viewers see the stream end and its recording is finished, without waiting for the encoder. The encoder is cut off; streaming again starts a new session.",
     confirmLabel: "End now",
   },
   disable: {
-    icon: Ban,
     title: "Disable this live stream?",
     description:
       "Encoders are refused until the stream is enabled again. A live session ends at once and viewers see the stream as unavailable.",
     confirmLabel: "Disable",
   },
   delete: {
-    icon: Trash2,
     title: "Delete this live stream?",
     description:
       "Its key and session history are deleted; recordings stay in the library as videos. A live session ends at once. This cannot be undone.",
@@ -65,7 +61,6 @@ export function StreamConfirmDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      icon={copy?.icon}
       title={copy?.title ?? ""}
       description={copy?.description ?? ""}
       confirmLabel={copy?.confirmLabel ?? ""}

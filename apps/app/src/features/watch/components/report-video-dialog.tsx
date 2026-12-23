@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CircleCheck, Flag } from "lucide-react";
+import { Flag01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -8,6 +8,7 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@vidcastx/ui/components/dialog";
@@ -16,7 +17,7 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 
 import type { ReportValues } from "#app/features/watch/validator/report-schema";
 import type { AbuseReason } from "#app/lib/abuse-reasons";
-import { DialogCancel, DialogIconHeader } from "#app/components/dialog-parts";
+import { DialogCancel } from "#app/components/dialog-parts";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { reportBody, ReportSchema } from "#app/features/watch/validator/report-schema";
@@ -136,18 +137,18 @@ export function ReportVideoDialog({
       }}
     >
       <DialogTrigger render={<Button variant="ghost" size="sm" className={triggerClassName} />}>
-        <Flag />
+        <Flag01 />
         Report
       </DialogTrigger>
       <DialogContent>
-        <DialogIconHeader icon={sent ? CircleCheck : Flag}>
+        <DialogHeader>
           <DialogTitle>{sent ? "Report sent" : "Report this video"}</DialogTitle>
           <DialogDescription>
             {sent
               ? "Thank you. The video's owners will look at your report."
               : "Tell the video's owners what is wrong. Reports are private."}
           </DialogDescription>
-        </DialogIconHeader>
+        </DialogHeader>
         {sent ? (
           <div className="flex justify-end">
             <DialogClose render={<Button variant="outline" />}>Close</DialogClose>

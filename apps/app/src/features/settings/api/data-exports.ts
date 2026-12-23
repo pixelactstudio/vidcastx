@@ -57,7 +57,7 @@ export function useRequestExport(owner: ExportOwner) {
     },
     onError: (error) => {
       console.error("Could not start the export", error);
-      toast.error(errorMessage(error, "Could not start the export"));
+      toast.error(errorMessage(error, "Could not start the export"), { duration: Infinity });
     },
   });
 }
@@ -79,7 +79,7 @@ export function useDownloadExport(owner: ExportOwner) {
     },
     onError: (error) => {
       console.error("Could not download the export", error);
-      toast.error(errorMessage(error, "Could not download the export"));
+      toast.error(errorMessage(error, "Could not download the export"), { duration: Infinity });
     },
   });
 }

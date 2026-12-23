@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Sparkles, SquareTerminal } from "lucide-react";
+import { CheckCircle, Stars01, TerminalSquare } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Label } from "@vidcastx/ui/components/label";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { VideoDetail } from "#app/features/videos/types";
-import { DialogIconHeader } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
 import { ProgressRing } from "#app/components/progress-ring";
 import { useActiveOrg } from "#app/features/organizations";
@@ -66,15 +65,15 @@ export function JobLogButton({ video }: { video: VideoDetail }) {
           setOpen(true);
         }}
       >
-        <SquareTerminal />
+        <TerminalSquare />
         View job log
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogIconHeader icon={SquareTerminal}>
+        <DialogContent size="lg">
+          <DialogHeader>
             <DialogTitle>Job log</DialogTitle>
             <DialogDescription>What the transcoder noted while working on &quot;{video.title}&quot;.</DialogDescription>
-          </DialogIconHeader>
+          </DialogHeader>
           <JobLogLines video={video} />
         </DialogContent>
       </Dialog>
@@ -91,7 +90,7 @@ export function RenditionProgress({ transcode }: { transcode: NonNullable<VideoD
         {transcode.renditions.map((rendition) => (
           <li key={rendition.name} className="flex items-center gap-1.5 font-medium tabular-nums">
             {rendition.progress >= 100 ? (
-              <CircleCheck aria-label="Done" className="text-success size-4" />
+              <CheckCircle aria-label="Done" className="text-success size-4" />
             ) : rendition.progress > 0 ? (
               <ProgressRing />
             ) : null}
@@ -119,11 +118,11 @@ export function ReadySoonCard({ video }: { video: VideoDetail }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="bg-secondary text-muted-foreground flex gap-3 rounded-lg border p-3 text-sm">
-          <CircleCheck aria-hidden className="text-success size-4 shrink-0" />A video over a minute long starts playing
+          <CheckCircle aria-hidden className="text-success size-4 shrink-0" />A video over a minute long starts playing
           as soon as its 720p rendition is uploaded. The rest of the ladder follows.
         </p>
         <p className="bg-secondary text-muted-foreground flex gap-3 rounded-lg border p-3 text-sm">
-          <Sparkles aria-hidden className="text-brand size-4 shrink-0" />
+          <Stars01 aria-hidden className="text-brand size-4 shrink-0" />
           Captions, chapters and the summary run after the video is ready, if AI is configured.
         </p>
         <Label className="flex items-center gap-2 pt-1 font-medium">

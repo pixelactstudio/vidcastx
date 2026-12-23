@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { MembersPage } from "#app/features/members";
-import { SettingsLayout } from "#app/features/shell";
 import { getAuthConfig } from "#app/lib/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/_app/members")({
@@ -13,9 +12,5 @@ export const Route = createFileRoute("/_authenticated/_app/members")({
 function MembersRoute() {
   const { session } = Route.useRouteContext();
   const { emailDelivery } = Route.useLoaderData();
-  return (
-    <SettingsLayout>
-      <MembersPage currentUserId={session.user.id} emailDelivery={emailDelivery} />
-    </SettingsLayout>
-  );
+  return <MembersPage currentUserId={session.user.id} emailDelivery={emailDelivery} />;
 }

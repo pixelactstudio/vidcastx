@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, TriangleAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle, Circle } from "@untitledui/icons";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
@@ -9,9 +9,9 @@ export interface CheckItem {
 }
 
 const ICONS = {
-  ok: { icon: CircleCheck, className: "text-success", name: "Ready" },
-  waiting: { icon: CircleDashed, className: "text-quaternary", name: "Not yet" },
-  warning: { icon: TriangleAlert, className: "text-warning", name: "Warning" },
+  ok: { icon: CheckCircle, className: "text-success", name: "Ready" },
+  waiting: { icon: Circle, className: "text-quaternary", name: "Not yet" },
+  warning: { icon: AlertTriangle, className: "text-warning", name: "Warning" },
 } as const;
 
 /** What to look at before going live. */

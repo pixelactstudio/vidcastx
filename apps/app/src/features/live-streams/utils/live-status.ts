@@ -1,3 +1,5 @@
+import type { Status } from "#app/components/status-badge";
+
 /** A live stream's status, as the API reports it. */
 export type LiveStreamStatus = "idle" | "connected" | "active" | "disconnected" | "disabled";
 
@@ -7,19 +9,10 @@ export const LIVE_STATUS_LABELS = {
   active: "Live",
   disconnected: "Reconnecting",
   disabled: "Disabled",
-} as const satisfies Record<LiveStreamStatus, string>;
+} as const satisfies Record<LiveStreamStatus, Status>;
 
 /** What asks for confirmation before it is done. */
 export type ConfirmableAction = "complete" | "disable" | "delete";
-
-export type LiveStatusTone = "neutral" | "progress" | "live" | "danger";
-
-export function liveStatusTone(status: LiveStreamStatus): LiveStatusTone {
-  if (status === "active") return "live";
-  if (status === "connected" || status === "disconnected") return "progress";
-  if (status === "disabled") return "danger";
-  return "neutral";
-}
 
 /** Whether the stream has an open session (an encoder is, or was just, publishing). Mirrors the API. */
 export function isLiveStatus(status: LiveStreamStatus): boolean {

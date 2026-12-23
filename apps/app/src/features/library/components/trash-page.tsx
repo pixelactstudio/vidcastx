@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MoreVertical, RotateCcw, Trash2 } from "lucide-react";
+import { DotsVertical, RefreshCcw01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Spinner } from "@vidcastx/ui/components/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -20,15 +21,15 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
-import { Spinner } from "#app/components/spinner";
+import { Thumbnail } from "#app/components/thumbnail";
 import { useBulkVideoAction, useWholeTrashAction } from "#app/features/library/api/bulk-mutations";
 import { Pager } from "#app/features/library/components/pager";
-import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel } from "#app/features/library/utils/browse";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
-import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo, VideoThumbnail } from "#app/features/videos";
+import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo } from "#app/features/videos";
 import { formatBytes, formatDuration } from "#app/lib/format";
 import { purgeLabel, purgeUrgency, trashRetentionDays } from "#app/lib/trash";
+import { useSelection } from "#app/lib/use-selection";
 
 const PAGE_SIZE = 20;
 
@@ -59,16 +60,16 @@ function RowActions({ video }: { video: TrashedVideo }) {
             />
           }
         >
-          <MoreVertical />
+          <DotsVertical />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             disabled={restore.isPending}
             onClick={() => {
               restore.mutate(video.id);
             }}
           >
-            <RotateCcw />
+            <RefreshCcw01 />
             Restore
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -77,7 +78,7 @@ function RowActions({ video }: { video: TrashedVideo }) {
               setConfirming(true);
             }}
           >
-            <Trash2 />
+            <Trash01 />
             Delete permanently
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -180,7 +181,7 @@ export function TrashPage() {
                   setConfirm("restore-all");
                 }}
               >
-                <RotateCcw />
+                <RefreshCcw01 />
                 Restore all
               </Button>
               <Button
@@ -191,7 +192,7 @@ export function TrashPage() {
                   setConfirm("empty");
                 }}
               >
-                <Trash2 />
+                <Trash01 />
                 Empty trash
               </Button>
             </>
@@ -210,7 +211,7 @@ export function TrashPage() {
         />
       ) : null}
       {trash.data && videos.length === 0 && page === 1 ? (
-        <EmptyState icon={Trash2} title="The trash is empty" description="Videos you trash show up here." />
+        <EmptyState icon={Trash01} title="The trash is empty" description="Videos you trash show up here." />
       ) : null}
 
       {canManage && selection.count > 0 ? (
@@ -232,7 +233,7 @@ export function TrashPage() {
                 bulk.mutate({ videoIds: selection.ids, action: { kind: "restore" } }, { onSuccess: selection.clear });
               }}
             >
-              <RotateCcw />
+              <RefreshCcw01 />
               Restore
             </Button>
             <Button
@@ -243,7 +244,7 @@ export function TrashPage() {
                 setConfirm("delete-selected");
               }}
             >
-              <Trash2 />
+              <Trash01 />
               Delete permanently
             </Button>
           </div>
@@ -290,7 +291,7 @@ export function TrashPage() {
                     </TableCell>
                     <TableCell className="max-w-0 min-w-56">
                       <span className="flex items-center gap-3 font-medium">
-                        <VideoThumbnail url={video.thumbnailUrl} className="w-16 opacity-70 grayscale" />
+                        <Thumbnail url={video.thumbnailUrl} className="w-16 opacity-70 grayscale" />
                         <span className="flex min-w-0 flex-col gap-0.5">
                           <span className="text-foreground truncate">{video.title}</span>
                           <span className="text-quaternary truncate font-mono text-xs font-normal">{video.id}</span>
@@ -364,7 +365,6 @@ export function TrashPage() {
       <ConfirmDialog
         open={confirm === "restore-all"}
         onOpenChange={closeConfirm}
-        icon={RotateCcw}
         title="Restore everything?"
         description={`All ${countLabel(total, "video")} go back to the library and play again.`}
         confirmLabel="Restore all"

@@ -4,33 +4,50 @@ import { cva } from "class-variance-authority";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
+/** The inner edge of a filled button: a darker rim and a 2px shade at the foot. */
+const FILLED = "border-edge shadow-(--elevation-button)";
+
+// Icons hang 2px into the padding and the gap, as the kit's 2px text padding does.
+// Icon buttons are smaller than a finger: on touch screens their target reaches past their edge to 44px.
+const TOUCH = "relative pointer-coarse:after:absolute";
+
 const buttonVariants = cva(
-  "group/button focus-visible:ring-ring focus-visible:ring-offset-background aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "group/button focus-visible:ring-ring focus-visible:ring-offset-background inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-sm font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-skeuomorphic hover:bg-primary-hover",
+        default: cn(FILLED, "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed"),
         outline:
-          "border-input bg-background text-secondary-foreground shadow-skeuomorphic hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
-        secondary:
-          "border-border bg-secondary text-secondary-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground",
+          "border-input bg-raised text-secondary-foreground shadow-xs hover:bg-accent hover:text-foreground active:bg-muted aria-expanded:bg-accent aria-expanded:text-foreground [&_svg:not([class*='text-'])]:text-icon hover:[&_svg:not([class*='text-'])]:text-muted-foreground",
         ghost:
-          "text-muted-foreground hover:bg-accent hover:text-secondary-foreground aria-expanded:bg-accent aria-expanded:text-secondary-foreground",
-        destructive:
-          "bg-destructive-solid text-white shadow-skeuomorphic hover:bg-destructive-solid/90 focus-visible:ring-destructive",
-        link: "text-brand-secondary h-auto! border-0 px-0! hover:underline underline-offset-4",
+          "text-muted-foreground hover:bg-accent hover:text-secondary-foreground active:bg-muted aria-expanded:bg-accent aria-expanded:text-secondary-foreground [&_svg:not([class*='text-'])]:text-icon hover:[&_svg:not([class*='text-'])]:text-muted-foreground",
+        destructive: cn(
+          FILLED,
+          "bg-destructive-solid focus-visible:ring-invalid hover:bg-destructive-hover active:bg-destructive-pressed text-white",
+        ),
+        "destructive-outline":
+          "border-invalid bg-background text-destructive shadow-xs hover:bg-utility-red-50 focus-visible:ring-invalid",
+        link: "text-brand-secondary h-auto! gap-1 px-0.5! underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 gap-1 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
-        xs: "h-7 gap-1 px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-8 gap-1 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-4",
-        lg: "h-10 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        icon: "size-9",
-        "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-4",
-        "icon-sm": "size-8 [&_svg:not([class*='size-'])]:size-4",
-        "icon-lg": "size-10",
+        default: "h-9 gap-2 px-3.25 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
+        sm: "h-9 gap-2 px-3.25 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
+        xs: "h-8 gap-2 px-2.75 [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-4",
+        lg: "h-11 gap-2.5 px-4.25 text-base [&>svg]:-mx-0.5 [&_svg:not([class*='size-'])]:size-5",
+        icon: cn(TOUCH, "size-9 pointer-coarse:after:-inset-1 [&_svg:not([class*='size-'])]:size-5"),
+        "icon-xs": cn(TOUCH, "size-7 rounded-sm pointer-coarse:after:-inset-2 [&_svg:not([class*='size-'])]:size-4"),
+        "icon-sm": cn(TOUCH, "size-8 rounded-sm pointer-coarse:after:-inset-1.5 [&_svg:not([class*='size-'])]:size-5"),
+        "icon-lg": "size-11 [&_svg:not([class*='size-'])]:size-5",
       },
     },
+    // A ghost icon button is the kit's "utility" button: the icon alone, grey.
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: ["icon", "icon-xs", "icon-sm", "icon-lg"],
+        className: "text-icon hover:text-muted-foreground aria-expanded:text-muted-foreground",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

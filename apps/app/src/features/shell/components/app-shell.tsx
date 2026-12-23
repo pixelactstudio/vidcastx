@@ -1,34 +1,63 @@
 import type { ReactNode } from "react";
 
-import { SidebarInset, SidebarProvider } from "@vidcastx/ui/components/sidebar";
-
-import { AppSidebar } from "#app/features/shell/components/app-sidebar";
+import type { InstanceSection } from "#app/features/shell/components/app-sidebar";
+import type { ShellUser } from "#app/features/shell/components/user-menu";
+import { useActiveOrg, useCanEdit } from "#app/features/organizations";
+import { AppSidebar, InstanceSidebar } from "#app/features/shell/components/app-sidebar";
 import { AppTopbar } from "#app/features/shell/components/app-topbar";
 import { CreateActionsProvider } from "#app/features/shell/components/create-actions-provider";
+import { ShellFrame } from "#app/features/shell/components/shell-frame";
+import { UserMenu } from "#app/features/shell/components/user-menu";
+import { useCreateActions } from "#app/features/shell/hooks/use-create-actions";
 import { UploadsTray } from "#app/features/uploads";
 
-interface AppShellProps {
-  user: { name: string; email: string; image?: string | null };
-  children: ReactNode;
+function AppBar({ user, onOpenNav }: { user: ShellUser; onOpenNav: () => void }) {
+  const actions = useCreateActions();
+  // Viewers only watch (MKT-16): no uploads, folders or streams to create.
+  const canEdit = useCanEdit();
+  const { instanceAdmin } = useActiveOrg();
+  return (
+    <AppTopbar actions={actions} canEdit={canEdit} onOpenNav={onOpenNav}>
+      <UserMenu user={user} instanceAdmin={instanceAdmin} />
+    </AppTopbar>
+  );
 }
 
-/**
- * The inset-sheet shell around every signed-in screen: the sidebar sits on the canvas, the page lives on a
- * white sheet with a 12px radius, under the top bar. Also hosts the app-wide create dialogs.
- */
-export function AppShell({ user, children }: AppShellProps) {
+/** The shell around every signed-in screen. Also hosts the app-wide create dialogs and the upload tray. */
+export function AppShell({ user, children }: { user: ShellUser; children: ReactNode }) {
   return (
-    <SidebarProvider className="bg-canvas">
-      <CreateActionsProvider>
-        <AppSidebar user={user} />
-        <SidebarInset className="md:h-[calc(100svh-1rem)] md:overflow-y-auto">
-          <AppTopbar />
-          <div className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 px-4 pt-6 pb-12 md:px-8 md:pt-8">
-            {children}
-          </div>
-        </SidebarInset>
-        <UploadsTray />
-      </CreateActionsProvider>
-    </SidebarProvider>
+    <CreateActionsProvider>
+      <ShellFrame
+        sidebar={(props) => <AppSidebar {...props} />}
+        topbar={(openNav) => <AppBar user={user} onOpenNav={openNav} />}
+      >
+        {children}
+      </ShellFrame>
+      <UploadsTray />
+    </CreateActionsProvider>
+  );
+}
+
+/** The shell of the instance administrator's page, which works without an organization. */
+export function InstanceShell({
+  user,
+  section,
+  children,
+}: {
+  user: ShellUser;
+  section: InstanceSection;
+  children: ReactNode;
+}) {
+  return (
+    <ShellFrame
+      sidebar={(props) => <InstanceSidebar {...props} current={section} />}
+      topbar={(openNav) => (
+        <AppTopbar actions={null} canEdit={false} onOpenNav={openNav}>
+          <UserMenu user={user} instanceAdmin />
+        </AppTopbar>
+      )}
+    >
+      {children}
+    </ShellFrame>
   );
 }

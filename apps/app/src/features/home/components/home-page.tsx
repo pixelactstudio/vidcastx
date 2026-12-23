@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Link2, Upload } from "lucide-react";
+import { Link01, Upload01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -168,7 +168,7 @@ export function HomePage({ userName }: { userName: string }) {
                   actions.upload("url");
                 }}
               >
-                <Link2 />
+                <Link01 />
                 Import from URL
               </Button>
               <Button
@@ -176,7 +176,7 @@ export function HomePage({ userName }: { userName: string }) {
                   actions.upload("file");
                 }}
               >
-                <Upload />
+                <Upload01 />
                 Upload
               </Button>
             </>

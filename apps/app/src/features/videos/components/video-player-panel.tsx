@@ -1,7 +1,7 @@
 import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { ReactNode, Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Film, Flag, RotateCcw, Trash2 } from "lucide-react";
+import { Film01, Flag01, RefreshCcw01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -54,7 +54,7 @@ function FailedNotice({ video, canManage }: { video: VideoDetail; canManage: boo
               retry.mutate();
             }}
           >
-            <RotateCcw />
+            <RefreshCcw01 />
             Retry
           </Button>
         ) : undefined
@@ -89,7 +89,7 @@ function NotPlayable({ video, canManage }: { video: VideoDetail; canManage: bool
   }
   return (
     <EmptyState
-      icon={Film}
+      icon={Film01}
       title="Not ready to play"
       description={
         video.status === "draft"
@@ -136,7 +136,7 @@ export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
   if (video.deletedAt) {
     return (
       <PosterNotice video={video}>
-        <Trash2 aria-hidden className="size-6" />
+        <Trash01 aria-hidden className="size-6" />
         <span className="font-semibold">In the trash</span>
         <span className="opacity-80">Restore the video to play it.</span>
       </PosterNotice>
@@ -145,7 +145,7 @@ export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
   if (video.takenDownAt) {
     return (
       <PosterNotice video={video}>
-        <Flag aria-hidden className="size-6" />
+        <Flag01 aria-hidden className="size-6" />
         <span className="font-semibold">Playback is off</span>
         <span className="opacity-80">It plays nowhere until playback is restored.</span>
       </PosterNotice>

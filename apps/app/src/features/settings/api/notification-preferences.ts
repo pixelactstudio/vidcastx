@@ -28,7 +28,7 @@ export function useUpdateNotificationPreferences(userId: string) {
     },
     onError: (error) => {
       console.error("Could not save the notification settings", error);
-      toast.error(errorMessage(error, "Could not save the notification settings"));
+      toast.error(errorMessage(error, "Could not save the notification settings"), { duration: Infinity });
     },
   });
 }

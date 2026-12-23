@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Flag, Trash2 } from "lucide-react";
+import { Flag01, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -18,7 +18,7 @@ export function DangerZone({ video }: { video: VideoDetail }) {
   const [dialog, setDialog] = useState<"trash" | "takedown" | null>(null);
 
   return (
-    <Card className="border-utility-rose-200">
+    <Card className="border-utility-red-200">
       <CardHeader>
         <CardTitle className="text-destructive">Danger zone</CardTitle>
       </CardHeader>
@@ -37,7 +37,7 @@ export function DangerZone({ video }: { video: VideoDetail }) {
               setDialog("trash");
             }}
           >
-            <Trash2 />
+            <Trash01 />
             Move to trash
           </Button>
         </div>
@@ -56,7 +56,7 @@ export function DangerZone({ video }: { video: VideoDetail }) {
                 setDialog("takedown");
               }}
             >
-              <Flag />
+              <Flag01 />
               Take down
             </Button>
           </div>

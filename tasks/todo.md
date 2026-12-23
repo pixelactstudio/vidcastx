@@ -365,3 +365,19 @@ Build the Figma file `vSE28kvPWVGlEYq1JQUnVO` into `apps/app`, including every "
 - [x] Developers: API key type label, webhook success rate
 - [x] Public: tags, AI summary, share in embed, playlist embed button, playlist autoplay toggle, watched state
 - [x] Copy-only fixes: Viewer "comment", "other devices stay signed in"
+
+# Design v4 in the app (2026-12-23)
+
+The owner approved the Figma design v4 and asked for all of it in the application, with the API work it needs, as stacked pull requests into `dev`. The stack continues on top of the paused redesign (#198, #200 to #208): its API and logic stay, its screens are replaced.
+
+- [ ] 1 `feat/v4-foundation`: tokens, icons, component library, shell, page building blocks
+- [ ] 2 `feat/v4-api`: everything the design needs from the API
+- [ ] 3 `feat/v4-player`: player skin and menus
+- [ ] 4 `feat/v4-emails-docs`: emails, docs site look
+- [ ] 5 `feat/v4-auth`: sign-in, onboarding, errors
+- [ ] 6 `feat/v4-library`: home, library, upload, all videos, playlists, search, trash
+- [ ] 7 `feat/v4-video`: the video page
+- [ ] 8 `feat/v4-live`: live streams, analytics, accessibility, reports
+- [ ] 9 `feat/v4-developers`: keys, webhooks, deliveries, direct uploads
+- [ ] 10 `feat/v4-settings`: settings, members, server administration
+- [ ] 11 `feat/v4-watch`: watch page, embed, public playlist, learning platforms

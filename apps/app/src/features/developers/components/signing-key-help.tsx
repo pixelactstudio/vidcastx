@@ -1,4 +1,4 @@
-import { Link2, Lock, TriangleAlert } from "lucide-react";
+import { AlertTriangle, Link01, Lock01 } from "@untitledui/icons";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
@@ -6,9 +6,9 @@ import { JsonCode, JsonTokens } from "#app/features/developers/components/json-c
 import { jsonTokens } from "#app/features/developers/utils/json-tokens";
 
 const NOTES = [
-  { icon: Lock, text: "The private key is shown once, when you create it. Vidcastx only keeps the public half." },
-  { icon: TriangleAlert, text: "Anyone with the key can play every private video of this organization." },
-  { icon: Link2, text: "Signed links from the video page use the same tokens; you don't need a key for them." },
+  { icon: Lock01, text: "The private key is shown once, when you create it. Vidcastx only keeps the public half." },
+  { icon: AlertTriangle, text: "Anyone with the key can play every private video of this organization." },
+  { icon: Link01, text: "Signed links from the video page use the same tokens; you don't need a key for them." },
 ] as const;
 
 /** What the server signs: the header names the key, the payload one video's playback ID. */

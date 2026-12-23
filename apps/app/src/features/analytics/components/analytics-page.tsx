@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, Film } from "lucide-react";
+import { Download01, Film01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -34,7 +34,7 @@ function TopVideos({ videos }: { videos: OrganizationAnalytics["topVideos"] }) {
             {video.thumbnailUrl ? (
               <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
             ) : (
-              <Film aria-hidden className="size-4" />
+              <Film01 aria-hidden className="size-4" />
             )}
             {video.duration === null ? null : (
               <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-xs px-1 font-mono text-xs">
@@ -98,7 +98,7 @@ export function AnalyticsPage({
                 if (data) downloadDaily(name, data.daily);
               }}
             >
-              <Download />
+              <Download01 />
               Export CSV
             </Button>
           </>

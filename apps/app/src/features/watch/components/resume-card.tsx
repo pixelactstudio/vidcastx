@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { Play } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 

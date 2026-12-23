@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Mail } from "lucide-react";
+import { Mail01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -60,7 +60,7 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
         <ul aria-label="Sign-in methods" className="flex flex-col divide-y rounded-lg border">
           <li className="flex items-center gap-3 px-3 py-2.5">
             <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
-              <Mail className="size-4" />
+              <Mail01 className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Email and password</p>

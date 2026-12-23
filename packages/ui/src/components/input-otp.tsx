@@ -1,6 +1,5 @@
 import * as React from "react";
-import { MinusSignIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { Minus } from "@untitledui/icons";
 import { OTPInput, OTPInputContext } from "input-otp";
 
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -51,7 +50,7 @@ function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        "border-input aria-invalid:border-destructive data-[active=true]:border-ring data-[active=true]:ring-ring/20 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:data-[active=true]:aria-invalid:ring-destructive/40 relative flex bg-background text-foreground size-11 items-center justify-center rounded-md border text-2xl font-medium shadow-xs transition-all outline-none data-[active=true]:z-10 data-[active=true]:ring-4",
+        "border-input bg-background text-foreground aria-invalid:border-invalid data-[active=true]:ring-ring data-[active=true]:ring-offset-background data-[active=true]:border-brand relative flex h-16 w-12 items-center justify-center rounded-md border text-2xl font-semibold tabular-nums shadow-xs outline-none data-[active=true]:z-10 data-[active=true]:ring-2 data-[active=true]:ring-offset-2",
         className,
       )}
       {...props}
@@ -74,7 +73,7 @@ function InputOTPSeparator({ ...props }: React.ComponentProps<"div">) {
       role="separator"
       {...props}
     >
-      <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} />
+      <Minus />
     </div>
   );
 }

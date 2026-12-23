@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { LockKeyhole, Users } from "lucide-react";
+import { Lock01, Users01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 
@@ -69,7 +69,7 @@ function PasswordForm({ playbackId, onUnlock }: Pick<ViewerGateProps, "playbackI
 export function ViewerGate({ failure, playbackId, organization, returnTo, onUnlock, framed = false }: ViewerGateProps) {
   const { title } = FAILURE_COPY[failure];
   const password = failure === "password";
-  const Icon = password ? LockKeyhole : Users;
+  const Icon = password ? Lock01 : Users01;
   return (
     <section
       className="bg-card m-auto flex w-full max-w-md flex-col items-center gap-5 rounded-2xl border p-6 text-center sm:p-8"

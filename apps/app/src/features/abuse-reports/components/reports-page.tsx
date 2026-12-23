@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Check, Flag, MessageSquare, ShieldAlert } from "lucide-react";
+import { ArrowUpRight, Check, Flag01, MessageSquare01 } from "@untitledui/icons";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -75,14 +75,13 @@ function ReportActions({ report }: { report: AbuseReport }) {
             setConfirmingTakedown(true);
           }}
         >
-          <Flag />
+          <Flag01 />
           Take down
         </Button>
       )}
       <ConfirmDialog
         open={confirmingTakedown}
         onOpenChange={setConfirmingTakedown}
-        icon={ShieldAlert}
         title={`Take ${report.video.title} down?`}
         description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked dealt with. You can reinstate it from its page."
         confirmLabel="Take down"
@@ -133,7 +132,7 @@ function ReportCard({ report }: { report: AbuseReport }) {
           {report.reporterEmail ? <span>· from {report.reporterEmail}</span> : null}
         </p>
         <p className="bg-secondary flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm break-words">
-          <MessageSquare aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          <MessageSquare01 aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           {report.details ?? <span className="text-muted-foreground">No details</span>}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -185,7 +184,7 @@ function ReportsQueue() {
       ) : null}
       {reports.data?.reports.length === 0 ? (
         <EmptyState
-          icon={Flag}
+          icon={Flag01}
           title={filter === "open" ? "No open reports" : "No reports here"}
           description="Reports filed by viewers show up here."
         />

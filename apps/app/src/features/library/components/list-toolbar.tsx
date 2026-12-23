@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { LayoutGrid, List, ListFilter, Search } from "lucide-react";
+import { FilterLines, Grid01, List, SearchLg } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
@@ -12,7 +12,7 @@ import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 import type { LibraryView } from "#app/features/library/utils/library-view";
 
 const VIEW_OPTIONS = [
-  { value: "grid", label: <LayoutGrid />, ariaLabel: "Grid view" },
+  { value: "grid", label: <Grid01 />, ariaLabel: "Grid view" },
   { value: "list", label: <List />, ariaLabel: "List view" },
 ] as const;
 
@@ -31,7 +31,7 @@ export function SearchField({ label, placeholder, value, onValueChange }: Search
   return (
     <InputGroup className="w-full sm:w-72">
       <InputGroupAddon>
-        <Search />
+        <SearchLg />
       </InputGroupAddon>
       <InputGroupInput
         type="search"
@@ -51,7 +51,7 @@ export function FiltersPopover({ count, children }: { count: number; children: R
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="outline" />}>
-        <ListFilter />
+        <FilterLines />
         {count > 0 ? `Filters · ${String(count)}` : "Filters"}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 gap-4 p-4">
