@@ -13,7 +13,6 @@ import {
 import type { Column } from "#app/components/data-table";
 import type { FolderOption } from "#app/features/members/api/folder-access";
 import type { OrgRole } from "#app/lib/permissions";
-import { CopyButton } from "#app/components/copy-button";
 import { DataTable } from "#app/components/data-table";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -54,7 +53,7 @@ function roleLine(row: Row): string {
 }
 
 function RowActions({ row, actions }: { row: Row; actions: Actions }) {
-  const { copy } = useCopy();
+  const { copied, copy } = useCopy();
   return (
     <div className="flex items-center justify-end gap-3">
       {row.expired ? (
@@ -70,9 +69,16 @@ function RowActions({ row, actions }: { row: Row; actions: Actions }) {
           Invite again
         </Button>
       ) : (
-        <span className="max-md:hidden">
-          <CopyButton value={invitationLink(env.VITE_APP_URL, row.id)} label="Copy link" />
-        </span>
+        <Button
+          variant="outline"
+          size="xs"
+          className="max-md:hidden"
+          onClick={() => {
+            void copy(invitationLink(env.VITE_APP_URL, row.id));
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </Button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger aria-label={`Actions for ${row.email}`} render={<Button variant="ghost" size="icon-sm" />}>
