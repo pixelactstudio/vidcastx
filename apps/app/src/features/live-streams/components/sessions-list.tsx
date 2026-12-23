@@ -5,6 +5,7 @@ import { Play, Signal01 } from "@untitledui/icons";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Spinner } from "@vidcastx/ui/components/spinner";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { Column } from "#app/components/data-table";
 import type { LiveSession, LiveStream } from "#app/features/live-streams/api/live-stream-queries";
@@ -41,7 +42,7 @@ function Recording({ session }: { session: LiveSession }) {
       <Link
         to="/videos/$videoId"
         params={{ videoId: session.recordingVideoId }}
-        className={buttonVariants({ variant: "outline", size: "xs", className: "pointer-coarse:h-11" })}
+        className={cn(buttonVariants({ variant: "outline", size: "xs", className: "pointer-coarse:h-11" }))}
       >
         <Play />
         Watch

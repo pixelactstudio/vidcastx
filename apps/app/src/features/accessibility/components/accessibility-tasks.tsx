@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { FileCheck02, MessageXSquare, VolumeMax } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { AccessibilityReport } from "#app/features/accessibility/api/accessibility-queries";
 import type { AccessFilter } from "#app/features/library";
@@ -71,7 +72,7 @@ export function AccessibilityTasks({ report }: { report: AccessibilityReport }) 
               <Link
                 to="/videos"
                 search={{ access, status: "ready" }}
-                className={buttonVariants({ variant: "outline", className: "pointer-coarse:h-11" })}
+                className={cn(buttonVariants({ variant: "outline", className: "pointer-coarse:h-11" }))}
               >
                 {action}
               </Link>

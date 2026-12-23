@@ -299,7 +299,7 @@ function SidePanel({ stream, broadcaster, level }: { stream: LiveStream; broadca
           <Link
             to="/live/$liveStreamId"
             params={{ liveStreamId: stream.id }}
-            className={buttonVariants({ variant: "outline" })}
+            className={cn(buttonVariants({ variant: "outline" }))}
           >
             Open the stream page
             <ArrowRight />
@@ -427,7 +427,7 @@ function Unavailable({ stream }: { stream: LiveStream }) {
         to="/live/$liveStreamId"
         params={{ liveStreamId: stream.id }}
         search={{ tab: "settings" }}
-        className={buttonVariants()}
+        className={cn(buttonVariants())}
       >
         Open settings
       </Link>

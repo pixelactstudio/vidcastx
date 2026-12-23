@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { AccessibilityVideo } from "#app/features/accessibility/api/accessibility-queries";
 import type { Column } from "#app/components/data-table";
@@ -90,11 +91,13 @@ function columns(canEdit: boolean): Column<AccessibilityVideo>[] {
     {
       key: "captions",
       header: "Captions",
+      className: "w-40 min-w-40",
       cell: (video) => <span className={done(video.captions === "reviewed")}>{CAPTIONS_LABELS[video.captions]}</span>,
     },
     {
       key: "audio-description",
       header: "Audio description",
+      className: "w-40 min-w-40",
       cell: (video) => (
         <span className={done(video.audioDescription !== null)}>{audioDescriptionLabel(video.audioDescription)}</span>
       ),
@@ -127,7 +130,7 @@ export function NotYetAccessible({ count }: { count: number }) {
     <Link
       to="/videos"
       search={{ access: "incomplete", status: "ready" }}
-      className={buttonVariants({ variant: "outline", className: `pointer-coarse:h-11 ${className}` })}
+      className={cn(buttonVariants({ variant: "outline", className: `pointer-coarse:h-11 ${className}` }))}
     >
       See all {count.toLocaleString("en-US")}
     </Link>

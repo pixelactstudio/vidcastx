@@ -1,6 +1,7 @@
 import { VideoRecorderOff } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import { EmptyState } from "#app/components/empty-state";
 import { env } from "#app/env";
@@ -18,7 +19,7 @@ export function LiveOffState() {
           href={`${env.VITE_DOCS_URL.replace(/\/+$/, "")}/docs/live`}
           target="_blank"
           rel="noreferrer"
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants({ variant: "outline" }))}
         >
           Read the docs
         </a>

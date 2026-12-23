@@ -171,7 +171,7 @@ function NotFound() {
       title="Live stream not found"
       description="It was deleted, or it belongs to another organization."
     >
-      <Link to="/live/streams" className={buttonVariants({ variant: "outline" })}>
+      <Link to="/live/streams" className={cn(buttonVariants({ variant: "outline" }))}>
         All live streams
       </Link>
     </EmptyState>
