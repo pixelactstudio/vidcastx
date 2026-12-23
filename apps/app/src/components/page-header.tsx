@@ -14,7 +14,7 @@ interface PageHeaderProps {
   description?: ReactNode;
   /** A row of facts under the title of a detail page: badges, views, dates. */
   facts?: ReactNode;
-  /** Buttons, the primary one last. On a phone they take the full width; a menu trigger stays small. */
+  /** Buttons, the primary one last. On a phone they take the full width, 44px high; a menu trigger stays small. */
   actions?: ReactNode;
   /** A phone shows the actions somewhere else on the page. */
   actionsFromMd?: boolean;
@@ -69,7 +69,8 @@ export function PageHeader({
           <div
             className={cn(
               "flex flex-wrap items-center gap-2",
-              !inlineActions && "max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              !inlineActions &&
+                "max-md:order-last max-md:mt-3 max-md:w-full max-md:[&>:not([aria-haspopup])]:h-11 max-md:[&>:not([aria-haspopup])]:flex-1 max-md:[&>:not([aria-haspopup])]:text-base",
               actionsFromMd && "max-md:hidden",
             )}
           >
