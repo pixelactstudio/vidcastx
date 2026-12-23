@@ -60,7 +60,8 @@ function PasswordForm({
       className={cn(
         "flex w-full flex-col gap-4 text-left",
         // A low embed has room for one row: the field and the button.
-        framed && "[@media(max-height:359px)]:flex-row [@media(max-height:359px)]:items-start [@media(max-height:359px)]:gap-2",
+        framed &&
+          "[@media(max-height:359px)]:flex-row [@media(max-height:359px)]:items-start [@media(max-height:359px)]:gap-2",
       )}
       noValidate
       onSubmit={(event) => {

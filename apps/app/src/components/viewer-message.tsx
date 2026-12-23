@@ -18,7 +18,10 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
   return (
     <section
       aria-label={title}
-      className={cn("flex w-full flex-col items-center px-4 text-center", framed ? "m-auto py-3" : "pt-16 pb-8 md:pt-40")}
+      className={cn(
+        "flex w-full flex-col items-center px-4 text-center",
+        framed ? "m-auto py-3" : "pt-16 pb-8 md:pt-40",
+      )}
     >
       <span
         aria-hidden
@@ -37,12 +40,17 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
       >
         {title}
       </h1>
-      <p className={cn("text-muted-foreground mt-1 max-w-100 text-balance", framed ? "text-sm" : "text-base md:text-sm")}>
+      <p
+        className={cn("text-muted-foreground mt-1 max-w-100 text-balance", framed ? "text-sm" : "text-base md:text-sm")}
+      >
         {description}
       </p>
       {children ? (
         <div
-          className={cn("flex w-full max-w-90 flex-col items-center", framed ? "mt-6 [@media(max-height:359px)]:mt-4" : "mt-6")}
+          className={cn(
+            "flex w-full max-w-90 flex-col items-center",
+            framed ? "mt-6 [@media(max-height:359px)]:mt-4" : "mt-6",
+          )}
         >
           {children}
         </div>

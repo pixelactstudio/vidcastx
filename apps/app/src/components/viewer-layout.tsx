@@ -19,7 +19,9 @@ export function ViewerLayout({ player, about, panel }: ViewerLayoutProps) {
     <div
       className={cn(
         "flex w-full flex-col md:mx-auto md:px-8 md:pt-6 md:pb-8",
-        panel ? "max-w-360 lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:grid-rows-[auto_1fr] lg:gap-x-6" : "max-w-296",
+        panel
+          ? "max-w-360 lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:grid-rows-[auto_1fr] lg:gap-x-6"
+          : "max-w-296",
       )}
     >
       <div className="bg-media-bg max-md:sticky max-md:top-0 max-md:z-20 md:overflow-hidden md:rounded-xl">

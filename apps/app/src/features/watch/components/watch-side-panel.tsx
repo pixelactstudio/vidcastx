@@ -86,7 +86,9 @@ function TranscriptLines({
     );
   }
   const { segments } = transcript.data;
-  const found = segments.filter((segment) => segment.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).length;
+  const found = segments.filter((segment) =>
+    segment.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  ).length;
   const count = `${String(found)} ${found === 1 ? "line" : "lines"}`;
   return (
     <>
@@ -143,10 +145,7 @@ function Chapters({ playback, token, currentTime, onSeek }: ViewProps) {
 }
 
 /** Beside the player, under the description on a phone: transcript, chapters and summary. */
-export function WatchSidePanel({
-  panel,
-  ...view
-}: ViewProps & { panel: ReturnType<typeof useWatchPanel> }) {
+export function WatchSidePanel({ panel, ...view }: ViewProps & { panel: ReturnType<typeof useWatchPanel> }) {
   const { transcript, tabs } = panel;
   const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState("");

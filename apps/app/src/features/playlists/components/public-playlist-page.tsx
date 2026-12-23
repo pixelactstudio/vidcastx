@@ -219,7 +219,9 @@ function PlaylistPlayback({ playlist, start, embed }: { playlist: PublicPlaylist
 /** A public playlist: the player, and the numbered list that plays the videos in turn (MKT-25). */
 export function PublicPlaylistPage({ load, start, embed = false }: PublicPlaylistPageProps) {
   if (!load.ok) {
-    return <Unavailable embed={embed} title="Playlist not found" text="It may have been removed, or it is not public." />;
+    return (
+      <Unavailable embed={embed} title="Playlist not found" text="It may have been removed, or it is not public." />
+    );
   }
   if (load.playlist.videos.length === 0) {
     return (

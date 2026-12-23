@@ -57,7 +57,10 @@ export function PanelSearch({ value, onChange, children, phoneBoxed = false }: P
     <div className="flex items-center gap-2">
       <label className="relative min-w-0 flex-1">
         <span className="sr-only">Search transcript</span>
-        <SearchLg aria-hidden className="text-icon pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+        <SearchLg
+          aria-hidden
+          className="text-icon pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+        />
         <Input
           type="search"
           placeholder="Search transcript"
