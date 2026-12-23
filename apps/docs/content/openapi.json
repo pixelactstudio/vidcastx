@@ -43425,6 +43425,9 @@
                     "failedEvents",
                     "lastFailure",
                     "turnsOffAt",
+                    "turnsOffAfterDays",
+                    "maxAttempts",
+                    "deliveryLogDays",
                     "previousSecretExpiresAt"
                   ],
                   "properties": {
@@ -43610,6 +43613,52 @@
                         },
                         {
                           "type": "null"
+                        }
+                      ]
+                    },
+                    "turnsOffAfterDays": {
+                      "minimum": 0,
+                      "description": "Days of failing deliveries after which this server turns an endpoint off; 0 never",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "Days of failing deliveries after which this server turns an endpoint off; 0 never",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "maxAttempts": {
+                      "description": "How many attempts a delivery gets before it gives up",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "How many attempts a delivery gets before it gives up",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "deliveryLogDays": {
+                      "minimum": 0,
+                      "description": "Days a settled delivery stays in the log on this server; 0 forever",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "Days a settled delivery stays in the log on this server; 0 forever",
+                          "type": "integer"
                         }
                       ]
                     },
