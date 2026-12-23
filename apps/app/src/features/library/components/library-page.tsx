@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Film01, FolderPlus, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
+import { Film01, Folder, FolderPlus, SearchMd, Settings01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { LoadMore } from "@vidcastx/ui/components/pagination";
@@ -277,7 +277,8 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
 
       {isEmpty ? (
         <EmptyState
-          icon={Film01}
+          // A viewer at the top with nothing shared has no folders to speak of.
+          icon={canEdit || folderId ? Film01 : Folder}
           title={
             folderId
               ? "This folder is empty"
