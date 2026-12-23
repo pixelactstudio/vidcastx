@@ -7,6 +7,8 @@ import { Breadcrumbs } from "#app/components/breadcrumbs";
 
 interface PageHeaderProps {
   title: ReactNode;
+  /** A long title wraps, as a video's does. Others are cut with "…" from a tablet up; a phone always wraps. */
+  wrapTitle?: boolean;
   /** Beside the title. */
   badges?: ReactNode;
   description?: ReactNode;
@@ -25,6 +27,7 @@ interface PageHeaderProps {
 /** The head of every page. */
 export function PageHeader({
   title,
+  wrapTitle = false,
   badges,
   description,
   facts,
@@ -43,9 +46,22 @@ export function PageHeader({
           !inlineActions && "max-md:contents",
         )}
       >
-        {/* Grows, so a long title wraps beside the actions; under 20rem they drop below it. */}
-        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80">
-          <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
+        {/* Grows, so a long title gives way to the actions; under 20rem they drop below it. */}
+        <div
+          className={cn(
+            "flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80",
+            !wrapTitle && "md:flex-nowrap",
+          )}
+        >
+          <h1
+            title={!wrapTitle && typeof title === "string" ? title : undefined}
+            className={cn(
+              "text-foreground min-w-0 text-2xl font-semibold wrap-anywhere",
+              !wrapTitle && "md:truncate",
+            )}
+          >
+            {title}
+          </h1>
           {badges}
         </div>
         {actions ? (
