@@ -35,7 +35,7 @@ describe("Child organizations page", () => {
     expect(row.getByText("12")).toBeVisible();
     expect(row.getByText("2.0 KB")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Create child organization" }));
+    await user.click(screen.getByRole("button", { name: "New organization" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.type(dialog.getByLabelText("Name"), "Acme Asia");
     await user.click(dialog.getByRole("button", { name: "Create organization" }));
@@ -55,7 +55,7 @@ describe("Child organizations page", () => {
     const { user, router } = await renderInApp(<SubOrganizationsPage />, { role: "admin", paths: ["/home"] });
 
     await user.click(
-      within(await screen.findByRole("row", { name: /Acme Europe/ })).getByRole("button", { name: "Switch" }),
+      within(await screen.findByRole("row", { name: /Acme Europe/ })).getByRole("button", { name: "Open" }),
     );
 
     await waitFor(() => {
@@ -64,6 +64,24 @@ describe("Child organizations page", () => {
     expect(api.requestsTo("PUT", "/api/v1/me/active-organization").map((request) => request.body)).toEqual([
       { organizationId: europe.id },
     ]);
+  });
+
+  test("says what is lost before it deletes a child", async () => {
+    const api = installFakeApi()
+      .on("GET", CHILDREN, reply({ organizations: [europe] }))
+      .on("DELETE", `${CHILDREN}/${europe.id}`, reply({ success: true }));
+    const { user } = await renderInApp(<SubOrganizationsPage />, { role: "owner" });
+
+    const row = within(await screen.findByRole("row", { name: /Acme Europe/ }));
+    await user.click(row.getByRole("button", { name: "Actions for Acme Europe" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete organization" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete Acme Europe?" }));
+    expect(dialog.getByText(/Its 3 members lose access at once and its 12 videos stop playing\./)).toBeVisible();
+    await user.click(dialog.getByRole("button", { name: "Delete organization" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("DELETE", `${CHILDREN}/${europe.id}`)).toHaveLength(1);
+    });
   });
 
   test("tells a member it is for owners and admins, without asking the API", async () => {
