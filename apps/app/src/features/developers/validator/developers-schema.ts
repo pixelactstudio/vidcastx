@@ -23,7 +23,7 @@ export const ApiKeyFormSchema = z
   })
   .refine((values) => values.fullAccess || Object.values(values.access).some((level) => level !== "none"), {
     path: ["access"],
-    message: "Give the key access to at least one resource, or full access",
+    message: "Give the key access to at least one resource, or full access.",
   });
 
 export type ApiKeyForm = z.infer<typeof ApiKeyFormSchema>;
