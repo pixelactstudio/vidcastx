@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type AuthResult = { ok: true } | { ok: false; message: string; emailNotVerified: boolean };
+export type AuthResult = { ok: true } | { ok: false; message: string; code: string | null; emailNotVerified: boolean };
 
 const AuthErrorSchema = z.object({
   message: z.string().optional(),
@@ -14,8 +14,8 @@ export function toAuthResult(error: unknown, fallback: string): AuthResult {
   if (error === null || error === undefined) return { ok: true };
   const parsed = AuthErrorSchema.safeParse(error);
   const message = parsed.success && parsed.data.message ? parsed.data.message : fallback;
-  const emailNotVerified = parsed.success && parsed.data.code === EMAIL_NOT_VERIFIED;
-  return { ok: false, message, emailNotVerified };
+  const code = parsed.success ? (parsed.data.code ?? null) : null;
+  return { ok: false, message, code, emailNotVerified: code === EMAIL_NOT_VERIFIED };
 }
 
 /**

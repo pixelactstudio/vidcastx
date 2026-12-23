@@ -68,5 +68,5 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 
 function AppToaster() {
   const { mode } = useTheme();
-  return <Toaster richColors position="bottom-right" theme={mode === "auto" ? "system" : mode} />;
+  return <Toaster position="bottom-right" theme={mode === "auto" ? "system" : mode} />;
 }
