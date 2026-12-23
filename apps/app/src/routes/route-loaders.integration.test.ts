@@ -173,6 +173,29 @@ describe("signed-in screens", () => {
   });
 });
 
+function unknown(router: Awaited<ReturnType<typeof visit>>) {
+  return router.state.matches.find((match) => match.routeId === "/$");
+}
+
+describe("an address no screen answers", () => {
+  test("is not found on its own for a visitor", async () => {
+    const page = unknown(await visit("/nowhere/at/all"));
+
+    expect(page?.status).toBe("notFound");
+    expect(page?.context.shell).toBeNull();
+  });
+
+  test("is not found inside the app for someone working in an organization", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    for (const path of ["/nowhere", "/library/nonsense"]) {
+      const page = unknown(await visit(path));
+      expect(page?.status).toBe("notFound");
+      expect(page?.context.shell?.activeOrg.name).toBe("Acme");
+    }
+  });
+});
+
 describe("signed-out screens", () => {
   test("show the sign-in page to a visitor, with the social providers the API offers", async () => {
     vi.mocked(getAuthConfig).mockResolvedValue({ ...DEFAULT_AUTH_CONFIG, providers: ["github"] });

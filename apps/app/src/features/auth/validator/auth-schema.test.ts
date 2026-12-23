@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ForgotPasswordSchema, ResetPasswordSchema } from "./auth-schema";
+import { ForgotPasswordSchema, ResetPasswordSchema, SecondFactorSchema } from "./auth-schema";
 
 function firstIssue(result: { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } }) {
   return result.error?.issues[0];
@@ -38,5 +38,16 @@ describe("ResetPasswordSchema", () => {
     );
     expect(issue?.message).toBe("The passwords do not match");
     expect(issue?.path).toEqual(["confirmPassword"]);
+  });
+});
+
+describe("SecondFactorSchema", () => {
+  it("asks for all six digits of an app code, and takes a backup code as it is", () => {
+    const short = SecondFactorSchema.safeParse({ method: "totp", code: "418", trustDevice: false });
+    expect(firstIssue(short)?.message).toBe("Enter all 6 digits");
+    expect(SecondFactorSchema.safeParse({ method: "totp", code: "418207", trustDevice: false }).success).toBe(true);
+    expect(SecondFactorSchema.safeParse({ method: "backup", code: "h7Kq2-Zp9Xd", trustDevice: true }).success).toBe(
+      true,
+    );
   });
 });

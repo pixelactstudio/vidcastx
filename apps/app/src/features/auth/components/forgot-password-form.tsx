@@ -1,28 +1,28 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Key01, Mail01 } from "@untitledui/icons";
+import { Mail01 } from "@untitledui/icons";
 
-import { buttonVariants } from "@vidcastx/ui/components/button";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
-import { FormError } from "#app/components/form/form-error";
+import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { FormNotice, QUIET_LINK, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { requestPasswordReset } from "#app/features/auth/api/auth-actions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
 import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { ForgotPasswordSchema } from "#app/features/auth/validator/auth-schema";
+import { errorNotice } from "#app/lib/error-notice";
 
 const BACK_TO_SIGN_IN = (
-  <Link to="/sign-in" className={AUTH_LINK}>
+  <Link to="/sign-in" className={TEXT_LINK}>
     Back to sign in
   </Link>
 );
 
 export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null }) {
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const answer = useCaptchaAnswer();
 
@@ -30,59 +30,50 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
     defaultValues: { email: "" },
     validators: { onSubmit: ForgotPasswordSchema },
     onSubmit: async ({ value }) => {
-      setSubmitError(null);
+      setRefusal(null);
       if (captcha && !answer.token) {
-        setSubmitError(CAPTCHA_MISSING);
+        setRefusal({ title: CAPTCHA_MISSING });
         return;
       }
       const result = await requestPasswordReset(value.email, answer.token);
       if (captcha) answer.renew();
       if (result.ok) setSentTo(value.email);
-      else setSubmitError(result.message);
+      else setRefusal(errorNotice(result));
     },
   });
 
   if (sentTo) {
     return (
-      <AuthLayout
+      <SignedOutPage
         icon={Mail01}
         title="Check your email"
-        description={`If an account uses ${sentTo}, a reset link is on its way. It works for one hour.`}
-        footer={
-          <span className="flex flex-col gap-3">
-            <span>
-              Didn’t get it? Check your spam folder, or{" "}
-              <button
-                type="button"
-                className={AUTH_LINK}
-                onClick={() => {
-                  setSentTo(null);
-                }}
-              >
-                send again
-              </button>
-            </span>
-            {BACK_TO_SIGN_IN}
-          </span>
-        }
+        description={`If ${sentTo} has an account, we sent a link to choose a new password. It works for one hour.`}
+        foot={BACK_TO_SIGN_IN}
       >
-        {/* A bare mailto: opens the person's mail app without knowing which one it is. */}
-        <a href="mailto:" className={buttonVariants({ size: "lg" })}>
-          Open email app
-        </a>
-      </AuthLayout>
+        <p className="text-muted-foreground text-sm">
+          Nothing arrived? Check your spam folder, or ask whoever runs this server whether email is set up.
+        </p>
+        <button
+          type="button"
+          className={cn(QUIET_LINK, "self-start")}
+          onClick={() => {
+            setSentTo(null);
+          }}
+        >
+          Send it again
+        </button>
+      </SignedOutPage>
     );
   }
 
   return (
-    <AuthLayout
-      icon={Key01}
+    <SignedOutPage
       title="Forgot your password?"
-      description="Enter the email you sign in with and we’ll send you a reset link."
-      footer={BACK_TO_SIGN_IN}
+      description="Enter your email and we will send you a link to choose a new one."
+      foot={BACK_TO_SIGN_IN}
     >
       <form
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -91,17 +82,24 @@ export function ForgotPasswordForm({ captcha }: { captcha: CaptchaConfig | null 
       >
         <form.AppField name="email">
           {(field) => (
-            <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" autoFocus />
+            <field.TextField
+              label="Email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              size="lg"
+              autoFocus
+            />
           )}
         </form.AppField>
         {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-        <FormError message={submitError} />
+        <FormNotice notice={refusal} />
         <form.AppForm>
           <form.SubmitButton size="lg" pendingLabel="Sending...">
             Send reset link
           </form.SubmitButton>
         </form.AppForm>
       </form>
-    </AuthLayout>
+    </SignedOutPage>
   );
 }

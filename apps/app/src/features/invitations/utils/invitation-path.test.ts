@@ -27,7 +27,9 @@ describe("describeInvitationError", () => {
     }
   });
 
-  it("falls back to a generic failure for anything else", () => {
+  it("falls back to a generic failure for anything else, which asking again may fix", () => {
+    expect(describeInvitationError(500).canRetry).toBe(true);
+    expect(describeInvitationError(404).canRetry).toBe(false);
     expect(describeInvitationError(500).title).toBe("Could not load the invitation");
     expect(describeInvitationError(undefined).title).toBe("Could not load the invitation");
   });

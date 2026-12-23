@@ -20,7 +20,7 @@ async function run(action: () => Promise<{ error: unknown }>, fallback: string):
     return toAuthResult(error, fallback);
   } catch (error) {
     console.error(fallback, error);
-    return { ok: false, message: errorMessage(error, fallback), emailNotVerified: false };
+    return { ok: false, message: errorMessage(error, fallback), code: null, emailNotVerified: false };
   }
 }
 
@@ -47,7 +47,7 @@ export async function signInWithEmail(
     return { ok: true, twoFactor: needsSecondFactor(data) };
   } catch (error) {
     console.error(fallback, error);
-    return { ok: false, message: errorMessage(error, fallback), emailNotVerified: false };
+    return { ok: false, message: errorMessage(error, fallback), code: null, emailNotVerified: false };
   }
 }
 
@@ -90,7 +90,7 @@ export async function signUpWithEmail(
     return { ok: true, signedIn: signedInAfterSignUp(data) };
   } catch (error) {
     console.error(fallback, error);
-    return { ok: false, message: errorMessage(error, fallback), emailNotVerified: false };
+    return { ok: false, message: errorMessage(error, fallback), code: null, emailNotVerified: false };
   }
 }
 

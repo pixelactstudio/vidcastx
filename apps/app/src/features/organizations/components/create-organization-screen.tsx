@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
 import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
-import { AUTH_LINK, AuthLayout } from "#app/features/auth";
+import { OrDivider, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
+import { SignedInAs } from "#app/features/auth";
 import { CreateOrganizationForm } from "#app/features/organizations/components/create-organization-form";
 import { OrganizationPicker } from "#app/features/organizations/components/organization-picker";
 
@@ -9,31 +10,38 @@ interface CreateOrganizationScreenProps {
   organizations: OrganizationSummary[];
   /** True when the user is already inside an organization and can go back. */
   canGoBack: boolean;
+  /** The signed-in address. */
+  email: string;
 }
 
-export function CreateOrganizationScreen({ organizations, canGoBack }: CreateOrganizationScreenProps) {
+export function CreateOrganizationScreen({ organizations, canGoBack, email }: CreateOrganizationScreenProps) {
   const hasOrganizations = organizations.length > 0;
 
   return (
-    <AuthLayout
+    <SignedOutPage
       title={hasOrganizations ? "Choose an organization" : "Create your organization"}
       description={
         hasOrganizations
           ? "Pick the organization to work in, or create a new one."
-          : "Videos, members, API keys and webhooks all belong to an organization. You can create more later."
+          : "Videos, API keys and members live in an organization."
       }
-      footer={
+      foot={
         canGoBack ? (
-          <Link to="/library" className={AUTH_LINK}>
+          <Link to="/library" className={TEXT_LINK}>
             Back to the library
           </Link>
         ) : (
-          "Joining a team instead? Open the invitation in your email, or ask an admin to add you."
+          <SignedInAs email={email} />
         )
       }
     >
-      {hasOrganizations ? <OrganizationPicker organizations={organizations} /> : null}
-      <CreateOrganizationForm />
-    </AuthLayout>
+      {hasOrganizations ? (
+        <>
+          <OrganizationPicker organizations={organizations} />
+          <OrDivider />
+        </>
+      ) : null}
+      <CreateOrganizationForm secondary={hasOrganizations} />
+    </SignedOutPage>
   );
 }

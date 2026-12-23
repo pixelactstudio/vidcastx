@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ShieldTick } from "@untitledui/icons";
 
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { SecondFactorValues } from "#app/features/auth/validator/auth-schema";
-import { FormError } from "#app/components/form/form-error";
+import type { ErrorNotice } from "#app/lib/error-notice";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { FormNotice, QUIET_LINK, SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { verifySecondFactor } from "#app/features/auth/api/auth-actions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 import { SecondFactorSchema } from "#app/features/auth/validator/auth-schema";
+import { errorNotice } from "#app/lib/error-notice";
 import { safeRedirectPath } from "#app/lib/redirect";
 
 const EMPTY: SecondFactorValues = { method: "totp", code: "", trustDevice: false };
@@ -19,20 +19,20 @@ const EMPTY: SecondFactorValues = { method: "totp", code: "", trustDevice: false
 /** The second step of signing in to an account with two-factor on (DATA-09). */
 export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ErrorNotice | null>(null);
 
   const form = useAppForm({
     defaultValues: EMPTY,
     validators: { onSubmit: SecondFactorSchema },
     onSubmit: async ({ value }) => {
-      setSubmitError(null);
+      setRefusal(null);
       const result = await verifySecondFactor({
         code: value.code.trim(),
         method: value.method,
         trustDevice: value.trustDevice,
       });
       if (!result.ok) {
-        setSubmitError(result.message);
+        setRefusal(errorNotice(result));
         return;
       }
       await router.invalidate();
@@ -43,22 +43,21 @@ export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
   return (
     <form.Subscribe selector={(state) => state.values.method}>
       {(method) => (
-        <AuthLayout
-          icon={ShieldTick}
-          title="Two-factor check"
+        <SignedOutPage
+          title="Two-factor authentication"
           description={
             method === "totp"
               ? "Enter the 6-digit code from your authenticator app."
               : "Enter one of the backup codes you saved. Each works once."
           }
-          footer={
-            <Link to="/sign-in" search={{ redirect: redirectTo }} className={AUTH_LINK}>
+          foot={
+            <Link to="/sign-in" search={{ redirect: redirectTo }} className={TEXT_LINK}>
               Back to sign in
             </Link>
           }
         >
           <form
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -68,9 +67,9 @@ export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
             <form.AppField name="code">
               {(field) =>
                 method === "totp" ? (
-                  <field.CodeField label="Code" hideLabel />
+                  <field.CodeField label="Code" />
                 ) : (
-                  <field.TextField label="Backup code" autoComplete="one-time-code" autoFocus />
+                  <field.TextField label="Backup code" autoComplete="one-time-code" size="lg" autoFocus />
                 )
               }
             </form.AppField>
@@ -84,32 +83,29 @@ export function TwoFactorForm({ redirectTo }: { redirectTo?: string }) {
                       field.handleChange(checked);
                     }}
                   />
-                  <FieldLabel htmlFor="trust-device">Trust this device for 30 days</FieldLabel>
+                  <FieldLabel htmlFor="trust-device">Trust this browser for 30 days</FieldLabel>
                 </Field>
               )}
             </form.Field>
-            <FormError message={submitError} />
+            <FormNotice notice={refusal} />
             <form.AppForm>
               <form.SubmitButton size="lg" pendingLabel="Checking...">
                 Verify
               </form.SubmitButton>
             </form.AppForm>
-            <p className="text-muted-foreground text-center text-sm">
-              {method === "totp" ? "Lost your phone? " : "Have your phone? "}
-              <button
-                type="button"
-                className={AUTH_LINK}
-                onClick={() => {
-                  form.setFieldValue("method", method === "totp" ? "backup" : "totp");
-                  form.setFieldValue("code", "");
-                  setSubmitError(null);
-                }}
-              >
-                {method === "totp" ? "Use a backup code" : "Use the authenticator app"}
-              </button>
-            </p>
+            <button
+              type="button"
+              className={cn(QUIET_LINK, "self-center")}
+              onClick={() => {
+                form.setFieldValue("method", method === "totp" ? "backup" : "totp");
+                form.setFieldValue("code", "");
+                setRefusal(null);
+              }}
+            >
+              {method === "totp" ? "Use a backup code instead" : "Use the authenticator app instead"}
+            </button>
           </form>
-        </AuthLayout>
+        </SignedOutPage>
       )}
     </form.Subscribe>
   );

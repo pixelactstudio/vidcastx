@@ -5,6 +5,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { Sheet, SheetContent, SheetTitle } from "@vidcastx/ui/components/sheet";
 
 import type { SidebarProps } from "#app/features/shell/components/app-sidebar";
+import { InAppShellContext } from "#app/lib/in-app-shell";
 
 /**
  * The layout of a signed-in screen: the sidebar from 1024px, a rail of icons from 768px that opens the full
@@ -56,7 +57,7 @@ export function ShellFrame({
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar(openNav)}
         <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-6 px-4 pt-5 pb-10 md:px-6 md:pt-6 md:pb-12 lg:gap-8 lg:px-8">
-          {children}
+          <InAppShellContext value>{children}</InAppShellContext>
         </main>
       </div>
     </div>

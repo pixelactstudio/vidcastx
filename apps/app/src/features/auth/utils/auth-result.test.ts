@@ -12,6 +12,7 @@ describe("toAuthResult", () => {
     expect(toAuthResult({ message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" }, "x")).toEqual({
       ok: false,
       message: "Invalid email or password",
+      code: "INVALID_EMAIL_OR_PASSWORD",
       emailNotVerified: false,
     });
   });
@@ -27,6 +28,7 @@ describe("toAuthResult", () => {
     expect(toAuthResult({ status: 500 }, "Could not sign in")).toEqual({
       ok: false,
       message: "Could not sign in",
+      code: null,
       emailNotVerified: false,
     });
   });

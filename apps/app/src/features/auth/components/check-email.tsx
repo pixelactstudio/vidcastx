@@ -4,10 +4,11 @@ import { Mail01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
+import { Spinner } from "@vidcastx/ui/components/spinner";
+import { cn } from "@vidcastx/ui/lib/utils";
 
+import { SignedOutPage, TEXT_LINK } from "#app/components/signed-out-page";
 import { resendVerificationEmail } from "#app/features/auth/api/auth-actions";
-import { AuthLayout } from "#app/features/auth/components/auth-layout";
-import { AUTH_LINK } from "#app/features/auth/utils/auth-link";
 
 /** Shown after sign-up (and when sign-in is refused for an unverified email). */
 export function CheckEmail({ email }: { email: string }) {
@@ -22,22 +23,14 @@ export function CheckEmail({ email }: { email: string }) {
   }
 
   return (
-    <AuthLayout
+    <SignedOutPage
       icon={Mail01}
       title="Check your email"
       description={`We sent a verification link to ${email}. Open it to finish creating your account.`}
-      footer={
-        <span className="flex flex-col gap-3">
-          <span>
-            Wrong address?{" "}
-            <a href="/sign-up" className={AUTH_LINK}>
-              Sign up again
-            </a>
-          </span>
-          <Link to="/sign-in" className={AUTH_LINK}>
-            Back to sign in
-          </Link>
-        </span>
+      foot={
+        <Link to="/sign-in" className={TEXT_LINK}>
+          Back to sign in
+        </Link>
       }
     >
       <Button
@@ -45,12 +38,21 @@ export function CheckEmail({ email }: { email: string }) {
         variant="outline"
         size="lg"
         disabled={sending}
+        aria-busy={sending}
+        className={cn(sending && "disabled:bg-accent disabled:opacity-100")}
         onClick={() => {
           void resend();
         }}
       >
+        {sending ? <Spinner /> : null}
         {sending ? "Sending..." : "Resend the email"}
       </Button>
-    </AuthLayout>
+      <p className="text-muted-foreground text-center text-sm">
+        Wrong address?{" "}
+        <a href="/sign-up" className={TEXT_LINK}>
+          Sign up again
+        </a>
+      </p>
+    </SignedOutPage>
   );
 }
