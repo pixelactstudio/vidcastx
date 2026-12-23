@@ -77,3 +77,55 @@ describe("Library page", () => {
     expect(screen.getByText("Third clip")).toBeVisible();
   });
 });
+
+/** A root folder with one of each failure: theirs to replace, and ours to try again. */
+function fakeFailures() {
+  const failed = (id: string, title: string, failureCode: string) =>
+    videoDetail({ id, title, status: "failed", failureCode, failureReason: "It did not work" });
+  return installFakeApi()
+    .on(
+      "GET",
+      BROWSE,
+      reply({
+        folder: null,
+        ancestors: [],
+        folders: [],
+        pinnedFolders: [],
+        pinnedVideos: [],
+        videos: [failed("vid_a", "Silent reel", "no_video_stream"), failed("vid_b", "Full disk", "timed_out")],
+        nextCursor: null,
+        videoCount: 2,
+      }),
+    )
+    .on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_b" }));
+}
+
+describe("Library page, by what the viewer may do", () => {
+  test("offers another file for a broken one, and another try for a failure of the server", async () => {
+    const api = fakeFailures();
+    const { user } = await renderLibrary();
+    await screen.findByText("Silent reel");
+
+    expect(screen.getByRole("button", { name: "Replace file" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/videos/:id/retry").map((request) => request.path)).toEqual([
+        "/api/v1/videos/vid_b/retry",
+      ]);
+    });
+  });
+
+  test("gives a viewer no way to add or change anything", async () => {
+    fakeLibrary();
+    await renderInApp(
+      <LibraryPage folderId={null} view="grid" onViewChange={vi.fn()} sort="newest" onSortChange={vi.fn()} />,
+      { paths: ROUTES, role: "viewer" },
+    );
+    await screen.findByText("First clip");
+
+    expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New folder" })).not.toBeInTheDocument();
+    expect(screen.getByText("Every folder and video of Acme you may see.")).toBeVisible();
+  });
+});

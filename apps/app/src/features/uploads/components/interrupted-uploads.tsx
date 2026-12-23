@@ -16,7 +16,7 @@ function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
   async function onFile(file: File) {
     const mismatch = resumeMismatch(upload, file);
     if (mismatch) {
-      toast.error(mismatch, { duration: Infinity });
+      toast.error("This is not the file that was interrupted", { description: mismatch, duration: Infinity });
       return;
     }
     setBusy(true);

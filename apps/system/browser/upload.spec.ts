@@ -17,7 +17,8 @@ test("a member uploads a video with progress and it becomes ready", async ({ pag
   });
 
   await page.getByRole("button", { name: "Upload", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Upload videos" });
+  // The dialog's title follows the upload: "Upload a video", "Uploading", then the video's own.
+  const dialog = page.getByRole("dialog");
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Choose files" }).click();
   await (await chooser).setFiles(clip);
