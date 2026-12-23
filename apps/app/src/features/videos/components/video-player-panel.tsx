@@ -167,13 +167,13 @@ function FailedPlace({ video, canManage, onReplace }: VideoPlayerPanelProps) {
   return (
     <Place icon={AlertCircle} failed title={failure.title} text={failure.text}>
       {failure.action === "replace" ? (
-        <Button className="mt-2" onClick={onReplace}>
+        <Button className="mt-2 max-md:h-11 max-md:w-full max-md:text-base" onClick={onReplace}>
           <Upload01 />
           Replace file
         </Button>
       ) : (
         <Button
-          className="mt-2"
+          className="mt-2 max-md:h-11 max-md:w-full max-md:text-base"
           disabled={retry.isPending}
           onClick={() => {
             retry.mutate();
@@ -229,7 +229,7 @@ function DraftPlace({ video }: { video: VideoDetail }) {
           if (file) void onFile(file);
         }}
       />
-      <Button className="mt-2" disabled={busy} onClick={() => input.current?.click()}>
+      <Button className="mt-2 max-md:h-11 max-md:w-full max-md:text-base" disabled={busy} onClick={() => input.current?.click()}>
         <Upload01 />
         Choose the file
       </Button>
@@ -304,7 +304,7 @@ function Player({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps)
       >
         <Button
           variant="outline"
-          className="mt-2"
+          className="mt-2 max-md:h-11 max-md:w-full max-md:text-base"
           onClick={() => {
             void token.refetch();
           }}

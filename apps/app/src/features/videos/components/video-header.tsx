@@ -15,6 +15,7 @@ import {
 } from "@untitledui/icons";
 import { toast } from "sonner";
 
+import { cn } from "@vidcastx/ui/lib/utils";
 import { Button } from "@vidcastx/ui/components/button";
 import {
   DropdownMenu,
@@ -210,6 +211,8 @@ export function VideoHeader({ video, crumbs, waiting, copyable, onDialog, playli
   const teammate = useCanEdit();
   const manage = useCanManage();
   const { copy } = useCopy();
+  // A failed video only has its menu, which stays beside the title on a phone too.
+  const failed = video.status === "failed" && !video.deletedAt;
   const quiet = waiting || video.status !== "ready" || Boolean(video.takenDownAt) || video.reviewStatus === "pending";
 
   const actions = video.deletedAt ? (
@@ -227,7 +230,7 @@ export function VideoHeader({ video, crumbs, waiting, copyable, onDialog, playli
     ) : null
   ) : (
     // On a phone Share comes first and takes the width.
-    <div className="flex gap-2 max-md:w-full max-md:flex-row-reverse">
+    <div className={cn("flex gap-2", !failed && "max-md:w-full max-md:flex-row-reverse")}>
       {teammate ? <MoreMenu video={video} onDialog={onDialog} playlists={playlists} /> : null}
       {video.status === "failed" ? null : (
         <>
@@ -271,6 +274,7 @@ export function VideoHeader({ video, crumbs, waiting, copyable, onDialog, playli
       badges={<Badges video={video} />}
       facts={<Facts video={video} />}
       actions={actions}
+      inlineActions={failed && teammate}
     />
   );
 }

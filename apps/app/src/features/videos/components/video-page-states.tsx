@@ -6,6 +6,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import { Breadcrumbs } from "#app/components/breadcrumbs";
+import { usePageCrumbs } from "#app/lib/page-crumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { panelPlacement } from "#app/features/videos/utils/panel-placement";
@@ -29,8 +30,12 @@ function StillTab({ label, open, className }: { label: string; open: boolean; cl
   );
 }
 
+/** A phone's way back until the video says which folder it is in. */
+const LOADING_CRUMBS = [{ label: "Library", to: "/library" }] as const;
+
 /** The page while it loads, with the measures of the loaded one. */
 export function VideoPageLoading() {
+  usePageCrumbs(LOADING_CRUMBS);
   return (
     <div role="status" aria-label="Loading the video" className="flex flex-col gap-5">
       <div aria-hidden className="flex flex-col gap-4 max-md:order-2 max-md:gap-2">
@@ -42,7 +47,7 @@ export function VideoPageLoading() {
         aria-hidden
         className="max-xl:contents xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-5"
       >
-        <Skeleton className="aspect-video w-full rounded-xl max-md:order-first max-md:-mx-4 max-md:-mt-5 max-md:w-auto max-md:rounded-none xl:col-start-1" />
+        <Skeleton className="aspect-video w-full rounded-xl max-md:order-first max-md:-mx-4 max-md:-mt-5 max-md:w-[calc(100%+2rem)] max-md:rounded-none xl:col-start-1" />
         <div className="flex min-w-0 flex-col gap-5 max-md:order-3 xl:col-start-1">
           <div className="flex h-8 gap-4 overflow-hidden shadow-[inset_0_-1px_0_var(--border)] md:gap-5">
             {VIDEO_TABS.map((tab) => (
