@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -222,7 +222,7 @@ function FilesField({
   files: File[];
   onChange: (files: File[]) => void;
   refused: Refused[];
-  onRefusedChange: (refused: Refused[]) => void;
+  onRefusedChange: Dispatch<SetStateAction<Refused[]>>;
 }) {
   const more = useRef<HTMLInputElement>(null);
 
@@ -236,7 +236,8 @@ function FilesField({
       if (reason) bad.push({ key: fileKey(file, index), name: file.name, size: file.size, reason });
       else good.push(file);
     }
-    onRefusedChange(bad);
+    // The drop zone reports what it took and what its filter refused one after the other, so the two add up.
+    onRefusedChange((listed) => [...listed.filter((old) => !bad.some((file) => file.key === old.key)), ...bad]);
     if (good.length > 0) onChange([...files, ...good]);
   }
 
@@ -277,7 +278,7 @@ function FilesField({
           <Button
             type="button"
             variant="link"
-            className="self-start"
+            className="text-secondary-foreground self-start"
             onClick={() => {
               more.current?.click();
             }}
@@ -302,7 +303,7 @@ function FilesField({
       <RefusedFiles
         refused={refused}
         onDismiss={(key) => {
-          onRefusedChange(refused.filter((file) => file.key !== key));
+          onRefusedChange((listed) => listed.filter((file) => file.key !== key));
         }}
       />
     </div>
@@ -648,7 +649,7 @@ export function UploadDialog({
                   selector={(state) => ({ source: state.values.source, count: state.values.files.length })}
                 >
                   {({ source, count }) =>
-                    source === "url" || count <= 1 ? (
+                    source === "url" || count === 1 ? (
                       <>
                         <form.AppField name="title">
                           {(field) => (

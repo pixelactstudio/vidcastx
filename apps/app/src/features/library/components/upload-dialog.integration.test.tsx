@@ -117,6 +117,18 @@ describe("Upload dialog", () => {
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
+  test("says why each file of one choice was not added, whatever refused it", async () => {
+    fakeUploadServer();
+    await renderDialog();
+    expect(await screen.findByRole("button", { name: "Upload" })).toBeVisible();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+
+    await choose(new File(["notes"], "notes.txt", { type: "text/plain" }), new File([], "empty.mp4", { type: "video/mp4" }));
+
+    expect(await screen.findByText("2 files were not added")).toBeVisible();
+    expect(screen.getByText("The file is empty.")).toBeVisible();
+  });
+
   test("uploads the file in parts into the shown folder and offers to open the video", async () => {
     const api = fakeUploadServer();
     const s3 = installFakeS3();
