@@ -226,7 +226,12 @@ function DeliveryView({ endpoint, delivery }: { endpoint: WebhookDetail; deliver
   const badge = DELIVERY_STATUS_NAMES[delivery.status];
   const crumbs: readonly PageCrumb[] = [
     { label: "Webhooks", to: "/developers/webhooks" },
-    { label: displayUrl(endpoint.url), to: "/developers/webhooks", webhook: endpoint.id },
+    {
+      label: displayUrl(endpoint.url),
+      shortLabel: new URL(endpoint.url).host,
+      to: "/developers/webhooks",
+      webhook: endpoint.id,
+    },
   ];
   const steps = deliverySteps(delivery, {
     maxAttempts: endpoint.maxAttempts,

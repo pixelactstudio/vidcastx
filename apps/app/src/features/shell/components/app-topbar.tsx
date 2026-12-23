@@ -35,7 +35,7 @@ function PhoneLead({ onOpenNav }: { onOpenNav: () => void }) {
           >
             <ArrowLeft className="size-5" />
           </CrumbLink>
-          <span className="text-foreground truncate text-base font-semibold">{back.label}</span>
+          <span className="text-foreground truncate text-base font-semibold">{back.shortLabel ?? back.label}</span>
         </>
       ) : (
         <>
