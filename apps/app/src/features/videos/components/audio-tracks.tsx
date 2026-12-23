@@ -126,6 +126,7 @@ export function AudioTracks({ video, canManage }: AudioTracksProps) {
     {
       key: "track",
       header: "Track",
+      className: "w-full max-w-0",
       cell: (track) => (
         <span className="flex min-w-0 flex-col wrap-anywhere">
           <span className="text-foreground font-medium">{track.name}</span>
@@ -133,13 +134,20 @@ export function AudioTracks({ video, canManage }: AudioTracksProps) {
         </span>
       ),
     },
-    { key: "from", header: "Comes from", className: "w-36", cell: origin },
-    { key: "state", header: "State", className: "w-36", cell: (track) => <TrackState track={track} /> },
+    { key: "from", header: "Comes from", cell: (track) => <span className="inline-block w-30">{origin(track)}</span> },
+    {
+      key: "state",
+      header: "State",
+      cell: (track) => (
+        <span className="inline-block w-30">
+          <TrackState track={track} />
+        </span>
+      ),
+    },
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
-      className: "w-12 text-right",
-      cell: menu,
+      cell: (track) => <span className="flex w-8 justify-end">{menu(track)}</span>,
     },
   ];
 

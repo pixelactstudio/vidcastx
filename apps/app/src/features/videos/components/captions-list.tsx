@@ -220,25 +220,34 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
         </span>
       ),
     },
-    { key: "source", header: "Made by", className: "w-34 whitespace-nowrap", cell: (track) => MADE_BY[track.source] },
-    { key: "review", header: "Review", className: "w-36 whitespace-nowrap", cell: review },
+    // The fixed widths are on the content: the language column takes the rest and would squeeze a cell.
     {
-      key: "open",
-      header: <span className="sr-only">Check</span>,
-      cell: (track) =>
-        canManage && !track.reviewed ? (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Review the ${track.label} captions`}
-            onClick={() => {
-              onEdit(track.language);
-            }}
-          >
-            Review
-          </Button>
-        ) : null,
+      key: "source",
+      header: "Made by",
+      cell: (track) => <span className="inline-block w-28">{MADE_BY[track.source]}</span>,
     },
+    { key: "review", header: "Review", cell: (track) => <span className="inline-block w-30">{review(track)}</span> },
+    ...(canManage
+      ? [
+          {
+            key: "open",
+            header: <span className="sr-only">Check</span>,
+            cell: (track: CaptionTrack) =>
+              track.reviewed ? null : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Review the ${track.label} captions`}
+                  onClick={() => {
+                    onEdit(track.language);
+                  }}
+                >
+                  Review
+                </Button>
+              ),
+          },
+        ]
+      : []),
     { key: "actions", header: <span className="sr-only">Actions</span>, className: "text-right", cell: actions },
   ];
 
