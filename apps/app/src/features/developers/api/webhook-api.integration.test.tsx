@@ -44,7 +44,7 @@ function Actions() {
       <button
         type="button"
         onClick={() => {
-          rotate.mutate("wh_1");
+          rotate.mutate({ webhookId: "wh_1", expiresInSeconds: 0 });
         }}
       >
         Rotate

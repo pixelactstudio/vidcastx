@@ -1,6 +1,9 @@
 /** Where the API reference sits on the docs site. */
 export const API_REFERENCE_PATH = "/docs/api-reference";
 
+/** How a receiver checks that a delivery came from here. */
+export const VERIFY_WEBHOOKS_PATH = "/docs/api-reference/verifying-webhooks";
+
 /** The guide to signing playback tokens with a signing key. */
 export const SIGNED_PLAYBACK_PATH = "/docs/guides/protect-videos-with-signed-playback";
 

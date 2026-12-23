@@ -54,7 +54,12 @@ export function CopyField({ id, label, value, secret, description, className, wr
             aria-describedby={description ? `${id}-description` : undefined}
             className="text-foreground min-w-0 flex-1 truncate bg-transparent font-mono text-sm outline-none"
             onFocus={(event) => {
-              event.currentTarget.select();
+              const input = event.currentTarget;
+              input.select();
+              // Selecting scrolls to the end; a long value is read from its start.
+              requestAnimationFrame(() => {
+                input.scrollLeft = 0;
+              });
             }}
           />
         )}

@@ -31,14 +31,13 @@ test("an owner adds a webhook endpoint and sends it a test event", async ({ page
   await signInAs(page, tenant);
   await page.goto("/developers/webhooks");
 
-  await page.getByRole("button", { name: "Add endpoint" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a webhook" });
-  await dialog.getByLabel("Endpoint URL").fill(WEBHOOK_TARGET);
-  await dialog.getByLabel("Description (optional)").fill("Receiver");
-  await dialog.getByRole("button", { name: /Add|Save/ }).click();
+  await page.getByRole("link", { name: "Add webhook" }).click();
+  await page.getByLabel("Endpoint URL").fill(WEBHOOK_TARGET);
+  await page.getByLabel("Description (optional)").fill("Receiver");
+  await page.getByRole("button", { name: "Add webhook" }).click();
 
   await page.getByRole("button", { name: "I have saved it" }).click();
-  await expect(page.getByTitle(WEBHOOK_TARGET)).toBeVisible();
+  await expect(page.getByLabel("Endpoint URL")).toHaveValue(WEBHOOK_TARGET);
 
   const deliveries = page.getByRole("region", { name: "Deliveries" });
   await deliveries.getByRole("button", { name: "Send test event" }).click();

@@ -21,10 +21,19 @@ interface ErrorStateProps {
   onRetry?: () => void;
   /** Another way on than asking again. */
   action?: ReactNode;
+  /** What is still safe, e.g. "Your keys keep working." */
+  note?: string;
 }
 
 /** A failed load, with the reason and an optional retry. */
-export function ErrorState({ title = "Something went wrong", error, description, onRetry, action }: ErrorStateProps) {
+export function ErrorState({
+  title = "Something went wrong",
+  error,
+  description,
+  onRetry,
+  action,
+  note,
+}: ErrorStateProps) {
   const refused = error instanceof ApiError && error.status < 500;
   return (
     <Empty>
@@ -34,7 +43,7 @@ export function ErrorState({ title = "Something went wrong", error, description,
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>
-          {description && !refused ? description : errorMessage(error, "Unexpected error")}
+          {description && !refused ? description : errorMessage(error, "Unexpected error")} {note}
         </EmptyDescription>
       </EmptyHeader>
       {action || onRetry ? (

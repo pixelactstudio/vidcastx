@@ -2,31 +2,34 @@ import type { DirectUploadStatus } from "#app/features/developers/api/upload-que
 
 export const DIRECT_UPLOAD_STATUSES = ["waiting", "completed", "cancelled", "timed_out", "errored"] as const;
 
-const LABELS: Record<DirectUploadStatus, string> = {
-  waiting: "Waiting",
-  completed: "Asset created",
-  cancelled: "Cancelled",
-  timed_out: "Timed out",
-  errored: "Errored",
-};
-
-export function directUploadLabel(status: DirectUploadStatus): string {
-  return LABELS[status];
-}
-
-const BADGE_VARIANTS: Record<DirectUploadStatus, "warning" | "success" | "secondary" | "destructive"> = {
-  waiting: "warning",
-  completed: "success",
-  cancelled: "secondary",
-  timed_out: "secondary",
-  errored: "destructive",
-};
-
-/** The badge's colour; its label says "Waiting for file" where the filter says "Waiting". */
-export function directUploadBadge(status: DirectUploadStatus) {
-  const variant = BADGE_VARIANTS[status];
-  return { label: status === "waiting" ? "Waiting for file" : directUploadLabel(status), variant };
-}
+/** Each state's name, what it means in the filter, and what to say when no upload is in it. */
+export const DIRECT_UPLOAD_STATES = {
+  waiting: {
+    label: "Waiting",
+    description: "The browser has not finished yet",
+    none: "No upload is waiting for its file.",
+  },
+  completed: {
+    label: "Completed",
+    description: "The video was queued for processing",
+    none: "No upload has been finished yet.",
+  },
+  cancelled: {
+    label: "Cancelled",
+    description: "Stopped by a person or your server",
+    none: "No upload has been cancelled.",
+  },
+  timed_out: {
+    label: "Timed out",
+    description: "Not finished before it expired",
+    none: "No upload has run out of time.",
+  },
+  errored: {
+    label: "Errored",
+    description: "The browser gave up",
+    none: "No browser has given up in the middle of an upload.",
+  },
+} as const satisfies Record<DirectUploadStatus, { label: string; description: string; none: string }>;
 
 /** Only a waiting upload whose URL has not expired can still be cancelled. */
 export function canCancelDirectUpload(upload: { status: DirectUploadStatus; expiresAt: Date | string }, now: number) {

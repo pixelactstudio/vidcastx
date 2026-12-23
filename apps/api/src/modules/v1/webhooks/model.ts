@@ -64,6 +64,15 @@ export const WebhookDetailResponse = t.Composite([
     turnsOffAt: t.Nullable(
       t.Date({ description: "When the endpoint is turned off if it keeps failing; null while it is healthy or off" }),
     ),
+    turnsOffAfterDays: t.Integer({
+      minimum: 0,
+      description: "Days of failing deliveries after which this server turns an endpoint off; 0 never",
+    }),
+    maxAttempts: t.Integer({ description: "How many attempts a delivery gets before it gives up" }),
+    deliveryLogDays: t.Integer({
+      minimum: 0,
+      description: "Days a settled delivery stays in the log on this server; 0 forever",
+    }),
     previousSecretExpiresAt: t.Nullable(
       t.Date({ description: "Until when deliveries are also signed with the secret a rotation replaced" }),
     ),
