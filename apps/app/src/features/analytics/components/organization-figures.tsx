@@ -64,7 +64,7 @@ export function OrganizationFigures({ report }: { report: AnalyticsReport }) {
   const period = first && last ? formatRange(first.day, last.day) : null;
 
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4 xl:gap-6">
       <FigureTile
         label="Views"
         figure={

@@ -50,7 +50,15 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
           setOpen(next);
         }}
         title="Delete your account?"
-        description="You are signed out everywhere at once. After 30 days your account, devices and ways to sign in are gone for good. Sign in before then to cancel."
+        description={
+          <>
+            You are signed out everywhere at once. After 30 days{" "}
+            <span className="max-md:hidden">
+              your account, devices and ways to sign in are gone for good. Sign in before then to cancel.
+            </span>
+            <span className="md:hidden">all is gone for good, unless you sign in again.</span>
+          </>
+        }
         phrase={PHRASE}
         confirmLabel="Delete account"
         pending={remove.isPending}

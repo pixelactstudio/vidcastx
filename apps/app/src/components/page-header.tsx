@@ -14,7 +14,7 @@ interface PageHeaderProps {
   description?: ReactNode;
   /** A row of facts under the title of a detail page: badges, views, dates. */
   facts?: ReactNode;
-  /** Buttons, the primary one last. On a phone they take the full width; a menu trigger stays small. */
+  /** Buttons, the primary one last. On a phone they take the full width, 44px high; a menu trigger stays small. */
   actions?: ReactNode;
   /** A phone shows the actions somewhere else on the page. */
   actionsFromMd?: boolean;
@@ -22,6 +22,8 @@ interface PageHeaderProps {
   inlineActions?: boolean;
   /** A detail page's way back, shown above the title and as the phone's back arrow. */
   crumbs?: readonly PageCrumb[];
+  /** A list page of the settings: its toolbar, tabs or table starts 20px under the head, 16px on a phone. */
+  tight?: boolean;
 }
 
 /** The head of every page. */
@@ -35,9 +37,11 @@ export function PageHeader({
   actionsFromMd = false,
   inlineActions = false,
   crumbs,
+  tight = false,
 }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-1">
+    // The shell spaces a page's parts 24px apart, 32px from a desktop up.
+    <header className={cn("flex flex-col gap-1", tight && "-mb-2 md:-mb-1 lg:-mb-3")}>
       {crumbs ? <Breadcrumbs items={crumbs} /> : null}
       {/* On a phone the buttons follow the description and the facts: the row lets them out to be ordered last. */}
       <div
@@ -65,7 +69,8 @@ export function PageHeader({
           <div
             className={cn(
               "flex flex-wrap items-center gap-2",
-              !inlineActions && "max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              !inlineActions &&
+                "max-md:order-last max-md:mt-3 max-md:w-full max-md:[&>:not([aria-haspopup])]:h-11 max-md:[&>:not([aria-haspopup])]:flex-1 max-md:[&>:not([aria-haspopup])]:text-base",
               actionsFromMd && "max-md:hidden",
             )}
           >

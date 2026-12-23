@@ -36,6 +36,7 @@ export function AccountsSection() {
         void users.refetch();
       }}
       hint="The search looks at names and email addresses."
+      kept="Nobody was signed out."
       none={{ title: "No accounts yet", description: "Accounts appear here as people sign up." }}
     >
       <AccountTable

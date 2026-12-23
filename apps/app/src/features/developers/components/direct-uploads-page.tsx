@@ -18,6 +18,7 @@ import { PageHeader } from "#app/components/page-header";
 import { SectionHeading } from "#app/components/section";
 import { StatusBadge } from "#app/components/status-badge";
 import { FilterMenu } from "#app/components/toolbar";
+import { env } from "#app/env";
 import { useCancelDirectUpload } from "#app/features/developers/api/upload-mutations";
 import { DIRECT_UPLOADS_PAGE_SIZE, directUploadsQueryOptions } from "#app/features/developers/api/upload-queries";
 import { ApiReferenceLink } from "#app/features/developers/components/api-reference-link";
@@ -205,7 +206,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
     <>
       <PageHeader
         title="Direct uploads"
-        description="Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to Vidcastx."
+        description={`Upload URLs your servers created with POST /v1/uploads, so a browser could upload straight to ${env.VITE_PRODUCT_NAME}.`}
         actions={<ApiReferenceLink variant="outline" />}
       />
 

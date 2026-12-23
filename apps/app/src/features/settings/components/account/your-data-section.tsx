@@ -78,16 +78,18 @@ export function YourDataSection({ userId }: { userId: string }) {
           ))}
         </ul>
       ) : null}
-      <Button
-        variant="outline"
-        className="self-start"
-        disabled={open || request.isPending}
-        onClick={() => {
-          request.mutate();
-        }}
-      >
-        Export my data
-      </Button>
+      {exports.data ? (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={open || request.isPending}
+          onClick={() => {
+            request.mutate();
+          }}
+        >
+          Export my data
+        </Button>
+      ) : null}
     </SettingsSection>
   );
 }

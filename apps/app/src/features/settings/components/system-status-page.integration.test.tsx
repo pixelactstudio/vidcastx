@@ -87,7 +87,7 @@ describe("System page (WEB-32)", () => {
     installFakeApi().on("GET", "/api/v1/system/status", failure(500, "Database unreachable"));
     await renderInApp(<SystemStatusPage />);
 
-    expect(await screen.findByText("Database unreachable")).toBeVisible();
+    expect(await screen.findByText(/Database unreachable/)).toBeVisible();
   });
 
   test("is for owners only, and says who that is", async () => {

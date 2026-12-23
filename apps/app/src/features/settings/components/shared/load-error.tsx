@@ -1,7 +1,7 @@
 import { Button } from "@vidcastx/ui/components/button";
 
 import { Notice } from "#app/components/notice";
-import { errorMessage } from "#app/lib/api-error";
+import { failureReason } from "#app/lib/api-error";
 
 /** A part of a settings page that could not be loaded; the rest of the page stays. */
 export function LoadError({
@@ -26,7 +26,7 @@ export function LoadError({
         </Button>
       }
     >
-      {errorMessage(error, "The server did not answer.")} {note}
+      {failureReason(error)} {note}
     </Notice>
   );
 }

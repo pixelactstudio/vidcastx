@@ -68,9 +68,11 @@ const ALERT_SHAPES = '<circle cx="10" cy="10" r="8"/><path d="M10 6.5v4M10 13.5v
 
 /** A page that tells the person what went wrong, without internals. */
 export function errorPage(message: string): string {
+  // The messages are written without a full stop; on the page each one is a sentence.
+  const sentence = /[.!?]$/.test(message) ? message : `${message}.`;
   return page(
     "Could not open the video",
-    `<main class="message full"><span class="icon failed">${icon(20, ALERT_SHAPES)}</span><h1>Could not open the video</h1><p>${escapeHtml(message)}</p></main>`,
+    `<main class="message full"><span class="icon failed">${icon(20, ALERT_SHAPES)}</span><h1>Could not open the video</h1><p>${escapeHtml(sentence)}</p></main>`,
   );
 }
 

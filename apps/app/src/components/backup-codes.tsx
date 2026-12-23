@@ -5,7 +5,9 @@ import { cn } from "@vidcastx/ui/lib/utils";
 export function BackupCodes({ codes }: { codes: readonly string[] }) {
   return (
     <ul
-      className="bg-secondary border-border text-foreground grid grid-cols-2 gap-x-6 gap-y-2 rounded-md border px-4 py-3 font-mono text-sm"
+      // Numbered down the first column, then down the second.
+      className="bg-secondary border-border text-foreground grid grid-flow-col grid-cols-2 gap-x-6 gap-y-2 rounded-md border px-4 py-3 font-mono text-sm"
+      style={{ gridTemplateRows: `repeat(${String(Math.ceil(codes.length / 2))}, auto)` }}
       aria-label="Backup codes"
     >
       {codes.map((code) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, errorMessage, messageFromErrorValue, unwrap, unwrapAuth } from "#app/lib/api-error";
+import { ApiError, errorMessage, failureReason, messageFromErrorValue, unwrap, unwrapAuth } from "#app/lib/api-error";
 
 describe("messageFromErrorValue", () => {
   it("reads the API error shape", () => {
@@ -71,5 +71,18 @@ describe("unwrapAuth", () => {
 
   it("throws when there is neither data nor an error", () => {
     expect(() => unwrapAuth({ data: null, error: null })).toThrow("empty response");
+  });
+});
+
+describe("failureReason", () => {
+  it("says the API's reason as a sentence", () => {
+    expect(failureReason(new ApiError(403, "Forbidden"))).toBe("Forbidden.");
+    expect(failureReason(new ApiError(503, "Storage is down."))).toBe("Storage is down.");
+  });
+
+  it("says the server did not answer when there is no reason", () => {
+    for (const error of [new ApiError(500, "Internal server error"), new TypeError("Failed to fetch")]) {
+      expect(failureReason(error)).toBe("The server did not answer.");
+    }
   });
 });

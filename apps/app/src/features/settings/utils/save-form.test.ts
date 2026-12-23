@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formStatus, saveMessage, summarizeParts } from "#app/features/settings/utils/save-form";
+import { formStatus, lostMessage, saveMessage, summarizeParts } from "#app/features/settings/utils/save-form";
 
 const part = { dirty: false, invalid: 0, saving: false, save: () => Promise.resolve(true), reset: () => undefined };
 
@@ -35,8 +35,22 @@ describe("saveMessage", () => {
     );
   });
 
+  it("says what is being saved", () => {
+    expect(saveMessage({ ...summary, saving: true }, plain)).toBe("Saving your changes in Media and Retention.");
+    expect(saveMessage({ ...summary, saving: true }, { ...plain, listSections: false })).toBe("Saving your changes.");
+  });
+
   it("is the page's own sentence otherwise", () => {
     expect(saveMessage({ ...summary, invalid: 0 }, plain)).toBe("You have changes that are not saved.");
+  });
+});
+
+describe("lostMessage", () => {
+  const summary = { changed: ["Media"], wrong: [], invalid: 0, saving: false };
+
+  it("names the sections of a long page", () => {
+    expect(lostMessage(summary, true)).toBe("Your changes in Media are lost.");
+    expect(lostMessage(summary, false)).toBe("Your changes are lost.");
   });
 });
 

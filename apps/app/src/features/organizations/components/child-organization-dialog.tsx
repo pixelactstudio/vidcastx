@@ -71,7 +71,9 @@ export function ChildOrganizationDialog({
             void form.handleSubmit();
           }}
         >
-          <form.AppField name="name">{(field) => <field.TextField label="Name" autoFocus />}</form.AppField>
+          <form.AppField name="name">
+            {(field) => <field.TextField label="Name" placeholder="Summer school 2027" />}
+          </form.AppField>
           <DialogFooter>
             <DialogCancel />
             <form.AppForm>

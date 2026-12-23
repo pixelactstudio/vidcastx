@@ -9,16 +9,17 @@ import type { WebhookBody, WebhookFormValues } from "#app/features/developers/ut
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
-import { PagePending } from "#app/components/page-pending";
 import { RadioCards } from "#app/components/radio-cards";
 import { SaveBar } from "#app/components/save-bar";
 import { SettingRow } from "#app/components/setting-row";
 import { SettingsSection } from "#app/components/settings-section";
+import { env } from "#app/env";
 import { useCreateWebhook, useUpdateWebhook } from "#app/features/developers/api/webhook-mutations";
 import { webhookQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { ManagersOnly } from "#app/features/developers/components/developer-page";
 import { EventPicker } from "#app/features/developers/components/event-picker";
 import { EndpointFailure } from "#app/features/developers/components/webhook-page";
+import { WebhookPending } from "#app/features/developers/components/webhook-pending";
 import { endpointCrumb, urlProblem } from "#app/features/developers/utils/endpoint";
 import { keepNewSecret } from "#app/features/developers/utils/new-secret";
 import { emptyWebhookForm, toWebhookBody, webhookFormFromEndpoint } from "#app/features/developers/utils/webhook-form";
@@ -108,7 +109,7 @@ function WebhookForm({ initial, webhookId, title, crumbs }: FormProps) {
       >
         <SettingsSection
           title="Endpoint"
-          description="Where Vidcastx sends the events, as a signed JSON POST."
+          description={`Where ${env.VITE_PRODUCT_NAME} sends the events, as a signed JSON POST.`}
           // On a phone the fields speak for themselves.
           className="max-md:border-b-0 max-md:pt-0 max-md:pb-6 max-md:[&>div:first-child]:sr-only"
         >
@@ -222,7 +223,7 @@ function EditWebhookContent({ webhookId }: { webhookId: string }) {
   const { id: orgId } = useActiveOrg();
   const endpoint = useQuery(webhookQueryOptions(orgId, webhookId));
 
-  if (endpoint.isPending) return <PagePending />;
+  if (endpoint.isPending) return <WebhookPending />;
   if (endpoint.data === undefined) {
     return (
       <EndpointFailure

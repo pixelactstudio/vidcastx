@@ -14,10 +14,11 @@ interface SubmitButtonProps extends Omit<ComponentProps<typeof Button>, "type" |
 /** Submit button that disables itself and shows a spinner while the form submits. */
 export function SubmitButton({ children, pendingLabel, disabled, className, ...props }: SubmitButtonProps) {
   const form = useFormContext();
-  // Before sign-in the busy button keeps its colour instead of fading.
-  const busy =
-    props.size === "lg" &&
-    cn("disabled:opacity-100", props.variant === "outline" ? "disabled:bg-accent" : "disabled:bg-primary-hover");
+  // A busy button keeps its colour instead of fading.
+  const busy = cn(
+    "disabled:opacity-100",
+    props.variant === "outline" ? "disabled:bg-accent" : "disabled:bg-primary-hover",
+  );
 
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>

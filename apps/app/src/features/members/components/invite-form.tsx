@@ -67,7 +67,7 @@ export function InviteForm({ roles, folders, onInvite, onCreated }: InviteFormPr
     >
       <DialogBody>
         <form.AppField name="email">
-          {(field) => <field.TextField label="Email" type="email" placeholder="name@example.com" autoFocus />}
+          {(field) => <field.TextField label="Email" type="email" placeholder="name@example.com" />}
         </form.AppField>
         <form.Field name="role">
           {(field) => {

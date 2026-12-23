@@ -19,7 +19,6 @@ import { ErrorState } from "#app/components/error-state";
 import { Fact, FactId, FactList } from "#app/components/facts";
 import { Notice } from "#app/components/notice";
 import { PageHeader } from "#app/components/page-header";
-import { PagePending } from "#app/components/page-pending";
 import { Section } from "#app/components/section";
 import { StatusBadge } from "#app/components/status-badge";
 import { env } from "#app/env";
@@ -37,6 +36,7 @@ import {
   RotateSecretDialog,
   SigningSecretDialog,
 } from "#app/features/developers/components/webhook-dialogs";
+import { WebhookPending } from "#app/features/developers/components/webhook-pending";
 import { WebhooksOff } from "#app/features/developers/components/webhooks-page";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import { apiReferenceUrl, VERIFY_WEBHOOKS_PATH } from "#app/features/developers/utils/docs-url";
@@ -119,9 +119,11 @@ function OffNotice({ endpoint, onTurnOn }: { endpoint: WebhookDetail; onTurnOn: 
       </Notice>
     );
   }
+  // Today the short date is a time: "at 2:14 PM", not "on".
+  const preposition = failure && new Date(failure.at).toDateString() === new Date().toDateString() ? "at" : "on";
   const last =
     failure &&
-    `The last answer was ${failure.responseCode ? `HTTP ${String(failure.responseCode)}` : "none"} on ${formatDayShort(failure.at)}. `;
+    `The last answer was ${failure.responseCode ? `HTTP ${String(failure.responseCode)}` : "none"} ${preposition} ${formatDayShort(failure.at)}. `;
   return (
     <Notice kind="error" title={endpoint.disabledReason} action={turnOn}>
       {last}Nothing has been sent since, and events in the meantime were not kept for this endpoint.
@@ -410,7 +412,7 @@ function EndpointContent(props: WebhookPageProps) {
   const { id: orgId } = useActiveOrg();
   const endpoint = useQuery(webhookQueryOptions(orgId, props.webhookId));
 
-  if (endpoint.isPending) return <PagePending />;
+  if (endpoint.isPending) return <WebhookPending />;
   if (endpoint.data === undefined) {
     return (
       <EndpointFailure

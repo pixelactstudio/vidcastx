@@ -42,7 +42,7 @@ function ReasonForm({ place, onDone }: { place: HoldRequest["place"]; onDone: ()
       }}
     >
       <form.AppField name="reason">
-        {(field) => <field.TextField label="Reason" placeholder="Case 2026-114" autoFocus />}
+        {(field) => <field.TextField label="Reason" placeholder="Case 2026-114" />}
       </form.AppField>
       <DialogFooter>
         <DialogCancel />

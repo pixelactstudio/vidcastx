@@ -144,6 +144,24 @@ describe("API keys page", () => {
     expect(screen.getByText(/The database is unavailable\. Your keys keep working\./)).toBeVisible();
   });
 
+  test("gives the focus back to the button after the create dialog is left", async () => {
+    fakeKeyServer([apiKey()]);
+    const { user } = await renderInApp(<ApiKeysPage />);
+    await table();
+    const open = screen.getByRole("button", { name: "Create key" });
+    await user.click(open);
+    const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText("Name")).toHaveFocus();
+    });
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(open).toHaveFocus();
+    });
+  });
+
   test("shows a new key's secret once, then only its prefix", async () => {
     const { api } = fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);

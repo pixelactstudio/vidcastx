@@ -220,11 +220,11 @@ describe("Members page", () => {
 
     await user.click((await memberRowOf(/Maya Member/)).getByRole("button", { name: "Role of Maya Member: Member" }));
     expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual([
-      "Viewer",
-      "Member",
-      "Admin",
+      "ViewerWatches videos and live streams. Changes nothing.",
+      "MemberUploads and edits videos, organizes folders.",
+      "AdminAlso deletes videos and manages people, keys and settings.",
     ]);
-    await user.click(screen.getByRole("menuitemradio", { name: "Admin" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /^Admin/ }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${AUTH}/update-member-role`).map((request) => request.body)).toEqual([
@@ -244,6 +244,16 @@ describe("Members page", () => {
     expect(api.requestsTo("GET", "/api/v1/organization/members").at(-1)?.query.get("q")).toBe("nobody");
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await screen.findByRole("table", { name: "Members" })).toBeVisible();
+  });
+
+  test("says how many of all people a search shows", async () => {
+    fakeOrganizationServer([OWNER, MEMBER]);
+    const { user } = await renderMembers(OWNER);
+    await memberRowOf(/Maya Member/);
+
+    await user.type(screen.getByRole("searchbox", { name: "Search by name or email" }), "maya");
+
+    expect(await screen.findByText("1 of 2 people")).toBeVisible();
   });
 
   test("removes a member after confirmation", async () => {

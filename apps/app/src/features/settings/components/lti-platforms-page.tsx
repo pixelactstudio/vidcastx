@@ -9,10 +9,9 @@ import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ltiPlatformsQueryOptions } from "#app/features/settings/api/lti-platforms";
-import { PlatformsSection } from "#app/features/settings/components/lti/platforms-section";
+import { PlatformsPending, PlatformsSection } from "#app/features/settings/components/lti/platforms-section";
 import { RegisterDialog } from "#app/features/settings/components/lti/register-dialog";
 import { ToolSection } from "#app/features/settings/components/lti/tool-section";
-import { RowsSkeleton } from "#app/features/settings/components/shared/rows-skeleton";
 
 function Description() {
   return (
@@ -35,11 +34,19 @@ function Platforms({ orgId }: { orgId: string }) {
       </div>
     );
   }
-  if (!list.isError) return <RowsSkeleton rows={6} />;
+  if (!list.isError) {
+    return (
+      <div role="status" aria-label="Loading the learning platforms">
+        <PlatformsPending />
+        <ToolSection />
+      </div>
+    );
+  }
   return (
     <ErrorState
       title="The learning platforms could not be loaded"
       error={list.error}
+      note="Course links keep working."
       onRetry={() => {
         void list.refetch();
       }}
@@ -76,7 +83,7 @@ export function LtiPlatformsPage() {
           <RegisterDialog orgId={orgId} open={registering} onOpenChange={setRegistering} />
         </>
       ) : (
-        <RestrictedState what="learning platforms" />
+        <RestrictedState what="learning platforms" need="if you want to use the videos in your courses" />
       )}
     </div>
   );

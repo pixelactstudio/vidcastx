@@ -22,7 +22,8 @@ import { useExistingPage } from "#app/lib/use-existing-page";
 const PAGE_SIZES = [20, 50, 100] as const;
 const SEARCH_DEBOUNCE_MS = 300;
 
-const ROLE_OPTIONS = ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
+// The highest role first, as the list itself is ordered.
+const ROLE_OPTIONS = ORG_ROLES.toReversed().map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 
 interface MembersTabProps {
   search: MembersSearch;
@@ -77,6 +78,8 @@ export function MembersTab({ search, onSearchChange, viewer, actions }: MembersT
         />
         <FilterMenu
           label="Role"
+          prefix="Role"
+          phoneIcon
           anyLabel="All roles"
           value={search.role}
           options={ROLE_OPTIONS}
@@ -120,6 +123,11 @@ export function MembersTab({ search, onSearchChange, viewer, actions }: MembersT
           loading={list.isPending}
         />
       )}
+      {narrowed && list.data && total > 0 && total <= PAGE_SIZES[0] ? (
+        <p className="text-muted-foreground text-sm">
+          {total.toLocaleString("en-US")} of {list.data.organizationTotal.toLocaleString("en-US")} people
+        </p>
+      ) : null}
       {total > PAGE_SIZES[0] ? (
         <Pagination
           summary={`${String((page - 1) * size + 1)}–${String((page - 1) * size + members.length)} of ${total.toLocaleString("en-US")} people`}

@@ -29,7 +29,7 @@ export function DevicesSection({ userId, currentSessionId }: { userId: string; c
 
   return (
     <SettingsSection title="Signed-in devices" description="Sign out any you do not recognize.">
-      {sessions.isPending ? <RowsSkeleton /> : null}
+      {sessions.isPending ? <RowsSkeleton rows={2} /> : null}
       {sessions.isLoadingError ? (
         <LoadError
           title="The devices could not be loaded"

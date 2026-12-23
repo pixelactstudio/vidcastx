@@ -48,8 +48,24 @@ export function UsageFigures({ usage, period }: { usage: OrganizationUsage; peri
           )
         }
       />
-      <FigureTile label="Transcoded" figure={time(totals.encodedSeconds)} text="Length of the originals" />
-      <FigureTile label="Played" figure={time(totals.deliveredSeconds)} text="As the players reported it" />
+      <FigureTile
+        label="Transcoded"
+        figure={time(totals.encodedSeconds)}
+        text={
+          <>
+            Length of <span className="max-sm:hidden">the </span>originals
+          </>
+        }
+      />
+      <FigureTile
+        label="Played"
+        figure={time(totals.deliveredSeconds)}
+        text={
+          <>
+            As <span className="max-sm:hidden">the </span>players reported<span className="max-sm:hidden"> it</span>
+          </>
+        }
+      />
       <FigureTile label="Views" figure={formatCount(totals.views)} text={formatCoverage(usage.from, usage.to)} />
     </div>
   );

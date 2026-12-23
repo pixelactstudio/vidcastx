@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { SaveBar } from "#app/components/save-bar";
 import { SaveRegistryContext } from "#app/features/settings/context/save-registry-context";
 import { useSaveRegistryState } from "#app/features/settings/hooks/use-save-registry";
-import { saveMessage } from "#app/features/settings/utils/save-form";
+import { lostMessage, saveMessage } from "#app/features/settings/utils/save-form";
 
 /**
  * One save bar for every form inside. Saving sends each changed form on its own, so what fails stays unsaved
@@ -29,6 +29,7 @@ export function SaveScope({
         onSave={registry.saveAll}
         onDiscard={registry.discardAll}
         message={saveMessage(registry.summary, { failed: registry.failed, listSections, message })}
+        lost={lostMessage(registry.summary, listSections)}
       />
     </SaveRegistryContext>
   );

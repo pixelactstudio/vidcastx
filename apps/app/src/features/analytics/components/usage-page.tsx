@@ -95,6 +95,7 @@ function UsageReport({ search, onSearchChange }: UsagePageProps) {
       <ErrorState
         title="The usage could not be loaded"
         error={usage.error}
+        note="Nothing is lost: it is counted all the time."
         onRetry={() => {
           void usage.refetch();
         }}
@@ -110,6 +111,7 @@ function UsageReport({ search, onSearchChange }: UsagePageProps) {
         actions={
           <>
             <NativeSelect
+              className="max-md:[&_select]:h-11 max-md:[&_select]:text-base"
               aria-label="Period"
               value={search.period}
               onChange={(event) => {

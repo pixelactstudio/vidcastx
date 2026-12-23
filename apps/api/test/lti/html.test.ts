@@ -1,4 +1,4 @@
-import { pickerPage } from "@server/lti/html";
+import { errorPage, pickerPage } from "@server/lti/html";
 import { describe, expect, it } from "vitest";
 
 const video = { id: "vid_1", title: 'A "tide" <table>', duration: 4804.4, thumbnailUrl: null };
@@ -26,5 +26,12 @@ describe("the picker page", () => {
   it("tells an empty search apart from an empty library", () => {
     expect(pickerPage({ ...picker, videos: [], total: 0, query: "walrus" })).toContain("No ready video matches");
     expect(pickerPage({ ...picker, videos: [], total: 0 })).toContain("No ready videos yet");
+  });
+});
+
+describe("the error page", () => {
+  it("ends the message with one full stop", () => {
+    expect(errorPage("This video is no longer available")).toContain("<p>This video is no longer available.</p>");
+    expect(errorPage("Start again from the course.")).toContain("<p>Start again from the course.</p>");
   });
 });
