@@ -49,11 +49,14 @@ export function DataSettingsPage({ tab, onTabChange }: DataSettingsPageProps) {
     return (
       <>
         <PageHeader title="Data" description={DESCRIPTION} />
-        <EmptyState
-          icon={Lock01}
-          title="Owners and admins only"
-          description="Ask an owner or admin if you need an export or want a video to be held."
-        />
+        {/* The empty state grows to fill a flex column; here it keeps its own height. */}
+        <div>
+          <EmptyState
+            icon={Lock01}
+            title="Owners and admins only"
+            description="Ask an owner or admin if you need an export or want a video to be held."
+          />
+        </div>
       </>
     );
   }
