@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
@@ -93,11 +94,23 @@ export function useRotateWebhookSecret() {
 /** Sends a delivery's event again as a new delivery. */
 export function useRedeliver(webhookId: string) {
   const invalidate = useInvalidateWebhooks();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: async (deliveryId: string) =>
       unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries({ deliveryId }).retry.post()),
-    onSuccess: async () => {
-      toast.success("Delivery queued again");
+    onSuccess: async ({ deliveryId }) => {
+      toast.success("Delivery queued again", {
+        description: "A new delivery, same event ID.",
+        action: {
+          label: "Open it",
+          onClick: () => {
+            void navigate({
+              to: "/developers/webhooks/$webhookId/deliveries/$deliveryId",
+              params: { webhookId, deliveryId },
+            });
+          },
+        },
+      });
       await invalidate();
     },
     onError: reportFailure("Could not resend the delivery"),
