@@ -94,7 +94,7 @@ describe("the video list for the dashboard", () => {
 
     expect(await change("/organization/settings", { trashRetentionDays: 7 })).toBe(200);
     expect(await trash()).toEqual({ going: "2026-12-08T10:00:00.000Z", held: null });
-    expect(await change("/retention", { legalHold: true })).toBe(200);
+    expect(await change("/organization/retention", { legalHold: true })).toBe(200);
     expect(await trash()).toEqual({ going: null, held: null });
   });
 });
