@@ -48,7 +48,7 @@ export function DataSettingsPage({ tab, onTabChange }: DataSettingsPageProps) {
   if (!canManage) {
     return (
       <>
-        <PageHeader title="Data" description={DESCRIPTION} />
+        <PageHeader tight title="Data" description={DESCRIPTION} />
         {/* The empty state grows to fill a flex column; here it keeps its own height. */}
         <div>
           <EmptyState
@@ -63,7 +63,7 @@ export function DataSettingsPage({ tab, onTabChange }: DataSettingsPageProps) {
 
   return (
     <>
-      <PageHeader
+      <PageHeader tight
         title="Data"
         description={DESCRIPTION}
         actions={tab === "exports" ? <HeaderExport orgId={orgId} /> : undefined}

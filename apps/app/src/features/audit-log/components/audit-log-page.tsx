@@ -118,7 +118,7 @@ function AuditLog() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader tight
         title="Audit log"
         description={<Description />}
         actions={
@@ -152,7 +152,7 @@ export function AuditLogPage() {
         <AuditLog />
       ) : (
         <>
-          <PageHeader title="Audit log" description={<Description />} />
+          <PageHeader tight title="Audit log" description={<Description />} />
           <RestrictedState what="the audit log" />
         </>
       )}

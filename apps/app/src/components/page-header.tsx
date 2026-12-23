@@ -22,6 +22,8 @@ interface PageHeaderProps {
   inlineActions?: boolean;
   /** A detail page's way back, shown above the title and as the phone's back arrow. */
   crumbs?: readonly PageCrumb[];
+  /** A list page of the settings: its toolbar, tabs or table starts 20px under the head, 16px on a phone. */
+  tight?: boolean;
 }
 
 /** The head of every page. */
@@ -35,9 +37,11 @@ export function PageHeader({
   actionsFromMd = false,
   inlineActions = false,
   crumbs,
+  tight = false,
 }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-1">
+    // The shell spaces a page's parts 24px apart, 32px from a desktop up.
+    <header className={cn("flex flex-col gap-1", tight && "-mb-2 md:-mb-1 lg:-mb-3")}>
       {crumbs ? <Breadcrumbs items={crumbs} /> : null}
       {/* On a phone the buttons follow the description and the facts: the row lets them out to be ordered last. */}
       <div
