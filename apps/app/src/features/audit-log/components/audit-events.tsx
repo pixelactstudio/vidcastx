@@ -42,7 +42,12 @@ function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
       className: "w-64 whitespace-normal max-xl:w-auto",
       cell: (event) => (
         <TwoLines
-          first={<span title={event.actorLabel}>{actorName(event.actorLabel)}</span>}
+          // A name breaks between its words: the column is narrow from 768.
+          first={
+            <span title={event.actorLabel} className="wrap-break-word">
+              {actorName(event.actorLabel)}
+            </span>
+          }
           second={[ACTOR_KINDS[event.actorType], event.ipAddress].filter(Boolean).join(" · ")}
         />
       ),
