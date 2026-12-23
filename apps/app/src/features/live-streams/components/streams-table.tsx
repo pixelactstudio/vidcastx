@@ -50,16 +50,32 @@ const COLUMNS: Column<LiveStream>[] = [
       </Link>
     ),
   },
-  { key: "status", header: "Status", cell: (stream) => <LiveStatusBadge status={stream.status} quiet /> },
-  { key: "mode", header: "Mode", cell: (stream) => <ModeCell stream={stream} /> },
-  { key: "visibility", header: "Visibility", cell: (stream) => visibilityLabel(stream.visibility) },
-  { key: "created", header: "Created", cell: (stream) => <LocalDate value={stream.createdAt} /> },
+  {
+    key: "status",
+    header: "Status",
+    className: "xl:w-41 xl:min-w-41",
+    cell: (stream) => <LiveStatusBadge status={stream.status} quiet />,
+  },
+  { key: "mode", header: "Mode", className: "xl:w-64 xl:min-w-64", cell: (stream) => <ModeCell stream={stream} /> },
+  {
+    key: "visibility",
+    header: "Visibility",
+    className: "xl:w-30 xl:min-w-30",
+    cell: (stream) => visibilityLabel(stream.visibility),
+  },
+  {
+    key: "created",
+    header: "Created",
+    className: "xl:w-36 xl:min-w-36",
+    cell: (stream) => <LocalDate value={stream.createdAt} />,
+  },
 ];
 
 /** Only while a stream is being watched: the column would be empty otherwise. */
 const WATCHING: Column<LiveStream> = {
   key: "watching",
   header: "Watching",
+  className: "xl:w-30 xl:min-w-30",
   cell: (stream) => (stream.viewers === null ? "—" : stream.viewers.toLocaleString("en-US")),
 };
 
