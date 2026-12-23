@@ -35,6 +35,7 @@ function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnT
     liveRecordingEnabled: row.liveRecordingEnabled,
     liveReconnectWindowSeconds: row.liveReconnectWindowSeconds,
     liveRecordingVisibility: row.liveRecordingVisibility,
+    liveCaptionsEnabled: row.liveCaptionsEnabled,
     requireReview: row.requireReview,
     requireTwoFactor: row.requireTwoFactor,
     watchPageEnabled: row.watchPageEnabled,

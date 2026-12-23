@@ -27,10 +27,12 @@ export function useUpdateAiSettings() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return useMutation({
+    // One at a time: the page saves several sections at once and must end on the answer holding them all.
+    scope: { id: "ai-settings" },
     mutationFn: async (patch: AiSettingsPatch) => unwrap(await api.api.v1.ai.settings.patch(patch)),
     onSuccess: async (settings) => {
       queryClient.setQueryData(aiSettingsQueryOptions(orgId).queryKey, settings);
-      toast.success("AI settings saved");
+      toast.success("AI settings saved", { id: "ai-settings-saved" });
       await queryClient.invalidateQueries({ queryKey: [...queryKeys.ai(orgId), "usage"] });
     },
     onError: (error) => {

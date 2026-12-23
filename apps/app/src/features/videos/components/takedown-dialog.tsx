@@ -26,7 +26,7 @@ export function TakedownDialog({ videoId, open, onOpenChange }: TakedownDialogPr
           <DialogTitle>Take this video down?</DialogTitle>
           <DialogDescription>
             It stops playing on the watch page, in embeds and in playlists. The file and its stats are kept, its open
-            abuse reports are marked actioned, and owners and admins can restore playback.
+            abuse reports are marked dealt with, and owners and admins can restore playback.
           </DialogDescription>
         </DialogIconHeader>
         <Field>

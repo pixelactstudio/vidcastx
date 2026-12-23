@@ -9,24 +9,24 @@ An organization's videos, live streams, API keys and webhooks are shared by its 
 
 ![The members page with two members, their roles and join dates, and a pending invitation](/images/dashboard/members.webp)
 
-Every member can see who is in the organization: each person's name and email (with **(you)** next to yours), their **Role** and when they **Joined**. Members see **Everyone in this organization. Ask an admin to change roles.** at the top.
+Every member can see who is in the organization: each person's name and email (with **(you)** next to yours), their **Role** and when they **Joined**. **Search members** and the role menu narrow the list.
 
 Owners and admins can also:
 
 - change a member's role with the menu in the **Role** column,
-- remove a member with **Remove**, after confirming. The person loses access to the organization's videos; what they uploaded stays.
+- remove a member with **Remove from organization** in the row's menu, after confirming. The person loses access to the organization's videos; what they uploaded stays.
 
-Owners and admins also see a **Folders** column. **Everything** means the person sees the whole library; **Limited** lists the folders they see. Choose it to open **Folder access**: turn on **Limit to chosen folders**, tick the folders and choose **Save access**. A limited person sees only those folders and the folders inside them; videos outside any folder are hidden from them. Owners and admins always see everything. See [Folder access](/docs/organizations#folder-access).
+Owners and admins also see a **Two-factor** column, saying who has two-factor sign-in on, and a **Folders** column. **Everything** means the person sees the whole library; **Limited** says which or how many folders they see. Choose it to open **Folder access**: turn on **Limit to chosen folders**, tick the folders and choose **Save access**. A limited person sees only those folders and the folders inside them; videos outside any folder are hidden from them. Owners and admins always see everything. See [Folder access](/docs/organizations#folder-access).
 
-Some rows have no menu and no **Remove**: admins cannot change or remove owners, and nobody can change their own role or remove themselves (use [Leave organization](/docs/dashboard/account#leaving-an-organization) instead). You can give a role up to your own and no higher, so an admin can make admins but not owners.
+Some rows have no menus: admins cannot change or remove owners, and nobody can change their own role or remove themselves (use [Leave organization](/docs/dashboard/account#leaving-an-organization) instead). You can give a role up to your own and no higher, so an admin can make admins but not owners.
 
 ## Inviting people
 
 ![The Invite a member dialog with an email field and a role menu](/images/dashboard/invite-member.webp)
 
-Owners and admins choose **Invite**, enter the person's **Email**, pick a **Role** (the dialog says what each role can do) and choose **Send invitation**. Vidcastx emails them a link that works for 48 hours. The dialog then shows the same link with **Copy link**, so you can also send it yourself. If the server has no email set up, nothing is emailed: the dialog and the Members page say so, and copying the link is the way to invite; see [Email](/docs/self-hosting/email).
+Owners and admins choose **Invite member**, enter the person's **Email**, pick a **Role** (the dialog says what each role can do) and choose **Send invitation**. For a member or viewer, **Limit to chosen folders** gives them only the folders you tick (and the folders inside them) from the moment they accept. Vidcastx emails them a link that works for 48 hours. The dialog then shows the same link with **Copy link**, so you can also send it yourself. If the server has no email set up, nothing is emailed: the dialog and the Members page say so, and copying the link is the way to invite; see [Email](/docs/self-hosting/email).
 
-Invitations not yet accepted are listed under **Pending invitations** with the **Email**, **Role** and when they **Expire**. **Copy link** copies an invitation's link, **Resend** emails it again and gives it another 48 hours, and **Cancel** withdraws it, so its link stops working. An invitation past its date shows **Expired**; **Re-invite** sends a new one to the same address with the same role.
+Invitations not yet accepted are listed under **Pending invitations** with the **Email**, **Role**, **Folders**, who sent it and when it **Expires**. **Copy link** copies an invitation's link, **Resend** emails it again and gives it another 48 hours, and **Revoke** withdraws it, so its link stops working. An invitation past its date shows **Expired**; **Re-invite** sends a new one to the same address with the same role.
 
 ## Accepting an invitation
 
@@ -65,11 +65,11 @@ What each role can do in the dashboard:
 
 **Organization** (sidebar, **Settings**), or **Organization settings** in the menu under your name, has these sections.
 
-**General** holds the **Organization name** (up to 100 characters) and the **Slug**: 2 to 48 lowercase letters, digits and dashes, unique across this install. Owners and admins edit them and choose **Save**; members see them read-only. Members see the new name right away. The section also shows the **Organization ID** with a copy button, for use with the API.
+**General** holds the **Organization name** (up to 100 characters) and the **Slug**: 2 to 48 lowercase letters, digits and dashes, unique across this install. Owners and admins edit them and choose **Save changes**; members see them read-only. Members see the new name right away. The section also shows the **Organization ID** with a copy button, for use with the API.
 
-**Two-factor sign-in** (owners and admins) has **Require two-factor sign-in for every member**. You can turn it on only once your own account has [two-factor sign-in](/docs/dashboard/account#two-factor-authentication). See [Require two-factor sign-in](/docs/organizations#require-two-factor-sign-in).
+**Two-factor sign-in** (owners and admins) says how many members have not set it up, and has **Require two-factor sign-in for every member**. You can turn it on only once your own account has [two-factor sign-in](/docs/dashboard/account#two-factor-authentication). See [Require two-factor sign-in](/docs/organizations#require-two-factor-sign-in).
 
-**Email domains** (owners and admins) lists the domains whose new accounts join the organization. Enter an **Email domain**, choose the role people join as (**Member** or **Viewer**) and choose **Add domain**. Add the TXT record shown (copy its **name** and **value**) at your DNS provider, then choose **Verify**. The role menu changes the role for people who join later; **Remove** stops new people from joining. See [Email domains](/docs/organizations#email-domains).
+**Email domains** (owners and admins) lists the domains whose new accounts join the organization. Enter an **Email domain**, choose the role people join as (**Member** or **Viewer**) and choose **Add domain**. Add the TXT record shown (copy its **name** and **value**) at your DNS provider, then choose **Check now**. The role menu changes the role for people who join later; the bin button stops new people from joining. See [Email domains](/docs/organizations#email-domains).
 
 **Your membership** shows your role and has **Leave organization** (see [Account settings](/docs/dashboard/account#leaving-an-organization)).
 
@@ -81,4 +81,4 @@ What each role can do in the dashboard:
 
 ## Child organizations
 
-**Child organizations** (sidebar, **Settings**, owners and admins) lists the organizations under this one, with their members and videos. **New organization** creates one: you become its owner, and this organization's owners and admins act in it as admins. **Open** switches to it, **Rename** changes its name and **Delete** deletes it (after 30 days, like any organization). A child organization cannot have children of its own. See [Child organizations](/docs/organizations#child-organizations).
+**Child organizations** (sidebar, **Settings**, owners and admins) lists the organizations under this one, with their members, videos, storage used (measured hourly) and status. **Create child organization** creates one: you become its owner, and this organization's owners and admins act in it as admins. **Switch** opens it, and the row's menu has **Rename**, which changes its name, and **Delete**, which deletes it (after 30 days, like any organization). A child organization cannot have children of its own. See [Child organizations](/docs/organizations#child-organizations).

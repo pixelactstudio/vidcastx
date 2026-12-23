@@ -23,6 +23,7 @@ function fakeLiveServer(initial: LiveStream[], dvrMaxSeconds = 14_400) {
   const api = installFakeApi()
     .on("GET", "/api/v1/live-streams", () => reply(list(streams)))
     .on("GET", "/api/v1/live-streams/limits", () => reply({ dvrMaxSeconds }))
+    .on("GET", "/api/v1/organization/settings", () => reply({ liveCaptionsEnabled: false }))
     .on("GET", "/api/v1/live-streams/:id/health", () =>
       reply({ status: "active", health: null, framesInError: null, bitrateHistory: [] }),
     )

@@ -214,10 +214,10 @@ function videoDuration(video: Video, transcript: StoredTranscript): number {
 export async function transcribeInChunks(
   provider: TranscriptionProvider,
   bytes: Uint8Array,
-  { chunkSeconds, language }: { chunkSeconds: number; language: string | null },
+  { chunkSeconds, language, keywords }: { chunkSeconds: number; language: string | null; keywords?: readonly string[] },
 ): Promise<TranscriptionResult> {
   const chunks = splitMp3(bytes, chunkSeconds);
-  if (chunks.length === 1) return provider.transcribe(bytes, "audio.mp3", { language });
+  if (chunks.length === 1) return provider.transcribe(bytes, "audio.mp3", { language, keywords });
 
   let hint = language;
   let detected: string | null = null;
@@ -229,6 +229,7 @@ export async function transcribeInChunks(
   for (const chunk of chunks) {
     const result = await provider.transcribe(chunk.bytes, "audio.mp3", {
       language: hint,
+      keywords,
       durationSeconds: chunk.durationSeconds,
     });
     detected ??= result.language;
@@ -256,7 +257,11 @@ export async function transcribeInChunks(
   };
 }
 
-async function runTranscribe(video: Video, provider: TranscriptionProvider, tuning: AiTuning): Promise<StageOutcome> {
+async function runTranscribe(
+  video: Video,
+  provider: TranscriptionProvider,
+  { tuning, keywords }: { tuning: AiTuning; keywords: readonly string[] },
+): Promise<StageOutcome> {
   const audio = video.assets.find((a) => a.type === "audio");
   if (!audio) throw new Error("Video has no audio asset");
   const bytes = await objectStorage().readBytes(audio.storageKey);
@@ -265,6 +270,7 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider, tuni
   const result = await transcribeInChunks(provider, bytes, {
     chunkSeconds: tuning.sttChunkSeconds,
     language: video.aiLanguage,
+    keywords,
   });
   await db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -560,7 +566,8 @@ async function runJob(video: Video, job: PlannedJob, meter: TokenMeter, run: Run
   const tuning = aiTuning(config);
   switch (job.stage) {
     case "transcribe": {
-      return runTranscribe(video, requireProvider(providers.transcription, job.stage), tuning);
+      const provider = requireProvider(providers.transcription, job.stage);
+      return runTranscribe(video, provider, { tuning, keywords: run.extras.keywords });
     }
     case "translate": {
       if (!job.language) throw new Error("The translation job names no target language");
@@ -569,6 +576,7 @@ async function runJob(video: Video, job: PlannedJob, meter: TokenMeter, run: Run
       const outcome = await translateCaptionTrack(video, job.language, meteredTranslation(provider, meter), {
         batchSize: tuning.translationBatchSize,
         checkpoint,
+        keywords: run.extras.keywords,
       });
       // The track is saved: the progress has served its purpose.
       await markStage(job.id, { params: { language: job.language } });

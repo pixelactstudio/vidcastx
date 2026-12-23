@@ -6,6 +6,7 @@ import { presentExport, requestOrganizationExport } from "@server/exports/servic
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
+import type { HoldNote } from "./service";
 import { ExportResponse } from "../exports/model";
 import {
   heldVideos,
@@ -42,9 +43,18 @@ const HeldVideo = t.Object({
   status: t.String(),
   deletedAt: t.Nullable(t.Date()),
   legalHoldSince: t.Nullable(t.Date()),
+  heldBy: t.Nullable(t.String({ description: "Name of the person who placed the hold; null for an API key." })),
+  reason: t.Nullable(t.String({ description: "Why the hold was placed, as typed then." })),
+  thumbnailUrl: t.Nullable(t.String()),
 });
 
+const Reason = t.String({ minLength: 1, maxLength: 500, description: "Why, such as a case number." });
+
 const VideoIdsBody = t.Object({ videoIds: t.Array(t.String(), { minItems: 1, maxItems: MAX_HOLD_VIDEOS }) });
+const PlaceHoldsBody = t.Object({
+  videoIds: t.Array(t.String(), { minItems: 1, maxItems: MAX_HOLD_VIDEOS }),
+  reason: t.Optional(Reason),
+});
 const ChangedResponse = t.Object({ changed: t.Integer({ description: "Videos whose hold changed." }) });
 
 const Query = t.String({ minLength: 1, maxLength: 200, description: "Words as in a web search, or part of a title." });
@@ -63,6 +73,14 @@ const DiscoveryMatch = t.Object({
 /** One audit event for a change to the holds of many videos. */
 function holdChange(orgId: string, action: string, changed: number, details: Record<string, AuditDetail> = {}) {
   return { orgId, action, targetType: "organization", targetId: orgId, details: { videos: changed, ...details } };
+}
+
+function holdNote(userId: string | null, reason: string | undefined): HoldNote {
+  return { by: userId, reason: reason?.trim() || null };
+}
+
+function reasonDetail(reason: string | null): Record<string, AuditDetail> {
+  return reason === null ? {} : { reason };
 }
 
 /** Matches shown by a search; an export or a hold covers up to `DISCOVERY_MAX_VIDEOS`. */
@@ -137,8 +155,13 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   .post(
     "/legal-holds",
     async function placeLegalHolds({ principal, body, request }) {
-      const changed = await setVideoHolds(principal.orgId, body.videoIds, true);
-      await recordAudit(principal, request, holdChange(principal.orgId, "video.legal_hold_placed", changed));
+      const note = holdNote(principal.userId, body.reason);
+      const changed = await setVideoHolds(principal.orgId, body.videoIds, note);
+      await recordAudit(
+        principal,
+        request,
+        holdChange(principal.orgId, "video.legal_hold_placed", changed, reasonDetail(note.reason)),
+      );
       return { changed };
     },
     {
@@ -147,7 +170,7 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
         description:
           "A held video stays in the trash and cannot be deleted for good until an owner lifts the hold. Ids of other organizations' videos are ignored.",
       }),
-      body: VideoIdsBody,
+      body: PlaceHoldsBody,
       response: { 200: ChangedResponse, ...inputErrors },
     },
   )
@@ -155,7 +178,7 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
     "/legal-holds/release",
     async function releaseLegalHolds({ principal, body, request, status }) {
       if (principal.role !== "owner") return status(403, { error: "Only an owner can lift a legal hold" });
-      const changed = await setVideoHolds(principal.orgId, body.videoIds, false);
+      const changed = await setVideoHolds(principal.orgId, body.videoIds, null);
       await recordAudit(principal, request, holdChange(principal.orgId, "video.legal_hold_lifted", changed));
       return { changed };
     },
@@ -190,15 +213,19 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
     "/discovery/holds",
     async function holdDiscoveryMatches({ principal, body, request }) {
       const matches = await discoverVideos(principal.orgId, body.query);
+      const note = holdNote(principal.userId, body.reason);
       const changed = await setVideoHolds(
         principal.orgId,
         matches.map((match) => match.id),
-        true,
+        note,
       );
       await recordAudit(
         principal,
         request,
-        holdChange(principal.orgId, "video.legal_hold_placed", changed, { query: body.query }),
+        holdChange(principal.orgId, "video.legal_hold_placed", changed, {
+          query: body.query,
+          ...reasonDetail(note.reason),
+        }),
       );
       return { changed };
     },
@@ -207,7 +234,7 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
       detail: operation("Organization", "Put every match of a search under a legal hold", {
         description: "Holds every video `GET /discovery` would match for `query`.",
       }),
-      body: t.Object({ query: Query }),
+      body: t.Object({ query: Query, reason: t.Optional(Reason) }),
       response: { 200: ChangedResponse, ...inputErrors },
     },
   )

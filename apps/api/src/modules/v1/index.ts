@@ -12,6 +12,7 @@ import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
 import { ltiPlatformController } from "./lti";
 import { meController } from "./me";
+import { memberSecurityController } from "./member-security";
 import { notificationPreferencesController } from "./notification-preferences";
 import { organizationDomainController } from "./organization-domains";
 import { adminOrganizationLimitsController, organizationLimitsController } from "./organization-limits";
@@ -66,6 +67,7 @@ const v1Router = new Elysia({
   .use(organizationDomainController)
   .use(subOrganizationController)
   .use(folderAccessController)
+  .use(memberSecurityController)
   .use(meController)
   .use(profilePhotoController)
   .use(avatarController)

@@ -12,7 +12,7 @@ test("an invited person signs up from the email and joins the organization", asy
 
   await signInAs(page, owner);
   await page.goto("/members");
-  await page.getByRole("button", { name: "Invite" }).click();
+  await page.getByRole("button", { name: "Invite member" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a member" });
   await dialog.getByLabel("Email").fill(invitee);
   await dialog.getByRole("button", { name: "Send invitation" }).click();

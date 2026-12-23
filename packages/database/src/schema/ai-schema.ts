@@ -126,6 +126,8 @@ export const aiOrgSettings = pgTable("ai_org_settings", {
   tagsEnabled: boolean("tags_enabled").default(false).notNull(),
   /** Extra instructions for chapters, summary and tags (tone, terms, audience). */
   instructions: text("instructions"),
+  /** Names and terms the organization teaches the AI (product names, people), spelled as they should be written. */
+  keywords: text("keywords").array().default([]).notNull(),
   /** What to extract from every transcript; null turns extraction off. */
   extractionPrompt: text("extraction_prompt"),
   /** JSON Schema of the extraction's result; null: `{ "answer": string }`. */

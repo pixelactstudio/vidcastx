@@ -72,7 +72,7 @@ function changedLabel(changed: number): string {
 export function usePlaceHolds(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (target: { videoIds: string[] } | { query: string }) =>
+    mutationFn: async (target: { videoIds: string[]; reason: string } | { query: string; reason: string }) =>
       "query" in target
         ? unwrap(await api.api.v1.organization.discovery.holds.post(target))
         : unwrap(await api.api.v1.organization["legal-holds"].post(target)),

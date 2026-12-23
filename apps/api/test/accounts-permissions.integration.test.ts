@@ -7,6 +7,7 @@ import { db } from "@vidcastx/database/client";
 import { organizationDomains } from "@vidcastx/database/schema/access-schema";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 import { insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -219,6 +220,15 @@ describe("sub-organizations (MKT-21)", () => {
 
     const list = await children.get({ headers: owner.headers });
     expect(list.data?.organizations.map((org) => org.id)).toEqual([childId]);
+    expect(list.data?.organizations[0]?.storageBytes).toBeNull();
+
+    // The newest measurement counts.
+    await db.insert(organizationUsageDaily).values([
+      { orgId: childId, day: "2026-12-01", storageBytes: 10 },
+      { orgId: childId, day: "2026-12-02", storageBytes: 25 },
+    ]);
+    const measured = await children.get({ headers: owner.headers });
+    expect(measured.data?.organizations[0]?.storageBytes).toBe(25);
 
     // Another owner of the parent, not a member of the child, opens it through the parent.
     const coOwner = await createSession({ role: "owner", orgId: owner.orgId });

@@ -35,15 +35,24 @@ export function limitsPatch(values: AiLimitsValues): AiSettingsPatch {
 }
 
 export function outputsValues(settings: AiSettings): AiOutputsValues {
-  return { tagsEnabled: settings.tagsEnabled, instructions: settings.instructions ?? "" };
+  return {
+    tagsEnabled: settings.tagsEnabled,
+    instructions: settings.instructions ?? "",
+    keywords: settings.keywords,
+  };
 }
 
 export function outputsPatch(values: AiOutputsValues): AiSettingsPatch {
-  return { tagsEnabled: values.tagsEnabled, instructions: blankToNull(values.instructions) };
+  return {
+    tagsEnabled: values.tagsEnabled,
+    instructions: blankToNull(values.instructions),
+    keywords: values.keywords,
+  };
 }
 
 export function extractionValues(settings: AiSettings): AiExtractionValues {
   return {
+    extract: settings.extractionPrompt !== null,
     extractionPrompt: settings.extractionPrompt ?? "",
     extractionSchema: settings.extractionSchema ? JSON.stringify(settings.extractionSchema, null, 2) : "",
   };
@@ -61,7 +70,7 @@ function jsonObject(text: string): Record<string, unknown> | null {
 
 export function extractionPatch(values: AiExtractionValues): AiSettingsPatch {
   return {
-    extractionPrompt: blankToNull(values.extractionPrompt),
+    extractionPrompt: values.extract ? blankToNull(values.extractionPrompt) : null,
     extractionSchema: jsonObject(values.extractionSchema),
   };
 }

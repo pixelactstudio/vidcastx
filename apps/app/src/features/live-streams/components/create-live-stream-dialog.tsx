@@ -27,7 +27,7 @@ import {
   DVR_CEILING_SECONDS,
   toCreateBody,
 } from "#app/features/live-streams/validator/live-stream-schema";
-import { useActiveOrg } from "#app/features/organizations";
+import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
 
 const ID_PREFIX = "live-create";
 
@@ -41,6 +41,8 @@ interface CreateLiveStreamDialogProps {
 export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateLiveStreamDialogProps) {
   const { id: orgId } = useActiveOrg();
   const limits = useQuery(liveLimitsQueryOptions(orgId, open));
+  const settings = useQuery({ ...organizationSettingsQueryOptions(orgId), enabled: open });
+  const captionsByDefault = settings.data?.liveCaptionsEnabled === true;
   // Until the server's limit is in (or if it cannot be read), the API's own ceiling; the API checks either way.
   const dvrMaxSeconds = limits.data?.dvrMaxSeconds ?? DVR_CEILING_SECONDS;
   const dvrMaxMinutes = Math.floor(dvrMaxSeconds / 60);
@@ -57,6 +59,11 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
   useEffect(() => {
     if (open) form.reset(DEFAULT_LIVE_STREAM_FORM);
   }, [open, form]);
+
+  // After the reset above: the organization's default, which the switch can still turn off.
+  useEffect(() => {
+    if (open && captionsByDefault) form.setFieldValue("liveCaptions", true);
+  }, [open, captionsByDefault, form]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

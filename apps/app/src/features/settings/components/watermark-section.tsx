@@ -1,26 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateWatermark, watermarkQueryOptions } from "#app/features/settings/api/watermark";
-import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
-import {
-  WATERMARK_POSITION_LABELS,
-  WatermarkPositionSchema,
-  WatermarkSchema,
-} from "#app/features/settings/validator/watermark-schema";
+import { SaveRegistration } from "#app/features/settings/components/save-registration";
+import { SettingsSection } from "#app/features/settings/components/settings-section";
+import { WATERMARK_POSITION_LABELS, WatermarkSchema } from "#app/features/settings/validator/watermark-schema";
 
 interface Watermark {
   text: string | null;
   position: keyof typeof WATERMARK_POSITION_LABELS;
   opacity: number;
 }
-
-const POSITIONS = WatermarkPositionSchema.options;
 
 function WatermarkForm({ orgId, watermark, canEdit }: { orgId: string; watermark: Watermark; canEdit: boolean }) {
   const update = useUpdateWatermark(orgId);
@@ -46,65 +40,119 @@ function WatermarkForm({ orgId, watermark, canEdit }: { orgId: string; watermark
   return (
     <SettingsSection
       title="Watermark"
-      description="Text burned into every rendition of the videos processed from now on. Videos already ready keep theirs."
+      description="Text burned into every rendition of the videos processed from now on. Videos already ready keep theirs. A video can take its own text or none through the API."
       onSubmit={() => {
         void form.handleSubmit();
       }}
-      footer={
-        <>
-          <SectionHint>A video can take its own text or none through the API, before it is processed.</SectionHint>
-          {canEdit ? (
-            <form.AppForm>
-              <form.Subscribe selector={(state) => state.isDirty}>
-                {(isDirty) => (
-                  <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
-                    Save
-                  </form.SubmitButton>
-                )}
-              </form.Subscribe>
-            </form.AppForm>
-          ) : null}
-        </>
-      }
     >
-      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
-        <form.AppField name="text">
-          {(field) => (
-            <field.TextField
-              label="Watermark text"
-              placeholder="No watermark"
-              description="One line, up to 100 characters. Empty: no watermark."
-            />
-          )}
-        </form.AppField>
-        <form.Field name="position">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="watermark-position">Position</FieldLabel>
-              <NativeSelect
-                id="watermark-position"
-                className="w-full"
-                value={field.state.value}
-                onChange={(event) => {
-                  const position = WatermarkPositionSchema.safeParse(event.target.value);
-                  if (position.success) field.handleChange(position.data);
-                }}
+      <fieldset disabled={!canEdit} className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <div className="flex flex-col gap-4">
+          <form.AppField name="text">
+            {(field) => (
+              <field.TextField
+                label="Watermark text"
+                placeholder="No watermark"
+                description="One line, up to 100 characters. Empty: no watermark."
+              />
+            )}
+          </form.AppField>
+          <div className="flex flex-wrap items-start gap-4">
+            <form.Field name="position">
+              {(field) => <PositionGrid value={field.state.value} onChange={field.handleChange} />}
+            </form.Field>
+            <div className="min-w-40 flex-1">
+              <form.AppField name="opacity">
+                {(field) => <field.TextField label="Opacity (%)" description="10 to 100." />}
+              </form.AppField>
+            </div>
+          </div>
+        </div>
+        <form.Subscribe selector={(state) => state.values}>
+          {(values) => (
+            <div
+              aria-hidden
+              className="bg-media-placeholder relative aspect-video self-start overflow-hidden rounded-lg"
+            >
+              <span className="bg-media-chip text-media-fg absolute top-2 left-2 rounded-sm px-1.5 text-xs">
+                Preview
+              </span>
+              <span
+                className={cn("text-media-fg absolute truncate px-2 py-1 text-xs", PREVIEW_PLACES[values.position])}
+                style={{ opacity: Number(values.opacity) / 100 }}
               >
-                {POSITIONS.map((position) => (
-                  <NativeSelectOption key={position} value={position}>
-                    {WATERMARK_POSITION_LABELS[position]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <FieldDescription>Corners keep a small margin from the edge.</FieldDescription>
-            </Field>
+                {values.text}
+              </span>
+            </div>
           )}
-        </form.Field>
-        <form.AppField name="opacity">
-          {(field) => <field.TextField label="Opacity (%)" description="10 to 100. White text with a dark outline." />}
-        </form.AppField>
+        </form.Subscribe>
       </fieldset>
+      <form.Subscribe selector={(state) => state.isDirty}>
+        {(isDirty) => (
+          <SaveRegistration
+            dirty={canEdit && isDirty}
+            onSave={() => {
+              void form.handleSubmit();
+            }}
+          />
+        )}
+      </form.Subscribe>
     </SettingsSection>
+  );
+}
+
+const PREVIEW_PLACES: Record<Watermark["position"], string> = {
+  "top-left": "top-8 left-0",
+  "top-right": "top-0 right-0",
+  "bottom-left": "bottom-0 left-0",
+  "bottom-right": "right-0 bottom-0",
+  center: "inset-x-0 top-1/2 -translate-y-1/2 text-center",
+};
+
+/** The watermark's places laid out as on the picture; the cells between them hold nothing. */
+const GRID = [
+  { cell: "a", position: "top-left" },
+  { cell: "b", position: null },
+  { cell: "c", position: "top-right" },
+  { cell: "d", position: null },
+  { cell: "e", position: "center" },
+  { cell: "f", position: null },
+  { cell: "g", position: "bottom-left" },
+  { cell: "h", position: null },
+  { cell: "i", position: "bottom-right" },
+] as const;
+
+function PositionGrid({
+  value,
+  onChange,
+}: {
+  value: Watermark["position"];
+  onChange: (position: Watermark["position"]) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col">
+      <legend className="mb-1.5 text-sm font-medium">Position</legend>
+      <div className="grid w-28 grid-cols-3 gap-1 rounded-lg border p-1">
+        {GRID.map(({ cell, position }) =>
+          position ? (
+            <label key={cell} className="cursor-pointer">
+              <input
+                type="radio"
+                name="watermark-position"
+                className="peer sr-only"
+                aria-label={WATERMARK_POSITION_LABELS[position]}
+                checked={value === position}
+                onChange={() => {
+                  onChange(position);
+                }}
+              />
+              <span className="bg-secondary peer-checked:bg-primary peer-focus-visible:ring-ring/50 block h-5 rounded-sm peer-focus-visible:ring-2" />
+            </label>
+          ) : (
+            <span key={cell} aria-hidden />
+          ),
+        )}
+      </div>
+    </fieldset>
   );
 }
 

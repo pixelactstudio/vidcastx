@@ -142,6 +142,8 @@ export const LiveStreamService = {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
     }
     const defaults = (await resolveOrgDefaults(orgId)).live;
+    // The organization's default gives way to a requested low latency and to a server without speech-to-text.
+    const liveCaptions = data.liveCaptions ?? (defaults.captions && data.latency !== "low" && liveCaptionsAvailable());
     const id = generateId("ls");
     const { streamKey, hash } = generateStreamKey(id);
 
@@ -166,12 +168,12 @@ export const LiveStreamService = {
           visibility: data.visibility ?? defaults.visibility,
           mode: data.mode ?? "standard",
           // Live captions need standard latency: a low-latency default gives way to them.
-          latency: data.latency ?? (data.liveCaptions ? "standard" : defaults.latency),
+          latency: data.latency ?? (liveCaptions ? "standard" : defaults.latency),
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? defaults.reconnectWindowSeconds,
           dvrWindowSeconds: data.dvrWindowSeconds ?? defaults.dvrWindowSeconds,
           recordingEnabled: data.recordingEnabled ?? defaults.recordingEnabled,
           recordingVisibility: data.recordingVisibility ?? null,
-          liveCaptions: data.liveCaptions ?? false,
+          liveCaptions,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
           webrtcPlayback: data.webrtcPlayback ?? false,
           externalId: data.externalId ?? null,

@@ -24,6 +24,10 @@ The server can set limits of its own, shown under each field. The lower one appl
 
 **Instructions** is added to the prompts for chapters, summaries and tags, for example _Write for engineers. Call the product Acme Cloud._ The built-in rules still apply, so a video's own content cannot override them.
 
+## Keywords
+
+**Keywords** are names and terms the AI should spell right, such as products and people. Speech-to-text providers that take a prompt get them, and so do the chapters, summary, tags and caption translation requests. In the API: `keywords` on `PATCH /v1/ai/settings`. Live captions do not use them.
+
 ## Structured extraction
 
 **What to extract** is a question every video is asked, such as _List the people who speak and the overall sentiment._ Leave it empty to turn extraction off.

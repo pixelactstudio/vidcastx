@@ -52,8 +52,22 @@ export function effectiveLimits(
 /** What the tags and extraction stages of one organization's runs need. */
 export interface OrgAiExtras {
   tags: boolean;
+  /** For the chapters, summary and tags prompts: the organization's instructions, its keywords included. */
   instructions: string | null;
+  /** Names and terms, for transcription and translation. */
+  keywords: string[];
   extraction: { prompt: string; schema: ExtractionNode } | null;
+}
+
+function withKeywordLine(instructions: string | null, keywords: readonly string[]): string | null {
+  if (keywords.length === 0) return instructions;
+  const line = `Names and terms this organization uses; spell them exactly: ${keywords.join(", ")}.`;
+  return instructions ? `${instructions}\n${line}` : line;
+}
+
+/** Trimmed, distinct keywords, in the order given. */
+function cleanKeywords(keywords: readonly string[]): string[] {
+  return [...new Set(keywords.map((keyword) => keyword.trim()).filter(Boolean))];
 }
 
 /** The settings a run reads. An extraction whose stored schema no longer checks is off. */
@@ -61,7 +75,8 @@ export function extrasFromRow(row: AiOrgSettingsRow): OrgAiExtras {
   const schema = row.extractionPrompt ? extractionNode(row.extractionSchema) : null;
   return {
     tags: row.tagsEnabled,
-    instructions: row.instructions,
+    instructions: withKeywordLine(row.instructions, row.keywords),
+    keywords: row.keywords,
     extraction: row.extractionPrompt && schema ? { prompt: row.extractionPrompt, schema } : null,
   };
 }
@@ -102,6 +117,7 @@ export const AiOrgSettingsService = {
       .update(aiOrgSettings)
       .set({
         ...patch,
+        keywords: patch.keywords && cleanKeywords(patch.keywords),
         instructions: blankToNull(patch.instructions),
         extractionPrompt: blankToNull(patch.extractionPrompt),
       })

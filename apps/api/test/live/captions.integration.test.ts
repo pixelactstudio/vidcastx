@@ -63,6 +63,25 @@ describe("turning live captions on", () => {
     expect(updated.data).toMatchObject({ liveCaptions: false, liveCaptionsLanguage: "es" });
   });
 
+  it("takes the organization's default when the request does not say", async () => {
+    useSpeechToText();
+    const { headers } = await createSession();
+    await api.v1.organization.settings.patch({ liveCaptionsEnabled: true, liveLatency: "low" }, { headers });
+
+    const captioned = await liveApi.post({ name: "Keynote" }, { headers });
+    expect(captioned.data).toMatchObject({ liveCaptions: true, latency: "standard" });
+    const declined = await liveApi.post({ name: "Keynote", liveCaptions: false }, { headers });
+    expect(declined.data).toMatchObject({ liveCaptions: false, latency: "low" });
+    const lowLatency = await liveApi.post({ name: "Keynote", latency: "low" }, { headers });
+    expect(lowLatency.data).toMatchObject({ liveCaptions: false, latency: "low" });
+
+    setAiConfig(AI_OFF);
+    const unconfigured = await liveApi.post({ name: "Keynote" }, { headers });
+    expect(unconfigured.data).toMatchObject({ liveCaptions: false, latency: "low" });
+    const refused = await api.v1.organization.settings.patch({ liveCaptionsEnabled: true }, { headers });
+    expect(refused.status).toBe(400);
+  });
+
   it("is refused without a speech-to-text provider, on create and on update", async () => {
     const { headers } = await createSession();
     const refused = await liveApi.post({ name: "Keynote", liveCaptions: true }, { headers });

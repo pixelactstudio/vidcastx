@@ -235,6 +235,9 @@ export const videos = pgTable(
     deletedAt: timestamp("deleted_at"), // The timestamp when the video was deleted
     /** When a legal hold was put on this video (MKT-18): it cannot be deleted for good while set. */
     legalHoldAt: timestamp("legal_hold_at"),
+    /** Who placed the hold (null: an API key, or an account since deleted) and why. Cleared when lifted. */
+    legalHoldBy: text("legal_hold_by").references(() => user.id, { onDelete: "set null" }),
+    legalHoldReason: text("legal_hold_reason"),
     /** This video's own watermark text (MKT-37), burned in when it is transcoded. Null: the organization's. */
     watermarkText: text("watermark_text"),
     /** No watermark on this video, whatever the organization sets. */
@@ -245,6 +248,7 @@ export const videos = pgTable(
     index("video_status_idx").on(table.status),
     index("video_folderId_idx").on(table.folderId),
     index("video_uploaderId_idx").on(table.uploaderId),
+    index("video_legalHoldBy_idx").on(table.legalHoldBy),
     index("video_replacesVideoId_idx")
       .on(table.replacesVideoId)
       .where(sql`${table.replacesVideoId} IS NOT NULL`),

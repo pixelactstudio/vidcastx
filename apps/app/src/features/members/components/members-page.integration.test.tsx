@@ -91,6 +91,11 @@ function fakeOrganizationServer(initialMembers: MemberFixture[], initialInvitati
         folders: FOLDERS,
       }),
     )
+    .on("GET", "/api/v1/organization/two-factor", () =>
+      reply({
+        members: members.map((member) => ({ userId: member.userId, twoFactorEnabled: member.role === "owner" })),
+      }),
+    )
     .on("GET", `${AUTH}/list-members`, () =>
       reply({ members: members.map((member) => memberRow(member)), total: members.length }),
     )
@@ -142,7 +147,9 @@ describe("Members page", () => {
     await screen.findByRole("row", { name: /Maya Member/ });
 
     expect(
-      within(screen.getByRole("row", { name: /Maya Member/ })).getByRole("button", { name: "Remove" }),
+      within(screen.getByRole("row", { name: /Maya Member/ })).getByRole("button", {
+        name: "Actions for Maya Member",
+      }),
     ).toBeVisible();
     expect(within(screen.getByRole("row", { name: /Olivia Owner/ })).queryByRole("button")).not.toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Adam Admin/ })).queryByRole("button")).not.toBeInTheDocument();
@@ -167,9 +174,9 @@ describe("Members page", () => {
     await renderInApp(<MembersPage currentUserId={MEMBER.userId} emailDelivery="smtp" />, { role: "member" });
 
     await screen.findByRole("row", { name: /Olivia Owner/ });
-    expect(screen.queryByRole("button", { name: "Invite" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invite member" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Role of/ })).not.toBeInTheDocument();
     expect(api.requestsTo("GET", `${AUTH}/list-invitations`)).toHaveLength(0);
   });
 
@@ -198,10 +205,13 @@ describe("Members page", () => {
     });
 
     await user.click(
-      within(await screen.findByRole("row", { name: /Maya Member/ })).getByRole("button", { name: "Remove" }),
+      within(await screen.findByRole("row", { name: /Maya Member/ })).getByRole("button", {
+        name: "Actions for Maya Member",
+      }),
     );
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove this member?" });
-    expect(within(confirm).getByText(/Maya Member loses access/)).toBeVisible();
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from organization" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove Maya Member?" });
+    expect(within(confirm).getByText(/lose access to this organization/)).toBeVisible();
     await user.click(within(confirm).getByRole("button", { name: "Remove member" }));
 
     await waitFor(() => {
@@ -219,7 +229,7 @@ describe("Members page", () => {
     });
     await screen.findByRole("row", { name: /Olivia Owner/ });
 
-    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await user.click(screen.getByRole("button", { name: "Invite member" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
     await user.type(within(dialog).getByLabelText("Email"), "  new.hire@acme.test ");
     await user.selectOptions(within(dialog).getByLabelText("Role"), "Admin");
@@ -247,7 +257,7 @@ describe("Members page", () => {
     });
     await screen.findByRole("row", { name: /Olivia Owner/ });
 
-    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await user.click(screen.getByRole("button", { name: "Invite member" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
     expect(await within(dialog).findByText("Enter an email address")).toBeVisible();
@@ -258,15 +268,15 @@ describe("Members page", () => {
     expect(api.requestsTo("POST", `${AUTH}/invite-member`)).toHaveLength(0);
   });
 
-  test("cancels a pending invitation", async () => {
+  test("revokes a pending invitation", async () => {
     const api = fakeOrganizationServer([OWNER], [{ id: "inv_1", email: "pending@acme.test", role: "member" }]);
     const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
       role: "owner",
     });
 
     const pending = within(await screen.findByRole("region", { name: "Pending invitations" }));
-    expect(pending.getByText("Dec 15, 2099")).toBeVisible();
-    await user.click(pending.getByRole("button", { name: "Cancel" }));
+    expect(pending.getByText(/^in \d+ days$/)).toBeVisible();
+    await user.click(pending.getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => {
       expect(screen.queryByRole("region", { name: "Pending invitations" })).not.toBeInTheDocument();
@@ -283,7 +293,7 @@ describe("Members page", () => {
     });
     expect(await screen.findByText(/This server has no email set up, so invitations are not emailed/)).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await user.click(screen.getByRole("button", { name: "Invite member" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
     await user.type(within(dialog).getByLabelText("Email"), "new.hire@acme.test");
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
@@ -300,7 +310,7 @@ describe("Members page", () => {
       role: "owner",
     });
     await screen.findByRole("row", { name: /Olivia Owner/ });
-    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await user.click(screen.getByRole("button", { name: "Invite member" }));
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getByText(/uploads and edits videos/)).toBeVisible();
@@ -381,6 +391,30 @@ describe("Members page", () => {
     expect(api.requestsTo("PUT", "/api/v1/folder-access/:userId")[0]?.body).toEqual({
       restricted: true,
       folderIds: ["fld_launch"],
+    });
+  });
+
+  test("invites a viewer limited to chosen folders", async () => {
+    const api = fakeOrganizationServer([OWNER]);
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
+    await screen.findByRole("row", { name: /Olivia Owner/ });
+
+    await user.click(screen.getByRole("button", { name: "Invite member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Invite a member" }));
+    await user.type(dialog.getByLabelText("Email"), "sam@acme.test");
+    await user.selectOptions(dialog.getByLabelText("Role"), "Viewer");
+    await user.click(dialog.getByRole("switch", { name: "Limit to chosen folders" }));
+    await user.click(dialog.getByRole("button", { name: "Send invitation" }));
+    expect(await dialog.findByText("Choose at least one folder")).toBeVisible();
+    await user.click(dialog.getByRole("checkbox", { name: "Launch" }));
+    await user.click(dialog.getByRole("button", { name: "Send invitation" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${AUTH}/invite-member`).map((request) => request.body)).toEqual([
+        { email: "sam@acme.test", role: "viewer", folderIds: "fld_launch", organizationId: TEST_ORG.id },
+      ]);
     });
   });
 

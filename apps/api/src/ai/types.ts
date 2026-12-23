@@ -35,6 +35,8 @@ export interface VideoInsights {
 export interface TranscribeOptions {
   /** Spoken language (BCP 47) to tell the model; absent or null lets it detect the language. */
   language?: string | null;
+  /** Names and terms to expect, for models that take a prompt. */
+  keywords?: readonly string[];
   /** Length of the audio when known, for models that report none. */
   durationSeconds?: number;
 }
@@ -80,6 +82,8 @@ export interface TranslationBatch {
   sourceLanguage: string;
   targetLanguage: string;
   cues: TranslationCue[];
+  /** Names and terms to keep as written. */
+  keywords?: readonly string[];
 }
 
 export interface TranslationProvider {

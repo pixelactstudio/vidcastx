@@ -29,6 +29,7 @@ export const MediaDefaultsSchema = z.object({
   defaultMp4Support: z.enum(["none", "capped-1080p", "audio-only"]),
   /** "" is the transcoder's own `TRANSCODE_MAX_HEIGHT`. */
   maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
+  encodingPreset: z.enum(["economy", "standard", "high"]),
   hevcEnabled: z.boolean(),
   av1Enabled: z.boolean(),
   hlsEncryption: z.boolean(),
@@ -71,6 +72,7 @@ export const LiveDefaultsSchema = z.object({
   liveLatency: z.enum(["standard", "low"]),
   liveDvrWindowMinutes: z.number().int("Use whole minutes").min(0, "Use 0 or more"),
   liveRecordingEnabled: z.boolean(),
+  liveCaptionsEnabled: z.boolean(),
   liveReconnectWindowSeconds: z.number().int("Use whole seconds").min(0, "Use 0 or more").max(1800, "Use at most 1800"),
   /** `stream`: a recording takes its stream's visibility. */
   liveRecordingVisibility: z.enum(["stream", "private", "public"]),

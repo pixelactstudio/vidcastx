@@ -29,14 +29,24 @@ export type AiLimitsValues = z.infer<typeof AiLimitsSchema>;
 export const AiOutputsSchema = z.object({
   tagsEnabled: z.boolean(),
   instructions: z.string().max(2000, "Use at most 2,000 characters"),
+  keywords: z
+    .array(z.string().max(60, "Keep each keyword to 60 characters or fewer"))
+    .max(100, "Use at most 100 keywords"),
 });
 export type AiOutputsValues = z.infer<typeof AiOutputsSchema>;
 
-export const AiExtractionSchema = z.object({
-  extractionPrompt: z.string().max(4000, "Use at most 4,000 characters"),
-  extractionSchema: z
-    .string()
-    .max(20_000, "Use at most 20,000 characters")
-    .refine(isJsonObjectText, "Enter a JSON Schema object, or leave it empty"),
-});
+export const AiExtractionSchema = z
+  .object({
+    /** Off: nothing is extracted, whatever the prompt holds. */
+    extract: z.boolean(),
+    extractionPrompt: z.string().max(4000, "Use at most 4,000 characters"),
+    extractionSchema: z
+      .string()
+      .max(20_000, "Use at most 20,000 characters")
+      .refine(isJsonObjectText, "Enter a JSON Schema object, or leave it empty"),
+  })
+  .refine((values) => !values.extract || values.extractionPrompt.trim() !== "", {
+    path: ["extractionPrompt"],
+    message: "Say what to extract",
+  });
 export type AiExtractionValues = z.infer<typeof AiExtractionSchema>;

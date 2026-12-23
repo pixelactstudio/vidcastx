@@ -14,3 +14,8 @@ export const DiscoverySchema = z.object({
   query: z.string().trim().min(1, "Enter words to search for").max(200, "Use at most 200 characters"),
 });
 export type DiscoveryValues = z.infer<typeof DiscoverySchema>;
+
+/** Why a legal hold is placed, kept with each video it covers. */
+export const HoldReasonSchema = z.object({
+  reason: z.string().trim().min(1, "Say why, such as a case number").max(500, "Use at most 500 characters"),
+});

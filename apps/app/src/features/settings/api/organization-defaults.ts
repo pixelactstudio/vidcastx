@@ -11,10 +11,12 @@ export function useUpdateOrganizationSettings() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return useMutation({
+    // One at a time: a page saving several sections at once then ends on the answer holding them all.
+    scope: { id: "organization-settings" },
     mutationFn: async (patch: OrganizationSettingsPatch) => unwrap(await api.api.v1.organization.settings.patch(patch)),
     onSuccess: (settings) => {
       queryClient.setQueryData(organizationSettingsQueryOptions(orgId).queryKey, settings);
-      toast.success("Settings saved");
+      toast.success("Settings saved", { id: "settings-saved" });
     },
     onError: (error) => {
       console.error("Could not save the settings", error);
