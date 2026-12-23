@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, DotsVertical, Download01, Pin01, Pin02 } from "@untitledui/icons";
+import { ChevronDown, DotsVertical, Download01, Globe01, Lock01, Pin01, Pin02 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
 import {
@@ -92,7 +92,7 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
         Move
       </Button>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" disabled={busy} />}>
+        <DropdownMenuTrigger render={<Button variant="outline" className="max-md:hidden" disabled={busy} />}>
           Visibility
           <ChevronDown />
         </DropdownMenuTrigger>
@@ -169,6 +169,24 @@ export function BulkActionBar({ videos, selection, canManage, folderId }: BulkAc
           >
             <Pin02 />
             Unpin
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "visibility", visibility: "public" });
+            }}
+          >
+            <Globe01 />
+            Make public
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => {
+              run({ kind: "visibility", visibility: "private" });
+            }}
+          >
+            <Lock01 />
+            Make private
           </DropdownMenuItem>
           <AddVideosToPlaylistSubmenu videoIds={selection.ids} onAdded={selection.clear} />
           <DropdownMenuItem

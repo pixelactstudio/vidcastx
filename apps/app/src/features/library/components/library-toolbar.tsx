@@ -57,7 +57,10 @@ export function LibraryToolbar({
         }}
       />
       <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onValueChange={onSortChange} />
-      <ViewSwitch view={view} onViewChange={onViewChange} />
+      {/* A phone has one layout. */}
+      <div className="max-md:hidden">
+        <ViewSwitch view={view} onViewChange={onViewChange} />
+      </div>
     </Toolbar>
   );
 }

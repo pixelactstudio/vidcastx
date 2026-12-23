@@ -6,14 +6,10 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { ListRow } from "#app/components/list-row";
-import { LocalDate } from "#app/components/local-date";
 import { Section } from "#app/components/section";
-import { Thumbnail } from "#app/components/thumbnail";
-import { VideoActionsMenu } from "#app/features/library";
+import { PhoneVideoRow, VideoActionsMenu } from "#app/features/library";
 import { useActiveOrg } from "#app/features/organizations";
 import { VideoCard, videoListQueryOptions } from "#app/features/videos";
-import { formatViews } from "#app/lib/format";
 
 interface RecentVideosProps {
   title: string;
@@ -90,31 +86,7 @@ export function RecentVideos({ title, shown, total, columns }: RecentVideosProps
           </ul>
           <ul className="md:hidden">
             {videos.map((video) => (
-              <ListRow
-                key={video.id}
-                className="relative"
-                lead={<Thumbnail large url={video.thumbnailUrl} duration={video.duration} />}
-                title={
-                  <Link
-                    to="/videos/$videoId"
-                    params={{ videoId: video.id }}
-                    className="line-clamp-2 whitespace-normal outline-none after:absolute after:inset-0"
-                  >
-                    {video.title}
-                  </Link>
-                }
-                description={
-                  <span className="tabular-nums">
-                    {video.visibility === "private" ? "Private" : formatViews(video.views)} ·{" "}
-                    <LocalDate value={video.createdAt} />
-                  </span>
-                }
-                end={
-                  <span className="relative z-10">
-                    <VideoActionsMenu video={video} />
-                  </span>
-                }
-              />
+              <PhoneVideoRow key={video.id} video={video} />
             ))}
           </ul>
         </>

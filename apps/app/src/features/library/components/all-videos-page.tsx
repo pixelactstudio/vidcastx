@@ -22,6 +22,7 @@ import { isNarrowed, NO_FILTERS } from "#app/features/library/utils/active-filte
 import { accessQuery, createdAfterFor, PAGE_SIZES, pageRangeLabel } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { FailedVideoAction, VideoCard, videoListQueryOptions } from "#app/features/videos";
+import { useIsPhone } from "#app/lib/use-media-query";
 import { useSelection } from "#app/lib/use-selection";
 
 interface AllVideosPageProps {
@@ -83,6 +84,9 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
     }),
     placeholderData: keepPreviousData,
   });
+  // A phone lists; it has no switch to the grid.
+  const phone = useIsPhone();
+  const layout = phone ? "list" : filters.view;
   const videos = list.data?.videos ?? [];
   const total = list.data?.total ?? 0;
   const selection = useSelection(videos.filter((video) => video.canEdit).map((video) => video.id));
@@ -105,8 +109,8 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
     <div className="flex flex-col gap-6">
       <PageHeader
         title="All videos"
-        description={`Every video of ${orgName}, from all folders, newest first.`}
-        actions={canEdit && !isEmpty ? uploadButton : undefined}
+        description={phone ? undefined : `Every video of ${orgName}, from all folders, newest first.`}
+        actions={canEdit && !isEmpty && !phone ? uploadButton : undefined}
       />
 
       {isEmpty ? (
@@ -176,7 +180,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
         </EmptyState>
       ) : null}
 
-      {filters.view === "list" && (list.isPending || videos.length > 0) ? (
+      {layout === "list" && (list.isPending || videos.length > 0) ? (
         <LibraryTable
           label="All videos"
           videos={videos}
@@ -184,14 +188,14 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
           loading={list.isPending ? 8 : undefined}
         />
       ) : null}
-      {filters.view === "grid" && list.isPending ? (
+      {layout === "grid" && list.isPending ? (
         <div role="status" aria-label="Loading All videos" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }, (_, index) => (
             <Skeleton key={index} className="aspect-video w-full rounded-md" />
           ))}
         </div>
       ) : null}
-      {filters.view === "grid" && videos.length > 0 ? (
+      {layout === "grid" && videos.length > 0 ? (
         <div className="grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {videos.map((video) => (
             <VideoCard

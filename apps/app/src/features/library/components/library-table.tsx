@@ -8,13 +8,13 @@ import { DataTable } from "#app/components/data-table";
 import { FolderGlyph } from "#app/components/folder";
 import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
-import { StatusBadge } from "#app/components/status-badge";
 import { Thumbnail } from "#app/components/thumbnail";
 import { FolderActionsMenu } from "#app/features/library/components/folder-actions-menu";
+import { PhoneVideoRow } from "#app/features/library/components/phone-video-row";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
+import { VideoStatusBadge } from "#app/features/library/components/video-status-badge";
 import { folderCounts } from "#app/features/library/utils/browse";
-import { STATUS_LABELS } from "#app/features/videos";
-import { formatDuration, formatViews } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 type Row = { kind: "folder"; folder: FolderSummary } | { kind: "video"; video: LibraryVideo };
 
@@ -30,16 +30,6 @@ interface LibraryTableProps {
   canEdit?: boolean;
   /** While the rows load: how many grey ones to show. */
   loading?: number;
-}
-
-function statusLabel(video: LibraryVideo) {
-  const label = STATUS_LABELS[video.status];
-  const percent = typeof video.progress === "number" && video.status === "processing" ? video.progress : null;
-  return (
-    <StatusBadge status={label} quiet data-status={video.status}>
-      {percent === null ? label : `${label} ${String(percent)}%`}
-    </StatusBadge>
-  );
 }
 
 function FolderTile({ color, large = false }: { color: string; large?: boolean }) {
@@ -99,52 +89,26 @@ function NameCell({ row }: { row: Row }) {
   );
 }
 
-function PhoneRow({ row, parentName, canEdit }: { row: Row; parentName: string | null; canEdit: boolean }) {
-  if (row.kind === "folder") {
-    const { folder } = row;
-    return (
-      <ListRow
-        key={folder.id}
-        className="relative"
-        lead={<FolderTile color={folder.color} large />}
-        title={
-          <Link to="/library" search={{ folder: folder.id }} className="outline-none after:absolute after:inset-0">
-            {folder.name}
-          </Link>
-        }
-        description={folderCounts(folder)}
-        end={canEdit ? <FolderActionsMenu folder={folder} parentName={parentName} className="relative z-10" /> : null}
-      />
-    );
-  }
-  const { video } = row;
-  const ready = video.status === "ready";
+function PhoneFolderRow({
+  folder,
+  parentName,
+  canEdit,
+}: {
+  folder: FolderSummary;
+  parentName: string | null;
+  canEdit: boolean;
+}) {
   return (
     <ListRow
-      key={video.id}
       className="relative"
-      lead={<Thumbnail large url={video.thumbnailUrl} duration={video.duration} />}
+      lead={<FolderTile color={folder.color} large />}
       title={
-        <Link
-          to="/videos/$videoId"
-          params={{ videoId: video.id }}
-          className="line-clamp-2 whitespace-normal outline-none after:absolute after:inset-0"
-        >
-          {video.title}
+        <Link to="/library" search={{ folder: folder.id }} className="outline-none after:absolute after:inset-0">
+          {folder.name}
         </Link>
       }
-      description={
-        <span className="tabular-nums">
-          {video.visibility === "private" ? "Private" : formatViews(video.views)} ·{" "}
-          <LocalDate value={video.createdAt} timeToday />
-        </span>
-      }
-      note={ready ? null : statusLabel(video)}
-      end={
-        <span className="relative z-10">
-          <VideoActionsMenu video={video} />
-        </span>
-      }
+      description={folderCounts(folder)}
+      end={canEdit ? <FolderActionsMenu folder={folder} parentName={parentName} className="relative z-10" /> : null}
     />
   );
 }
@@ -171,7 +135,7 @@ export function LibraryTable({
       key: "status",
       header: "Status",
       className: "min-w-36",
-      cell: (row) => (row.kind === "video" ? statusLabel(row.video) : null),
+      cell: (row) => (row.kind === "video" ? <VideoStatusBadge video={row.video} /> : null),
     },
     {
       key: "duration",
@@ -226,14 +190,13 @@ export function LibraryTable({
       rowLabel={(row) => (row.kind === "video" ? row.video.title : row.folder.name)}
       isSelectable={(row) => row.kind === "video" && row.video.canEdit !== false}
       loading={loading}
-      phone={(row) => (
-        <PhoneRow
-          key={row.kind === "video" ? row.video.id : row.folder.id}
-          row={row}
-          parentName={parentName}
-          canEdit={canEdit}
-        />
-      )}
+      phone={(row) =>
+        row.kind === "folder" ? (
+          <PhoneFolderRow key={row.folder.id} folder={row.folder} parentName={parentName} canEdit={canEdit} />
+        ) : (
+          <PhoneVideoRow key={row.video.id} video={row.video} selection={selection} />
+        )
+      }
     />
   );
 }

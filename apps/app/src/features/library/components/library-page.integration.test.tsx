@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { LibraryPage } from "#app/features/library/components/library-page";
 import { installFakeApi, reply } from "#app/test/fake-api";
@@ -127,5 +127,45 @@ describe("Library page, by what the viewer may do", () => {
     expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New folder" })).not.toBeInTheDocument();
     expect(screen.getByText("Every folder and video of Acme you may see.")).toBeVisible();
+  });
+});
+
+/** Answers the media query for a phone, so the page lays itself out as on one. */
+function screenIs(phone: boolean) {
+  vi.mocked(globalThis.matchMedia).mockImplementation((query: string) => ({
+    matches: phone && query === "(max-width: 767px)",
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
+    addListener: vi.fn(),
+    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  }));
+}
+
+describe("Library page on a phone", () => {
+  afterEach(() => {
+    screenIs(false);
+  });
+
+  test("lists the videos as rows, where a held press selects and then a tap does", async () => {
+    screenIs(true);
+    fakeLibrary();
+    await renderLibrary();
+    const first = await screen.findByRole("link", { name: "First clip" });
+    expect(screen.queryByRole("button", { name: "New folder" })).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(first);
+    expect(await screen.findByText("1 selected", undefined, { timeout: 2000 })).toBeVisible();
+    fireEvent.pointerUp(first);
+    // The click that ends the hold neither opens the video nor undoes the choice.
+    fireEvent.click(first);
+    expect(screen.getByText("1 selected")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("link", { name: "Second clip" }));
+    expect(screen.getByText("2 selected")).toBeVisible();
   });
 });

@@ -22,15 +22,16 @@ export function BulkBar({ count, pending = false, onClear, children }: BulkBarPr
       <div
         role="toolbar"
         aria-label="Selected videos"
-        className="bg-raised border-border-raised fixed bottom-[calc(var(--save-bar-height,0px)+1.5rem)] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 overflow-x-auto rounded-xl border py-2 pr-2 pl-4 shadow-xl md:left-[calc(50%+2rem)] lg:left-[calc(50%+8rem)]"
+        // On a phone it is the whole foot of the screen, with the way out first.
+        className="bg-raised border-border-raised fixed bottom-[var(--save-bar-height,0px)] z-30 flex items-center gap-3 overflow-x-auto border-t py-2 pr-2 pl-4 shadow-xl max-md:inset-x-0 max-md:pl-2 md:bottom-[calc(var(--save-bar-height,0px)+1.5rem)] md:left-[calc(50%+2rem)] md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 md:rounded-xl md:border lg:left-[calc(50%+8rem)]"
       >
         <span aria-live="polite" className="text-sm font-medium whitespace-nowrap tabular-nums">
           {count} selected
         </span>
-        <span aria-hidden className="bg-border h-5 w-px shrink-0" />
+        <span aria-hidden className="bg-border h-5 w-px shrink-0 max-md:hidden" />
         {pending ? <Spinner className="size-4 shrink-0" /> : null}
-        <div className="flex items-center gap-2">{children}</div>
-        <Button variant="ghost" size="icon-sm" aria-label="Clear selection" onClick={onClear}>
+        <div className="flex items-center gap-2 max-md:ml-auto">{children}</div>
+        <Button variant="ghost" size="icon-sm" className="max-md:order-first" aria-label="Clear selection" onClick={onClear}>
           <XClose />
         </Button>
       </div>

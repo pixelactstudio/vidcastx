@@ -20,6 +20,7 @@ import { BulkActionBar } from "#app/features/library/components/bulk-action-bar"
 import { FolderCard } from "#app/features/library/components/folder-card";
 import { FolderSettingsDialog } from "#app/features/library/components/folder-settings-dialog";
 import { LibraryTable } from "#app/features/library/components/library-table";
+import { PhoneVideoRow } from "#app/features/library/components/phone-video-row";
 import { LibraryToolbar } from "#app/features/library/components/library-toolbar";
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
@@ -30,6 +31,7 @@ import { matchesQuery, sortFolders } from "#app/features/library/utils/library-v
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { FailedVideoAction, VideoCard } from "#app/features/videos";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
+import { useIsPhone } from "#app/lib/use-media-query";
 import { useSelection } from "#app/lib/use-selection";
 
 /** How long the search box waits for typing to stop before asking the API. */
@@ -38,7 +40,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 const FOLDERS_SHOWN = 8;
 
 const GRID = "grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-const FOLDER_GRID = "grid gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4";
+const FOLDER_GRID = "grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3 xl:grid-cols-4";
 
 function LibrarySkeleton() {
   return (
@@ -78,6 +80,9 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const canManage = useCanManage();
   // Viewers only watch (MKT-16): no folders, uploads or folder settings.
   const canEdit = useCanEdit();
+  // A phone has one layout: folder cards, then the videos as rows. Creating is behind the top bar's "+".
+  const phone = useIsPhone();
+  const layout = phone ? "grid" : view;
   const [creating, setCreating] = useState(false);
   const [uploading, setUploading] = useState<UploadSource | null>(null);
   const [editingFolder, setEditingFolder] = useState(false);
@@ -163,9 +168,9 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       <PageHeader
         crumbs={crumbs}
         title={folderId === null ? ROOT_LABEL : (folderName ?? <Skeleton className="h-7 w-48" />)}
-        description={folderId === null ? rootDescription : (folder?.description ?? undefined)}
+        description={phone ? undefined : folderId === null ? rootDescription : (folder?.description ?? undefined)}
         actions={
-          canEdit ? (
+          canEdit && (folder || !phone) ? (
             <>
               {folder ? (
                 <Button
@@ -178,17 +183,19 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                   Folder settings
                 </Button>
               ) : null}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                <FolderPlus />
-                New folder
-              </Button>
+              {phone ? null : (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  <FolderPlus />
+                  New folder
+                </Button>
+              )}
               {/* An empty folder has the button in its middle. */}
-              {isEmpty ? null : (
+              {phone || isEmpty ? null : (
                 <Button
                   onClick={() => {
                     setUploading("file");
@@ -237,7 +244,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         </EmptyState>
       ) : null}
 
-      {view === "grid" && folders.length > 0 ? (
+      {layout === "grid" && folders.length > 0 ? (
         <Section
           title="Folders"
           count={folders.length}
@@ -264,9 +271,16 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         </Section>
       ) : null}
 
-      {view === "grid" && firstPage && !isEmpty && (videoCount > 0 || filtering) ? (
+      {layout === "grid" && firstPage && !isEmpty && (videoCount > 0 || filtering) ? (
         <Section title="Videos" count={videoCount} actions={toolbar}>
-          {videos.length > 0 ? (
+          {videos.length > 0 && phone ? (
+            <ul aria-label="Videos">
+              {videos.map((video) => (
+                <PhoneVideoRow key={video.id} video={video} selection={canEdit ? selection : undefined} />
+              ))}
+            </ul>
+          ) : null}
+          {videos.length > 0 && !phone ? (
             <div className={GRID}>
               {videos.map((video) => (
                 <VideoCard
@@ -292,7 +306,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         </Section>
       ) : null}
 
-      {view === "list" && firstPage && !isEmpty ? (
+      {layout === "list" && firstPage && !isEmpty ? (
         <Section title="Folders and videos" count={folders.length + videoCount} actions={toolbar}>
           {folders.length > 0 || videos.length > 0 ? (
             <LibraryTable

@@ -151,7 +151,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
     >
       <Command filter={filterCommands} onKeyDown={onKeyDown} loop>
         <CommandInput placeholder="Search or jump to…" value={query} onValueChange={setQuery} />
-        <CommandList>
+        <CommandList className="max-h-127">
           {titled.length > 0 ? (
             <CommandGroup heading="Videos">
               {titled.map((hit) => (
