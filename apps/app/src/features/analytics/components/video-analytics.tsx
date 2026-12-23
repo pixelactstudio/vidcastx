@@ -16,6 +16,7 @@ import { SectionHeading } from "#app/components/section";
 import { SharesCard } from "#app/components/shares-card";
 import { videoAnalyticsQueryOptions } from "#app/features/analytics/api/analytics";
 import { AnnotationsButton } from "#app/features/analytics/components/annotations-button";
+import { EmptyViewsChart } from "#app/features/analytics/components/empty-views-chart";
 import {
   countryName,
   dayKey,
@@ -138,6 +139,7 @@ function ViewsCard({
     };
   });
   const days = report.daily.map((day) => formatDay(day.day));
+  const axis = days.length <= 7 ? days : spread(days, 4);
   const last = report.daily.at(-1);
   const viewed = report.daily.some((day) => day.views > 0);
 
@@ -152,16 +154,19 @@ function ViewsCard({
           </div>
         ) : null
       }
-      empty={viewed ? undefined : `No views in these ${String(report.days)} days`}
     >
-      <AreaChart
-        kind="bars"
-        label="Views per day"
-        points={points}
-        ticks={chartTicks(Math.max(0, ...points.map((point) => point.value)))}
-        formatTick={(value) => (value >= 10_000 ? formatCompact(value) : formatCount(value))}
-        axis={days.length <= 7 ? days : spread(days, 4)}
-      />
+      {viewed ? (
+        <AreaChart
+          kind="bars"
+          label="Views per day"
+          points={points}
+          ticks={chartTicks(Math.max(0, ...points.map((point) => point.value)))}
+          formatTick={(value) => (value >= 10_000 ? formatCompact(value) : formatCount(value))}
+          axis={axis}
+        />
+      ) : (
+        <EmptyViewsChart label="Views per day" axis={axis} days={report.days} />
+      )}
     </ChartCard>
   );
 }
@@ -222,6 +227,32 @@ function Breakdowns({ report }: { report: VideoAnalyticsReport }) {
   );
 }
 
+function SkeletonCard({ className }: { className: string }) {
+  return (
+    <div className={cn("border-border flex flex-col gap-3 rounded-xl border p-5", className)}>
+      <Skeleton className="h-2.5 w-18" />
+      <Skeleton className="h-4.5 w-24" />
+    </div>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the analytics" className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {["views", "viewers", "watch-time", "completion"].map((tile) => (
+          <SkeletonCard key={tile} className="h-30" />
+        ))}
+      </div>
+      <SkeletonCard className="h-70" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <SkeletonCard className="h-72" />
+        <SkeletonCard className="h-72" />
+      </div>
+    </div>
+  );
+}
+
 /** A video's views, viewers, watch time and completion, and how long people stay (MKT-01). */
 export function VideoAnalytics(props: VideoAnalyticsProps) {
   const { videoId, title, duration, uploadedAt, chapters, canAnnotate } = props;
@@ -240,10 +271,11 @@ export function VideoAnalytics(props: VideoAnalyticsProps) {
           <SegmentedControl aria-label="Period" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
         }
       />
-      {report.isPending ? <Skeleton className="h-96 w-full rounded-xl" /> : null}
+      {report.isPending ? <ReportSkeleton /> : null}
       {report.isLoadingError ? (
         <ErrorState
           title="The analytics could not be loaded"
+          description="The server did not answer. Nothing is lost."
           error={report.error}
           onRetry={() => {
             void report.refetch();
