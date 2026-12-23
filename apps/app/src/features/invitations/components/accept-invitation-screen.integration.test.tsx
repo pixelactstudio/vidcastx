@@ -43,8 +43,7 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("Join Acme")).toBeVisible();
-    expect(screen.getByText("olivia@acme.test invited you to the Acme video library.")).toBeVisible();
-    expect(screen.getByText("admin")).toBeVisible();
+    expect(screen.getByText("olivia@acme.test invited you to join as an admin.")).toBeVisible();
   });
 
   test("joins the organization and opens its home page", async () => {
@@ -88,7 +87,7 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("This invitation is for another email address")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Sign in as someone else" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign out and use another account" })).toBeVisible();
   });
 
   test("explains an expired or used invitation without offering to switch account", async () => {
@@ -96,7 +95,19 @@ describe("Accept invitation screen", () => {
     await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
 
     expect(await screen.findByText("This invitation is no longer valid")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sign in as someone else" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out and use another account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to your library" })).toBeVisible();
+  });
+
+  test("offers to ask again when the server failed", async () => {
+    const api = installFakeApi().on("GET", `${AUTH}/get-invitation`, failure(500, "Something broke"));
+    const { user } = await renderInApp(<AcceptInvitationScreen invitationId="inv_1" signedIn />, { paths: ROUTES });
+
+    expect(await screen.findByText("Could not load the invitation")).toBeVisible();
+    api.on("GET", `${AUTH}/get-invitation`, reply(INVITATION));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Join Acme")).toBeVisible();
   });
 });

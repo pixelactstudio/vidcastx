@@ -14,7 +14,7 @@ describe("obsSettings", () => {
     expect(settings).toMatchObject({
       Service: "Custom...",
       Server: SERVER,
-      "Stream Key": KEY,
+      "Stream key": KEY,
       "Rate control": "CBR",
       "Keyframe interval": "2 s",
       Bitrate: "6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30",
@@ -24,7 +24,7 @@ describe("obsSettings", () => {
   it("never repeats a key that is no longer on screen", () => {
     const text = obsSettingsText({ server: SERVER, obsStreamKey: null });
 
-    expect(text).toContain("Stream Key: <the stream key you saved>");
+    expect(text).toContain("Stream key: <the stream key you saved>");
     expect(text).not.toContain("pass=");
   });
 });
@@ -35,7 +35,7 @@ describe("obsSettingsText", () => {
 
     expect(lines[0]).toBe("Service: Custom...");
     expect(lines[1]).toBe(`Server: ${SERVER}`);
-    expect(lines[2]).toBe(`Stream Key: ${KEY}`);
+    expect(lines[2]).toBe(`Stream key: ${KEY}`);
     expect(lines).toContain("Keyframe interval: 2 s");
   });
 });

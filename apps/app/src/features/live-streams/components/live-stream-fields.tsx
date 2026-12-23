@@ -7,7 +7,7 @@ import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { LiveStreamFormApi } from "#app/features/live-streams/hooks/use-live-stream-form";
 import { RadioCards } from "#app/components/radio-cards";
-import { FolderPicker } from "#app/features/library";
+import { FolderSelect } from "#app/features/library";
 import { CAPTION_LANGUAGES } from "#app/features/live-streams/validator/live-stream-schema";
 
 interface FieldGroupProps {
@@ -24,9 +24,11 @@ function parseNumber(raw: string): number {
   return raw === "" ? Number.NaN : Number(raw);
 }
 
-function NumberField({
+/** A short number with its unit behind it. Values out of range stay, so their message can show. */
+function UnitField({
   id,
   label,
+  unit,
   description,
   max,
   value,
@@ -36,6 +38,7 @@ function NumberField({
 }: {
   id: string;
   label: string;
+  unit: string;
   description: ReactNode;
   max: number;
   value: number;
@@ -48,21 +51,58 @@ function NumberField({
   return (
     <Field data-invalid={invalid}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={max}
-        aria-invalid={invalid}
-        value={numberValue(value)}
-        onBlur={onBlur}
-        onChange={(event) => {
-          onChange(parseNumber(event.target.value));
-        }}
-      />
-      <FieldDescription>{description}</FieldDescription>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={max}
+          className="w-24 tabular-nums pointer-coarse:h-11"
+          aria-invalid={invalid}
+          aria-describedby={`${id}-unit ${id}-description`}
+          value={numberValue(value)}
+          onBlur={onBlur}
+          onChange={(event) => {
+            onChange(parseNumber(event.target.value));
+          }}
+        />
+        <span id={`${id}-unit`} className="text-muted-foreground text-sm">
+          {unit}
+        </span>
+      </div>
       {invalid ? <FieldError errors={errors} /> : null}
+      <FieldDescription id={`${id}-description`}>{description}</FieldDescription>
+    </Field>
+  );
+}
+
+/** A setting that is on or off: its words, then the switch. */
+function SwitchRow({
+  id,
+  label,
+  description,
+  checked,
+  disabled,
+  errors = [],
+  onCheckedChange,
+}: {
+  id: string;
+  label: string;
+  description?: ReactNode;
+  checked: boolean;
+  disabled?: boolean;
+  errors?: ({ message?: string } | undefined)[];
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <Field orientation="horizontal" data-invalid={errors.length > 0}>
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {description ? <FieldDescription>{description}</FieldDescription> : null}
+        {errors.length > 0 ? <FieldError errors={errors} /> : null}
+      </FieldContent>
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
     </Field>
   );
 }
@@ -79,11 +119,12 @@ export function FolderField({ form }: FieldGroupProps) {
   return (
     <form.Field name="folderId">
       {(field) => (
-        <Field>
-          <FieldLabel>Folder for recordings</FieldLabel>
-          <FolderPicker value={field.state.value} onChange={field.handleChange} />
-          <FieldDescription>Each session's recording is saved here as a video.</FieldDescription>
-        </Field>
+        <FolderSelect
+          label="Folder for recordings"
+          description="Each session's recording is saved here as a video."
+          value={field.state.value}
+          onChange={field.handleChange}
+        />
       )}
     </form.Field>
   );
@@ -95,12 +136,33 @@ export function VisibilityField({ form, idPrefix }: FieldGroupProps) {
       {(field) => (
         <RadioCards
           id={`${idPrefix}-visibility`}
-          label="Visibility and playback"
+          label="Visibility"
           value={field.state.value}
           onChange={field.handleChange}
+          className="sm:grid-cols-2"
           options={[
-            { value: "public", label: "Public", hint: "Anyone with the playback ID or watch link can watch." },
-            { value: "private", label: "Private", hint: "Signed playback. Viewers need a signed playback token." },
+            { value: "private", label: "Private", hint: "Viewers need a signed link." },
+            { value: "public", label: "Public", hint: "Anyone with the link can watch." },
+          ]}
+        />
+      )}
+    </form.Field>
+  );
+}
+
+export function ModeField({ form, idPrefix }: FieldGroupProps) {
+  return (
+    <form.Field name="mode">
+      {(field) => (
+        <RadioCards
+          id={`${idPrefix}-mode`}
+          label="Mode"
+          value={field.state.value}
+          onChange={field.handleChange}
+          className="sm:grid-cols-2"
+          options={[
+            { value: "standard", label: "Standard", hint: "Encoded again, in several qualities." },
+            { value: "passthrough", label: "Passthrough", hint: "The encoder's picture as it is, in one quality." },
           ]}
         />
       )}
@@ -114,23 +176,24 @@ export function LatencyField({ form, idPrefix }: FieldGroupProps) {
       {(captions) => (
         <form.Field name="latency">
           {(field) => (
-            <RadioCards
-              id={`${idPrefix}-latency`}
-              label="Latency"
-              value={field.state.value}
-              onChange={field.handleChange}
-              options={[
-                { value: "standard", label: "Standard", hint: "Works everywhere. Viewers are about 6–10 s behind." },
-                {
-                  value: "low",
-                  label: "Low-Latency HLS",
-                  disabled: captions,
-                  hint: captions
-                    ? "Off while live captions are on: captions trail live by a few seconds."
-                    : "About 2–4 s behind. Suits Q&A and auctions. Applies from the next session.",
-                },
-              ]}
-            />
+            <div className="flex flex-col gap-1.5">
+              <RadioCards
+                id={`${idPrefix}-latency`}
+                label="Latency"
+                value={field.state.value}
+                onChange={field.handleChange}
+                className="sm:grid-cols-2"
+                options={[
+                  { value: "standard", label: "Standard", hint: "Viewers are about 6 to 10 s behind." },
+                  { value: "low", label: "Low", disabled: captions, hint: "About 2 to 4 s behind." },
+                ]}
+              />
+              {captions ? (
+                <p className="text-muted-foreground text-xs">
+                  Low latency is off while live captions are on: captions trail live by a few seconds.
+                </p>
+              ) : null}
+            </div>
           )}
         </form.Field>
       )}
@@ -138,40 +201,17 @@ export function LatencyField({ form, idPrefix }: FieldGroupProps) {
   );
 }
 
-export function ModeField({ form, idPrefix }: FieldGroupProps) {
-  return (
-    <form.Field name="mode">
-      {(field) => (
-        <RadioCards
-          id={`${idPrefix}-mode`}
-          label="Quality"
-          value={field.state.value}
-          onChange={field.handleChange}
-          className="sm:grid-cols-2"
-          options={[
-            { value: "standard", label: "Standard", hint: "The same quality ladder as videos." },
-            { value: "passthrough", label: "Passthrough", hint: "The encoder's stream as is. No transcoding." },
-          ]}
-        />
-      )}
-    </form.Field>
-  );
-}
-
 export function WebrtcField({ form, idPrefix }: FieldGroupProps) {
   return (
     <form.Field name="webrtcPlayback">
       {(field) => (
-        <Field orientation="horizontal">
-          <Switch id={`${idPrefix}-webrtc`} checked={field.state.value} onCheckedChange={field.handleChange} />
-          <FieldContent>
-            <FieldLabel htmlFor={`${idPrefix}-webrtc`}>Sub-second playback over WebRTC</FieldLabel>
-            <FieldDescription>
-              Next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set
-              up on this install.
-            </FieldDescription>
-          </FieldContent>
-        </Field>
+        <SwitchRow
+          id={`${idPrefix}-webrtc`}
+          label="Playback in under a second over WebRTC"
+          description="For small audiences, beside HLS. In the encoder's one quality, and only if this server has WebRTC set up."
+          checked={field.state.value}
+          onCheckedChange={field.handleChange}
+        />
       )}
     </form.Field>
   );
@@ -181,10 +221,11 @@ export function ReconnectField({ form, idPrefix }: FieldGroupProps) {
   return (
     <form.Field name="reconnectWindowSeconds">
       {(field) => (
-        <NumberField
+        <UnitField
           id={`${idPrefix}-reconnect`}
-          label="Reconnect window (seconds)"
-          description="How long a dropped encoder can rejoin the same session and recording."
+          label="Reconnect window"
+          unit="seconds"
+          description="How long the encoder may be gone before the session ends. Back in time, it continues the same session and recording."
           max={1800}
           value={field.state.value}
           errors={field.state.meta.isTouched ? field.state.meta.errors : []}
@@ -202,10 +243,11 @@ export function DvrField({ form, idPrefix, maxMinutes }: FieldGroupProps & { max
   return (
     <form.Field name="dvrWindowMinutes">
       {(field) => (
-        <NumberField
+        <UnitField
           id={`${idPrefix}-dvr`}
-          label="DVR window (minutes)"
-          description={`How far back viewers can seek. 0 turns it off; this server allows up to ${String(maxMinutes)} minutes.`}
+          label="DVR window"
+          unit="minutes"
+          description={`How far back viewers can seek while the stream is live. 0 turns it off. This server allows up to ${String(maxMinutes)} minutes.`}
           max={maxMinutes}
           value={field.state.value}
           errors={field.state.meta.isTouched ? field.state.meta.errors : []}
@@ -221,10 +263,12 @@ export function RecordingField({ form, idPrefix }: FieldGroupProps) {
   return (
     <form.Field name="recordingEnabled">
       {(field) => (
-        <Field orientation="horizontal">
-          <Switch id={`${idPrefix}-recording`} checked={field.state.value} onCheckedChange={field.handleChange} />
-          <FieldLabel htmlFor={`${idPrefix}-recording`}>Record each session as a video</FieldLabel>
-        </Field>
+        <SwitchRow
+          id={`${idPrefix}-recording`}
+          label="Record each session as a video"
+          checked={field.state.value}
+          onCheckedChange={field.handleChange}
+        />
       )}
     </form.Field>
   );
@@ -236,28 +280,21 @@ export function CaptionFields({ form, idPrefix }: FieldGroupProps) {
       <form.Subscribe selector={(state) => state.values.latency}>
         {(latency) => (
           <form.Field name="liveCaptions">
-            {(field) => {
-              const errors = field.state.meta.errors;
-              return (
-                <Field orientation="horizontal" data-invalid={errors.length > 0}>
-                  <Switch
-                    id={`${idPrefix}-captions`}
-                    checked={field.state.value}
-                    disabled={latency === "low" && !field.state.value}
-                    onCheckedChange={field.handleChange}
-                  />
-                  <FieldContent>
-                    <FieldLabel htmlFor={`${idPrefix}-captions`}>Caption the stream as it happens</FieldLabel>
-                    <FieldDescription>
-                      {latency === "low"
-                        ? "Needs standard latency: captions trail live by a few seconds."
-                        : "Speech to text, a few seconds behind live. Billed by the speech-to-text provider per minute."}
-                    </FieldDescription>
-                    {errors.length > 0 ? <FieldError errors={errors} /> : null}
-                  </FieldContent>
-                </Field>
-              );
-            }}
+            {(field) => (
+              <SwitchRow
+                id={`${idPrefix}-captions`}
+                label="Caption the stream as it happens"
+                description={
+                  latency === "low"
+                    ? "Needs standard latency: captions trail live by a few seconds."
+                    : "Speech to text, a few seconds behind live. The provider bills it per minute."
+                }
+                checked={field.state.value}
+                disabled={latency === "low" && !field.state.value}
+                errors={field.state.meta.errors}
+                onCheckedChange={field.handleChange}
+              />
+            )}
           </form.Field>
         )}
       </form.Subscribe>
@@ -299,7 +336,7 @@ export function ExternalFields({ form }: FieldGroupProps) {
       <form.AppField name="externalId">
         {(field) => (
           <field.TextField
-            label="External ID"
+            label="External ID (optional)"
             placeholder="event_1234"
             description="Your own ID for this stream, such as a record ID in your app."
           />
@@ -308,10 +345,10 @@ export function ExternalFields({ form }: FieldGroupProps) {
       <form.AppField name="passthrough">
         {(field) => (
           <field.TextField
-            label="Passthrough"
+            label="Passthrough (optional)"
             multiline
             placeholder='{"room":"main"}'
-            description="Up to 1,000 characters of your own data, returned untouched in the API and webhooks."
+            description="Up to 1,000 characters of your own data. The API and webhooks return it untouched."
           />
         )}
       </form.AppField>

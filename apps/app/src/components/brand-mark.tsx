@@ -1,9 +1,14 @@
 import { cn } from "@vidcastx/ui/lib/utils";
 
-/** The Vidcastx mark: a ring and a dot, like a record button, on an orange squircle. The same drawing as `public/favicon.svg`. */
+import { env } from "#app/env";
+
+/**
+ * The mark (a ring and a dot, like a record button, on an orange squircle, as in `public/favicon.svg`) and the
+ * server's product name.
+ */
 export function BrandMark({ className, iconOnly = false }: { className?: string; iconOnly?: boolean }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
       <svg viewBox="0 0 40 40" className="size-6 shrink-0" aria-hidden>
         <path
           fill="#ff4d00"
@@ -13,9 +18,9 @@ export function BrandMark({ className, iconOnly = false }: { className?: string;
         <circle cx="26" cy="20" r="10" fill="#ff4d00" />
       </svg>
       {iconOnly ? (
-        <span className="sr-only">Vidcastx</span>
+        <span className="sr-only">{env.VITE_PRODUCT_NAME}</span>
       ) : (
-        <span className="text-foreground text-base font-semibold">Vidcastx</span>
+        <span className="text-foreground truncate text-base font-semibold">{env.VITE_PRODUCT_NAME}</span>
       )}
     </span>
   );

@@ -1,4 +1,5 @@
 export { getOrganizationContext, listOrganizations } from "./api/organization.functions";
+export { loadActiveOrg } from "./api/load-active-org";
 export { organizationSettingsQueryOptions } from "./api/organization-settings";
 export { BlockedOrganizationScreen } from "./components/blocked-organization-screen";
 export { CreateOrganizationScreen } from "./components/create-organization-screen";

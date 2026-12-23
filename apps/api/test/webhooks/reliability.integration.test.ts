@@ -38,10 +38,12 @@ let received: Received[] = [];
 let respond: () => Response = () => new Response("ok");
 let enqueued: string[] = [];
 let mail: { to: string; subject: string }[] = [];
+let mailedText = "";
 
 const mailer: MailSender = {
   send: (message) => {
     mail.push({ to: message.to, subject: message.subject });
+    mailedText = message.text;
     return Promise.resolve();
   },
 };
@@ -59,6 +61,7 @@ beforeEach(() => {
   received = [];
   enqueued = [];
   mail = [];
+  mailedText = "";
   respond = () => new Response("ok");
   webhookSettings.allowPrivateUrls = true;
   setWebhookEnqueuer((id) => {
@@ -198,6 +201,7 @@ describe("endpoint health (AI-10)", () => {
     await recordEndpointFailure(endpoint.id);
     await recordEndpointFailure(endpoint.id);
     expect(mail).toEqual([{ to: email, subject: "A webhook endpoint is failing" }]);
+    expect(mailedText).toContain(`/developers/webhooks/${endpoint.id}`);
     expect(await endpointRow(endpoint.id)).toMatchObject({ consecutiveFailures: 2, enabled: true });
 
     const deliveryId = await sendTestEvent(endpoint.id);

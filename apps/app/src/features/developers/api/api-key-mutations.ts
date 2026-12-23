@@ -3,16 +3,10 @@ import { toast } from "sonner";
 
 import type { ApiKeyInput } from "#app/features/developers/utils/api-key-access";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
+import { reportFailure } from "#app/features/developers/utils/report-failure";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
+import { unwrap } from "#app/lib/api-error";
 
 /** Creates a key; resolves with the secret, which the API shows only this once. */
 export function useCreateApiKey() {

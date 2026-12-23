@@ -1,200 +1,149 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Check, Flag01, MessageSquare01 } from "@untitledui/icons";
+import { Flag01 } from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
-import { Button } from "@vidcastx/ui/components/button";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Pagination } from "@vidcastx/ui/components/pagination";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { AbuseReport, ReportFilter } from "#app/features/abuse-reports/api/report-queries";
-import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
-import { RelativeDate } from "#app/components/relative-date";
 import { RestrictedState } from "#app/components/restricted-state";
 import {
   REPORT_FILTER_LABELS,
   REPORT_FILTERS,
-  reportsQueryOptions,
-  useResolveReport,
+  REPORT_PAGE_SIZE,
+  reportPageQueryOptions,
 } from "#app/features/abuse-reports/api/report-queries";
+import { ReportDialog } from "#app/features/abuse-reports/components/report-dialog";
+import { ReportsTable } from "#app/features/abuse-reports/components/reports-table";
+import { TakeDownDialog } from "#app/features/abuse-reports/components/take-down-dialog";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
-import { ABUSE_REASON_LABELS } from "#app/lib/abuse-reasons";
 
-const STATUS_VARIANT = { open: "warning", actioned: "success", dismissed: "outline" } as const;
+const PAGE_SIZES = [REPORT_PAGE_SIZE, 20, 50] as const;
+const FILTER_OPTIONS = REPORT_FILTERS.map((value) => ({ value, label: REPORT_FILTER_LABELS[value] }));
 
-function ReportActions({ report }: { report: AbuseReport }) {
-  const resolve = useResolveReport();
-  const [confirmingTakedown, setConfirmingTakedown] = useState(false);
-  const run = (status: "dismissed" | "actioned" | "open") => {
-    resolve.mutate({ reportId: report.id, body: { status } });
-  };
-
-  if (report.status !== "open") {
-    return (
-      <Button
-        variant="outline"
-        disabled={resolve.isPending}
-        onClick={() => {
-          run("open");
-        }}
-      >
-        Reopen
-      </Button>
-    );
-  }
-  return (
-    <>
-      <Button
-        variant="outline"
-        disabled={resolve.isPending}
-        onClick={() => {
-          run("dismissed");
-        }}
-      >
-        Dismiss
-      </Button>
-      <Button
-        variant="outline"
-        disabled={resolve.isPending}
-        onClick={() => {
-          run("actioned");
-        }}
-      >
-        <Check />
-        Mark dealt with
-      </Button>
-      {report.video.takenDown ? null : (
-        <Button
-          variant="destructive"
-          disabled={resolve.isPending}
-          onClick={() => {
-            setConfirmingTakedown(true);
-          }}
-        >
-          <Flag01 />
-          Take down
-        </Button>
-      )}
-      <ConfirmDialog
-        open={confirmingTakedown}
-        onOpenChange={setConfirmingTakedown}
-        title={`Take ${report.video.title} down?`}
-        description="It stops playing everywhere: the watch page, embeds and playlists. Every open report on it is marked dealt with. You can reinstate it from its page."
-        confirmLabel="Take down"
-        destructive
-        pending={resolve.isPending}
-        onConfirm={() => {
-          resolve.mutate(
-            {
-              reportId: report.id,
-              body: { status: "actioned", takeDown: true, resolution: ABUSE_REASON_LABELS[report.reason] },
-            },
-            {
-              onSuccess: () => {
-                setConfirmingTakedown(false);
-              },
-            },
-          );
-        }}
-      />
-    </>
-  );
-}
-
-function ReportCard({ report }: { report: AbuseReport }) {
-  return (
-    <li
-      aria-label={report.video.title}
-      className="bg-card flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row"
-    >
-      <div className="bg-media-placeholder aspect-video w-full shrink-0 self-start overflow-hidden rounded-lg sm:w-48">
-        {report.video.thumbnailUrl ? (
-          <img src={report.video.thumbnailUrl} alt="" className="size-full object-cover" />
-        ) : null}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="truncate font-semibold">{report.video.title}</h2>
-          <div className="flex shrink-0 gap-2">
-            {report.video.takenDown ? <Badge variant="destructive">Taken down</Badge> : null}
-            <Badge variant={STATUS_VARIANT[report.status]}>{REPORT_FILTER_LABELS[report.status]}</Badge>
-          </div>
-        </div>
-        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-          <Badge variant="outline">{ABUSE_REASON_LABELS[report.reason]}</Badge>
-          <span>
-            Received <RelativeDate value={report.createdAt} />
-          </span>
-          {report.reporterEmail ? <span>· from {report.reporterEmail}</span> : null}
-        </p>
-        <p className="bg-secondary flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm break-words">
-          <MessageSquare01 aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-          {report.details ?? <span className="text-muted-foreground">No details</span>}
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/videos/$videoId"
-            params={{ videoId: report.video.id }}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
-          >
-            Open video
-            <ArrowUpRight className="size-4" />
-          </Link>
-          <div className="flex flex-wrap gap-2">
-            <ReportActions report={report} />
-          </div>
-        </div>
-      </div>
-    </li>
-  );
+/** The report a dialog is about; `open` goes false first, so the dialog can close before it is gone. */
+interface Picked {
+  report: AbuseReport;
+  open: boolean;
 }
 
 function ReportsQueue() {
   const { id: orgId } = useActiveOrg();
-  const [filter, setFilter] = useState<ReportFilter>("open");
-  const reports = useQuery(reportsQueryOptions(orgId, filter));
-  const open = reports.data?.open;
-  const options = REPORT_FILTERS.map((value) => ({
-    value,
-    label:
-      value === "open" && open !== undefined
-        ? `${REPORT_FILTER_LABELS[value]} · ${String(open)}`
-        : REPORT_FILTER_LABELS[value],
-  }));
+  const [view, setView] = useState<{ filter: ReportFilter; page: number; limit: number }>({
+    filter: "open",
+    page: 1,
+    limit: REPORT_PAGE_SIZE,
+  });
+  const [read, setRead] = useState<Picked | null>(null);
+  const [takingDown, setTakingDown] = useState<Picked | null>(null);
+  const [now] = useState(() => Date.now());
+  const list = useQuery(reportPageQueryOptions(orgId, view.filter, view.page, view.limit));
+  const { filter, page, limit } = view;
+
+  // Deciding the last report of a page leaves it empty: go back one.
+  if (page > 1 && !list.isPlaceholderData && list.data?.reports.length === 0) setView({ ...view, page: page - 1 });
+
+  const reports = list.data?.reports ?? [];
+  const total = list.data?.total ?? 0;
+  const first = (page - 1) * limit + 1;
+  const last = Math.min(page * limit, total);
+  const open = (report: AbuseReport) => {
+    setRead({ report, open: true });
+  };
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={options} />
-        <span className="text-muted-foreground text-sm">Viewers report videos from the watch page and the embed.</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <SegmentedControl
+          aria-label="Status"
+          value={filter}
+          onValueChange={(next) => {
+            setView({ filter: next, page: 1, limit });
+          }}
+          options={FILTER_OPTIONS}
+        />
+        {list.data ? (
+          <p className="text-muted-foreground text-sm tabular-nums">{list.data.open.toLocaleString("en-US")} open</p>
+        ) : null}
       </div>
-      {reports.isPending ? <Skeleton className="h-32 w-full" /> : null}
-      {reports.isError ? (
+
+      {list.isError ? (
         <ErrorState
           title="Could not load the reports"
-          error={reports.error}
+          error={list.error}
+          description="The server did not answer. No report is lost."
           onRetry={() => {
-            void reports.refetch();
+            void list.refetch();
           }}
         />
-      ) : null}
-      {reports.data?.reports.length === 0 ? (
+      ) : list.data && total === 0 ? (
         <EmptyState
           icon={Flag01}
           title={filter === "open" ? "No open reports" : "No reports here"}
-          description="Reports filed by viewers show up here."
+          description="Viewers report videos from the watch page and the embed."
+        />
+      ) : (
+        <ReportsTable
+          reports={reports}
+          now={now}
+          showStatus={filter === "all"}
+          loading={list.isPending ? 5 : undefined}
+          onOpen={open}
+          onTakeDown={(report) => {
+            setTakingDown({ report, open: true });
+          }}
+        />
+      )}
+
+      {total > REPORT_PAGE_SIZE ? (
+        <Pagination
+          summary={`${String(first)}–${String(last)} of ${list.data?.more ? "the newest " : ""}${String(total)} reports`}
+          pageSize={{
+            value: limit,
+            options: PAGE_SIZES,
+            onChange: (next) => {
+              setView({ filter, page: 1, limit: next });
+            },
+          }}
+          onPrevious={
+            page > 1
+              ? () => {
+                  setView({ ...view, page: page - 1 });
+                }
+              : undefined
+          }
+          onNext={
+            page * limit < total
+              ? () => {
+                  setView({ ...view, page: page + 1 });
+                }
+              : undefined
+          }
         />
       ) : null}
-      {reports.data && reports.data.reports.length > 0 ? (
-        <ul aria-label="Reports" className="flex flex-col gap-6">
-          {reports.data.reports.map((report) => (
-            <ReportCard key={report.id} report={report} />
-          ))}
-        </ul>
+
+      {read ? (
+        <ReportDialog
+          key={read.report.id}
+          report={read.report}
+          now={now}
+          open={read.open}
+          onOpenChange={(next) => {
+            setRead({ report: read.report, open: next });
+          }}
+        />
+      ) : null}
+      {takingDown ? (
+        <TakeDownDialog
+          report={takingDown.report}
+          open={takingDown.open}
+          onOpenChange={(next) => {
+            setTakingDown({ report: takingDown.report, open: next });
+          }}
+        />
       ) : null}
     </>
   );
@@ -203,13 +152,18 @@ function ReportsQueue() {
 /** What viewers reported, and taking videos down (MKT-36). Owners and admins only. */
 export function ReportsPage() {
   const canManage = useCanManage();
+  const { name } = useActiveOrg();
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Reports"
-        description="Videos viewers reported from public pages. Dismiss a report, mark it dealt with, or take the video down."
+        description={
+          <span className="max-md:hidden">
+            Videos viewers reported from public pages. Dismiss a report, mark it dealt with, or take the video down.
+          </span>
+        }
       />
-      {canManage ? <ReportsQueue /> : <RestrictedState what="abuse reports" />}
+      {canManage ? <ReportsQueue /> : <RestrictedState what="abuse reports" organization={name} />}
     </div>
   );
 }

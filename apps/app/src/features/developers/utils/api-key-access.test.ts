@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessFromScopes, describeScopes, expiryFrom, noAccess, scopesFromAccess } from "./api-key-access";
+import { accessFromScopes, expiryFrom, noAccess, scopeLines, scopesFromAccess, scopeSummary } from "./api-key-access";
 
 describe("scopesFromAccess", () => {
   it("sends admin alone for full access", () => {
@@ -34,10 +34,20 @@ describe("accessFromScopes", () => {
   });
 });
 
-describe("describeScopes", () => {
-  it("summarizes a key's scopes for the list", () => {
-    expect(describeScopes(["admin"])).toBe("Full access");
-    expect(describeScopes(["videos:write", "webhooks:read"])).toBe("Videos: read & write, Webhooks: read");
+describe("a key's access in a list", () => {
+  it("names both resources, or the first and how many more", () => {
+    expect(scopeLines(["admin"])).toEqual(["Full access"]);
+    expect(scopeLines(["videos:write", "webhooks:read"])).toEqual(["Videos: read & write", "Webhooks: read"]);
+    expect(scopeLines(["videos:write", "uploads:read", "webhooks:read"])).toEqual([
+      "Videos: read & write",
+      "and 2 more",
+    ]);
+  });
+
+  it("is a few words on a phone", () => {
+    expect(scopeSummary(["admin"])).toBe("Full access");
+    expect(scopeSummary(["uploads:write"])).toBe("Uploads: read & write");
+    expect(scopeSummary(["videos:read", "playback:write"])).toBe("2 resources");
   });
 });
 

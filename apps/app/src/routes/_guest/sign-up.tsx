@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import { env } from "#app/env";
 import { SignUpForm } from "#app/features/auth";
 import { getAuthConfig } from "#app/lib/auth.functions";
 
 export const Route = createFileRoute("/_guest/sign-up")({
   validateSearch: z.object({ redirect: z.string().optional() }),
   loader: () => getAuthConfig(),
-  head: () => ({ meta: [{ title: "Sign up · Vidcastx" }] }),
+  head: () => ({ meta: [{ title: `Sign up · ${env.VITE_PRODUCT_NAME}` }] }),
   component: SignUpRoute,
 });
 

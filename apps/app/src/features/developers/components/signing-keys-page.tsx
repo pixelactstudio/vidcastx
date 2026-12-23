@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileLock01, Plus, RefreshCw01 } from "@untitledui/icons";
+import { Copy01, FileLock01, Plus, SlashCircle01 } from "@untitledui/icons";
+import { toast } from "sonner";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import {
   Dialog,
@@ -12,31 +12,32 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
-import { cn } from "@vidcastx/ui/lib/utils";
+import { DropdownMenuItem, DropdownMenuItemText, DropdownMenuSeparator } from "@vidcastx/ui/components/dropdown-menu";
 
+import type { Column } from "#app/components/data-table";
 import type { SigningKeyItem } from "#app/features/developers/api/signing-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
+import { DataTable } from "#app/components/data-table";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { LocalDate } from "#app/components/local-date";
+import { ListRow } from "#app/components/list-row";
 import { PageHeader } from "#app/components/page-header";
-import { RelativeDate } from "#app/components/relative-date";
-import { RestrictedState } from "#app/components/restricted-state";
 import { SecretDialog } from "#app/components/secret-dialog";
+import { StatusBadge } from "#app/components/status-badge";
 import { useCreateSigningKey, useRevokeSigningKey } from "#app/features/developers/api/signing-key-mutations";
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
-import { DocsNote } from "#app/features/developers/components/docs-note";
+import { ApiReferenceLink } from "#app/features/developers/components/api-reference-link";
+import { ManagersOnly } from "#app/features/developers/components/developer-page";
 import { PrivateKeyBlock } from "#app/features/developers/components/private-key-block";
-import { PlaybackTokenCard, PrivateKeyNotes } from "#app/features/developers/components/signing-key-help";
-import { SIGNED_PLAYBACK_PATH } from "#app/features/developers/utils/docs-url";
+import { RowMenu } from "#app/features/developers/components/row-menu";
+import { PlaybackTokenExample } from "#app/features/developers/components/signing-key-help";
 import { SigningKeyNameSchema } from "#app/features/developers/validator/developers-schema";
 import { useActiveOrg } from "#app/features/organizations";
-import { canManageDeveloperTools } from "#app/lib/permissions";
+import { formatDay, formatDayOrTime, formatDayShort } from "#app/lib/format";
+import { useCopy } from "#app/lib/use-copy";
 
 interface NameDialogProps {
   open: boolean;
@@ -69,13 +70,9 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create a signing key</DialogTitle>
-          <DialogDescription>
-            Create a key to sign playback tokens on your own servers. To rotate, create a new key, move to it, then
-            revoke the old one.
-          </DialogDescription>
+          <DialogDescription>Vidcastx makes an RS256 key pair and shows the private key once.</DialogDescription>
         </DialogHeader>
         <form
-          className="flex flex-col gap-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -83,7 +80,9 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
           }}
         >
           <form.AppField name="name">
-            {(field) => <field.TextField label="Name" placeholder="Production web server" autoFocus />}
+            {(field) => (
+              <field.TextField label="Name" description="Name it after the server that will hold it." autoFocus />
+            )}
           </form.AppField>
           <DialogFooter>
             <DialogCancel />
@@ -97,72 +96,128 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
   );
 }
 
-function SigningKeysTable({ keys, onRevoke }: { keys: SigningKeyItem[]; onRevoke: (key: SigningKeyItem) => void }) {
+type OnRevoke = (key: SigningKeyItem) => void;
+
+/** On a phone the row has no room for the ID, so its menu copies it. */
+function KeyMenu({ signingKey, onRevoke }: { signingKey: SigningKeyItem; onRevoke: OnRevoke }) {
+  const { copy } = useCopy();
+  async function copyId() {
+    if (await copy(signingKey.id)) toast.success("Key ID copied");
+  }
   return (
-    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Key ID (kid)</TableHead>
-            <TableHead>Created</TableHead>
-            <TableHead>Created by</TableHead>
-            <TableHead>Last used</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-0">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {keys.map((key) => (
-            <TableRow key={key.id} className={cn(key.revokedAt && "text-muted-foreground")}>
-              <TableCell className="py-3">
-                <div className="flex items-center gap-1">
-                  <code className="font-mono text-sm font-medium">{key.id}</code>
-                  <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} iconOnly />
-                </div>
-                <span className="text-muted-foreground block truncate text-xs">{key.name}</span>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                <LocalDate value={key.createdAt} />
-              </TableCell>
-              <TableCell className="text-muted-foreground">{key.createdBy?.name ?? "—"}</TableCell>
-              <TableCell className="text-muted-foreground">
-                {key.lastUsedAt ? <RelativeDate value={key.lastUsedAt} /> : "Never"}
-              </TableCell>
-              <TableCell>
-                {key.revokedAt ? <Badge variant="secondary">Revoked</Badge> : <Badge variant="success">Active</Badge>}
-              </TableCell>
-              <TableCell className="text-right">
-                {key.revokedAt ? null : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Revoke ${key.name}`}
-                    onClick={() => {
-                      onRevoke(key);
-                    }}
-                  >
-                    Revoke
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <RowMenu label={`Actions for ${signingKey.name}`}>
+      <DropdownMenuItem
+        onClick={() => {
+          void copyId();
+        }}
+      >
+        <Copy01 />
+        <DropdownMenuItemText
+          title="Copy key ID"
+          description={<span className="font-mono break-all">{signingKey.id}</span>}
+        />
+      </DropdownMenuItem>
+      {signingKey.revokedAt ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => {
+              onRevoke(signingKey);
+            }}
+          >
+            <SlashCircle01 />
+            Revoke
+          </DropdownMenuItem>
+        </>
+      )}
+    </RowMenu>
   );
 }
 
-function CreateSigningKeyButton({ onClick }: { onClick: () => void }) {
+function keyColumns(onRevoke: OnRevoke): readonly Column<SigningKeyItem>[] {
+  return [
+    {
+      key: "name",
+      header: "Name",
+      className: "max-w-0 whitespace-normal",
+      cell: (key) => (
+        <div className="flex min-w-0 flex-col">
+          <span className="text-foreground truncate font-medium">{key.name}</span>
+          <code className="text-muted-foreground truncate font-mono text-xs xl:hidden">{key.id}</code>
+        </div>
+      ),
+    },
+    {
+      key: "id",
+      header: "Key ID (kid)",
+      className: "w-60 max-xl:hidden",
+      cell: (key) => (
+        <span className="flex items-center gap-1">
+          <code className="truncate font-mono text-xs">{key.id}</code>
+          <CopyButton value={key.id} label={`Copy the key ID of ${key.name}`} iconOnly />
+        </span>
+      ),
+    },
+    {
+      key: "created",
+      header: "Created",
+      className: "w-32",
+      cell: (key) => (
+        <span title={key.createdBy ? `Created by ${key.createdBy.name}` : undefined}>{formatDay(key.createdAt)}</span>
+      ),
+    },
+    {
+      key: "used",
+      header: "Last used",
+      className: "w-32 max-xl:hidden",
+      cell: (key) => (key.lastUsedAt ? formatDayOrTime(key.lastUsedAt) : "Never"),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "w-32",
+      cell: (key) => <StatusBadge status={key.revokedAt ? "Revoked" : "Active"} quiet />,
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      className: "w-24 text-right",
+      cell: (key) =>
+        key.revokedAt ? null : (
+          <Button
+            variant="outline"
+            size="xs"
+            aria-label={`Revoke ${key.name}`}
+            onClick={() => {
+              onRevoke(key);
+            }}
+          >
+            Revoke
+          </Button>
+        ),
+    },
+  ];
+}
+
+function KeyListRow({ signingKey, onRevoke }: { signingKey: SigningKeyItem; onRevoke: OnRevoke }) {
+  const used = signingKey.lastUsedAt ? `Used ${formatDayShort(signingKey.lastUsedAt)}` : "Never used";
   return (
-    <Button onClick={onClick}>
-      <Plus />
-      Create a signing key
-    </Button>
+    <ListRow
+      title={signingKey.name}
+      description={`Created ${formatDayShort(signingKey.createdAt)} · ${used}`}
+      end={
+        <>
+          {signingKey.revokedAt ? <StatusBadge status="Revoked" /> : null}
+          <KeyMenu signingKey={signingKey} onRevoke={onRevoke} />
+        </>
+      }
+    />
   );
 }
+
+const ROTATION =
+  "Create a key to sign playback tokens on your own servers. To change a key later, create a new one, move to it, then revoke the old one.";
 
 function SigningKeysContent() {
   const { id: orgId } = useActiveOrg();
@@ -172,6 +227,7 @@ function SigningKeysContent() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ id: string; privateKey: string } | null>(null);
   const [revoking, setRevoking] = useState<SigningKeyItem | null>(null);
+  const empty = keys.data?.length === 0;
 
   function openCreate() {
     setCreating(true);
@@ -181,44 +237,52 @@ function SigningKeysContent() {
     <>
       <PageHeader
         title="Signing keys"
-        description="Your servers sign playback tokens for private videos with these keys, without calling the API."
+        description={
+          <span className="block max-w-140">
+            Your servers sign playback tokens for private videos with these keys, without calling the API. Put the key
+            ID in the token’s kid header.
+          </span>
+        }
+        inlineActions
         actions={
-          // With no keys yet, the empty state carries the button.
-          keys.data?.length === 0 ? null : <CreateSigningKeyButton onClick={openCreate} />
+          <>
+            <ApiReferenceLink variant={empty ? "outline" : "ghost"} />
+            {/* With no keys yet, the empty state carries the button. */}
+            {empty ? null : (
+              <Button onClick={openCreate}>
+                <Plus />
+                Create key
+              </Button>
+            )}
+          </>
         }
       />
-      <DocsNote
-        icon={RefreshCw01}
-        text="To rotate, create a new key, move your servers to it, then revoke the old one. Put the key ID in the token's kid header."
-        linkLabel="Signed playback guide"
-        path={SIGNED_PLAYBACK_PATH}
-      />
 
-      {keys.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {keys.isError ? (
         <ErrorState
           title="Could not load the signing keys"
           error={keys.error}
+          note="Your keys keep working."
           onRetry={() => {
             void keys.refetch();
           }}
         />
-      ) : null}
-      {keys.data?.length === 0 ? (
-        <EmptyState
-          icon={FileLock01}
-          title="No signing keys yet"
-          description="Sign playback tokens on your own servers, without calling the API."
-        >
-          <CreateSigningKeyButton onClick={openCreate} />
+      ) : empty ? (
+        <EmptyState icon={FileLock01} title="No signing keys yet" description={ROTATION}>
+          <Button onClick={openCreate}>Create key</Button>
         </EmptyState>
-      ) : null}
-      {keys.data && keys.data.length > 0 ? <SigningKeysTable keys={keys.data} onRevoke={setRevoking} /> : null}
+      ) : (
+        <DataTable
+          label="Signing keys"
+          columns={keyColumns(setRevoking)}
+          rows={keys.data ?? []}
+          rowKey={(key) => key.id}
+          loading={keys.isPending ? 5 : undefined}
+          phone={(key) => <KeyListRow key={key.id} signingKey={key} onRevoke={setRevoking} />}
+        />
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <PlaybackTokenCard keyId={keys.data?.find((key) => key.revokedAt === null)?.id} />
-        <PrivateKeyNotes />
-      </div>
+      {keys.data ? <PlaybackTokenExample keyId={keys.data.find((key) => key.revokedAt === null)?.id} /> : null}
 
       <CreateSigningKeyDialog
         open={creating}
@@ -229,11 +293,12 @@ function SigningKeysContent() {
         }}
       />
       <SecretDialog
+        wide
         open={created !== null}
         title="Your new private key"
-        description="Sign playback tokens with it (RS256). It is shown only this once."
-        warningTitle="Keep it on your server"
-        warning="Anyone with this key can play every private video of this organization. If it leaks, revoke it."
+        description="Sign playback tokens with it (RS256). Anyone with this key can play every private video."
+        warningTitle="This is the only time the private key is shown"
+        warning="Store it somewhere safe now."
         onClose={() => {
           setCreated(null);
         }}
@@ -246,7 +311,7 @@ function SigningKeysContent() {
           if (!open) setRevoking(null);
         }}
         title="Revoke this signing key?"
-        description={`Tokens signed with "${revoking?.name ?? ""}" stop working within 30 seconds, so private videos stop playing where it is used.`}
+        description={`Tokens signed with “${revoking?.name ?? ""}” stop playing within 30 seconds. This cannot be undone.`}
         confirmLabel="Revoke key"
         destructive
         pending={revoke.isPending}
@@ -264,17 +329,9 @@ function SigningKeysContent() {
 }
 
 export function SigningKeysPage() {
-  const { role } = useActiveOrg();
   return (
-    <div className="flex flex-col gap-4">
-      {canManageDeveloperTools(role) ? (
-        <SigningKeysContent />
-      ) : (
-        <>
-          <PageHeader title="Signing keys" />
-          <RestrictedState what="signing keys" />
-        </>
-      )}
-    </div>
+    <ManagersOnly title="Signing keys" what="signing keys">
+      <SigningKeysContent />
+    </ManagersOnly>
   );
 }

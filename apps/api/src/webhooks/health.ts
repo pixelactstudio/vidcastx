@@ -37,7 +37,7 @@ async function managers(orgId: string): Promise<{ email: string; organizationNam
 }
 
 /** Tell the organization's owners and admins; a mail that cannot be sent is logged, never thrown. */
-async function notifyManagers(orgId: string, endpointUrl: string, turnedOff: boolean): Promise<void> {
+async function notifyManagers(orgId: string, endpoint: { id: string; url: string }, turnedOff: boolean): Promise<void> {
   const recipients = await managers(orgId);
   const results = await Promise.allSettled(
     recipients.map(async ({ email, organizationName }) =>
@@ -46,10 +46,10 @@ async function notifyManagers(orgId: string, endpointUrl: string, turnedOff: boo
         ...webhookNoticeEmail({
           brand: emailSettings.branding,
           organizationName,
-          endpointUrl,
+          endpointUrl: endpoint.url,
           turnedOff,
           autoDisableDays: webhookSettings.autoDisableDays,
-          webhooksUrl: `${webAppOrigin(env)}/developers/webhooks`,
+          webhooksUrl: `${webAppOrigin(env)}/developers/webhooks/${endpoint.id}`,
         }),
       }),
     ),
@@ -99,7 +99,9 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
     });
   if (!endpoint?.failingSince) return;
 
-  if (before.failingSince === null) await notifyManagers(endpoint.orgId, endpoint.url, false);
+  if (before.failingSince === null) {
+    await notifyManagers(endpoint.orgId, { id: endpointId, url: endpoint.url }, false);
+  }
 
   const days = webhookSettings.autoDisableDays;
   if (days === 0 || now.getTime() - endpoint.failingSince.getTime() < days * DAY_MS) return;
@@ -110,5 +112,5 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
     .where(and(eq(webhooks.id, endpointId), eq(webhooks.enabled, true), isNull(webhooks.disabledReason)))
     .returning({ id: webhooks.id });
   if (disabled.length === 0) return;
-  await notifyManagers(endpoint.orgId, endpoint.url, true);
+  await notifyManagers(endpoint.orgId, { id: endpointId, url: endpoint.url }, true);
 }

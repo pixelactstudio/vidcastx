@@ -35,7 +35,7 @@ test("an invited person signs up from the email and joins the organization", asy
   await theirs.getByRole("link", { name: "Create an account" }).click();
   await theirs.getByLabel("Name").fill("Ivy Invitee");
   await theirs.getByLabel("Email").fill(invitee);
-  await theirs.getByLabel("Password").fill(PASSWORD);
+  await theirs.getByLabel("Password", { exact: true }).fill(PASSWORD);
   const accept = theirs.getByRole("button", { name: "Accept invitation" });
   await submitPolitely(theirs, theirs.getByRole("button", { name: "Create account" }), async () => {
     await expect(accept).toBeVisible({ timeout: 5000 });

@@ -1,13 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
-import { LiveStreamPage } from "#app/features/live-streams";
+import { LiveStreamPage, STREAM_TABS } from "#app/features/live-streams";
 
 export const Route = createFileRoute("/_authenticated/_app/live/$liveStreamId")({
+  // The broadcast page sends people to a tab; anything else is ignored.
+  validateSearch: z.object({ tab: z.enum(STREAM_TABS).optional().catch(undefined) }),
   head: () => ({ meta: [{ title: "Live stream · Vidcastx" }] }),
   component: LiveStreamRoute,
 });
 
 function LiveStreamRoute() {
   const { liveStreamId } = Route.useParams();
-  return <LiveStreamPage key={liveStreamId} liveStreamId={liveStreamId} />;
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <LiveStreamPage
+      key={liveStreamId}
+      liveStreamId={liveStreamId}
+      tab={tab}
+      onTabChange={(next) => {
+        void navigate({ search: { tab: next }, replace: true });
+      }}
+    />
+  );
 }

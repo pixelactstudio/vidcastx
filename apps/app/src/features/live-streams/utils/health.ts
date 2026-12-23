@@ -12,10 +12,19 @@ export interface HealthSample {
   keyframeIntervalSeconds: number | null;
 }
 
-export interface HealthCell {
+/** The four readings of the health card, in the order they are shown. */
+export interface HealthReading {
+  id: "bitrate" | "frame-rate" | "resolution" | "keyframes";
   label: string;
   value: string;
-  unit: string;
+}
+
+/** An encoder set up in a way that hurts playback, and what to change. */
+export interface HealthWarning {
+  /** The reading it is about, which is marked. */
+  id: "bitrate" | "keyframes";
+  title: string;
+  text: string;
 }
 
 /** Keyframe intervals within this much of 2 s count as 2 s (timestamps jitter). */
@@ -25,50 +34,45 @@ const LOW_BITRATE_KBPS = 500;
 
 function frameRateValue(fps: number | null): string {
   if (fps === null) return "—";
-  return Number.isInteger(fps) ? String(fps) : fps.toFixed(2);
+  return `${Number.isInteger(fps) ? String(fps) : fps.toFixed(2)} fps`;
 }
 
-/** The numbers the health card shows: the encoder's, then what the ingest server could not read. */
-export function healthCells(health: HealthSample, framesInError: number | null): HealthCell[] {
+export function healthReadings(health: HealthSample): HealthReading[] {
+  const { videoBitrateKbps: bitrate, width, height, keyframeIntervalSeconds: interval } = health;
   return [
+    { id: "bitrate", label: "Bitrate", value: bitrate === null ? "—" : `${bitrate.toLocaleString("en-US")} kbps` },
+    { id: "frame-rate", label: "Frame rate", value: frameRateValue(health.frameRate) },
     {
-      label: "Video bitrate",
-      value: health.videoBitrateKbps === null ? "—" : (health.videoBitrateKbps / 1000).toFixed(1),
-      unit: "Mb/s",
-    },
-    { label: "Frame rate", value: frameRateValue(health.frameRate), unit: "fps" },
-    {
+      id: "resolution",
       label: "Resolution",
-      value: health.width === null || health.height === null ? "—" : `${String(health.width)}×${String(health.height)}`,
-      unit: "",
+      value: width === null || height === null ? "—" : `${String(width)}×${String(height)}`,
     },
     {
-      label: "Keyframes",
-      value:
-        health.keyframeIntervalSeconds === null
-          ? `Over ${String(health.sampleSeconds / 2)}`
-          : health.keyframeIntervalSeconds.toFixed(1),
-      unit: "s",
-    },
-    {
-      label: "Frames in error",
-      value: framesInError === null ? "—" : framesInError.toLocaleString("en-US"),
-      unit: "",
+      id: "keyframes",
+      label: "Keyframe interval",
+      value: interval === null ? `Over ${String(health.sampleSeconds / 2)} s` : `${interval.toFixed(2)} s`,
     },
   ];
 }
 
-/** Advice for an encoder that is set up in a way that hurts playback; empty when all is well. */
-export function healthWarnings(health: HealthSample): string[] {
-  const warnings: string[] = [];
+/** Empty when all is well. */
+export function healthWarnings(health: HealthSample): HealthWarning[] {
+  const warnings: HealthWarning[] = [];
+  if (health.videoBitrateKbps !== null && health.videoBitrateKbps < LOW_BITRATE_KBPS) {
+    warnings.push({
+      id: "bitrate",
+      title: "The bitrate is very low",
+      text: "Viewers see a blurry picture. Raise the bitrate in the encoder: 6,000 kbps for 1080p.",
+    });
+  }
   const interval = health.keyframeIntervalSeconds;
   if (interval === null || Math.abs(interval - KEYFRAME_INTERVAL_SECONDS) > KEYFRAME_TOLERANCE_SECONDS) {
-    warnings.push(
-      `Set the encoder's keyframe interval to ${String(KEYFRAME_INTERVAL_SECONDS)} s: segments are cut on keyframes, so other intervals add delay and stalls.`,
-    );
-  }
-  if (health.videoBitrateKbps !== null && health.videoBitrateKbps < LOW_BITRATE_KBPS) {
-    warnings.push("The bitrate is very low: viewers will see a blurry picture. Check the encoder's bitrate setting.");
+    const tooClose = interval !== null && interval < KEYFRAME_INTERVAL_SECONDS;
+    warnings.push({
+      id: "keyframes",
+      title: tooClose ? "Keyframes are too close together" : "Keyframes are too far apart",
+      text: `Set the keyframe interval in the encoder to ${String(KEYFRAME_INTERVAL_SECONDS)} s. Other intervals add delay and stalls.`,
+    });
   }
   return warnings;
 }

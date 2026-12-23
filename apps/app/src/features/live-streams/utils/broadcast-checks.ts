@@ -12,12 +12,15 @@ interface ChecksInput {
   /** The measured upload speed in bits per second; null when the test failed, undefined while it runs. */
   uploadSpeed: number | null | undefined;
   recordingEnabled: boolean;
+  /** The spoken language of live captions; null while they are off. */
+  captionLanguage: string | null;
 }
 
-function deviceCheck(label: string, device: string | null, missing: string): CheckItem {
-  return device === null
-    ? { label, detail: missing, state: "waiting" }
-    : { label, detail: device || "Default device", state: "ok" };
+function deviceCheck(label: string, device: string | null, missing: string, size: Captured["size"] = null): CheckItem {
+  if (device === null) return { label, detail: missing, state: "waiting" };
+  const rate = size?.frameRate ? `, ${String(Math.round(size.frameRate))} fps` : "";
+  const picture = size ? ` · ${String(size.width)}×${String(size.height)}${rate}` : "";
+  return { label, detail: `${device || "Default device"}${picture}`, state: "ok" };
 }
 
 function microphoneCheck(captured: Captured | null, heard: boolean): CheckItem {
@@ -42,17 +45,25 @@ function uploadCheck(speed: number | null | undefined, quality: BroadcastQuality
 /** The pre-flight list for the chosen source. */
 export function broadcastChecks(input: ChecksInput): CheckItem[] {
   const { source, captured } = input;
+  // The size is that of the picture sent: the camera's alone, else the screen's.
+  const cameraSize = source === "camera" ? (captured?.size ?? null) : null;
+  const screenSize = source === "camera" ? null : (captured?.size ?? null);
   return [
     ...(source === "screen"
       ? []
-      : [deviceCheck("Camera allowed", captured?.camera ?? null, "Choose a source to ask for it")]),
+      : [deviceCheck("Camera allowed", captured?.camera ?? null, "Choose a source to ask for it", cameraSize)]),
     microphoneCheck(captured, input.heard),
-    ...(source === "camera" ? [] : [deviceCheck("Screen shared", captured?.screen ?? null, "Choose what to share")]),
+    ...(source === "camera"
+      ? []
+      : [deviceCheck("Screen shared", captured?.screen ?? null, "Choose what to share", screenSize)]),
     uploadCheck(input.uploadSpeed, input.quality),
     {
       label: "Recording",
       detail: input.recordingEnabled ? "Saved as a video after the session" : "Off: this session is not recorded",
       state: input.recordingEnabled ? "ok" : "warning",
     },
+    ...(input.captionLanguage === null
+      ? []
+      : [{ label: "Live captions", detail: `On, in ${input.captionLanguage}`, state: "ok" as const }]),
   ];
 }

@@ -7,11 +7,13 @@ import {
   formatDayOrTime,
   formatShortDate,
   formatTime,
+  formatDayShort,
   formatDuration,
   formatCompact,
   formatLength,
   formatRelative,
   formatViews,
+  formatWhen,
 } from "#app/lib/format";
 
 describe("formatDuration", () => {
@@ -124,5 +126,25 @@ describe("formatShortDate and formatTime", () => {
   it("show a dash for a value that is no date", () => {
     expect(formatShortDate("soon")).toBe("—");
     expect(formatTime("soon")).toBe("—");
+  });
+});
+
+describe("formatWhen", () => {
+  const now = new Date(2026, 11, 8, 18, 0);
+
+  it("dates a moment as far as it needs", () => {
+    expect(formatWhen(new Date(2026, 11, 8, 13, 52), now)).toMatch(/^1:52\sPM$/);
+    expect(formatWhen(new Date(2026, 11, 7, 16, 18), now)).toMatch(/^Dec 7, 4:18\sPM$/);
+    expect(formatWhen(new Date(2025, 10, 20, 17, 6), now)).toMatch(/^Nov 20, 2025, 5:06\sPM$/);
+  });
+});
+
+describe("formatDayShort", () => {
+  const now = new Date(2026, 11, 8, 18, 0);
+
+  it("leaves this year out", () => {
+    expect(formatDayShort(new Date(2026, 11, 8, 14, 14), now)).toMatch(/^2:14\sPM$/);
+    expect(formatDayShort(new Date(2026, 11, 2, 9, 0), now)).toBe("Dec 2");
+    expect(formatDayShort(new Date(2025, 2, 9, 9, 0), now)).toBe("Mar 9, 2025");
   });
 });

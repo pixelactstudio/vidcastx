@@ -65,19 +65,56 @@ function fakeKeyServer(initial: ApiKeyItem[]): { api: FakeApi; keys: ApiKeyItem[
   return { api, keys };
 }
 
+/** The key table: jsdom also renders the phone's list beside it. */
+async function table() {
+  return within(await screen.findByRole("table", { name: "API keys" }));
+}
+
+/** The table row of the key with this name. */
+async function row(name: RegExp) {
+  return within((await table()).getByRole("row", { name }));
+}
+
+/** Opens a key's menu and picks an item. */
+async function pick(user: Awaited<ReturnType<typeof renderInApp>>["user"], name: string, item: string) {
+  await user.click((await table()).getByRole("button", { name: `Actions for ${name}` }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+}
+
+/** Opens the create dialog from the empty state and names the key. */
+async function startKey(user: Awaited<ReturnType<typeof renderInApp>>["user"], name: string) {
+  await screen.findByText("No API keys yet");
+  await user.click(screen.getByRole("button", { name: "Create key" }));
+  const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
+  if (name) await user.type(within(dialog).getByLabelText("Name"), name);
+  return within(dialog);
+}
+
+/** Picks a level for one resource in the access table. */
+function accessFor(dialog: Awaited<ReturnType<typeof startKey>>, resource: string, level: string) {
+  return within(dialog.getByRole("radiogroup", { name: resource })).getByRole("radio", { name: level });
+}
+
 describe("API keys page", () => {
   test("lists each key by name and prefix, with when it was last used", async () => {
     fakeKeyServer([apiKey(), apiKey({ id: "key_old", name: "Staging", lastUsedAt: new Date("2026-12-05T10:00:00Z") })]);
     await renderInApp(<ApiKeysPage />);
 
-    const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
-    expect(ci.getByText("vcx_live_ab12••••")).toBeVisible();
+    const ci = await row(/CI pipeline/);
+    expect(ci.getByText("vcx_live_ab12…")).toBeVisible();
     // Never used, never expires.
     expect(ci.getAllByText("Never")).toHaveLength(2);
     expect(ci.getByText("Full access")).toBeVisible();
-    const staging = within(screen.getByRole("row", { name: /Staging/ }));
-    expect(staging.getByText(/ago|yesterday|just now/)).toBeVisible();
-    expect(ci.getByText("Owner key")).toBeVisible();
+    expect(ci.getByText("Created by Ada Admin · Owner key")).toHaveAttribute("title", "ada@example.com");
+    // Once in its column, once under the name where the column is hidden.
+    expect((await row(/Staging/)).getAllByText("Dec 5, 2026")).not.toHaveLength(0);
+  });
+
+  test("says who created a key whose creator has left", async () => {
+    fakeKeyServer([apiKey({ createdBy: null, type: "service" })]);
+    await renderInApp(<ApiKeysPage />);
+
+    expect((await row(/CI pipeline/)).getByText("Created by a former member")).toBeVisible();
   });
 
   test("invites the first key when there are none", async () => {
@@ -88,26 +125,22 @@ describe("API keys page", () => {
   });
 
   test("says why the keys could not be loaded", async () => {
-    installFakeApi().on("GET", "/api/v1/api-keys", failure(500, "The database is unavailable"));
+    installFakeApi().on("GET", "/api/v1/api-keys", failure(500, "The database is unavailable."));
     await renderInApp(<ApiKeysPage />);
 
     expect(await screen.findByText("Could not load the API keys")).toBeVisible();
-    expect(screen.getByText("The database is unavailable")).toBeVisible();
+    expect(screen.getByText(/The database is unavailable\. Your keys keep working\./)).toBeVisible();
   });
 
   test("shows a new key's secret once, then only its prefix", async () => {
     const { api } = fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
-
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
-    await user.type(within(dialog).getByLabelText("Name"), "  Deploy script  ");
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    const dialog = await startKey(user, "  Deploy script  ");
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new API key" });
     expect(within(reveal).getByLabelText("API key")).toHaveValue(SECRET);
-    expect(within(reveal).getByText(/shown only this once/)).toBeVisible();
+    expect(within(reveal).getByText("This is the only time the key is shown")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/api-keys").map((request) => request.body)).toEqual([
       { name: "Deploy script", scopes: ["admin"] },
     ]);
@@ -117,18 +150,14 @@ describe("API keys page", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(document.body).not.toHaveTextContent(SECRET);
-    const row = within(await screen.findByRole("row", { name: /Deploy script/ }));
-    expect(row.getByText("vcx_live_zz99••••")).toBeVisible();
+    expect((await row(/Deploy script/)).getByText("vcx_live_zz99…")).toBeVisible();
   });
 
   test("does not close the secret dialog when the click lands outside it", async () => {
     fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Name"), "Deploy script");
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    const dialog = await startKey(user, "Deploy script");
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
     await screen.findByRole("alertdialog", { name: "Your new API key" });
 
     await user.keyboard("{Escape}");
@@ -140,13 +169,10 @@ describe("API keys page", () => {
   test("asks for a name before creating a key", async () => {
     const { api } = fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
+    const dialog = await startKey(user, "");
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
 
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
-
-    expect(await within(dialog).findByText("Enter a name")).toBeVisible();
+    expect(await dialog.findByText("Enter a name")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/api-keys")).toHaveLength(0);
   });
 
@@ -154,12 +180,8 @@ describe("API keys page", () => {
     const { api } = fakeKeyServer([]);
     api.on("POST", "/api/v1/api-keys", failure(403, "Only admins can create keys"));
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
-
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Name"), "Deploy script");
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    const dialog = await startKey(user, "Deploy script");
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/api-keys")).toHaveLength(1);
@@ -172,41 +194,27 @@ describe("API keys page", () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
+    await pick(user, "CI pipeline", "Revoke");
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this key?" });
-    expect(within(confirm).getByText(/"CI pipeline" gets 401 errors right away/)).toBeVisible();
+    expect(within(confirm).getByText(/“CI pipeline” stops working right away/)).toBeVisible();
     await user.click(within(confirm).getByRole("button", { name: "Revoke key" }));
 
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Actions for CI pipeline" })).not.toBeInTheDocument();
     });
-    expect(within(screen.getByRole("row", { name: /CI pipeline/ })).getAllByText(/Revoked/)).not.toHaveLength(0);
+    expect((await row(/CI pipeline/)).getByText("Revoked")).toBeVisible();
     expect(api.requestsTo("DELETE", "/api/v1/api-keys/key_ci")).toHaveLength(1);
-  });
-
-  test("shows who created each key", async () => {
-    fakeKeyServer([apiKey(), apiKey({ id: "key_gone", name: "Legacy", createdBy: null })]);
-    await renderInApp(<ApiKeysPage />);
-
-    const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
-    expect(ci.getByText("Ada Admin")).toHaveAttribute("title", "ada@example.com");
-    expect(within(screen.getByRole("row", { name: /Legacy/ })).getByText("A former member")).toBeInTheDocument();
   });
 
   test("creates a key with only the access it needs, that expires", async () => {
     const { api } = fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
-
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
-    await user.type(within(dialog).getByLabelText("Name"), "Uploader");
-    await user.click(within(dialog).getByRole("switch", { name: "Full access" }));
-    await user.click(within(within(dialog).getByLabelText("Uploads")).getByRole("radio", { name: "Write" }));
-    await user.click(within(within(dialog).getByLabelText("Videos")).getByRole("radio", { name: "Read" }));
-    await user.selectOptions(within(dialog).getByLabelText("Expires"), "30");
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    const dialog = await startKey(user, "Uploader");
+    await user.click(dialog.getByRole("radio", { name: /Limited access/ }));
+    await user.click(accessFor(dialog, "Uploads", "Read & write"));
+    await user.click(accessFor(dialog, "Videos", "Read"));
+    await user.selectOptions(dialog.getByLabelText("Expires"), "30");
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
 
     await screen.findByRole("alertdialog", { name: "Your new API key" });
     const [request] = api.requestsTo("POST", "/api/v1/api-keys");
@@ -217,50 +225,48 @@ describe("API keys page", () => {
   test("refuses a restricted key with no access at all", async () => {
     const { api } = fakeKeyServer([]);
     const { user } = await renderInApp(<ApiKeysPage />);
-    await screen.findByText("No API keys yet");
+    const dialog = await startKey(user, "Nothing");
+    await user.click(dialog.getByRole("radio", { name: /Limited access/ }));
+    await user.click(dialog.getByRole("button", { name: "Create key" }));
 
-    await user.click(screen.getByRole("button", { name: "Create key" }));
-    const dialog = await screen.findByRole("dialog", { name: "Create an API key" });
-    await user.type(within(dialog).getByLabelText("Name"), "Nothing");
-    await user.click(within(dialog).getByRole("switch", { name: "Full access" }));
-    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
-
-    expect(await within(dialog).findByText(/at least one resource/)).toBeVisible();
+    expect(await dialog.findByText(/at least one resource/)).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/api-keys")).toHaveLength(0);
   });
 
   test("shows a key's access and when it expires", async () => {
     fakeKeyServer([
-      apiKey({ scopes: ["videos:write", "webhooks:read"], expiresAt: new Date("2030-01-15T00:00:00Z") }),
-      apiKey({ id: "key_old", name: "Old", expiresAt: new Date("2020-01-01T00:00:00Z") }),
+      apiKey({ scopes: ["videos:write", "webhooks:read"], expiresAt: new Date("2030-01-15T10:00:00Z") }),
+      apiKey({ id: "key_old", name: "Old", expiresAt: new Date("2020-01-01T10:00:00Z") }),
     ]);
     await renderInApp(<ApiKeysPage />);
 
-    const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
-    expect(ci.getByText("Videos · Webhooks read")).toBeVisible();
+    const ci = await row(/CI pipeline/);
+    expect(ci.getByText("Videos: read & write")).toBeVisible();
+    expect(ci.getByText("Webhooks: read")).toBeVisible();
     expect(ci.getByText("Jan 15, 2030")).toBeVisible();
-    expect(within(screen.getByRole("row", { name: /Old/ })).getByText("Expired")).toBeVisible();
+    expect((await row(/Old/)).getByText("Expired")).toBeVisible();
   });
 
   test("edits a key's name and access", async () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit the API key" });
-    const input = within(dialog).getByLabelText("Name");
+    await pick(user, "CI pipeline", "Edit");
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit the API key" }));
+    const input = dialog.getByLabelText("Name");
     expect(input).toHaveValue("CI pipeline");
-    // The expiry is shown, not changed.
-    expect(within(dialog).getByLabelText("Expires")).toBeDisabled();
+    // The expiry cannot change, so it is not asked.
+    expect(dialog.queryByLabelText("Expires")).not.toBeInTheDocument();
     await user.clear(input);
     await user.type(input, "Deploy bot");
-    await user.click(within(dialog).getByRole("radio", { name: "Only what this key needs" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "Playback: write" }));
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await user.click(dialog.getByRole("radio", { name: /Limited access/ }));
+    await user.click(accessFor(dialog, "Playback", "Read & write"));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
 
-    const edited = within(await screen.findByRole("row", { name: /Deploy bot/ }));
-    expect(edited.getByText("Playback")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect((await row(/Deploy bot/)).getByText("Playback: read & write")).toBeVisible();
     expect(api.requestsTo("PATCH", "/api/v1/api-keys/key_ci").map((request) => request.body)).toEqual([
       { name: "Deploy bot", scopes: ["playback:write"] },
     ]);
@@ -270,8 +276,7 @@ describe("API keys page", () => {
     const { api } = fakeKeyServer([apiKey()]);
     const { user } = await renderInApp(<ApiKeysPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Actions for CI pipeline" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
+    await pick(user, "CI pipeline", "Revoke");
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this key?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
 
@@ -279,7 +284,7 @@ describe("API keys page", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(api.requestsTo("DELETE", "/api/v1/api-keys/key_ci")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Actions for CI pipeline" })).toBeVisible();
+    expect((await table()).getByRole("button", { name: "Actions for CI pipeline" })).toBeVisible();
   });
 
   test("shows members a restricted notice and asks the API for nothing", async () => {

@@ -46,6 +46,11 @@ function fakeSigningKeyServer(initial: SigningKeyItem[]): FakeApi {
     });
 }
 
+/** The key table: jsdom also renders the phone's list beside it. */
+async function table() {
+  return within(await screen.findByRole("table", { name: "Signing keys" }));
+}
+
 describe("signing keys page", () => {
   test("lists each key with its key ID and when it was last used", async () => {
     fakeSigningKeyServer([
@@ -54,11 +59,15 @@ describe("signing keys page", () => {
     ]);
     await renderInApp(<SigningKeysPage />);
 
-    const web = within(await screen.findByRole("row", { name: /Web server/ }));
-    expect(web.getByText("skey_web")).toBeVisible();
+    const rows = await table();
+    const web = within(rows.getByRole("row", { name: /Web server/ }));
+    // Once in its column, once under the name where the column is hidden.
+    expect(web.getAllByText("skey_web")).not.toHaveLength(0);
+    expect(web.getByRole("button", { name: "Copy the key ID of Web server" })).toBeVisible();
     expect(web.getByText("Never")).toBeVisible();
-    expect(web.getByText("Ada Admin")).toBeVisible();
-    expect(within(screen.getByRole("row", { name: /Old/ })).getByText(/ago|yesterday|just now/)).toBeVisible();
+    expect(web.getByTitle("Created by Ada Admin")).toBeVisible();
+    expect(web.getByText("Active")).toBeVisible();
+    expect(within(rows.getByRole("row", { name: /Old/ })).getByText("Dec 5, 2026")).toBeVisible();
   });
 
   test("invites the first key when there are none", async () => {
@@ -73,7 +82,7 @@ describe("signing keys page", () => {
     const { user } = await renderInApp(<SigningKeysPage />);
     await screen.findByText("No signing keys yet");
 
-    await user.click(screen.getByRole("button", { name: "Create a signing key" }));
+    await user.click(screen.getByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog", { name: "Create a signing key" });
     await user.type(within(dialog).getByLabelText("Name"), "  Edge worker  ");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
@@ -89,7 +98,7 @@ describe("signing keys page", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(document.body).not.toHaveTextContent("MIIEvQIBADANBgkqhkiG9w0BAQEFAASC");
-    expect(await screen.findByRole("row", { name: /Edge worker/ })).toBeVisible();
+    expect((await table()).getByRole("row", { name: /Edge worker/ })).toBeVisible();
   });
 
   test("asks for a name before creating a key", async () => {
@@ -97,7 +106,7 @@ describe("signing keys page", () => {
     const { user } = await renderInApp(<SigningKeysPage />);
     await screen.findByText("No signing keys yet");
 
-    await user.click(screen.getByRole("button", { name: "Create a signing key" }));
+    await user.click(screen.getByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
@@ -108,14 +117,15 @@ describe("signing keys page", () => {
   test("revokes a key after confirmation and marks it revoked", async () => {
     const api = fakeSigningKeyServer([signingKey()]);
     const { user } = await renderInApp(<SigningKeysPage />);
-    const row = within(await screen.findByRole("row", { name: /Web server/ }));
+    const row = within((await table()).getByRole("row", { name: /Web server/ }));
 
     await user.click(row.getByRole("button", { name: "Revoke Web server" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke this signing key?" });
     await user.click(within(confirm).getByRole("button", { name: "Revoke key" }));
 
+    const rows = await table();
     await waitFor(() => {
-      expect(within(screen.getByRole("row", { name: /Web server/ })).getByText("Revoked")).toBeVisible();
+      expect(within(rows.getByRole("row", { name: /Web server/ })).getByText("Revoked")).toBeVisible();
     });
     expect(api.requestsTo("DELETE", "/api/v1/signing-keys/skey_web")).toHaveLength(1);
   });

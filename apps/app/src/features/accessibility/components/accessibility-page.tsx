@@ -1,104 +1,115 @@
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Download01 } from "@untitledui/icons";
+import { CheckCircle, Download01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { AccessibilityReport } from "#app/features/accessibility/api/accessibility-queries";
-import type { AccessFilter } from "#app/features/library";
+import { AccessibilityIcon } from "#app/components/accessibility-icon";
+import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
+import { Section } from "#app/components/section";
 import {
   accessibilityReportQueryOptions,
   useExportAccessibility,
 } from "#app/features/accessibility/api/accessibility-queries";
-import { AccessibilityVideos } from "#app/features/accessibility/components/accessibility-videos";
-import { percentOf } from "#app/features/accessibility/utils/report-share";
-import { useActiveOrg } from "#app/features/organizations";
+import { AccessibilitySummary } from "#app/features/accessibility/components/accessibility-summary";
+import { AccessibilityTasks } from "#app/features/accessibility/components/accessibility-tasks";
+import { NotYetAccessible } from "#app/features/accessibility/components/accessibility-videos";
+import { UploadDialog } from "#app/features/library";
+import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 
-function LegendEntry({
-  dot,
-  label,
-  value,
-  access,
-}: {
-  dot: string;
-  label: string;
-  value: number;
-  access?: AccessFilter;
-}) {
-  const body = (
+function NoReadyVideos() {
+  const canEdit = useCanEdit();
+  const [uploading, setUploading] = useState(false);
+  return (
     <>
-      <span aria-hidden className={`size-2.5 rounded-sm ${dot}`} />
-      {label} <span className="font-semibold tabular-nums">{value}</span>
+      <EmptyState
+        icon={AccessibilityIcon}
+        title="No ready videos yet"
+        description="As soon as a video is ready, this page shows what it needs to be accessible."
+      >
+        {canEdit ? (
+          <Button
+            onClick={() => {
+              setUploading(true);
+            }}
+          >
+            <Upload01 />
+            Upload video
+          </Button>
+        ) : null}
+      </EmptyState>
+      <UploadDialog open={uploading} onOpenChange={setUploading} folderId={null} initialSource="file" />
     </>
-  );
-  const className = "flex items-center gap-2 text-sm";
-  return access ? (
-    <Link to="/videos" search={{ access }} className={`${className} underline-offset-4 hover:underline`}>
-      {body}
-    </Link>
-  ) : (
-    <span className={className}>{body}</span>
   );
 }
 
-const CAPTION_SHARES = [
-  { key: "reviewed", label: "Reviewed captions", color: "bg-chart-1", access: undefined },
-  { key: "auto", label: "Generated captions, not reviewed", color: "bg-chart-3", access: "unreviewed-captions" },
-  { key: "none", label: "No captions", color: "bg-muted", access: "no-captions" },
-] as const;
-
-function ReportSummary({ report }: { report: AccessibilityReport }) {
-  const share = percentOf(report.complete, report.total);
+/** The loaded page's places in grey: the summary, what is missing and the videos. */
+function ReportSkeleton() {
   return (
-    <Card>
-      <CardContent className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
-        <div className="flex flex-col gap-1">
-          <p className="text-muted-foreground text-sm">Share of accessible videos</p>
-          <p className="text-4xl font-semibold tabular-nums">{share}%</p>
-          <p className="text-muted-foreground text-sm">
-            {report.complete} of {report.total} ready videos have reviewed captions and a stated audio description, what
-            WCAG 2.2 AA asks of recorded video.
-          </p>
+    <div role="status" aria-label="Loading the report" className="flex flex-col gap-6">
+      <div className="border-border flex flex-col gap-4 rounded-xl border p-4 md:p-6">
+        <Skeleton className="h-8 w-80 max-w-full" />
+        <Skeleton className="h-2 w-full" />
+        <Skeleton className="h-4 w-1/2" />
+        <div className="grid gap-4 pt-4 lg:grid-cols-3 lg:gap-8">
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
         </div>
-        <div className="flex flex-col gap-3">
-          <div aria-hidden className="bg-muted flex h-3 gap-0.5 overflow-hidden rounded-full">
-            {CAPTION_SHARES.map(({ key, color }) => (
-              <span
-                key={key}
-                className={color}
-                style={{ width: `${String(percentOf(report.captions[key], report.total))}%` }}
-              />
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {CAPTION_SHARES.map(({ key, label, color, access }) => (
-              <LegendEntry key={key} dot={color} label={label} value={report.captions[key]} access={access} />
-            ))}
-          </div>
-          <p className="text-muted-foreground text-sm">
-            Transcript{" "}
-            <span className="text-foreground font-semibold tabular-nums">
-              {report.transcript} of {report.total}
-            </span>
-            {" · "}Audio description stated{" "}
-            <span className="text-foreground font-semibold tabular-nums">
-              {report.audioDescriptionStated} of {report.total}
-            </span>
-          </p>
-          <Link
-            to="/videos"
-            search={{ access: "incomplete" }}
-            className="self-start text-sm underline-offset-4 hover:underline"
-          >
-            See the videos that are not yet accessible
-          </Link>
+      </div>
+      <Section title="What is missing" description="A video can be in more than one group.">
+        <div className="border-border flex flex-col border-t">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="border-border flex items-center gap-3 border-b py-4">
+              <Skeleton className="size-5 shrink-0" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-3 w-1/4" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+          ))}
         </div>
-      </CardContent>
-    </Card>
+      </Section>
+      <Section title="Not yet accessible" description="Most viewed first.">
+        <div className="border-border flex flex-col border-t">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="border-border flex h-14 items-center gap-3 border-b">
+              <Skeleton className="h-9 w-16 shrink-0" />
+              <Skeleton className="h-3 w-1/3" />
+              <Skeleton className="ml-auto h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function Report({ report, exportButton }: { report: AccessibilityReport; exportButton: ReactNode }) {
+  if (report.total === 0) return <NoReadyVideos />;
+  const open = report.total - report.complete;
+  return (
+    <>
+      <AccessibilitySummary report={report} />
+      {open === 0 ? (
+        <EmptyState
+          icon={CheckCircle}
+          title="Nothing is missing"
+          description="New videos appear here until somebody has reviewed their captions and stated their audio description."
+        />
+      ) : (
+        <>
+          <AccessibilityTasks report={report} />
+          <NotYetAccessible count={open} />
+        </>
+      )}
+      <div className="flex flex-col md:hidden">{exportButton}</div>
+    </>
   );
 }
 
@@ -107,41 +118,48 @@ export function AccessibilityPage() {
   const { id: orgId } = useActiveOrg();
   const report = useQuery(accessibilityReportQueryOptions(orgId));
   const exportCsv = useExportAccessibility();
+  // There while the report loads (greyed) and when it did not load: the export is its own request.
+  const exportable = !report.data || report.data.total > 0;
+  const exportButton = exportable ? (
+    <Button
+      variant="outline"
+      className="pointer-coarse:h-11"
+      disabled={exportCsv.isPending || report.isPending}
+      onClick={() => {
+        exportCsv.mutate();
+      }}
+    >
+      <Download01 />
+      Export CSV
+    </Button>
+  ) : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Accessibility"
-        description="Captions, transcripts and audio description across the organization's ready videos."
-        actions={
-          <Button
-            variant="outline"
-            disabled={exportCsv.isPending}
-            onClick={() => {
-              exportCsv.mutate();
-            }}
-          >
-            <Download01 />
-            Export report
-          </Button>
+        description={
+          <span className="max-md:hidden">
+            Captions, transcripts and audio description across the organization's ready videos.
+          </span>
         }
+        actions={exportButton}
+        actionsFromMd
       />
-      {report.isPending ? <Skeleton className="h-48 w-full" /> : null}
-      {report.isError ? (
+      {report.isPending ? (
+        <ReportSkeleton />
+      ) : report.isError ? (
         <ErrorState
           title="Could not load the report"
           error={report.error}
+          description="The server did not answer. Nothing about your videos has changed."
           onRetry={() => {
             void report.refetch();
           }}
         />
-      ) : null}
-      {report.data ? (
-        <>
-          <ReportSummary report={report.data} />
-          <AccessibilityVideos report={report.data} />
-        </>
-      ) : null}
+      ) : (
+        <Report report={report.data} exportButton={exportButton} />
+      )}
     </div>
   );
 }

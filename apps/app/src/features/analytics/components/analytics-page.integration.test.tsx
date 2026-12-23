@@ -34,45 +34,92 @@ const REPORT = {
   ],
 };
 
+const TOP = {
+  videoId: "vid_launch",
+  title: "Launch keynote",
+  duration: 768,
+  thumbnailUrl: null,
+  views: 1000,
+  uniqueViewers: 800,
+  watchSeconds: 7200,
+  completions: 500,
+  completionRate: 0.5,
+};
+
 describe("Analytics page (MKT-01)", () => {
-  test("shows the totals, days, devices, sites and most viewed videos, and changes the period", async () => {
-    installFakeApi().on(
-      "GET",
-      ORG_ANALYTICS,
-      reply({
-        ...REPORT,
-        topVideos: [
-          {
-            videoId: "vid_launch",
-            title: "Launch keynote",
-            duration: 768,
-            thumbnailUrl: null,
-            views: 1000,
-            uniqueViewers: 800,
-            watchSeconds: 7200,
-            completions: 500,
-            completionRate: 0.5,
-          },
-        ],
-      }),
-    );
+  test("shows the figures, days, devices, sites and most viewed videos, and changes the period", async () => {
+    installFakeApi().on("GET", ORG_ANALYTICS, reply({ ...REPORT, topVideos: [TOP] }));
     const onRangeChange = vi.fn();
-    const { user } = await renderInApp(<AnalyticsPage range="7" onRangeChange={onRangeChange} />);
+    const { user } = await renderInApp(<AnalyticsPage range="7" onRangeChange={onRangeChange} />, {
+      paths: ["/videos/$videoId"],
+    });
 
     expect(await screen.findByText("1,234")).toBeVisible();
-    expect(screen.getByText("3 h 05 min")).toBeVisible();
-    expect(screen.getByText("50%")).toBeVisible();
+    expect(screen.getByText("Dec 4 to Dec 10")).toBeVisible();
+    expect(screen.getAllByText("3 h 05 min")[0]).toBeVisible();
+    expect(screen.getByText("617 to the end")).toBeVisible();
     expect(screen.getByText("+12.2%")).toBeVisible();
     expect(screen.getByText("+5 pts")).toBeVisible();
     expect(within(screen.getByRole("list", { name: "Views per day" })).getAllByRole("listitem")).toHaveLength(7);
-    expect(screen.getByText("Tue, Dec 8, 40 views, Newsletter send")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Countries" })).getByText("Portugal")).toBeVisible();
-    expect(within(screen.getByRole("list", { name: "Devices" })).getByText("Phone")).toBeVisible();
-    expect(within(screen.getByRole("list", { name: "Referring sites" })).getByText("Direct or unknown")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Launch keynote" })).toBeVisible();
+    expect(screen.getByText("Tue, Dec 8, 40 views · 40 min, Newsletter send")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Countries" })).getByText("Portugal")).toBeVisible();
+    const devices = within(screen.getByRole("region", { name: "Devices" }));
+    expect(devices.getByText("Phone")).toBeVisible();
+    expect(devices.getByText("65%")).toBeVisible();
+    const sites = within(screen.getByRole("region", { name: "Referring sites" }));
+    expect(sites.getByText("Direct or unknown")).toBeVisible();
+    const table = within(screen.getByRole("table", { name: "Most viewed videos" }));
+    expect(table.getByRole("link", { name: "Launch keynote" })).toHaveAttribute("href", "/videos/vid_launch");
+    expect(screen.getByText(/No address or viewer ID is kept\./)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
 
     await user.click(screen.getByRole("radio", { name: "90 days" }));
     expect(onRangeChange).toHaveBeenCalledWith("90");
+  });
+
+  test("opens the five largest sites, and the rest on request", async () => {
+    const referrers = Array.from({ length: 7 }, (_item, index) => ({
+      referrer: `site-${String(index)}.example.com`,
+      views: 70 - index * 10,
+      watchSeconds: 60,
+    }));
+    installFakeApi().on("GET", ORG_ANALYTICS, reply({ ...REPORT, referrers, topVideos: [] }));
+    const { user } = await renderInApp(<AnalyticsPage range="30" onRangeChange={vi.fn()} />);
+
+    const sites = within(await screen.findByRole("region", { name: "Referring sites" }));
+    expect(sites.queryByText("site-6.example.com")).not.toBeInTheDocument();
+    await user.click(sites.getByRole("button", { name: "Show all 7 sites" }));
+    expect(sites.getByText("site-6.example.com")).toBeVisible();
+    expect(screen.getByText("No video was watched in this period")).toBeVisible();
+  });
+
+  test("says so when nothing was watched, and keeps no location to claim without countries", async () => {
+    const nothing = {
+      ...REPORT,
+      totals: { views: 0, uniqueViewers: 0, watchSeconds: 0, completions: 0, completionRate: 0 },
+      previousTotals: null,
+      daily: REPORT.daily.map((day) => ({ ...day, views: 0, watchSeconds: 0 })),
+      countries: [],
+      devices: [],
+      referrers: [],
+      topVideos: [],
+    };
+    installFakeApi().on("GET", ORG_ANALYTICS, reply(nothing));
+    await renderInApp(<AnalyticsPage range="7" onRangeChange={vi.fn()} />);
+
+    expect(await screen.findByText("Nothing was played")).toBeVisible();
+    expect(screen.getAllByText("No views in these 7 days")).toHaveLength(3);
+    expect(screen.queryByRole("region", { name: "Countries" })).not.toBeInTheDocument();
+    expect(screen.getByText(/No address, viewer ID or location is kept\./)).toBeVisible();
+  });
+
+  test("tells a person limited to some folders why there are no numbers, without asking", async () => {
+    const api = installFakeApi();
+    await renderInApp(<AnalyticsPage range="30" onRangeChange={vi.fn()} />, { folderLimited: true });
+
+    expect(await screen.findByText("You can see some folders only")).toBeVisible();
+    expect(screen.queryByRole("radio", { name: "30 days" })).not.toBeInTheDocument();
+    expect(api.requestsTo("GET", ORG_ANALYTICS)).toHaveLength(0);
   });
 });
 
