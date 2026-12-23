@@ -116,8 +116,9 @@ function ResultsSkeleton() {
         <div key={index} className="flex gap-4">
           <Skeleton className="aspect-video w-32 shrink-0 rounded-md md:w-40" />
           <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-2.5 w-1/3" />
+            <Skeleton className="h-2.5 w-1/6" />
+            <Skeleton className="h-2.5 w-2/3" />
           </div>
         </div>
       ))}
@@ -175,13 +176,16 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
   }
   const { results, mode } = search.data;
   return (
-    <section className="-mt-3 flex max-w-190 flex-col gap-2" aria-label="Results">
-      <ResultsLine
-        q={q}
-        scope={scope}
-        match={match}
-        matched={mode === "hybrid" ? "Matched by words and meaning" : "Matching titles, descriptions and transcripts"}
-      />
+    // The results keep to a reading width; the box that says there are none takes the page's.
+    <section className="-mt-3 flex flex-col gap-2" aria-label="Results">
+      <div className="max-w-190">
+        <ResultsLine
+          q={q}
+          scope={scope}
+          match={match}
+          matched={mode === "hybrid" ? "Matched by words and meaning" : "Matching titles, descriptions and transcripts"}
+        />
+      </div>
       {results.length === 0 ? (
         <EmptyState
           icon={SearchMd}
@@ -189,7 +193,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
           description="Titles and descriptions can be found right away. What is said can be found once the transcript is ready."
         />
       ) : (
-        <ul aria-label="Matches" className="flex flex-col gap-1">
+        <ul aria-label="Matches" className="flex max-w-190 flex-col gap-1">
           {results.map((hit, index) => (
             // Two matches of a video can share a second (words and a chapter); the order is the API's and stable.
             <SearchResultRow key={`${hit.videoId}:${String(index)}`} hit={hit} query={q} />
@@ -200,7 +204,7 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
       {results.length === limit && limit < RESULT_MAX ? (
         <Button
           variant="outline"
-          className="mt-2 self-center"
+          className="mt-2 w-fit self-center"
           disabled={search.isFetching}
           onClick={() => {
             setLimit(RESULT_MAX);
@@ -226,6 +230,10 @@ export function SearchPage({ q, scope, match }: SearchPageProps) {
       {q ? (
         // A new query starts again from the first page, and from a skeleton rather than the last results.
         <Results key={q} q={q} scope={scope} match={match} />
+      ) : phone ? (
+        <p className="text-muted-foreground -mt-4 text-sm">
+          Type a topic or a phrase. Each result opens the video at the second it is said.
+        </p>
       ) : (
         <EmptyState
           icon={SearchLg}
