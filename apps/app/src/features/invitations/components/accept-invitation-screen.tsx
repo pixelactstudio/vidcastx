@@ -100,7 +100,7 @@ function InvitationDetails({ invitationId, email }: { invitationId: string; emai
 
   if (invitation.isPending) return <LoadingInvitation />;
 
-  if (invitation.isLoadingError || isRefusal(invitation.error)) {
+  if (invitation.isError && (invitation.isLoadingError || isRefusal(invitation.error))) {
     return (
       <InvitationProblem
         error={invitation.error}
