@@ -74,7 +74,7 @@ function rowOf(name: string) {
 }
 
 describe("Simulcast targets", () => {
-  test("lists the targets with their status, masked key and last error", async () => {
+  test("lists the targets with their status, server and last error", async () => {
     fakeLiveServer([
       target(),
       target({
@@ -90,7 +90,7 @@ describe("Simulcast targets", () => {
 
     await screen.findByText("YouTube");
     expect(rowOf("YouTube").getByText("Live")).toBeVisible();
-    expect(rowOf("YouTube").getByText(/key ••••qrst/)).toBeVisible();
+    expect(rowOf("YouTube").getByText("rtmp://a.rtmp.youtube.com/live2")).toBeVisible();
     expect(rowOf("Twitch").getByText("Retrying")).toBeVisible();
     expect(rowOf("Twitch").getByText("FFmpeg exited with code 1: Connection reset by peer")).toBeVisible();
   });
@@ -98,12 +98,12 @@ describe("Simulcast targets", () => {
   test("adds a target and never shows its key again", async () => {
     const { api } = fakeLiveServer([]);
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
-    await screen.findByText("No simulcast targets");
+    await screen.findByText("This stream plays only through Vidcastx.");
 
     await user.click(screen.getByRole("button", { name: "Add target" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a simulcast target" });
     await user.type(within(dialog).getByLabelText("Name"), "YouTube");
-    await user.type(within(dialog).getByLabelText("Server URL"), "rtmp://a.rtmp.youtube.com/live2");
+    await user.type(within(dialog).getByLabelText("Server address"), "rtmp://a.rtmp.youtube.com/live2");
     await user.type(within(dialog).getByLabelText("Stream key"), STREAM_KEY);
     await user.click(within(dialog).getByRole("button", { name: "Add target" }));
 
@@ -120,16 +120,16 @@ describe("Simulcast targets", () => {
   test("refuses a server that is not RTMP before asking the API", async () => {
     const { api } = fakeLiveServer([]);
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
-    await screen.findByText("No simulcast targets");
+    await screen.findByText("This stream plays only through Vidcastx.");
 
     await user.click(screen.getByRole("button", { name: "Add target" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Name"), "YouTube");
-    await user.type(within(dialog).getByLabelText("Server URL"), "https://youtube.com");
+    await user.type(within(dialog).getByLabelText("Server address"), "https://youtube.com");
     await user.type(within(dialog).getByLabelText("Stream key"), STREAM_KEY);
     await user.click(within(dialog).getByRole("button", { name: "Add target" }));
 
-    expect(await within(dialog).findByText("Enter a server URL starting with rtmp:// or rtmps://")).toBeVisible();
+    expect(await within(dialog).findByText("Enter a server address that starts with rtmp:// or rtmps://")).toBeVisible();
     expect(api.requestsTo("POST", `${BASE}/simulcast-targets`)).toHaveLength(0);
   });
 
@@ -140,8 +140,9 @@ describe("Simulcast targets", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for YouTube" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit simulcast target" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit “YouTube”" });
     expect(within(dialog).getByLabelText("Stream key")).toHaveValue("");
+    expect(within(dialog).getByText("Stored encrypted, ends in qrst. Leave empty to keep it.")).toBeVisible();
     await user.clear(within(dialog).getByLabelText("Name"));
     await user.type(within(dialog).getByLabelText("Name"), "YouTube main");
     await user.click(within(dialog).getByRole("switch", { name: "Forward while live" }));
@@ -166,10 +167,10 @@ describe("Simulcast targets", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for YouTube" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove this simulcast target?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove “YouTube”?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove target" }));
 
-    expect(await screen.findByText("No simulcast targets")).toBeVisible();
+    expect(await screen.findByText("This stream plays only through Vidcastx.")).toBeVisible();
     expect(api.requestsTo("DELETE", `${BASE}/simulcast-targets/sct_youtube`)).toHaveLength(1);
   });
 
@@ -181,16 +182,14 @@ describe("Simulcast targets", () => {
     const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("Twitch");
 
-    expect(screen.queryByRole("button", { name: "Fix YouTube" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Fix Twitch" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Actions for Twitch" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Reconnect" }));
+    expect(screen.queryByRole("button", { name: "Reconnect YouTube" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconnect Twitch" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${BASE}/simulcast-targets/sct_twitch/reconnect`)).toHaveLength(1);
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Fix Twitch" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reconnect Twitch" })).not.toBeInTheDocument();
     });
   });
 

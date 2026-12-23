@@ -1,4 +1,4 @@
-import { LinkExternal01, VideoRecorderOff } from "@untitledui/icons";
+import { VideoRecorderOff } from "@untitledui/icons";
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 
@@ -11,7 +11,7 @@ export function LiveOffState() {
     <EmptyState
       icon={VideoRecorderOff}
       title="Live streaming is off"
-      description="This server does not run live streaming. Its owner can turn it on with LIVE_ENABLED and the live profile; see the live streaming docs."
+      description="This server does not run live streaming. Its owner can turn it on with LIVE_ENABLED and the live profile."
     >
       {env.VITE_DOCS_URL ? (
         <a
@@ -20,8 +20,7 @@ export function LiveOffState() {
           rel="noreferrer"
           className={buttonVariants({ variant: "outline" })}
         >
-          Live streaming docs
-          <LinkExternal01 />
+          Read the docs
         </a>
       ) : null}
     </EmptyState>

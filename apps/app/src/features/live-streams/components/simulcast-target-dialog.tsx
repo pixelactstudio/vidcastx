@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Lock01 } from "@untitledui/icons";
 
 import {
   Dialog,
@@ -8,7 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
-import { Field, FieldLabel } from "@vidcastx/ui/components/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
@@ -17,6 +19,13 @@ import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live-streams/utils/simulcast-form";
 import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
+
+/** What the key's field says: the API masks all but the last characters, and none of a short key. */
+function keyHelp(target: SimulcastTarget | null): string {
+  if (!target) return "Stored encrypted and never shown again.";
+  const ending = target.streamKeyHint.replaceAll("•", "");
+  return `Stored encrypted${ending ? `, ends in ${ending}` : ""}. Leave empty to keep it.`;
+}
 
 interface SimulcastTargetDialogProps {
   open: boolean;
@@ -50,14 +59,13 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{target ? "Edit simulcast target" : "Add a simulcast target"}</DialogTitle>
+          <DialogTitle>{target ? `Edit “${target.name}”` : "Add a simulcast target"}</DialogTitle>
           <DialogDescription>
-            While the stream is live, it is forwarded as it is to this RTMP or RTMPS server. Copy the server and the
-            stream key from the platform&apos;s live dashboard.
+            While the stream is live, it is forwarded as it is to this server. Copy the address and the key from the
+            platform&apos;s live dashboard.
           </DialogDescription>
         </DialogHeader>
         <form
-          className="flex flex-col gap-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -70,29 +78,48 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
           <form.AppField name="url">
             {(field) => (
               <field.TextField
-                label="Server URL"
+                label="Server address"
                 placeholder="rtmp://a.rtmp.youtube.com/live2"
-                description="The server only; the key goes below."
+                description="The server only. The key goes below."
               />
             )}
           </form.AppField>
-          <form.AppField name="streamKey">
-            {(field) => (
-              <field.TextField
-                label="Stream key"
-                type="password"
-                autoComplete="off"
-                description={
-                  target
-                    ? `Stored encrypted (${target.streamKeyHint}). Leave empty to keep it.`
-                    : "Stored encrypted and never shown again."
-                }
-              />
-            )}
-          </form.AppField>
+          <form.Field name="streamKey">
+            {(field) => {
+              const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor={field.name}>Stream key</FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <Lock01 />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id={field.name}
+                      name={field.name}
+                      type="password"
+                      autoComplete="off"
+                      aria-invalid={invalid}
+                      aria-describedby={`${field.name}-help`}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        field.handleChange(event.target.value);
+                      }}
+                    />
+                  </InputGroup>
+                  <FieldDescription id={`${field.name}-help`}>{keyHelp(target)}</FieldDescription>
+                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                </Field>
+              );
+            }}
+          </form.Field>
           <form.Field name="enabled">
             {(field) => (
               <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldLabel htmlFor={field.name}>Forward while live</FieldLabel>
+                </FieldContent>
                 <Switch
                   id={field.name}
                   checked={field.state.value}
@@ -100,7 +127,6 @@ export function SimulcastTargetDialog({ open, onOpenChange, target, onSubmit }: 
                     field.handleChange(checked);
                   }}
                 />
-                <FieldLabel htmlFor={field.name}>Forward while live</FieldLabel>
               </Field>
             )}
           </form.Field>

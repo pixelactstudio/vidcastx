@@ -80,16 +80,17 @@ describe("Broadcast page", () => {
     const api = fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
     const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
 
-    expect(await screen.findByRole("heading", { name: "Go live from this browser" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Go live from the browser" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Go live" })).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: "Camera" }));
+    await user.click(screen.getByRole("button", { name: "Use camera" }));
     expect(await screen.findByLabelText("Your camera or screen")).toBeInTheDocument();
-    expect(screen.getByText(/Nothing is sent until you go live/)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Previewing. Nothing is sent until you go live.");
     expect(api.requestsTo("POST", `${ITEM}/publish-token`)).toHaveLength(0);
 
     await user.click(screen.getByRole("button", { name: "Go live" }));
-    expect(await screen.findByText("You are broadcasting.")).toBeVisible();
+    expect(await screen.findByText("You are broadcasting.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the stream page" })).toHaveAttribute("href", `/live/${ID}`);
     expect(api.requestsTo("POST", `${ITEM}/publish-token`)).toHaveLength(1);
     expect(whip.publish).toHaveBeenCalledWith(media, {
       whipUrl: TARGET.whipUrl,
@@ -98,7 +99,7 @@ describe("Broadcast page", () => {
       maxVideoBitrate: 2_500_000,
     });
     const checks = within(screen.getByRole("list", { name: "Ready to go live" }));
-    expect(checks.getByText("Fake camera")).toBeVisible();
+    expect(checks.getByText(/^Fake camera · 1280×720/)).toBeVisible();
     expect(await checks.findByText(/Mb\/s · .*for 720p/)).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Stop broadcasting" }));
@@ -111,9 +112,10 @@ describe("Broadcast page", () => {
     fakeBroadcastServer();
     const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
 
-    await user.click(await screen.findByRole("button", { name: "Camera" }));
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
 
     expect(await screen.findByText(/not allowed to use the camera/)).toBeVisible();
+    expect(screen.getByText("The browser said no.")).toBeVisible();
     expect(whip.publish).not.toHaveBeenCalled();
   });
 
@@ -122,7 +124,7 @@ describe("Broadcast page", () => {
     fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, failure(409, "The live stream is disabled"));
     const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
 
-    await user.click(await screen.findByRole("button", { name: "Camera" }));
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
     await user.click(await screen.findByRole("button", { name: "Go live" }));
 
     await waitFor(() => {
@@ -132,11 +134,21 @@ describe("Broadcast page", () => {
     expect(whip.publish).not.toHaveBeenCalled();
   });
 
-  test("is not offered for a passthrough stream", async () => {
+  test("is not offered for a passthrough stream, which its settings can change", async () => {
     installFakeApi().on("GET", ITEM, reply(liveStream({ mode: "passthrough" })));
     await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
 
-    expect(await screen.findByText(/passthrough cannot copy into HLS/)).toBeVisible();
+    expect(await screen.findByText("This stream can't go live from the browser")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open settings" })).toHaveAttribute("href", `/live/${ID}?tab=settings`);
+    expect(screen.queryByRole("button", { name: "Go live" })).not.toBeInTheDocument();
+  });
+
+  test("offers to enable a disabled stream", async () => {
+    installFakeApi().on("GET", ITEM, reply(liveStream({ status: "disabled" })));
+    await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+
+    expect(await screen.findByText("This stream is disabled")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Enable" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Go live" })).not.toBeInTheDocument();
   });
 
@@ -145,6 +157,6 @@ describe("Broadcast page", () => {
     await renderInApp(<BroadcastPage liveStreamId={ID} />, { role: "member", paths: PATHS });
 
     expect(await screen.findByText("Owners and admins only")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Camera" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use camera" })).not.toBeInTheDocument();
   });
 });

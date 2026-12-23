@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "@untitledui/icons";
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -15,19 +14,7 @@ import {
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
-import {
-  CaptionFields,
-  DvrField,
-  ExternalFields,
-  FolderField,
-  LatencyField,
-  ModeField,
-  NameField,
-  ReconnectField,
-  RecordingField,
-  VisibilityField,
-  WebrtcField,
-} from "#app/features/live-streams/components/live-stream-fields";
+import { LiveStreamSections } from "#app/features/live-streams/components/live-stream-sections";
 import { useLiveStreamForm } from "#app/features/live-streams/hooks/use-live-stream-form";
 import {
   DEFAULT_LIVE_STREAM_FORM,
@@ -52,7 +39,6 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
   const captionsByDefault = settings.data?.liveCaptionsEnabled === true;
   // Until the server's limit is in (or if it cannot be read), the API's own ceiling; the API checks either way.
   const dvrMaxSeconds = limits.data?.dvrMaxSeconds ?? DVR_CEILING_SECONDS;
-  const dvrMaxMinutes = Math.floor(dvrMaxSeconds / 60);
   const form = useLiveStreamForm(DEFAULT_LIVE_STREAM_FORM, dvrMaxSeconds, async (value) => {
     try {
       await onCreate(toCreateBody(value));
@@ -78,37 +64,20 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
         <DialogHeader>
           <DialogTitle>Create a live stream</DialogTitle>
           <DialogDescription>
-            You get a server URL and a stream key for your encoder. The key is shown once, right after it is created.
+            <span className="max-md:hidden">A live stream is a lasting place to stream to. </span>
+            Its key is shown once, right after it is created.
           </DialogDescription>
         </DialogHeader>
         <form
-          className="flex flex-col gap-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void form.handleSubmit();
           }}
         >
-          <NameField form={form} idPrefix={ID_PREFIX} />
-          <LatencyField form={form} idPrefix={ID_PREFIX} />
-          <ModeField form={form} idPrefix={ID_PREFIX} />
-          <VisibilityField form={form} idPrefix={ID_PREFIX} />
-          <CaptionFields form={form} idPrefix={ID_PREFIX} />
-          <FolderField form={form} idPrefix={ID_PREFIX} />
-          <DvrField form={form} idPrefix={ID_PREFIX} maxMinutes={dvrMaxMinutes} />
-          <Collapsible>
-            <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-sm font-medium">
-              <ChevronDown className="size-3.5 transition-transform group-data-panel-open/more:rotate-180" />
-              More settings
-            </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-col gap-4 pt-4">
-              <ReconnectField form={form} idPrefix={ID_PREFIX} />
-              <RecordingField form={form} idPrefix={ID_PREFIX} />
-              <WebrtcField form={form} idPrefix={ID_PREFIX} />
-              <ExternalFields form={form} idPrefix={ID_PREFIX} />
-            </CollapsibleContent>
-          </Collapsible>
-
+          <DialogBody>
+            <LiveStreamSections form={form} idPrefix={ID_PREFIX} dvrMaxMinutes={Math.floor(dvrMaxSeconds / 60)} />
+          </DialogBody>
           <DialogFooter>
             <DialogCancel />
             <form.AppForm>

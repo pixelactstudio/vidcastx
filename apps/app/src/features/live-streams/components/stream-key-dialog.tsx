@@ -21,27 +21,35 @@ export function StreamKeyDialog({ stream, title, onClose }: StreamKeyDialogProps
     <SecretDialog
       open={stream !== null}
       title={title}
-      description={`${stream ? `${stream.name}. ` : ""}Paste the server and stream key into OBS (Settings → Stream, Service Custom), or use a full URL with FFmpeg.`}
-      warningTitle="This is the only time the stream key is shown"
-      warning="Anyone with it can stream to this live stream. Store it somewhere safe now; if it is lost or leaked, reset it."
+      description="Paste the server and the key into OBS, or use a full address with FFmpeg."
+      warningTitle="You see the stream key only now"
+      warning="Anyone with it can stream here. Store it somewhere safe. If it is lost or leaked, reset it."
+      warningFirst
+      actions={
+        stream ? (
+          <CopyButton
+            size="default"
+            label="Copy OBS settings"
+            value={obsSettingsText({ server: stream.ingest.rtmpUrl, obsStreamKey: stream.publish.obsStreamKey })}
+          />
+        ) : null
+      }
       onClose={onClose}
     >
       {stream ? (
         <>
           <CopyField id="reveal-server" label="Server" value={stream.ingest.rtmpUrl} />
-          <CopyField id="reveal-obs-key" label="Stream key" value={stream.publish.obsStreamKey} secret="visible" />
-          <CopyField id="reveal-rtmp-url" label="RTMP URL (FFmpeg)" value={stream.publish.rtmpPublishUrl} />
+          <CopyField
+            id="reveal-obs-key"
+            label="Stream key"
+            value={stream.publish.obsStreamKey}
+            description="For OBS: Settings, Stream, Service “Custom”."
+          />
+          <CopyField id="reveal-rtmp-url" label="RTMP address for FFmpeg" value={stream.publish.rtmpPublishUrl} />
           {stream.publish.rtmpsPublishUrl ? (
-            <CopyField id="reveal-rtmps-url" label="RTMPS URL" value={stream.publish.rtmpsPublishUrl} />
+            <CopyField id="reveal-rtmps-url" label="RTMPS address" value={stream.publish.rtmpsPublishUrl} />
           ) : null}
-          <CopyField id="reveal-srt-url" label="SRT URL" value={stream.publish.srtPublishUrl} />
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">Every OBS setting, with this key:</span>
-            <CopyButton
-              label="Copy OBS settings"
-              value={obsSettingsText({ server: stream.ingest.rtmpUrl, obsStreamKey: stream.publish.obsStreamKey })}
-            />
-          </div>
+          <CopyField id="reveal-srt-url" label="SRT address" value={stream.publish.srtPublishUrl} />
         </>
       ) : null}
     </SecretDialog>

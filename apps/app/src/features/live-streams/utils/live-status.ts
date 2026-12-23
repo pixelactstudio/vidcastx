@@ -34,13 +34,13 @@ export type LiveFilter = (typeof LIVE_FILTERS)[number];
 
 export const LIVE_FILTER_LABELS = {
   all: "All",
-  live: "Live",
+  live: "Live now",
   idle: "Idle",
   disabled: "Disabled",
 } as const satisfies Record<LiveFilter, string>;
 
-export function matchesLiveFilter(status: LiveStreamStatus, filter: LiveFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "live") return isLiveStatus(status);
-  return status === filter;
+/** What a status filter asks the API for; "Live now" is every stream with an open session. */
+export function liveFilterQuery(filter: LiveFilter): { live?: boolean; status?: "idle" | "disabled" } {
+  if (filter === "live") return { live: true };
+  return filter === "all" ? {} : { status: filter };
 }

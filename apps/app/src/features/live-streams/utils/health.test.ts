@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HealthSample } from "#app/features/live-streams/utils/health";
-import { healthCells, healthWarnings, measuredAgo } from "#app/features/live-streams/utils/health";
+import { healthReadings, healthWarnings, measuredAgo } from "#app/features/live-streams/utils/health";
 
 function sample(overrides: Partial<HealthSample> = {}): HealthSample {
   return {
@@ -16,23 +16,21 @@ function sample(overrides: Partial<HealthSample> = {}): HealthSample {
   };
 }
 
-describe("healthCells", () => {
-  it("shows bitrate, frame rate, resolution, keyframe interval and frames in error", () => {
-    expect(healthCells(sample(), 3).map((cell) => [cell.label, cell.value, cell.unit])).toEqual([
-      ["Video bitrate", "6.0", "Mb/s"],
-      ["Frame rate", "30", "fps"],
-      ["Resolution", "1920×1080", ""],
-      ["Keyframes", "2.0", "s"],
-      ["Frames in error", "3", ""],
+describe("healthReadings", () => {
+  it("shows bitrate, frame rate, resolution and keyframe interval", () => {
+    expect(healthReadings(sample()).map((reading) => [reading.label, reading.value])).toEqual([
+      ["Bitrate", "5,980 kbps"],
+      ["Frame rate", "30 fps"],
+      ["Resolution", "1920×1080"],
+      ["Keyframe interval", "2.00 s"],
     ]);
   });
 
   it("shows fractional frame rates and what could not be measured", () => {
-    const cells = healthCells(
+    const readings = healthReadings(
       sample({ frameRate: 29.97, width: null, videoBitrateKbps: null, keyframeIntervalSeconds: null }),
-      null,
     );
-    expect(cells.map((cell) => cell.value)).toEqual(["—", "29.97", "—", "Over 3", "—"]);
+    expect(readings.map((reading) => reading.value)).toEqual(["—", "29.97 fps", "—", "Over 3 s"]);
   });
 });
 
@@ -43,15 +41,17 @@ describe("healthWarnings", () => {
   });
 
   it("asks for a 2 s keyframe interval when it is longer, shorter or unknown", () => {
-    for (const interval of [4, 1, null]) {
-      expect(healthWarnings(sample({ keyframeIntervalSeconds: interval }))).toEqual([
-        expect.stringContaining("keyframe interval to 2 s"),
-      ]);
-    }
+    expect([4, 1, null].map((interval) => healthWarnings(sample({ keyframeIntervalSeconds: interval }))[0])).toEqual([
+      expect.objectContaining({ id: "keyframes", title: "Keyframes are too far apart" }),
+      expect.objectContaining({ id: "keyframes", title: "Keyframes are too close together" }),
+      expect.objectContaining({ id: "keyframes", title: "Keyframes are too far apart" }),
+    ]);
   });
 
   it("warns about a very low bitrate", () => {
-    expect(healthWarnings(sample({ videoBitrateKbps: 300 }))).toEqual([expect.stringContaining("bitrate is very low")]);
+    expect(healthWarnings(sample({ videoBitrateKbps: 300 }))).toEqual([
+      expect.objectContaining({ id: "bitrate", title: "The bitrate is very low" }),
+    ]);
   });
 });
 

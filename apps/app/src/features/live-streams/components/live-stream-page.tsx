@@ -1,125 +1,208 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Signal01 } from "@untitledui/icons";
 
+import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
+import type { ConfirmableAction } from "#app/features/live-streams/utils/live-status";
+import type { StreamTab } from "#app/features/live-streams/utils/stream-tabs";
+import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { liveStreamQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
-import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
-import { ConnectCard } from "#app/features/live-streams/components/connect-card";
+import { Notice } from "#app/components/notice";
+import { liveLimitsQueryOptions, liveStreamQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
+import { ConnectPanel } from "#app/features/live-streams/components/connect-panel";
 import { HealthCard } from "#app/features/live-streams/components/health-card";
-import { LiveCaptionsCard } from "#app/features/live-streams/components/live-captions-card";
 import { LiveOffState } from "#app/features/live-streams/components/live-off-state";
-import { LiveStreamSettings } from "#app/features/live-streams/components/live-stream-settings";
-import { SessionsCard, SessionsSummary } from "#app/features/live-streams/components/sessions-card";
+import { LivePreview } from "#app/features/live-streams/components/live-preview";
+import { SessionsList } from "#app/features/live-streams/components/sessions-list";
 import { SimulcastTargetsSection } from "#app/features/live-streams/components/simulcast-targets-section";
+import { StreamActions } from "#app/features/live-streams/components/stream-actions";
+import { StreamConfirmDialog } from "#app/features/live-streams/components/stream-confirm-dialog";
 import { StreamHeader } from "#app/features/live-streams/components/stream-header";
-import { StreamScreen } from "#app/features/live-streams/components/stream-screen";
+import { StreamSettingsPanel } from "#app/features/live-streams/components/stream-settings-panel";
 import { useNow } from "#app/features/live-streams/hooks/use-now";
 import { isLiveStatus } from "#app/features/live-streams/utils/live-status";
+import { STREAM_TABS } from "#app/features/live-streams/utils/stream-tabs";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
 
-function PageSkeleton() {
+const TAB_LABELS = { sessions: "Sessions", connect: "Connect", settings: "Settings" } as const;
+
+/** What the picture under the head is, in the words of the state the stream is in. */
+function previewCaption(stream: LiveStream): string {
+  if (stream.status === "disabled") return "What viewers see while the stream is disabled.";
+  if (stream.status === "disconnected") return "What viewers see. It goes on by itself when the encoder is back.";
+  if (stream.status !== "active") return "What viewers see. It starts by itself when the stream goes live.";
+  return `What viewers see, about ${stream.latency === "low" ? "2 to 4" : "6 to 10"} seconds behind.`;
+}
+
+function StateNotice({ stream }: { stream: LiveStream }) {
+  if (stream.status === "disconnected") {
+    return (
+      <Notice kind="warning" title="The encoder dropped">
+        The session stays open for {stream.reconnectWindowSeconds} seconds. If the encoder comes back in time, the same
+        session and recording go on.
+      </Notice>
+    );
+  }
+  if (stream.status === "disabled") {
+    return (
+      <Notice title="This live stream is disabled">
+        Encoders are refused until somebody enables it. Viewers see the stream as unavailable.
+      </Notice>
+    );
+  }
+  return null;
+}
+
+interface StreamViewProps {
+  stream: LiveStream;
+  now: number;
+  /** The tab the address asks for. */
+  tab?: StreamTab;
+  onTabChange?: (tab: StreamTab) => void;
+}
+
+/**
+ * Every state keeps the same places: the player and its tabs, with health and simulcast beside them. Only the
+ * tab that opens first differs, and it does not move when the state changes.
+ */
+function StreamView({ stream, now, tab, onTabChange }: StreamViewProps) {
+  const canManage = useCanManage();
+  const [confirming, setConfirming] = useState<ConfirmableAction | null>(null);
+  const [picked, setPicked] = useState<StreamTab>(() => tab ?? (stream.status === "idle" ? "connect" : "sessions"));
+  const live = isLiveStatus(stream.status);
+
   return (
-    <div className="flex flex-col gap-4">
-      <Skeleton className="h-6 w-64" />
-      <Skeleton className="aspect-video w-full max-w-3xl" />
+    <div className="flex flex-col gap-5">
+      <StreamHeader stream={stream} now={now} actions={<StreamActions stream={stream} onConfirm={setConfirming} />} />
+      <StateNotice stream={stream} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-rows-[auto_1fr]">
+        <section aria-label="Preview" className="flex min-w-0 flex-col gap-2">
+          <div className="overflow-hidden rounded-xl">
+            <LivePreview stream={stream} />
+          </div>
+          <p className="text-muted-foreground text-xs max-md:hidden">{previewCaption(stream)}</p>
+          <div className="flex justify-end gap-2 pt-1 md:hidden">
+            <StreamActions stream={stream} onConfirm={setConfirming} phone />
+          </div>
+        </section>
+        <div
+          className={cn(
+            "grid content-start gap-6 md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1",
+            // While it is live, how it is doing comes first; else the way to connect does.
+            !live && "max-xl:order-last",
+          )}
+        >
+          <HealthCard stream={stream} />
+          <SimulcastTargetsSection liveStreamId={stream.id} />
+        </div>
+        <Tabs
+          value={picked}
+          onValueChange={(value: unknown) => {
+            const next = STREAM_TABS.find((entry) => entry === value);
+            if (!next) return;
+            setPicked(next);
+            onTabChange?.(next);
+          }}
+          className="min-w-0 gap-6"
+        >
+          <TabsList>
+            {STREAM_TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {TAB_LABELS[value]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="sessions">
+            <SessionsList stream={stream} now={now} />
+          </TabsContent>
+          <TabsContent value="connect">
+            <ConnectPanel stream={stream} canManage={canManage} />
+          </TabsContent>
+          <TabsContent value="settings">
+            <StreamSettingsPanel stream={stream} />
+          </TabsContent>
+        </Tabs>
+      </div>
+      <StreamConfirmDialog
+        stream={stream}
+        action={confirming}
+        onClose={() => {
+          setConfirming(null);
+        }}
+      />
     </div>
   );
 }
 
-function TabCount({ value }: { value: number | undefined }) {
-  if (value === undefined) return null;
-  return <span className="bg-secondary rounded-full border px-2 text-xs tabular-nums">{value}</span>;
-}
-
-function StreamTabs({ stream, now }: { stream: LiveStream; now: number }) {
-  const { id: orgId } = useActiveOrg();
-  const canManage = useCanManage();
-  const targets = useQuery(simulcastTargetsQueryOptions(orgId, stream.id));
-
+function PageSkeleton() {
   return (
-    <Tabs defaultValue="overview" className="gap-6">
-      <TabsList>
-        <TabsTrigger value="overview" className="flex-none">
-          Overview
-        </TabsTrigger>
-        <TabsTrigger value="sessions" className="flex-none">
-          Sessions
-          <TabCount value={stream.sessionCount} />
-        </TabsTrigger>
-        <TabsTrigger value="simulcast" className="flex-none">
-          Simulcast
-          <TabCount value={targets.data?.length} />
-        </TabsTrigger>
-        <TabsTrigger value="settings" className="flex-none">
-          Settings
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="overview">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <section aria-label="Preview">
-              <StreamScreen stream={stream} now={now} />
-            </section>
-            <HealthCard stream={stream} />
-            <ConnectCard stream={stream} canManage={canManage} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            <SessionsSummary stream={stream} />
-            <SimulcastTargetsSection liveStreamId={stream.id} />
-            <LiveCaptionsCard stream={stream} />
-          </div>
+    <div role="status" aria-label="Loading the live stream" className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <Skeleton className="aspect-video w-full rounded-xl" />
+        <div className="grid content-start gap-6">
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
         </div>
-      </TabsContent>
-      <TabsContent value="sessions">
-        <SessionsCard stream={stream} />
-      </TabsContent>
-      <TabsContent value="simulcast" className="max-w-3xl">
-        <SimulcastTargetsSection liveStreamId={stream.id} />
-      </TabsContent>
-      <TabsContent value="settings">
-        <LiveStreamSettings stream={stream} />
-      </TabsContent>
-    </Tabs>
+      </div>
+    </div>
   );
 }
 
-/** One live stream: connect an encoder, watch its health and preview, manage its sessions and its simulcast targets. */
-export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
+/** With live streaming off, every live route answers 404: the server's limits tell that apart from a lost stream. */
+function NotFound() {
+  const { id: orgId } = useActiveOrg();
+  const limits = useQuery({ ...liveLimitsQueryOptions(orgId, true), retry: false });
+  if (limits.isPending) return <PageSkeleton />;
+  if (limits.error instanceof ApiError && limits.error.status === 404) return <LiveOffState />;
+  return (
+    <EmptyState
+      icon={Signal01}
+      title="Live stream not found"
+      description="It was deleted, or it belongs to another organization."
+    >
+      <Link to="/live/streams" className={buttonVariants({ variant: "outline" })}>
+        All live streams
+      </Link>
+    </EmptyState>
+  );
+}
+
+/** One live stream: what viewers see, how the signal is doing, its sessions, how to connect and its settings. */
+export function LiveStreamPage({
+  liveStreamId,
+  tab,
+  onTabChange,
+}: {
+  liveStreamId: string;
+  tab?: StreamTab;
+  onTabChange?: (tab: StreamTab) => void;
+}) {
   const { id: orgId } = useActiveOrg();
   const query = useQuery(liveStreamQueryOptions(orgId, liveStreamId));
   const now = useNow(query.data !== undefined && isLiveStatus(query.data.status));
 
+  if (query.data) return <StreamView stream={query.data} now={now} tab={tab} onTabChange={onTabChange} />;
   if (query.isPending) return <PageSkeleton />;
-  if (query.isError) {
-    const notFound = query.error instanceof ApiError && query.error.status === 404;
-    return (
-      <div className="flex flex-col gap-4">
-        {notFound ? (
-          <>
-            <ErrorState title="Live stream not found" error={query.error} />
-            <LiveOffState />
-          </>
-        ) : (
-          <ErrorState
-            title="Could not load the live stream"
-            error={query.error}
-            onRetry={() => {
-              void query.refetch();
-            }}
-          />
-        )}
-      </div>
-    );
-  }
-
+  if (query.error instanceof ApiError && query.error.status === 404) return <NotFound />;
   return (
-    <div className="flex flex-col gap-6">
-      <StreamHeader stream={query.data} now={now} />
-      <StreamTabs stream={query.data} now={now} />
-    </div>
+    <ErrorState
+      title="Could not load the live stream"
+      error={query.error}
+      description="The server did not answer. The stream itself goes on."
+      onRetry={() => {
+        void query.refetch();
+      }}
+    />
   );
 }
