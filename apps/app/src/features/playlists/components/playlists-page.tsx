@@ -20,6 +20,7 @@ import { useCreatePlaylist } from "#app/features/playlists/api/playlist-mutation
 import { playlistsQueryOptions } from "#app/features/playlists/api/playlist-queries";
 import { CreatePlaylistDialog } from "#app/features/playlists/components/create-playlist-dialog";
 import { formatLength } from "#app/lib/format";
+import { useIsPhone } from "#app/lib/use-media-query";
 
 const visibilityName = (playlist: PlaylistSummary) => (playlist.visibility === "public" ? "Public" : "Private");
 
@@ -104,6 +105,8 @@ export function PlaylistsPage() {
   const create = useCreatePlaylist();
   const [creating, setCreating] = useState(false);
   const none = playlists.data?.length === 0;
+  // A phone keeps one short button beside the title.
+  const phone = useIsPhone();
 
   const createButton = canEdit ? (
     <Button
@@ -112,7 +115,7 @@ export function PlaylistsPage() {
       }}
     >
       <Plus />
-      Create playlist
+      {phone ? "Create" : "Create playlist"}
     </Button>
   ) : null;
 
@@ -120,8 +123,13 @@ export function PlaylistsPage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Playlists"
-        description="Ordered sets of videos. A public playlist has its own page and embed that play the videos in turn."
+        description={
+          phone
+            ? undefined
+            : "Ordered sets of videos. A public playlist has its own page and embed that play the videos in turn."
+        }
         actions={none || !canEdit ? undefined : createButton}
+        inlineActions
       />
       {playlists.isError && !playlists.data ? (
         <ErrorState

@@ -169,6 +169,8 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         crumbs={crumbs}
         title={folderId === null ? ROOT_LABEL : (folderName ?? <Skeleton className="h-7 w-48" />)}
         description={phone ? undefined : folderId === null ? rootDescription : (folder?.description ?? undefined)}
+        // Only the settings are left on a phone: one small button beside the name.
+        inlineActions={phone}
         actions={
           canEdit && (folder || !phone) ? (
             <>

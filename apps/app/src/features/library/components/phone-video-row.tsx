@@ -35,15 +35,18 @@ export function PhoneVideoRow({ video, selection }: { video: PhoneVideo; selecti
       edges="none"
       className={cn("relative items-start py-2.75 select-none", selected && "bg-selected/70 -mx-2 rounded-md px-2")}
       lead={
-        <span className="relative">
+        <span className="relative flex">
           <Thumbnail large url={video.thumbnailUrl} duration={video.duration} />
           {selectable ? (
-            <Checkbox
-              aria-label={`Select ${video.title}`}
-              checked={selected}
-              onCheckedChange={toggle}
-              className={cn(selecting ? "bg-background absolute top-1 left-1 z-10" : "sr-only")}
-            />
+            // The box itself is `relative`, which would win over `sr-only` and take room in the row.
+            <span className={selecting ? "absolute top-1 left-1 z-10 flex" : "sr-only"}>
+              <Checkbox
+                aria-label={`Select ${video.title}`}
+                checked={selected}
+                onCheckedChange={toggle}
+                className="bg-background"
+              />
+            </span>
           ) : null}
         </span>
       }

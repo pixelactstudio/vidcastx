@@ -19,6 +19,7 @@ import { useActiveOrg } from "#app/features/organizations";
 import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/search/api/search-queries";
 import { SearchResultRow } from "#app/features/search/components/search-result-row";
 import { SearchFormSchema } from "#app/features/search/validator/search-schema";
+import { useIsPhone } from "#app/lib/use-media-query";
 
 const MATCH_OPTIONS = [{ value: "text", label: "Exact words" }] as const;
 
@@ -208,9 +209,13 @@ function Results({ q, scope, match }: SearchChoices & { q: string }) {
 }
 
 export function SearchPage({ q, scope, match }: SearchPageProps) {
+  const phone = useIsPhone();
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Search" description="Find the moment in a video where something was said." />
+      <PageHeader
+        title="Search"
+        description={phone ? undefined : "Find the moment in a video where something was said."}
+      />
       <SearchBox key={`box:${q ?? ""}`} q={q} scope={scope} match={match} />
       {q ? (
         // A new query starts again from the first page, and from a skeleton rather than the last results.
