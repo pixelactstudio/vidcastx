@@ -13,10 +13,12 @@ import {
 } from "@vidcastx/ui/components/dialog";
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { MintedLink, VideoDetail, VideoViewerSettings } from "#app/features/videos/types";
 import { CopyField } from "#app/components/copy-field";
 import { DialogCancel } from "#app/components/dialog-parts";
+import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { SecretDialog } from "#app/components/secret-dialog";
 import { ShareFields } from "#app/components/share-fields";
@@ -149,6 +151,9 @@ interface ShareDialogProps {
   video: VideoDetail;
   /** Who may watch; unknown while it loads. */
   access: ViewerAccess | undefined;
+  /** Why it is not known who may watch, when asking failed. */
+  accessError?: unknown;
+  onRetryAccess?: () => void;
   /** Where the player is, in seconds. */
   currentTime: number;
   open: boolean;
@@ -156,7 +161,15 @@ interface ShareDialogProps {
 }
 
 /** Hands the video out: links and code, or for a video behind signed links, a new signed link. */
-export function ShareDialog({ video, access, currentTime, open, onOpenChange }: ShareDialogProps) {
+export function ShareDialog({
+  video,
+  access,
+  accessError = null,
+  onRetryAccess,
+  currentTime,
+  open,
+  onOpenChange,
+}: ShareDialogProps) {
   const teammate = useCanEdit();
   const [minted, setMinted] = useState<MintedLink | null>(null);
   const signing = access === "token";
@@ -164,17 +177,28 @@ export function ShareDialog({ video, access, currentTime, open, onOpenChange }: 
   const blocked = teammate
     ? unready
     : "Only people with a signed link can watch. Someone who can change videos can make one.";
+  let description = "How to share it depends on who may watch it.";
+  if (access !== undefined) description = signing && blocked !== null ? blocked : DESCRIPTIONS[access];
 
   return (
     <>
-      <Dialog open={open && access !== undefined} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Share this video</DialogTitle>
-            <DialogDescription>
-              {signing && blocked !== null ? blocked : DESCRIPTIONS[access ?? "public"]}
-            </DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
+          {access === undefined && accessError === null ? (
+            <Skeleton role="status" aria-label="Loading who may watch" className="h-24 w-full" />
+          ) : null}
+          {access === undefined && accessError !== null ? (
+            <ErrorState
+              title="Could not load who may watch"
+              description="The server did not answer."
+              error={accessError}
+              onRetry={onRetryAccess}
+            />
+          ) : null}
           {signing && blocked === null ? (
             <SignedLinkForm
               videoId={video.id}
@@ -196,7 +220,7 @@ export function ShareDialog({ video, access, currentTime, open, onOpenChange }: 
               </Button>
             </DialogFooter>
           ) : null}
-          {signing ? null : <Links video={video} currentTime={currentTime} />}
+          {signing || access === undefined ? null : <Links video={video} currentTime={currentTime} />}
         </DialogContent>
       </Dialog>
       {minted ? (

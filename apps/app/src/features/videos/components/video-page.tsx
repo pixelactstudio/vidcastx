@@ -121,15 +121,15 @@ function VideoDialogs({
   video,
   dialog,
   access,
+  accessError,
+  onRetryAccess,
   currentTime,
   onClose,
 }: {
   video: VideoDetail;
   dialog: VideoDialog | null;
-  access: Parameters<typeof ShareDialog>[0]["access"];
-  currentTime: number;
   onClose: () => void;
-}) {
+} & Pick<Parameters<typeof ShareDialog>[0], "access" | "accessError" | "onRetryAccess" | "currentTime">) {
   const router = useRouter();
   const remove = useDeleteVideoPermanently();
   const close = (open: boolean) => {
@@ -141,6 +141,8 @@ function VideoDialogs({
       <ShareDialog
         video={video}
         access={access}
+        accessError={accessError}
+        onRetryAccess={onRetryAccess}
         currentTime={currentTime}
         open={dialog === "share"}
         onOpenChange={close}
@@ -357,6 +359,10 @@ function LoadedVideoPage(props: LoadedVideoPageProps) {
         video={video}
         dialog={dialog}
         access={access}
+        accessError={viewer.isFetching ? null : viewer.error}
+        onRetryAccess={() => {
+          void viewer.refetch();
+        }}
         currentTime={Math.floor(time)}
         onClose={() => {
           setDialog(null);

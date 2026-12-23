@@ -46,6 +46,28 @@ describe("Share dialog", () => {
     ]);
   });
 
+  test("opens and says so when it is not known who may watch", async () => {
+    installFakeApi();
+    const onRetryAccess = vi.fn();
+    const { user } = await renderInApp(
+      <ShareDialog
+        video={videoDetail()}
+        access={undefined}
+        accessError={new TypeError("Failed to fetch")}
+        onRetryAccess={onRetryAccess}
+        currentTime={0}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    const dialog = within(screen.getByRole("dialog", { name: "Share this video" }));
+    expect(dialog.getByText("Could not load who may watch")).toBeVisible();
+    expect(dialog.queryByLabelText("Link")).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(onRetryAccess).toHaveBeenCalledOnce();
+  });
+
   test("offers no signed link until the video is ready", async () => {
     installFakeApi();
     await renderInApp(
