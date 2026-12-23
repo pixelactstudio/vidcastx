@@ -222,7 +222,11 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         <EmptyState
           icon={Film01}
           title={
-            folderId ? "This folder is empty" : canEdit ? "Your library is empty" : "Nothing has been shared with you yet"
+            folderId
+              ? "This folder is empty"
+              : canEdit
+                ? "Your library is empty"
+                : "Nothing has been shared with you yet"
           }
           description={
             canEdit
@@ -306,8 +310,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
           title={query.trim() ? `Nothing here matches “${query.trim()}”` : "Nothing here matches this filter"}
           description={
             <>
-              Only this folder was searched. To search every title, open{" "}
-              <Link to="/videos">All videos</Link>.
+              Only this folder was searched. To search every title, open <Link to="/videos">All videos</Link>.
             </>
           }
         >

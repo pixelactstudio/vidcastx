@@ -26,7 +26,11 @@ const COPY = {
   upload: { action: "Upload", title: "Upload your first video", description: "Drop a file or import one from a link." },
   invite: { action: "Invite", title: "Invite a teammate", description: "Share the library with your team." },
   "api-key": { action: "Create key", title: "Create an API key", description: "Call the API from your own servers." },
-  webhook: { action: "Add endpoint", title: "Add a webhook endpoint", description: "Hear the moment a video is ready." },
+  webhook: {
+    action: "Add endpoint",
+    title: "Add a webhook endpoint",
+    description: "Hear the moment a video is ready.",
+  },
   live: { action: "Create stream", title: "Create a live stream", description: "Go live from OBS or the browser." },
 } as const satisfies Record<SetupStepId, { action: string; title: string; description: string }>;
 

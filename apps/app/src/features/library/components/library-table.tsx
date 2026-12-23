@@ -113,9 +113,7 @@ function PhoneRow({ row, parentName, canEdit }: { row: Row; parentName: string |
           </Link>
         }
         description={folderCounts(folder)}
-        end={
-          canEdit ? <FolderActionsMenu folder={folder} parentName={parentName} className="relative z-10" /> : null
-        }
+        end={canEdit ? <FolderActionsMenu folder={folder} parentName={parentName} className="relative z-10" /> : null}
       />
     );
   }

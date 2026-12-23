@@ -58,9 +58,7 @@ function filterCommands(value: string, search: string, keywords?: string[]): num
 /** The end of a row: its shortcut. */
 function ItemEnd({ label }: { label: string }) {
   const hint = shortcutHint(label);
-  return (
-    <CommandShortcut className="max-md:hidden">{hint ? <Kbd>{hint}</Kbd> : null}</CommandShortcut>
-  );
+  return <CommandShortcut className="max-md:hidden">{hint ? <Kbd>{hint}</Kbd> : null}</CommandShortcut>;
 }
 
 /** A video the search found, with its poster from the (cached) video itself. */

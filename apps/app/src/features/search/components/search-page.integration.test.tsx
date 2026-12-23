@@ -68,7 +68,10 @@ describe("Search page", () => {
     const weekly = await screen.findByRole("link", { name: /1:23/ });
     expect(weekly).toHaveTextContent("we agreed to ship the beta on Friday");
     expect(weekly).toHaveAttribute("href", "/videos/vid_weekly?t=83");
-    expect(screen.getByRole("link", { name: /Launch plan.*1:02:05/ })).toHaveAttribute("href", "/videos/vid_launch?t=3725");
+    expect(screen.getByRole("link", { name: /Launch plan.*1:02:05/ })).toHaveAttribute(
+      "href",
+      "/videos/vid_launch?t=3725",
+    );
     expect(screen.getByText("Matched by words and meaning")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/search").map((request) => Object.fromEntries(request.query))).toEqual([
       { q: "beta", limit: "20" },

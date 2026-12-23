@@ -18,13 +18,7 @@ import {
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,9 +86,7 @@ function DetailsForm({ playlist }: { playlist: PlaylistDetail }) {
     >
       <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
       <form.AppField name="description">
-        {(field) => (
-          <field.TextField label="Description, optional" multiline placeholder="What is in this playlist?" />
-        )}
+        {(field) => <field.TextField label="Description, optional" multiline placeholder="What is in this playlist?" />}
       </form.AppField>
       <form.Field name="visibility">
         {(field) => (
@@ -292,9 +284,7 @@ function VideosSection({
       <EmptyState
         icon={Rows01}
         title="No videos yet"
-        description={
-          canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined
-        }
+        description={canEdit ? "Add videos to start the playlist. They play in the order you put them in." : undefined}
       >
         {canEdit ? (
           <Button onClick={onAdd}>

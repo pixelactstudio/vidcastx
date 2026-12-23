@@ -24,13 +24,7 @@ interface ErrorStateProps {
 }
 
 /** A failed load, with the reason and an optional retry. */
-export function ErrorState({
-  title = "Something went wrong",
-  error,
-  description,
-  onRetry,
-  action,
-}: ErrorStateProps) {
+export function ErrorState({ title = "Something went wrong", error, description, onRetry, action }: ErrorStateProps) {
   const refused = error instanceof ApiError && error.status < 500;
   return (
     <Empty>

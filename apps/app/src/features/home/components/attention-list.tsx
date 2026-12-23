@@ -94,7 +94,9 @@ function FailedRows({ failed }: { failed: Attention["failedVideos"] }) {
         tone="error"
         title={`${failed.count.toLocaleString("en-US")} ${failed.count === 1 ? "video" : "videos"} failed`}
         description={
-          others === 0 ? first.title : `${first.title} and ${others === 1 ? "one" : others.toLocaleString("en-US")} more`
+          others === 0
+            ? first.title
+            : `${first.title} and ${others === 1 ? "one" : others.toLocaleString("en-US")} more`
         }
         end={
           <Link
