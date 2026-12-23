@@ -7,13 +7,17 @@ import { Button } from "@vidcastx/ui/components/button";
 
 import { ErrorState } from "#app/components/error-state";
 import { SignedOutPage } from "#app/components/signed-out-page";
-import { errorMessage } from "#app/lib/api-error";
+import { ApiError, failureReason } from "#app/lib/api-error";
 import { InAppShellContext } from "#app/lib/in-app-shell";
+
+/** Said when what broke is not an answer of the API, e.g. a fault in the page itself. */
+const NOT_AN_ANSWER = "Try again, or reload the page.";
 
 /** Default error boundary for routes. */
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const inShell = use(InAppShellContext);
+  const description = error instanceof ApiError ? undefined : NOT_AN_ANSWER;
   const retry = () => {
     reset();
     void router.invalidate();
@@ -24,7 +28,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <SignedOutPage
         icon={AlertCircle}
         title="Something went wrong"
-        description={errorMessage(error, "Unexpected error")}
+        description={description ?? failureReason(error)}
       >
         <Button size="lg" onClick={retry}>
           Try again
@@ -36,7 +40,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     // The wrapper keeps the box at its own height: it would otherwise fill the page.
     <div>
-      <ErrorState error={error} onRetry={retry} />
+      <ErrorState error={error} description={description} onRetry={retry} />
     </div>
   );
 }
