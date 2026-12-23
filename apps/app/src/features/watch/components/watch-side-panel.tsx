@@ -6,11 +6,11 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Tabs, TabsContent } from "@vidcastx/ui/components/tabs";
 
 import type { PlaybackInfo } from "#app/features/watch/api/playback.functions";
+import type { useWatchPanel } from "#app/features/watch/hooks/use-watch-panel";
 import { ChaptersList } from "#app/components/chapters-list";
 import { PanelLines, PanelMessage, PanelSearch, PanelTabs } from "#app/components/panel";
 import { StoryboardFrame } from "#app/components/storyboard-frame";
 import { TranscriptList } from "#app/components/transcript-list";
-import type { useWatchPanel } from "#app/features/watch/hooks/use-watch-panel";
 import { fetchStoryboard, fetchTranscript } from "#app/features/watch/api/public-media";
 import { transcriptFileName, transcriptText } from "#app/features/watch/utils/transcript-file";
 import { activeIndexAt } from "#app/lib/timeline";
