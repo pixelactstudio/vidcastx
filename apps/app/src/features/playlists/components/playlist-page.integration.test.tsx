@@ -45,27 +45,26 @@ const VIDEO_A = item("vid_a", "Welcome", 0);
 const VIDEO_B = item("vid_b", "Your first upload", 1, { visibility: "private", skipped: "private" });
 
 describe("Playlist page", () => {
-  test("moves a video down and saves the new order", async () => {
+  test("moves one video and leaves the rest to the API", async () => {
+    // Somebody else added a third video since the page loaded.
+    const added = item("vid_c", "Sharing", 2);
+    const moved = detail([{ ...VIDEO_B, position: 0 }, { ...VIDEO_A, position: 1 }, added]);
+    const server = { playlist: detail([VIDEO_A, VIDEO_B]) };
     const api = installFakeApi()
-      .on("GET", DETAIL, reply(detail([VIDEO_A, VIDEO_B])))
-      .on(
-        "PUT",
-        VIDEOS,
-        reply(
-          detail([
-            { ...VIDEO_B, position: 0 },
-            { ...VIDEO_A, position: 1 },
-          ]),
-        ),
-      );
+      .on("GET", DETAIL, () => reply(server.playlist))
+      .on("PATCH", `${VIDEOS}/:videoId`, () => {
+        server.playlist = moved;
+        return reply(moved);
+      });
     const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
     await user.click(await screen.findByRole("button", { name: "Actions for Welcome" }));
     await user.click(await screen.findByRole("menuitem", { name: "Move down" }));
 
-    await waitFor(() => {
-      expect(api.requestsTo("PUT", VIDEOS).map((request) => request.body)).toEqual([{ videoIds: ["vid_b", "vid_a"] }]);
-    });
+    expect(await screen.findByText("Sharing")).toBeVisible();
+    expect(api.requestsTo("PATCH", `${VIDEOS}/:videoId`)).toMatchObject([
+      { path: `${VIDEOS}/vid_a`, body: { position: 1 } },
+    ]);
     // A private video stays in the playlist, flagged: the public page skips it.
     expect(screen.getByText("Not public")).toBeInTheDocument();
   });
@@ -73,15 +72,71 @@ describe("Playlist page", () => {
   test("removes a video", async () => {
     const api = installFakeApi()
       .on("GET", DETAIL, reply(detail([VIDEO_A, VIDEO_B])))
-      .on("PUT", VIDEOS, reply(detail([VIDEO_A])));
+      .on("DELETE", `${VIDEOS}/:videoId`, reply(detail([VIDEO_A])));
     const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
     await user.click(await screen.findByRole("button", { name: "Actions for Your first upload" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove from the playlist" }));
 
     await waitFor(() => {
-      expect(api.requestsTo("PUT", VIDEOS).map((request) => request.body)).toEqual([{ videoIds: ["vid_a"] }]);
+      expect(api.requestsTo("DELETE", `${VIDEOS}/:videoId`).map((request) => request.path)).toEqual([
+        `${VIDEOS}/vid_b`,
+      ]);
     });
+  });
+
+  test("keeps half-typed details when the videos change", async () => {
+    const server = { playlist: detail([VIDEO_A, VIDEO_B]) };
+    installFakeApi()
+      .on("GET", DETAIL, () => reply(server.playlist))
+      .on("DELETE", `${VIDEOS}/:videoId`, () => {
+        server.playlist = { ...detail([VIDEO_A]), updatedAt: "2026-12-03T00:00:00.000Z" };
+        return reply(server.playlist);
+      });
+    const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
+
+    await user.type(await screen.findByLabelText("Description, optional"), "The first");
+    await user.click(screen.getByRole("button", { name: "Actions for Your first upload" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from the playlist" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Your first upload")).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByLabelText("Description, optional")).toHaveValue("The first");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  test("has nothing more to save once the details are saved", async () => {
+    const server = { playlist: detail([VIDEO_A]) };
+    const api = installFakeApi()
+      .on("GET", DETAIL, () => reply(server.playlist))
+      .on("PATCH", DETAIL, () => {
+        server.playlist = { ...detail([VIDEO_A]), title: "Start here", updatedAt: "2026-12-03T00:00:00.000Z" };
+        return reply(server.playlist);
+      });
+    const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
+
+    const title = await screen.findByLabelText("Title");
+    await user.clear(title);
+    await user.type(title, " Start here ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+    expect(title).toHaveValue("Start here");
+    expect(api.requestsTo("PATCH", DETAIL)).toHaveLength(1);
+  });
+
+  test("has the details once: in the dialog while it is open", async () => {
+    installFakeApi().on("GET", DETAIL, reply(detail([VIDEO_A])));
+    const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
+
+    await user.click(await screen.findByRole("button", { name: "Details" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Details" }));
+    expect(document.querySelectorAll("#title")).toHaveLength(1);
+    expect(dialog.getByLabelText("Title")).toHaveValue("Onboarding course");
   });
 
   test("gives a viewer the order and the links, and nothing to change", async () => {
