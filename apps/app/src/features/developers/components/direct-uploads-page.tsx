@@ -210,7 +210,7 @@ export function DirectUploadsPage({ page, status, onChange }: UploadsPageProps) 
         actions={<ApiReferenceLink variant="outline" />}
       />
 
-      {uploads.isError ? (
+      {uploads.isLoadingError ? (
         <ErrorState
           title="Could not load the uploads"
           error={uploads.error}

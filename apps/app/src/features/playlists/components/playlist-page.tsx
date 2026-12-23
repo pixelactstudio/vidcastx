@@ -54,7 +54,7 @@ import { AddVideosDialog } from "#app/features/playlists/components/add-videos-d
 import { VisibilityField } from "#app/features/playlists/components/playlist-form-fields";
 import { playlistLinks } from "#app/features/playlists/utils/playlist-links";
 import { playlistBody, PlaylistSchema } from "#app/features/playlists/validator/playlist-schema";
-import { ApiError } from "#app/lib/api-error";
+import { ApiError, isRefusal } from "#app/lib/api-error";
 import { formatDuration } from "#app/lib/format";
 
 function detailsOf({ title, description, visibility }: PlaylistDetail): PlaylistValues {
@@ -431,7 +431,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       </div>
     );
   }
-  if (playlist.isError) {
+  // A refresh that failed leaves the playlist on screen; that it is gone does not.
+  if (playlist.isLoadingError || isRefusal(playlist.error)) {
     const notFound = playlist.error instanceof ApiError && playlist.error.status === 404;
     if (!notFound) {
       return (

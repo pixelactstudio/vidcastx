@@ -85,7 +85,7 @@ export function MembersTab({ search, onSearchChange, viewer, actions }: MembersT
           }}
         />
       </Toolbar>
-      {list.isError ? (
+      {list.isLoadingError ? (
         <ErrorState
           title="The members could not be loaded"
           error={list.error}

@@ -38,6 +38,7 @@ import { TakedownNotice, TrashNotice } from "#app/features/videos/components/vid
 import { VideoPageFailed, VideoPageLoading } from "#app/features/videos/components/video-page-states";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VIDEO_TAB_LABELS, VIDEO_TABS } from "#app/features/videos/utils/video-tabs";
+import { isRefusal } from "#app/lib/api-error";
 import { folderQueryOptions } from "#app/lib/folder-query";
 
 /** From this width the panel stands beside the player; below it, "Transcript" is a tab. */
@@ -97,7 +98,8 @@ export function VideoPage({ videoId, ...props }: VideoPageProps) {
   useRefreshInsightsWhenReady(orgId, video.data);
 
   if (video.isPending) return <VideoPageLoading />;
-  if (video.isError) {
+  // A refresh that failed leaves the video on screen; that it is gone does not.
+  if (video.isLoadingError || isRefusal(video.error)) {
     return (
       <VideoPageFailed
         error={video.error}

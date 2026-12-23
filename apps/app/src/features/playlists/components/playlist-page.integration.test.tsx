@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { PlaylistPage } from "#app/features/playlists/components/playlist-page";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const DETAIL = "/api/v1/playlists/pls_course";
@@ -137,6 +137,20 @@ describe("Playlist page", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Details" }));
     expect(document.querySelectorAll("#title")).toHaveLength(1);
     expect(dialog.getByLabelText("Title")).toHaveValue("Onboarding course");
+  });
+
+  test("stays on screen when a refresh fails, and goes when the playlist is gone", async () => {
+    const api = installFakeApi().on("GET", DETAIL, reply(detail([VIDEO_A])));
+    const { queryClient } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
+    expect(await screen.findByText("Welcome")).toBeVisible();
+
+    api.on("GET", DETAIL, failure(503, "Try later"));
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByText("Welcome")).toBeVisible();
+
+    api.on("GET", DETAIL, failure(404, "Playlist not found"));
+    await act(() => queryClient.refetchQueries());
+    expect(await screen.findByRole("heading", { name: "Playlist not found" })).toBeVisible();
   });
 
   test("gives a viewer the order and the links, and nothing to change", async () => {

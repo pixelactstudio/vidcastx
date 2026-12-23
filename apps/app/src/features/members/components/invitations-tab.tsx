@@ -160,7 +160,7 @@ export function InvitationsTab({
   const cancel = useCancelInvitation();
   const resend = useResendInvitation();
 
-  if (invitations.isError) {
+  if (invitations.isLoadingError) {
     return (
       <ErrorState
         title="The invitations could not be loaded"

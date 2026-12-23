@@ -28,6 +28,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether the API gave a verdict (gone, not allowed) rather than failing to answer. */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status < 500;
+}
+
 interface TreatyLike<T> {
   data: T | null;
   error: { status: unknown; value: unknown } | null;

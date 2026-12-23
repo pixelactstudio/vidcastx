@@ -258,7 +258,7 @@ function SigningKeysContent() {
         }
       />
 
-      {keys.isError ? (
+      {keys.isLoadingError ? (
         <ErrorState
           title="Could not load the signing keys"
           error={keys.error}
