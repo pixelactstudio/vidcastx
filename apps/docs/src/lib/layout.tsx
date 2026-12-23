@@ -1,14 +1,14 @@
 import type { DocsLayoutProps } from "fumadocs-ui/layouts/docs";
 import type { BaseLayoutProps, LayoutTab } from "fumadocs-ui/layouts/shared";
 import type { ComponentType, SVGProps } from "react";
+import { BookOpen01, Brackets, Compass, GitPullRequest, LayersThree01, Server01 } from "@untitledui/icons";
 
 import { BrandMark } from "#docs/components/brand-mark";
-import { BookIcon, BracesIcon, CompassIcon, GitPullRequestIcon, LayersIcon, ServerIcon } from "#docs/components/icons";
 import { GITHUB_URL } from "#docs/lib/shared";
 
 export function baseOptions(): BaseLayoutProps {
   return {
-    nav: { title: <BrandMark />, url: "/" },
+    nav: { title: <BrandMark docs />, url: "/" },
     githubUrl: GITHUB_URL,
   };
 }
@@ -26,19 +26,36 @@ export function homeOptions(): BaseLayoutProps {
   };
 }
 
-/** Each root folder of the content is a tab; this gives each one its icon, by the start of its URL. */
-const TAB_ICONS: [prefix: string, icon: ComponentType<SVGProps<SVGSVGElement>>][] = [
-  ["/docs/self-hosting", ServerIcon],
-  ["/docs/api-reference", BracesIcon],
-  ["/docs/guides", CompassIcon],
-  ["/docs/architecture", LayersIcon],
-  ["/docs/contributing", GitPullRequestIcon],
-  ["/docs", BookIcon],
+/** Each root folder of the content is a part of the docs; this gives each one its icon, by the start of its URL. */
+const PART_ICONS: [prefix: string, icon: ComponentType<SVGProps<SVGSVGElement>>][] = [
+  ["/docs/self-hosting", Server01],
+  ["/docs/api-reference", Brackets],
+  ["/docs/guides", Compass],
+  ["/docs/architecture", LayersThree01],
+  ["/docs/contributing", GitPullRequest],
+  ["/docs", BookOpen01],
 ];
 
+/** The icon of the part a page belongs to. */
+export function partIcon(url: string): ComponentType<SVGProps<SVGSVGElement>> {
+  const part = PART_ICONS.find(
+    ([prefix]) => url === prefix || url.startsWith(`${prefix}/`) || url.startsWith(`${prefix}#`),
+  );
+  return part?.[1] ?? BookOpen01;
+}
+
+/** The tab bar shows a tab's title only, so the icon goes in front of it there. */
 function withIcon(tab: LayoutTab): LayoutTab {
-  const Icon = TAB_ICONS.find(([prefix]) => tab.url === prefix || tab.url.startsWith(`${prefix}/`))?.[1];
-  return Icon ? { ...tab, icon: <Icon className="size-4" /> } : tab;
+  const Icon = partIcon(tab.url);
+  return {
+    ...tab,
+    title: (
+      <span className="inline-flex items-center gap-2">
+        <Icon className="size-4" aria-hidden />
+        {tab.title}
+      </span>
+    ),
+  };
 }
 
 export function docsOptions(): Omit<DocsLayoutProps, "tree"> {
