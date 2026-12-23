@@ -46,7 +46,7 @@ function VideoSearch({ value, onApply }: { value: string | undefined; onApply: (
     <SearchInput
       label="Search titles"
       placeholder="Search titles"
-      className="w-50 max-md:w-auto max-md:min-w-0 max-md:flex-1"
+      className="w-auto max-w-50 min-w-36 flex-1 basis-36 max-md:max-w-none max-md:min-w-0"
       value={draft}
       onValueChange={(next) => {
         setDraft(next);
@@ -148,8 +148,8 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
               onFiltersChange({ q, page: 1 });
             }}
           />
-          <FilterSheet filters={filters} onFiltersChange={onFiltersChange} total={list.data?.total} />
           <FilterRow filters={filters} onFiltersChange={onFiltersChange} />
+          <FilterSheet filters={filters} onFiltersChange={onFiltersChange} total={list.data?.total} />
         </Toolbar>
       )}
 

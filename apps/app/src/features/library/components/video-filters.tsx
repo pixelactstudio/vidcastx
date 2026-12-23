@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, FilterLines, XClose } from "@untitledui/icons";
@@ -83,6 +84,11 @@ function Applied({ label, onClear }: { label: string; onClear: () => void }) {
       </Button>
     </span>
   );
+}
+
+/** Below 1360 the row has no room for six filters; the others are in "Filters" and show here only while applied. */
+function WideOnly({ applied, children }: { applied: boolean; children: ReactNode }) {
+  return <span className={cn("contents", !applied && "max-[1360px]:hidden")}>{children}</span>;
 }
 
 /** A long list of tags, with a field to find one. */
@@ -253,50 +259,58 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
             apply({ created: created ?? "any" });
           }}
         />
-        {tagOptions.length >= SEARCHABLE_TAGS ? (
-          <TagSearch
-            value={filters.tag}
-            options={tagOptions}
-            onValueChange={(tag) => {
-              apply({ tag });
-            }}
-          />
-        ) : (
+        <WideOnly applied={filters.tag !== undefined}>
+          {tagOptions.length >= SEARCHABLE_TAGS ? (
+            <TagSearch
+              value={filters.tag}
+              options={tagOptions}
+              onValueChange={(tag) => {
+                apply({ tag });
+              }}
+            />
+          ) : (
+            <FilterMenu
+              label="Tag"
+              prefix="Tag"
+              anyLabel="Any tag"
+              value={filters.tag}
+              options={tagOptions}
+              onValueChange={(tag) => {
+                apply({ tag });
+              }}
+            />
+          )}
+        </WideOnly>
+        <WideOnly applied={filters.access !== undefined}>
           <FilterMenu
-            label="Tag"
-            prefix="Tag"
-            anyLabel="Any tag"
-            value={filters.tag}
-            options={tagOptions}
-            onValueChange={(tag) => {
-              apply({ tag });
+            label="Accessibility"
+            anyLabel="Any accessibility"
+            value={filters.access}
+            options={ACCESS_OPTIONS}
+            onValueChange={(access) => {
+              apply({ access });
             }}
           />
-        )}
-        <FilterMenu
-          label="Accessibility"
-          anyLabel="Any accessibility"
-          value={filters.access}
-          options={ACCESS_OPTIONS}
-          onValueChange={(access) => {
-            apply({ access });
-          }}
-        />
-        <ExternalIdFilter
-          value={filters.externalId}
-          onValueChange={(externalId) => {
-            apply({ externalId });
-          }}
-        />
-        <FilterMenu
-          label="Type"
-          anyLabel="Any type"
-          value={filters.type}
-          options={TYPE_OPTIONS}
-          onValueChange={(type) => {
-            apply({ type });
-          }}
-        />
+        </WideOnly>
+        <WideOnly applied={filters.externalId !== undefined}>
+          <ExternalIdFilter
+            value={filters.externalId}
+            onValueChange={(externalId) => {
+              apply({ externalId });
+            }}
+          />
+        </WideOnly>
+        <WideOnly applied={filters.type !== undefined}>
+          <FilterMenu
+            label="Type"
+            anyLabel="Any type"
+            value={filters.type}
+            options={TYPE_OPTIONS}
+            onValueChange={(type) => {
+              apply({ type });
+            }}
+          />
+        </WideOnly>
         {filters.review ? (
           <Applied
             label={REVIEW_LABELS[filters.review]}
@@ -357,7 +371,7 @@ function SheetSelect<T extends string>({
   );
 }
 
-/** On a phone every filter is in one sheet; a choice applies at once and the button says how many videos it leaves. */
+/** Below 1360 (on a phone, the only way) every filter is in one sheet; a choice applies at once and the button says how many videos it leaves. */
 export function FilterSheet({ filters, onFiltersChange, total }: VideoFiltersProps & { total: number | undefined }) {
   const [open, setOpen] = useState(false);
   const tagOptions = useTagOptions(filters.tag);
@@ -368,7 +382,7 @@ export function FilterSheet({ filters, onFiltersChange, total }: VideoFiltersPro
     <>
       <Button
         variant="outline"
-        className={cn("h-11 md:hidden", isNarrowed(filters) && "bg-selected")}
+        className={cn("max-md:h-11 min-[1360px]:hidden", isNarrowed(filters) && "bg-selected")}
         onClick={() => {
           setOpen(true);
         }}
