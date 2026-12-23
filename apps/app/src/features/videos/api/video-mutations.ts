@@ -1,5 +1,5 @@
 import type { Treaty } from "@elysiajs/eden";
-import type { QueryKey } from "@tanstack/react-query";
+import type { InfiniteData, QueryKey } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -73,7 +73,8 @@ function useOptimisticListing() {
   };
 }
 
-type BrowseData = Treaty.Data<typeof api.api.v1.folders.browse.get>;
+/** What the library keeps of a folder: the pages loaded so far. */
+type BrowseData = InfiniteData<Treaty.Data<typeof api.api.v1.folders.browse.get>>;
 type ListingSnapshot = [QueryKey, BrowseData | undefined][];
 
 export function reportFailure(message: string, retry?: () => void) {

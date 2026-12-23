@@ -2,8 +2,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import type { FakeApi, FakeReply } from "#app/test/fake-api";
 import { LibraryPage } from "#app/features/library/components/library-page";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { useUpdateVideo } from "#app/features/videos/api/video-mutations";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
@@ -100,6 +102,84 @@ function fakeFailures() {
       }),
     )
     .on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_b" }));
+}
+
+/** Holds the answer to every change of a video until `answer` is called. */
+function holdChanges(api: FakeApi) {
+  let answer: (answer: FakeReply) => void = () => undefined;
+  const held = new Promise<FakeReply>((resolve) => {
+    answer = resolve;
+  });
+  api.on("PATCH", "/api/v1/videos/:id", async () => held);
+  return answer;
+}
+
+describe("Library page, changing a video of the loaded list", () => {
+  test("pins a video on the second page: asks the API, and shows the pin before it answers", async () => {
+    const api = fakeLibrary();
+    holdChanges(api);
+    const { user } = await renderLibrary();
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Third clip" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+
+    expect(await screen.findByLabelText("Pinned")).toBeInTheDocument();
+    expect(screen.getByText("First clip")).toBeInTheDocument();
+    expect(api.requestsTo("PATCH", "/api/v1/videos/:id")).toMatchObject([
+      { path: "/api/v1/videos/vid_Thirdclip0", body: { pinned: true } },
+    ]);
+  });
+
+  test("takes the pin back when the API refuses it", async () => {
+    const api = fakeLibrary();
+    const answer = holdChanges(api);
+    const { user } = await renderLibrary();
+    await user.click(await screen.findByRole("button", { name: "Actions for First clip" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+    expect(await screen.findByLabelText("Pinned")).toBeInTheDocument();
+
+    answer(failure(403, "You cannot change this video"));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Pinned")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("First clip")).toBeInTheDocument();
+  });
+
+  test("saves a video's details while the library is still in the cache", async () => {
+    const api = fakeLibrary().on("PATCH", "/api/v1/videos/:id", reply({ status: "updated" }));
+    const { user } = await renderInApp(
+      <>
+        <LibraryPage folderId={null} view="grid" onViewChange={vi.fn()} sort="newest" onSortChange={vi.fn()} />
+        <SaveTitle />
+      </>,
+      { paths: ROUTES },
+    );
+    await screen.findByText("First clip");
+
+    await user.click(screen.getByRole("button", { name: "Save title" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/:id").map((request) => request.body)).toEqual([
+        { title: "Keynote", visibility: "public" },
+      ]);
+    });
+  });
+});
+
+/** Saves the way the video's page does. */
+function SaveTitle() {
+  const update = useUpdateVideo("vid_Firstclip0");
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        update.mutate({ title: "Keynote", visibility: "public" });
+      }}
+    >
+      Save title
+    </button>
+  );
 }
 
 describe("Library page, by what the viewer may do", () => {
