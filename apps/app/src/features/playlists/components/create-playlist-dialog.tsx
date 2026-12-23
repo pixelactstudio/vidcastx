@@ -58,7 +58,7 @@ export function CreatePlaylistDialog({ open, onOpenChange, onCreate }: CreatePla
             void form.handleSubmit();
           }}
         >
-          <form.AppField name="title">{(field) => <field.TextField label="Title" autoFocus />}</form.AppField>
+          <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
           <form.AppField name="description">
             {(field) => (
               <field.TextField label="Description, optional" multiline placeholder="What is in this playlist?" />

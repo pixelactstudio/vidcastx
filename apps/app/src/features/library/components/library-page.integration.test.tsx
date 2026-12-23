@@ -66,6 +66,22 @@ describe("Library page", () => {
     expect(queries.at(-1)?.get("cursor")).toBe("next");
   });
 
+  test("gives focus back to New folder when its dialog is dismissed", async () => {
+    fakeLibrary();
+    const { user } = await renderLibrary();
+    const opener = await screen.findByRole("button", { name: "New folder" });
+
+    await user.click(opener);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).toHaveFocus();
+    });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
+  });
+
   test("asks the API to search titles", async () => {
     const api = fakeLibrary();
     const { user } = await renderLibrary();
