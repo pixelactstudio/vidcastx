@@ -124,7 +124,7 @@ function ReportForm({ playbackId, token, framed, onDone }: ReportTarget & { fram
         </form.AppField>
       </DialogBody>
       <DialogFooter className={cn(framed && FRAME_FOOTER)}>
-        <DialogCancel />
+        <DialogCancel disabled={file.isPending} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Sending...">Send report</form.SubmitButton>
         </form.AppForm>
