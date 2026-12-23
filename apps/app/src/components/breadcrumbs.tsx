@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Folder, Rows01, Settings01, Signal01 } from "@untitledui/icons";
+import { ChevronRight, Code02, Folder, Rows01, Settings01, Signal01 } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -13,6 +13,7 @@ const SECTION_ICONS = {
   "/playlists": Rows01,
   "/live/streams": Signal01,
   "/settings": Settings01,
+  "/developers/webhooks": Code02,
 } as const;
 
 /** The way back a crumb stands for. Spreads the rest, so it can be a button's `render` element. */
@@ -37,6 +38,13 @@ export function CrumbLink({
   if (crumb.liveStream !== undefined) {
     return (
       <Link to="/live/$liveStreamId" params={{ liveStreamId: crumb.liveStream }} {...props}>
+        {children}
+      </Link>
+    );
+  }
+  if (crumb.webhook !== undefined) {
+    return (
+      <Link to="/developers/webhooks/$webhookId" params={{ webhookId: crumb.webhook }} {...props}>
         {children}
       </Link>
     );

@@ -17,7 +17,7 @@ vi.mock("@vidcastx/player/react", () => ({
 
 const ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
 const ITEM = `/api/v1/live-streams/${ID}`;
-const ROUTES = ["/live/streams", "/videos/$videoId"];
+const ROUTES = ["/live/streams", "/videos/$videoId", "/live/$liveStreamId/broadcast"];
 const NEW_KEY = `ls_V1StGXR8Z5jdHi6BmyT2a_${"NEWkey".repeat(5)}12`;
 
 const HEALTH = {
@@ -89,32 +89,38 @@ function fakeStreamServer(initial: Partial<LiveStream> = {}, sessions: LiveSessi
 
 type User = Awaited<ReturnType<typeof renderInApp>>["user"];
 
-async function openTab(user: User, name: RegExp) {
+async function openTab(user: User, name: string) {
   await user.click(await screen.findByRole("tab", { name }));
 }
 
-async function chooseAction(user: User, name: string) {
-  await user.click(await screen.findByRole("button", { name: "Stream actions" }));
+/** The head's actions stand again under the player for a phone; both are in the document here. */
+async function pressAction(user: User, name: string) {
+  const [button] = await screen.findAllByRole("button", { name });
+  if (!button) throw new Error(`No button ${name}`);
+  await user.click(button);
+}
+
+async function chooseAction(user: User, name: RegExp) {
+  await pressAction(user, "Stream actions");
   await user.click(await screen.findByRole("menuitem", { name }));
 }
 
-/** The health card's cell under `label`, as one string. */
+/** The health card's reading under `label`, as one string. */
 async function healthCell(label: string) {
   return (await screen.findByText(label)).closest("div");
 }
 
 describe("Live stream page", () => {
-  test("shows where to connect, with the key masked and OBS settings to copy", async () => {
+  test("opens an idle stream on how to connect, with the key masked and OBS settings to copy", async () => {
     fakeStreamServer();
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
     expect(await screen.findByRole("heading", { name: "Town hall" })).toBeVisible();
     expect(screen.getByLabelText("Server (RTMP)")).toHaveValue("rtmp://live.example.test:1935/live");
     expect(screen.getByLabelText("Server (SRT)")).toHaveValue("srt://live.example.test:8890");
-    expect(screen.getByLabelText("Stream key")).toHaveValue("••••••••••••••••••••••••••••••••");
+    expect(screen.getByLabelText("Stream key")).toHaveValue("••••••••••••••••••••••••");
     expect(screen.getByText(/shown only when the stream is created and when the key is reset/)).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Every OBS setting" }));
     const obs = within(screen.getByRole("table", { name: "OBS settings" }));
     expect(obs.getByRole("row", { name: /Keyframe interval 2 s/ })).toBeVisible();
     expect(obs.getByRole("row", { name: /Server rtmp:\/\/live.example.test:1935\/live/ })).toBeVisible();
@@ -136,21 +142,26 @@ describe("Live stream page", () => {
     expect(await screen.findByLabelText("Server (RTMPS)")).toHaveValue("rtmps://live.example.test:1936/live");
   });
 
-  test("edits the settings, sending only what changed", async () => {
+  test("edits the settings in a dialog, sending only what changed", async () => {
     const api = fakeStreamServer();
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    await openTab(user, /Settings/);
+    await openTab(user, "Settings");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     const form = await screen.findByRole("form", { name: "Live stream settings" });
     expect(within(form).getByLabelText("Name")).toHaveValue("Town hall");
     await user.type(within(form).getByLabelText("Name"), " live");
-    await user.click(within(form).getByRole("radio", { name: /^Low-Latency HLS/ }));
+    await user.click(within(form).getByRole("button", { name: /^Delivery/ }));
+    await user.click(within(form).getByRole("radio", { name: /^Low/ }));
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", ITEM).map((request) => request.body)).toEqual([
         { name: "Town hall live", latency: "low" },
       ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(await screen.findByRole("heading", { name: "Town hall live" })).toBeVisible();
   });
@@ -159,11 +170,12 @@ describe("Live stream page", () => {
     fakeStreamServer({ liveCaptions: true, liveCaptionsLanguage: "es", dvrWindowSeconds: 1800 });
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { role: "member" });
 
-    await openTab(user, /Settings/);
+    await openTab(user, "Settings");
 
     expect((await screen.findByText("DVR window")).closest("div")).toHaveTextContent("DVR window30 min");
     expect(screen.getByText("On (Spanish)")).toBeVisible();
-    expect(screen.queryByRole("form", { name: "Live stream settings" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Playback ID")).toHaveValue("pb_townhall");
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   test("resets the key after confirmation and shows the new one once", async () => {
@@ -176,7 +188,7 @@ describe("Live stream page", () => {
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new stream key" });
     expect(within(reveal).getByLabelText("Stream key")).toHaveValue(`${ID}?pass=${NEW_KEY}`);
-    expect(within(reveal).getByText(/only time the stream key is shown/)).toBeVisible();
+    expect(within(reveal).getByText("You see the stream key only now")).toBeVisible();
     expect(api.requestsTo("POST", `${ITEM}/reset-stream-key`)).toHaveLength(1);
 
     await user.click(within(reveal).getByRole("button", { name: "I have saved it" }));
@@ -201,17 +213,18 @@ describe("Live stream page", () => {
   });
 
   test("shows the health of a live stream: bitrate, frame rate, resolution and keyframes", async () => {
-    fakeStreamServer({ status: "active" });
+    const api = fakeStreamServer({ status: "active" });
+    api.on("GET", `${ITEM}/health`, reply({ status: "active", ...MEASURED, framesInError: 3 }));
     await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    expect(await healthCell("Video bitrate")).toHaveTextContent("Video bitrate6.0Mb/s");
-    expect(await healthCell("Frame rate")).toHaveTextContent("Frame rate30fps");
+    expect(await healthCell("Bitrate")).toHaveTextContent("Bitrate5,980 kbps");
+    expect(await healthCell("Frame rate")).toHaveTextContent("Frame rate30 fps");
     expect(await healthCell("Resolution")).toHaveTextContent("Resolution1920×1080");
-    expect(await healthCell("Keyframes")).toHaveTextContent("Keyframes2.0s");
-    expect(await healthCell("Frames in error")).toHaveTextContent("Frames in error0");
+    expect(await healthCell("Keyframe interval")).toHaveTextContent("Keyframe interval2.00 s");
+    expect(await healthCell("Frames in error")).toHaveTextContent("Frames in error3");
     expect(screen.getByText("Healthy")).toBeVisible();
     expect(screen.getByText(/Measured \d+ s ago/)).toBeVisible();
-    expect(screen.queryByText(/keyframe interval to 2 s/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Keyframes are too/)).not.toBeInTheDocument();
   });
 
   test("lists the bitrate history and names its dip", async () => {
@@ -221,14 +234,16 @@ describe("Live stream page", () => {
       kbps,
     }));
     api.on("GET", `${ITEM}/health`, reply({ status: "active", ...MEASURED, bitrateHistory }));
-    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    await user.click(await screen.findByRole("button", { name: "Bitrate, last 10 minutes" }));
 
     const history = within(await screen.findByRole("list", { name: "Bitrate over the last 10 minutes" }));
     expect(history.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText(/Dip at .* · 4\.0 Mb\/s/)).toBeVisible();
   });
 
-  test("warns about a keyframe interval that is not 2 s, and waits for the first sample", async () => {
+  test("says what to change for a keyframe interval that is not 2 s, and waits for the first sample", async () => {
     const api = fakeStreamServer({ status: "active" });
     api.on(
       "GET",
@@ -237,32 +252,32 @@ describe("Live stream page", () => {
     );
     const { queryClient } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    expect(await screen.findByText(/Set the encoder's keyframe interval to 2 s/)).toBeVisible();
+    expect(await screen.findByText("Keyframes are too far apart")).toBeVisible();
+    expect(screen.getByText("1 warning")).toBeVisible();
 
     api.on("GET", `${ITEM}/health`, reply({ status: "active", ...MEASURED, health: null }));
     await queryClient.refetchQueries();
     expect(await screen.findByText("Measuring the encoder's stream…")).toBeVisible();
   });
 
+  test("keeps the last numbers while the encoder is gone", async () => {
+    fakeStreamServer({ status: "disconnected" });
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    expect(await screen.findByText("The last numbers before the encoder dropped.")).toBeVisible();
+    expect(screen.getByText("No signal")).toBeVisible();
+    expect(screen.getByText("The encoder dropped")).toBeVisible();
+    expect(screen.getByText(/The session stays open for 60 seconds/)).toBeVisible();
+  });
+
   test("asks for no health while the stream is idle, and says what it waits for", async () => {
     const api = fakeStreamServer();
     await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    expect(await screen.findByText(/show here while the encoder is connected/)).toBeVisible();
-    expect(screen.getByText("Waiting for your encoder")).toBeVisible();
+    expect(await screen.findByText(/No encoder is connected/)).toBeVisible();
+    expect(screen.getByText("What viewers see. It starts by itself when the stream goes live.")).toBeVisible();
+    expect(screen.getByText("Never live yet")).toBeVisible();
     expect(api.requestsTo("GET", `${ITEM}/health`)).toHaveLength(0);
-    expect(screen.queryByTestId("player")).not.toBeInTheDocument();
-  });
-
-  test("says the session just ended", async () => {
-    fakeStreamServer({
-      sessionCount: 1,
-      lastSession: session({ endedAt: new Date(Date.now() - 60_000), startedAt: new Date(Date.now() - 120_000) }),
-    });
-    await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
-
-    expect(await screen.findByText("The session ended")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Open the recording" })).toHaveAttribute("href", "/videos/vid_recording");
   });
 
   test("shows who is watching a live stream", async () => {
@@ -297,6 +312,7 @@ describe("Live stream page", () => {
         endedAt: null,
         endReason: null,
         recordingVideoId: null,
+        recordingStatus: "none",
       }),
       session(),
       session({
@@ -304,21 +320,22 @@ describe("Live stream page", () => {
         endReason: "error",
         endMessage: "No live worker started the stream in time",
         recordingVideoId: null,
+        recordingStatus: "failed",
         peakViewers: null,
       }),
     ]);
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
-    await openTab(user, /Sessions/);
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
+    const table = within(await screen.findByRole("table", { name: "Sessions" }));
 
-    const current = within(await screen.findByRole("row", { name: /Live now/ }));
+    const current = within(table.getByRole("row", { name: /Live now/ }));
     expect(current.getByText("After the session")).toBeVisible();
-    const recorded = within(screen.getByRole("row", { name: /Encoder left/ }));
+    const recorded = within(table.getByRole("row", { name: /Encoder left/ }));
     expect(recorded.getByText("45:30")).toBeVisible();
     expect(recorded.getByText("188")).toBeVisible();
-    expect(recorded.getByRole("link", { name: "Watch recording" })).toHaveAttribute("href", "/videos/vid_recording");
-    const failed = within(screen.getByRole("row", { name: /Failed/ }));
-    expect(failed.getByText("Failed: No live worker started the stream in time")).toBeVisible();
-    expect(failed.getByText("Not available yet")).toBeVisible();
+    expect(recorded.getByRole("link", { name: "Watch" })).toHaveAttribute("href", "/videos/vid_recording");
+    const failed = within(table.getByRole("row", { name: /Failed/ }));
+    expect(failed.getByText("No live worker started the stream in time")).toBeVisible();
+    expect(failed.getByText("No recording")).toBeVisible();
     // Three sessions fill no page, so there is nothing older to ask for.
     expect(screen.queryByRole("button", { name: "Show older sessions" })).toBeNull();
   });
@@ -327,7 +344,7 @@ describe("Live stream page", () => {
     const page = Array.from({ length: 20 }, (_item, index) => session({ id: `lss_${String(index)}` }));
     const api = fakeStreamServer({ status: "idle" }, page);
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
-    await openTab(user, /Sessions/);
+    await openTab(user, "Sessions");
 
     await user.click(await screen.findByRole("button", { name: "Show older sessions" }));
 
@@ -339,23 +356,25 @@ describe("Live stream page", () => {
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Show older sessions" })).toBeNull();
     });
-    expect(screen.getAllByRole("link", { name: "Watch recording" })).toHaveLength(20);
+    const table = within(screen.getByRole("table", { name: "Sessions" }));
+    expect(table.getAllByRole("link", { name: "Watch" })).toHaveLength(20);
   });
 
   test("says when the stream has no sessions yet", async () => {
     fakeStreamServer();
-    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+    await openTab(user, "Sessions");
 
-    expect(await screen.findByText(/No sessions yet/)).toBeVisible();
+    expect(await screen.findByText("No sessions yet")).toBeVisible();
   });
 
-  test("ends a live session now after confirmation", async () => {
+  test("ends a live stream after confirmation", async () => {
     const api = fakeStreamServer({ status: "active" });
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    await chooseAction(user, "End now");
-    const confirm = await screen.findByRole("alertdialog", { name: "End the session now?" });
-    await user.click(within(confirm).getByRole("button", { name: "End now" }));
+    await pressAction(user, "End stream");
+    const confirm = await screen.findByRole("alertdialog", { name: "End the stream now?" });
+    await user.click(within(confirm).getByRole("button", { name: "End stream" }));
 
     await waitFor(() => {
       expect(api.requestsTo("POST", `${ITEM}/complete`)).toHaveLength(1);
@@ -367,15 +386,17 @@ describe("Live stream page", () => {
     const api = fakeStreamServer();
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
-    await chooseAction(user, "Disable");
+    await chooseAction(user, /^Disable/);
     const confirm = await screen.findByRole("alertdialog", { name: "Disable this live stream?" });
     await user.click(within(confirm).getByRole("button", { name: "Disable" }));
 
-    expect(await screen.findByText("This stream is disabled")).toBeVisible();
+    expect(await screen.findByText("This live stream is disabled")).toBeVisible();
     expect(api.requestsTo("POST", `${ITEM}/disable`)).toHaveLength(1);
 
-    await chooseAction(user, "Enable");
-    expect(await screen.findByText("Waiting for your encoder")).toBeVisible();
+    await pressAction(user, "Enable");
+    await waitFor(() => {
+      expect(screen.queryByText("This live stream is disabled")).not.toBeInTheDocument();
+    });
     expect(api.requestsTo("POST", `${ITEM}/enable`)).toHaveLength(1);
   });
 
@@ -383,8 +404,8 @@ describe("Live stream page", () => {
     const api = fakeStreamServer();
     const { user, router } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
 
-    await chooseAction(user, "Delete");
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete this live stream?" });
+    await chooseAction(user, /^Delete/);
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete “Town hall”?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete live stream" }));
 
     await waitFor(() => {
@@ -395,20 +416,35 @@ describe("Live stream page", () => {
 
   test("shows members the stream without the actions only managers may take", async () => {
     fakeStreamServer({ status: "active" });
-    await renderInApp(<LiveStreamPage liveStreamId={ID} />, { role: "member" });
+    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { role: "member" });
 
     expect(await screen.findByRole("heading", { name: "Town hall" })).toBeVisible();
-    expect(await healthCell("Frame rate")).toHaveTextContent("30fps");
-    for (const name of ["Stream actions", "Reset key", "Add target"]) {
-      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    }
+    expect(await healthCell("Frame rate")).toHaveTextContent("30 fps");
+    expect(screen.queryByRole("button", { name: "End stream" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add target" })).not.toBeInTheDocument();
+    await openTab(user, "Connect");
+    expect(screen.queryByRole("button", { name: "Reset key" })).not.toBeInTheDocument();
     expect(screen.getByText(/Ask an owner or admin to reset it/)).toBeVisible();
+    await pressAction(user, "Stream actions");
+    expect(await screen.findByRole("menuitem", { name: "Open the watch page" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   test("says when the stream does not exist", async () => {
-    installFakeApi().on("GET", ITEM, failure(404, "Not found"));
+    installFakeApi()
+      .on("GET", ITEM, failure(404, "Not found"))
+      .on("GET", "/api/v1/live-streams/limits", reply({ dvrMaxSeconds: 14_400 }));
     await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
     expect(await screen.findByText("Live stream not found")).toBeVisible();
+  });
+
+  test("says live streaming is off when the whole of it answers 404", async () => {
+    installFakeApi()
+      .on("GET", ITEM, failure(404, "Not found"))
+      .on("GET", "/api/v1/live-streams/limits", failure(404, "Not found"));
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    expect(await screen.findByText("Live streaming is off")).toBeVisible();
   });
 });

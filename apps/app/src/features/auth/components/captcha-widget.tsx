@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
+import { Notice } from "#app/components/notice";
 import { CAPTCHA_SCRIPTS } from "#app/features/auth/utils/captcha";
 
 /** The part of the Turnstile and hCaptcha browser APIs this widget uses; both share it. */
@@ -9,6 +10,7 @@ interface CaptchaApi {
     element: HTMLElement,
     options: {
       sitekey: string;
+      theme: "light" | "dark";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -83,6 +85,7 @@ export function CaptchaWidget({
       if (cancelled || !api || !container.current) return;
       widgetId = api.render(container.current, {
         sitekey: siteKey,
+        theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
         callback: (token) => {
           onToken(token);
         },
@@ -104,9 +107,9 @@ export function CaptchaWidget({
 
   if (failed) {
     return (
-      <p role="alert" className="text-destructive text-sm">
-        The anti-bot check did not load. Allow it in your browser or reload the page.
-      </p>
+      <Notice kind="error" title="The anti-bot check did not load">
+        Allow it in your browser or reload the page.
+      </Notice>
     );
   }
   return <div ref={container} className="min-h-16" />;

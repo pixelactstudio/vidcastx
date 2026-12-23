@@ -418,7 +418,7 @@ export interface WebhookNoticeEmailInput {
   turnedOff: boolean;
   /** Days of failing after which an endpoint is turned off; 0 never turns it off. */
   autoDisableDays: number;
-  /** The web app's webhooks page. */
+  /** The endpoint's page in the web app. */
   webhooksUrl: string;
 }
 

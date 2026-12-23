@@ -14,6 +14,8 @@ interface PageHeaderProps {
   facts?: ReactNode;
   /** Buttons, the primary one last. On a phone they take the full width; a menu trigger stays small. */
   actions?: ReactNode;
+  /** A phone shows the actions somewhere else on the page. */
+  actionsFromMd?: boolean;
   /** One small button that stays beside the title on a phone too. */
   inlineActions?: boolean;
   /** A detail page's way back, shown above the title and as the phone's back arrow. */
@@ -27,6 +29,7 @@ export function PageHeader({
   description,
   facts,
   actions,
+  actionsFromMd = false,
   inlineActions = false,
   crumbs,
 }: PageHeaderProps) {
@@ -50,6 +53,7 @@ export function PageHeader({
             className={cn(
               "flex flex-wrap items-center gap-2",
               !inlineActions && "max-md:order-last max-md:mt-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              actionsFromMd && "max-md:hidden",
             )}
           >
             {actions}

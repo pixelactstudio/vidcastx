@@ -30,7 +30,7 @@ export type ResourceAccess = Record<ApiKeyResource, AccessLevel>;
 export const ACCESS_LEVELS: readonly { value: AccessLevel; label: string }[] = [
   { value: "none", label: "None" },
   { value: "read", label: "Read" },
-  { value: "write", label: "Write" },
+  { value: "write", label: "Read & write" },
 ];
 
 /** No access to anything: the starting point of a restricted key. */
@@ -60,24 +60,27 @@ export function accessFromScopes(scopes: readonly ApiKeyScope[]): { fullAccess: 
   return { fullAccess: false, access };
 }
 
-/** A short summary of a key's scopes for the list: "Full access", or "Videos: read & write, Uploads: read". */
-export function describeScopes(scopes: readonly ApiKeyScope[]): string {
+/** One line per resource a key may use: "Videos: read", "Playback: read & write"; or "Full access". */
+function scopeParts(scopes: readonly ApiKeyScope[]): string[] {
   const { fullAccess, access } = accessFromScopes(scopes);
-  if (fullAccess) return "Full access";
+  if (fullAccess) return ["Full access"];
   const parts = API_KEY_RESOURCES.filter(({ id }) => access[id] !== "none").map(
     ({ id, label }) => `${label}: ${access[id] === "write" ? "read & write" : "read"}`,
   );
-  return parts.length > 0 ? parts.join(", ") : "No access";
+  return parts.length > 0 ? parts : ["No access"];
 }
 
-/** A key's access in a few words for its chip: "Full access", or "Videos read · Uploads". */
-export function accessChip(scopes: readonly ApiKeyScope[]): string {
-  const { fullAccess, access } = accessFromScopes(scopes);
-  if (fullAccess) return "Full access";
-  const parts = API_KEY_RESOURCES.filter(({ id }) => access[id] !== "none").map(({ id, label }) =>
-    access[id] === "write" ? label : `${label} read`,
-  );
-  return parts.length > 0 ? parts.join(" · ") : "No access";
+/** A table cell's two lines: both resources, or the first and how many more. */
+export function scopeLines(scopes: readonly ApiKeyScope[]): string[] {
+  const parts = scopeParts(scopes);
+  const [first = "", ...rest] = parts;
+  return rest.length > 1 ? [first, `and ${String(rest.length)} more`] : parts;
+}
+
+/** A list row's few words: the one thing the key may do, or how many resources it reaches. */
+export function scopeSummary(scopes: readonly ApiKeyScope[]): string {
+  const parts = scopeParts(scopes);
+  return parts.length === 1 ? (parts[0] ?? "") : `${String(parts.length)} resources`;
 }
 
 /** A key unused this long is worth a look: it may no longer be needed. */

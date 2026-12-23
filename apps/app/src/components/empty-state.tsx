@@ -18,13 +18,22 @@ interface EmptyStateProps {
   children?: ReactNode;
   /** No border around it: inside a card or a panel that has one. */
   bare?: boolean;
+  /** A red icon: what was asked for is not there. */
+  destructive?: boolean;
 }
 
-export function EmptyState({ icon: Icon, title, description, children, bare = false }: EmptyStateProps) {
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  children,
+  bare = false,
+  destructive = false,
+}: EmptyStateProps) {
   return (
     <Empty className={cn(bare && "border-0")}>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia variant="icon" className={cn(destructive && "text-destructive")}>
           <Icon />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>

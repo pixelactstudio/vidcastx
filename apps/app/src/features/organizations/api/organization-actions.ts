@@ -4,19 +4,19 @@ import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 
-export type OrganizationResult = { ok: true } | { ok: false; message: string };
+export type OrganizationResult = { ok: true } | { ok: false; message: string; code: string | null };
 
 async function run(
-  action: () => Promise<{ error: { message?: string | undefined } | null }>,
+  action: () => Promise<{ error: { message?: string | undefined; code?: string | undefined } | null }>,
   fallback: string,
 ): Promise<OrganizationResult> {
   try {
     const { error } = await action();
-    if (error) return { ok: false, message: error.message ?? fallback };
+    if (error) return { ok: false, message: error.message ?? fallback, code: error.code ?? null };
     return { ok: true };
   } catch (error) {
     console.error(fallback, error);
-    return { ok: false, message: errorMessage(error, fallback) };
+    return { ok: false, message: errorMessage(error, fallback), code: null };
   }
 }
 
@@ -39,6 +39,6 @@ export async function switchOrganization(organizationId: string): Promise<Organi
     return { ok: true };
   } catch (error) {
     console.error(fallback, error);
-    return { ok: false, message: errorMessage(error, fallback) };
+    return { ok: false, message: errorMessage(error, fallback), code: null };
   }
 }

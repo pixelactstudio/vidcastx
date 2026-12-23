@@ -19,6 +19,8 @@ interface TranscriptListProps {
   /** A small line that scrolls in after the last one, such as where the words came from. */
   footer?: ReactNode;
   className?: string;
+  /** The spoken line in grey instead of our orange: the pages of an organization. */
+  neutral?: boolean;
 }
 
 /** The pattern that finds `query` as plain text, whatever its case. */
@@ -50,6 +52,7 @@ export function TranscriptList({
   follow = false,
   footer,
   className,
+  neutral = false,
 }: TranscriptListProps) {
   const active = activeIndexAt(segments, currentTime);
   const list = useRef<HTMLOListElement>(null);
@@ -92,7 +95,10 @@ export function TranscriptList({
               className={cn(
                 "hover:bg-accent focus-visible:ring-ring flex w-full items-baseline gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 index === active
-                  ? "bg-brand-subtle hover:bg-brand-subtle text-foreground"
+                  ? cn(
+                      "text-foreground",
+                      neutral ? "bg-selected hover:bg-selected" : "bg-brand-subtle hover:bg-brand-subtle",
+                    )
                   : "text-secondary-foreground",
               )}
               onClick={() => {
@@ -103,7 +109,8 @@ export function TranscriptList({
                 className={cn(
                   "shrink-0 tabular-nums",
                   timeWidth,
-                  index === active ? "text-brand-secondary font-medium" : "text-muted-foreground",
+                  index !== active && "text-muted-foreground",
+                  index === active && (neutral ? "font-semibold" : "text-brand-secondary font-medium"),
                 )}
               >
                 {formatDuration(segment.start)}

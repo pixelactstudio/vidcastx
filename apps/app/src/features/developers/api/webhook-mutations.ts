@@ -2,17 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
-import { deliveriesKey, webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
+import { webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
+import { urlProblem } from "#app/features/developers/utils/endpoint";
+import { reportFailure } from "#app/features/developers/utils/report-failure";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
+import { unwrap } from "#app/lib/api-error";
 
 function useInvalidateWebhooks() {
   const queryClient = useQueryClient();
@@ -22,13 +17,21 @@ function useInvalidateWebhooks() {
   };
 }
 
+/** A refused address is told at its field; anything else in a toast. */
+function reportUnlessAddress(title: string) {
+  const report = reportFailure(title);
+  return (error: unknown) => {
+    if (urlProblem(error) === null) report(error);
+  };
+}
+
 /** Creates an endpoint; resolves with its signing secret, shown only this once. */
 export function useCreateWebhook() {
   const invalidate = useInvalidateWebhooks();
   return useMutation({
     mutationFn: async (body: WebhookBody) => unwrap(await api.api.v1.webhooks.post(body)),
     onSuccess: invalidate,
-    onError: reportFailure("Could not create the webhook"),
+    onError: reportUnlessAddress("Could not add the webhook"),
   });
 }
 
@@ -36,12 +39,15 @@ export function useUpdateWebhook(webhookId: string) {
   const invalidate = useInvalidateWebhooks();
   return useMutation({
     mutationFn: async (body: WebhookBody) => unwrap(await api.api.v1.webhooks({ id: webhookId }).patch(body)),
-    onSuccess: invalidate,
-    onError: reportFailure("Could not save the webhook"),
+    onSuccess: async () => {
+      toast.success("Webhook saved");
+      await invalidate();
+    },
+    onError: reportUnlessAddress("Could not save the webhook"),
   });
 }
 
-/** Turns an endpoint on or off from its switch. */
+/** Turns an endpoint on or off. */
 export function useSetWebhookEnabled() {
   const invalidate = useInvalidateWebhooks();
   return useMutation({
@@ -53,12 +59,14 @@ export function useSetWebhookEnabled() {
 }
 
 export function useDeleteWebhook() {
-  const invalidate = useInvalidateWebhooks();
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
   return useMutation({
     mutationFn: async (webhookId: string) => unwrap(await api.api.v1.webhooks({ id: webhookId }).delete()),
     onSuccess: async () => {
       toast.success("Webhook deleted");
-      await invalidate();
+      // Only the list: reading the deleted endpoint again would fail, and the dialog would wait for that.
+      await queryClient.invalidateQueries({ queryKey: webhooksQueryOptions(orgId).queryKey, exact: true });
     },
     onError: reportFailure("Could not delete the webhook"),
   });
@@ -70,13 +78,11 @@ interface SecretRotation {
   expiresInSeconds: number;
 }
 
-/** Issues a new signing secret; resolves with it. Given only an ID, the old one stops verifying at once. */
+/** Issues a new signing secret; resolves with it. */
 export function useRotateWebhookSecret() {
   const invalidate = useInvalidateWebhooks();
   return useMutation({
-    mutationFn: async (rotation: string | SecretRotation) => {
-      const { webhookId, expiresInSeconds } =
-        typeof rotation === "string" ? { webhookId: rotation, expiresInSeconds: 0 } : rotation;
+    mutationFn: async ({ webhookId, expiresInSeconds }: SecretRotation) => {
       return unwrap(await api.api.v1.webhooks({ id: webhookId })["rotate-secret"].post({ expiresInSeconds }));
     },
     onSuccess: invalidate,
@@ -86,14 +92,13 @@ export function useRotateWebhookSecret() {
 
 /** Sends a delivery's event again as a new delivery. */
 export function useRedeliver(webhookId: string) {
-  const queryClient = useQueryClient();
-  const { id: orgId } = useActiveOrg();
+  const invalidate = useInvalidateWebhooks();
   return useMutation({
     mutationFn: async (deliveryId: string) =>
       unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries({ deliveryId }).retry.post()),
     onSuccess: async () => {
       toast.success("Delivery queued again");
-      await queryClient.invalidateQueries({ queryKey: deliveriesKey(orgId, webhookId) });
+      await invalidate();
     },
     onError: reportFailure("Could not resend the delivery"),
   });
@@ -113,13 +118,12 @@ export function useRetryFailedDeliveries(webhookId: string) {
 }
 
 export function useSendTestEvent(webhookId: string) {
-  const queryClient = useQueryClient();
-  const { id: orgId } = useActiveOrg();
+  const invalidate = useInvalidateWebhooks();
   return useMutation({
     mutationFn: async () => unwrap(await api.api.v1.webhooks({ id: webhookId }).test.post()),
     onSuccess: async () => {
-      toast.success("Test event queued");
-      await queryClient.invalidateQueries({ queryKey: deliveriesKey(orgId, webhookId) });
+      toast.success("Test event queued", { description: "The list updates by itself when the endpoint answers." });
+      await invalidate();
     },
     onError: reportFailure("Could not send the test event"),
   });

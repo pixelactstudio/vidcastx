@@ -1,204 +1,320 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { RefreshCw01, Send01 } from "@untitledui/icons";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { FilterLines, RefreshCw01, SearchLg, Send01 } from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItemText,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
+import { LoadMore } from "@vidcastx/ui/components/pagination";
 import { Spinner } from "@vidcastx/ui/components/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
-import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { DeliveryFilters, WebhookDelivery } from "#app/features/developers/api/webhook-queries";
-import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
+import type { Column } from "#app/components/data-table";
+import type { DeliveryFilters, WebhookDelivery, WebhookDetail } from "#app/features/developers/api/webhook-queries";
+import { DataTable } from "#app/components/data-table";
+import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { ListRow } from "#app/components/list-row";
+import { Section } from "#app/components/section";
+import { StatusBadge } from "#app/components/status-badge";
+import { FilterMenu } from "#app/components/toolbar";
 import { useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
-import { DELIVERY_MAX, DELIVERY_PAGE, deliveriesQueryOptions } from "#app/features/developers/api/webhook-queries";
-import { DeliveryDetails } from "#app/features/developers/components/delivery-details";
+import { deliveryListQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
-import { DELIVERY_STATUS_LABELS, deliveryBadge } from "#app/features/developers/utils/delivery-status";
-import { formatDeliveryTime } from "#app/features/developers/utils/delivery-time";
+import {
+  attemptNote,
+  attemptsLabel,
+  DELIVERY_STATUS_NAMES,
+  responseLabel,
+  subjectName,
+} from "#app/features/developers/utils/delivery";
 import { useActiveOrg } from "#app/features/organizations";
+import { formatWhen } from "#app/lib/format";
 
-const EVENT_OPTIONS = [...WEBHOOK_EVENT_TYPES, "webhook.test"];
-const STATUSES = ["pending", "succeeded", "failed"] as const;
+const STATUS_OPTIONS = [
+  { value: "pending", label: DELIVERY_STATUS_NAMES.pending, description: "Not delivered yet, tried again" },
+  { value: "succeeded", label: DELIVERY_STATUS_NAMES.succeeded },
+  { value: "failed", label: DELIVERY_STATUS_NAMES.failed, description: "Gave up. You can resend it." },
+] as const;
 
-interface DeliveryTableProps {
-  deliveries: WebhookDelivery[];
-  selectedId: string | undefined;
-  onSelect: (id: string) => void;
+const EVENT_OPTIONS = [...WEBHOOK_EVENT_TYPES, "webhook.test"].map((type) => ({ value: type, label: type }));
+
+interface FilterProps {
+  filters: DeliveryFilters;
+  onChange: (filters: DeliveryFilters) => void;
 }
 
-function DeliveryTable({ deliveries, selectedId, onSelect }: DeliveryTableProps) {
+interface RadioFilterProps<T extends string> {
+  label: string;
+  anyLabel: string;
+  value: T | undefined;
+  options: readonly { value: T; label: string; description?: string }[];
+  onValueChange: (value: T | undefined) => void;
+}
+
+function RadioFilter<T extends string>({ label, anyLabel, value, options, onValueChange }: RadioFilterProps<T>) {
   return (
-    <div className="bg-card max-h-[32rem] overflow-y-auto rounded-xl border shadow-xs">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Event</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Attempts</TableHead>
-            <TableHead>Created</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {deliveries.map((delivery) => {
-            const badge = deliveryBadge(delivery);
-            const selected = delivery.id === selectedId;
-            return (
-              <TableRow
-                key={delivery.id}
-                data-state={selected ? "selected" : undefined}
-                className={cn("cursor-pointer", selected && "data-[state=selected]:bg-brand-subtle")}
-                onClick={() => {
-                  onSelect(delivery.id);
-                }}
-              >
-                <TableCell>
-                  <button type="button" aria-pressed={selected} className="flex flex-col text-left">
-                    <span className="font-mono text-sm font-medium">{delivery.eventType}</span>
-                    <span className="text-muted-foreground font-mono text-xs">{delivery.eventId}</span>
-                  </button>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                </TableCell>
-                <TableCell className="tabular-nums">{delivery.attemptCount}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">
-                  {formatDeliveryTime(delivery.createdAt)}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={value ?? ""}
+        onValueChange={(next: unknown) => {
+          onValueChange(options.find((option) => option.value === next)?.value);
+        }}
+      >
+        <DropdownMenuRadioItem value="">{anyLabel}</DropdownMenuRadioItem>
+        {options.map((option) => (
+          <DropdownMenuRadioItem key={option.value} value={option.value}>
+            {option.description ? (
+              <DropdownMenuItemText title={option.label} description={option.description} />
+            ) : (
+              option.label
+            )}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }
 
-/** One endpoint's delivery log, newest first, beside what the chosen delivery sent. */
-export function WebhookDeliveries({ endpoint }: { endpoint: WebhookEndpoint }) {
-  const { id: orgId } = useActiveOrg();
-  const [limit, setLimit] = useState(DELIVERY_PAGE);
-  const [filters, setFilters] = useState<DeliveryFilters>({});
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  const log = useQuery(deliveriesQueryOptions(orgId, endpoint.id, limit, filters));
-  const sendTest = useSendTestEvent(endpoint.id);
-  const deliveries = log.data?.deliveries ?? [];
-  const chosen = deliveries.find((delivery) => delivery.id === chosenId) ?? deliveries[0];
-  const filtered = filters.eventType !== undefined || filters.status !== undefined;
-  // A full page means the log may go further back than what is shown.
-  const full = deliveries.length === limit;
-
+/** Both filters as menus of their own; on a phone one button opens both. */
+function DeliveryFilterMenus({ filters, onChange }: FilterProps) {
+  const status = {
+    label: "Status",
+    anyLabel: "All statuses",
+    value: filters.status,
+    options: STATUS_OPTIONS,
+    onValueChange: (value: DeliveryFilters["status"]) => {
+      onChange({ ...filters, status: value });
+    },
+  };
+  const event = {
+    label: "Event",
+    anyLabel: "All events",
+    value: filters.eventType,
+    options: EVENT_OPTIONS,
+    onValueChange: (value: string | undefined) => {
+      onChange({ ...filters, eventType: value });
+    },
+  };
   return (
-    <section aria-label="Deliveries" className="grid items-start gap-6 xl:grid-cols-5">
-      <div className="flex min-w-0 flex-col gap-3 xl:col-span-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-semibold">Deliveries</h2>
-            <p className="text-muted-foreground truncate text-sm">{endpoint.description ?? endpoint.url}</p>
+    <>
+      <div className="flex items-center gap-1 max-md:hidden">
+        <FilterMenu {...status} chosenText={filters.status && `Status: ${DELIVERY_STATUS_NAMES[filters.status]}`} />
+        <FilterMenu {...event} />
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="outline" size="icon" className="md:hidden" aria-label="Filter deliveries" />}
+        >
+          <FilterLines />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <RadioFilter {...status} />
+          <DropdownMenuSeparator />
+          <RadioFilter {...event} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
+function deliveryColumns(webhookId: string, maxAttempts: number): readonly Column<WebhookDelivery>[] {
+  return [
+    {
+      key: "event",
+      header: "Event",
+      className: "max-w-0 whitespace-normal",
+      cell: (delivery) => (
+        <Link
+          to="/developers/webhooks/$webhookId/deliveries/$deliveryId"
+          params={{ webhookId, deliveryId: delivery.id }}
+          className="focus-visible:ring-ring group flex min-w-0 flex-col rounded-xs outline-none focus-visible:ring-2"
+        >
+          <code className="text-foreground truncate font-mono text-xs group-hover:underline">{delivery.eventType}</code>
+          <span className="text-secondary-foreground truncate">{subjectName(delivery)}</span>
+        </Link>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "w-32",
+      cell: (delivery) => <StatusBadge status={DELIVERY_STATUS_NAMES[delivery.status]} quiet />,
+    },
+    {
+      key: "response",
+      header: "Response",
+      className: "w-44",
+      cell: (delivery) => {
+        const note = attemptNote(delivery, maxAttempts);
+        return (
+          <div className="flex flex-col">
+            <span>{responseLabel(delivery)}</span>
+            {note ? <span className="text-muted-foreground">{note}</span> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              aria-label="Event"
-              value={filters.eventType ?? "all"}
-              onChange={(event) => {
-                const eventType = EVENT_OPTIONS.find((type) => type === event.target.value);
-                setFilters((current) => ({ ...current, eventType }));
-              }}
-            >
-              <NativeSelectOption value="all">All events</NativeSelectOption>
-              {EVENT_OPTIONS.map((type) => (
-                <NativeSelectOption key={type} value={type}>
-                  {type}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              aria-label="Status"
-              value={filters.status ?? "all"}
-              onChange={(event) => {
-                const status = STATUSES.find((value) => value === event.target.value);
-                setFilters((current) => ({ ...current, status }));
-              }}
-            >
-              <NativeSelectOption value="all">All statuses</NativeSelectOption>
-              {STATUSES.map((value) => (
-                <NativeSelectOption key={value} value={value}>
-                  {DELIVERY_STATUS_LABELS[value]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-        </div>
-        <div className="flex gap-2">
+        );
+      },
+    },
+    {
+      key: "attempts",
+      header: "Attempts",
+      className: "w-22",
+      cell: (delivery) => attemptsLabel(delivery, maxAttempts),
+    },
+    { key: "created", header: "Created", className: "w-32", cell: (delivery) => formatWhen(delivery.createdAt) },
+  ];
+}
+
+function DeliveryListRow({
+  webhookId,
+  delivery,
+  maxAttempts,
+}: {
+  webhookId: string;
+  delivery: WebhookDelivery;
+  maxAttempts: number;
+}) {
+  const next = delivery.status === "pending" ? attemptNote(delivery, maxAttempts) : undefined;
+  return (
+    <ListRow
+      className="relative"
+      title={
+        <Link
+          to="/developers/webhooks/$webhookId/deliveries/$deliveryId"
+          params={{ webhookId, deliveryId: delivery.id }}
+          className="after:absolute after:inset-0"
+        >
+          {delivery.eventType}
+        </Link>
+      }
+      description={[next ?? formatWhen(delivery.createdAt), subjectName(delivery)].filter(Boolean).join(" · ")}
+      end={delivery.status === "succeeded" ? null : <StatusBadge status={DELIVERY_STATUS_NAMES[delivery.status]} />}
+    />
+  );
+}
+
+/** What stands where the log has no row: for a chosen filter, or for none. */
+function NoDeliveries({ endpoint, filters, onChange }: { endpoint: WebhookDetail } & FilterProps) {
+  const allArrived = filters.status === "failed" && filters.eventType === undefined && endpoint.retrying === 0;
+  return (
+    <EmptyState
+      icon={SearchLg}
+      title={allArrived ? "No failed deliveries" : "No matching deliveries"}
+      description={allArrived ? "Every delivery to this endpoint arrived." : "No delivery fits these filters."}
+    >
+      <Button
+        variant="outline"
+        onClick={() => {
+          onChange({});
+        }}
+      >
+        Clear filters
+      </Button>
+    </EmptyState>
+  );
+}
+
+/** One endpoint's delivery log, newest first, a page at a time. */
+export function WebhookDeliveries({ endpoint, filters, onChange }: { endpoint: WebhookDetail } & FilterProps) {
+  const { id: orgId } = useActiveOrg();
+  const log = useInfiniteQuery(deliveryListQueryOptions(orgId, endpoint.id, filters));
+  const sendTest = useSendTestEvent(endpoint.id);
+  const deliveries = log.data?.pages.flatMap((page) => page.deliveries) ?? [];
+  const maxAttempts = endpoint.maxAttempts;
+  const filtered = filters.status !== undefined || filters.eventType !== undefined;
+  const none = log.isSuccess && deliveries.length === 0;
+  // Nothing was ever sent: there is nothing to filter or read again.
+  const untouched = none && !filtered;
+
+  function body() {
+    if (log.isError) {
+      return (
+        <ErrorState
+          title="Could not load the deliveries"
+          error={log.error}
+          note="Events are still sent."
+          onRetry={() => {
+            void log.refetch();
+          }}
+        />
+      );
+    }
+    if (untouched) {
+      return (
+        <EmptyState
+          icon={Send01}
+          title="Nothing sent yet"
+          description="Send a test event to see how this endpoint responds."
+        >
           <Button
-            variant="outline"
-            size="sm"
-            disabled={sendTest.isPending}
+            disabled={!endpoint.enabled || sendTest.isPending}
             onClick={() => {
               sendTest.mutate();
             }}
           >
-            {sendTest.isPending ? <Spinner /> : <Send01 />}
+            {sendTest.isPending ? <Spinner /> : null}
             Send test event
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={log.isFetching}
-            onClick={() => {
-              void log.refetch();
-            }}
-          >
-            <RefreshCw01 />
-            Refresh
-          </Button>
-        </div>
-        {log.isPending ? <Skeleton className="h-24 w-full" /> : null}
-        {log.isError ? (
-          <ErrorState
-            title="Could not load the deliveries"
-            error={log.error}
-            onRetry={() => {
-              void log.refetch();
+        </EmptyState>
+      );
+    }
+    if (none) return <NoDeliveries endpoint={endpoint} filters={filters} onChange={onChange} />;
+    return (
+      <>
+        <DataTable
+          label="Deliveries"
+          columns={deliveryColumns(endpoint.id, maxAttempts)}
+          rows={deliveries}
+          rowKey={(delivery) => delivery.id}
+          loading={log.isPending ? 8 : undefined}
+          phone={(delivery) => (
+            <DeliveryListRow key={delivery.id} webhookId={endpoint.id} delivery={delivery} maxAttempts={maxAttempts} />
+          )}
+        />
+        {log.hasNextPage ? (
+          <LoadMore
+            summary={`Showing the latest ${String(deliveries.length)} deliveries`}
+            pending={log.isFetchingNextPage}
+            onLoadMore={() => {
+              void log.fetchNextPage();
             }}
           />
         ) : null}
-        {log.data?.deliveries.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {filtered
-              ? "No delivery matches these filters."
-              : "Nothing has been sent to this endpoint yet. Send a test event to see how it responds."}
-          </p>
-        ) : null}
-        {deliveries.length > 0 ? (
-          <DeliveryTable deliveries={deliveries} selectedId={chosen?.id} onSelect={setChosenId} />
-        ) : null}
-        {full && limit < DELIVERY_MAX ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-center"
-            disabled={log.isFetching}
-            onClick={() => {
-              setLimit(DELIVERY_MAX);
-            }}
-          >
-            {log.isFetching ? <Spinner /> : null}
-            Show older deliveries
-          </Button>
-        ) : null}
-        {full && limit >= DELIVERY_MAX ? (
-          <p className="text-muted-foreground text-center text-sm">Showing the latest {DELIVERY_MAX} deliveries.</p>
-        ) : null}
-      </div>
-      {chosen && log.data ? (
-        <div className="min-w-0 xl:col-span-2">
-          <DeliveryDetails webhookId={endpoint.id} delivery={chosen} maxAttempts={log.data.maxAttempts} />
-        </div>
-      ) : null}
-    </section>
+      </>
+    );
+  }
+
+  return (
+    <Section
+      title="Deliveries"
+      actions={
+        untouched ? null : (
+          <>
+            <DeliveryFilterMenus filters={filters} onChange={onChange} />
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Refresh"
+              onClick={() => {
+                void log.refetch();
+              }}
+            >
+              <RefreshCw01 />
+            </Button>
+          </>
+        )
+      }
+    >
+      {body()}
+    </Section>
   );
 }

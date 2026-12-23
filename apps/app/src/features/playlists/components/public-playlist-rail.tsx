@@ -1,33 +1,29 @@
-import { Play, Repeat04 } from "@untitledui/icons";
+import { useEffect, useRef } from "react";
 
-import { Switch } from "@vidcastx/ui/components/switch";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { PublicPlaylist } from "#app/features/playlists/api/public-playlist.functions";
-import { formatDuration, formatLength } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 type PublicVideo = PublicPlaylist["videos"][number];
 
 interface PlaylistRailProps {
-  playlist: PublicPlaylist;
+  videos: PublicPlaylist["videos"];
   /** The position (from 0) of the video in the player. */
   current: number;
-  /** The embed's strip under the player, without the list's header and footer. */
-  embed: boolean;
   onSelect: (index: number) => void;
-  autoplay: boolean;
-  onAutoplayChange: (autoplay: boolean) => void;
   /** How much of a video the viewer has played, 0 to 1. */
   share: (playbackId: string) => number;
   watched: (playbackId: string) => boolean;
+  className?: string;
 }
 
-function Thumbnail({ video, share, className }: { video: PublicVideo; share: number; className: string }) {
+function Picture({ video, share }: { video: PublicVideo; share: number }) {
   return (
-    <span className={cn("bg-media-placeholder relative aspect-video shrink-0 overflow-hidden rounded-md", className)}>
+    <span className="bg-media-placeholder relative aspect-video w-24 shrink-0 overflow-hidden rounded-md">
       {video.posterUrl ? <img src={video.posterUrl} alt="" loading="lazy" className="size-full object-cover" /> : null}
       {video.duration === null ? null : (
-        <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-sm px-1 font-mono text-xs tabular-nums">
+        <span className="bg-media-chip text-media-fg absolute right-1 bottom-1 rounded-sm px-1 text-xs tabular-nums">
           {formatDuration(video.duration)}
         </span>
       )}
@@ -42,37 +38,34 @@ function Thumbnail({ video, share, className }: { video: PublicVideo; share: num
   );
 }
 
-function statusOf(index: number, current: number, watched: boolean, fallback: string): string {
+/** The line under a title, only when it says something. */
+function statusOf(index: number, current: number, watched: boolean): string | null {
   if (index === current) return "Now playing";
   if (watched) return "Watched";
-  return fallback;
+  return index === current + 1 ? "Up next" : null;
 }
 
-/** The videos of a playlist in playing order: a list beside the player, or the embed's strip under it. */
-export function PublicPlaylistRail({
-  playlist,
-  current,
-  embed,
-  onSelect,
-  autoplay,
-  onAutoplayChange,
-  share,
-  watched,
-}: PlaylistRailProps) {
-  const { videos } = playlist;
-  const name = playlist.branding.name;
-  const length = videos.reduce((total, video) => total + (video.duration ?? 0), 0);
-  const next = videos[current + 1];
-  const list = (
-    <ol
-      aria-label="Videos in this playlist"
-      className={cn(embed ? "flex gap-1 overflow-x-auto p-1" : "flex max-h-[36rem] flex-col gap-1 overflow-y-auto p-2")}
-    >
+/** The videos of a playlist in playing order, numbered. */
+export function PublicPlaylistRail({ videos, current, onSelect, share, watched, className }: PlaylistRailProps) {
+  const list = useRef<HTMLOListElement>(null);
+
+  // Brings the playing video into the list's own view; the page never moves (scrollIntoView would).
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.children[current];
+    if (!box || !row) return;
+    const rows = box.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < rows.top || bottom > rows.bottom) box.scrollTop += top - rows.top;
+  }, [current]);
+
+  return (
+    <ol ref={list} aria-label="Videos in this playlist" className={cn("flex flex-col p-2 lg:p-3", className)}>
       {videos.map((video, index) => {
         const playing = index === current;
-        const fallback = embed ? (index === current + 1 ? "Up next" : String(index + 1)) : (name ?? "");
+        const status = statusOf(index, current, watched(video.playbackId));
         return (
-          <li key={video.playbackId} className={embed ? "w-40 shrink-0" : undefined}>
+          <li key={video.playbackId}>
             <button
               type="button"
               aria-current={playing ? "true" : undefined}
@@ -80,21 +73,18 @@ export function PublicPlaylistRail({
                 onSelect(index);
               }}
               className={cn(
-                "hover:bg-muted focus-visible:ring-ring/40 flex w-full gap-3 rounded-lg p-1.5 text-left outline-none focus-visible:ring-4",
-                embed ? "flex-col gap-1.5" : "items-center",
-                playing && "bg-muted",
+                "hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                playing && "bg-accent",
               )}
             >
-              {embed ? null : (
-                <span aria-hidden className="text-muted-foreground flex w-4 shrink-0 justify-center text-xs">
-                  {playing ? <Play className="text-brand size-3.5" /> : index + 1}
-                </span>
-              )}
-              <Thumbnail video={video} share={share(video.playbackId)} className={embed ? "w-full" : "w-28"} />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={cn("text-sm font-medium", embed ? "truncate" : "line-clamp-2")}>{video.title}</span>
-                <span className={cn("text-xs", playing ? "text-brand-secondary" : "text-muted-foreground")}>
-                  {statusOf(index, current, watched(video.playbackId), fallback)}
+              <span className="text-muted-foreground w-6 shrink-0 text-center text-sm tabular-nums">{index + 1}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <Picture video={video} share={share(video.playbackId)} />
+                <span className="flex min-w-0 flex-col gap-0.5 text-sm">
+                  <span className={cn("line-clamp-2 wrap-anywhere", playing ? "font-semibold" : "font-medium")}>
+                    {video.title}
+                  </span>
+                  {status ? <span className="text-muted-foreground">{status}</span> : null}
                 </span>
               </span>
             </button>
@@ -102,42 +92,5 @@ export function PublicPlaylistRail({
         );
       })}
     </ol>
-  );
-  if (embed) return list;
-  return (
-    <aside className="bg-card flex w-full flex-col overflow-hidden rounded-xl border lg:w-100 lg:shrink-0">
-      <div className="flex flex-col gap-3 border-b p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold">{playlist.title}</h2>
-            <p className="text-muted-foreground text-sm">
-              {name ? `${name} · ` : null}
-              {videos.length} {videos.length === 1 ? "video" : "videos"}
-              {length > 0 ? ` · ${formatLength(length)}` : null}
-            </p>
-          </div>
-          <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
-            <Switch checked={autoplay} onCheckedChange={onAutoplayChange} />
-            Autoplay
-          </label>
-        </div>
-        {playlist.description ? <p className="text-muted-foreground text-sm">{playlist.description}</p> : null}
-        <div className="flex items-center gap-3">
-          <div aria-hidden className="bg-muted h-1 flex-1 overflow-hidden rounded-full">
-            <div className="bg-brand h-full" style={{ width: `${String(((current + 1) / videos.length) * 100)}%` }} />
-          </div>
-          <p className="text-muted-foreground font-mono text-xs tabular-nums">
-            {current + 1} / {videos.length}
-          </p>
-        </div>
-      </div>
-      {list}
-      {next ? (
-        <p className="text-muted-foreground flex items-center gap-2 border-t px-4 py-3 text-sm">
-          <Repeat04 className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">Up next: {next.title}</span>
-        </p>
-      ) : null}
-    </aside>
   );
 }

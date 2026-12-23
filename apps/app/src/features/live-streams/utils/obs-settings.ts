@@ -28,7 +28,7 @@ export function obsSettings({ server, obsStreamKey }: ObsSettingsInput): ObsSett
   return [
     { label: "Service", value: "Custom..." },
     { label: "Server", value: server },
-    { label: "Stream Key", value: obsStreamKey ?? HIDDEN_KEY_PLACEHOLDER },
+    { label: "Stream key", value: obsStreamKey ?? HIDDEN_KEY_PLACEHOLDER },
     { label: "Video encoder", value: "x264, or your GPU's H.264 encoder" },
     { label: "Rate control", value: "CBR" },
     {

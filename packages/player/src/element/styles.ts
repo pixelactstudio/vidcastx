@@ -595,7 +595,7 @@ media-controls[data-started] .big-play:not([data-paused]):not([data-ended]) {
   display: none;
 }
 
-media-controls:not([data-started]) :is(.bar, .tools, .shade, .title-bar, .skip) {
+media-controls:not([data-started]) :is(.bar, .tools, .shade, .skip) {
   display: none;
 }
 

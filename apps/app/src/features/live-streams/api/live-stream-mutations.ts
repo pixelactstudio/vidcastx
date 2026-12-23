@@ -110,7 +110,12 @@ export function useDeleteLiveStream(liveStreamId: string) {
     onSuccess: async () => {
       toast.success("Live stream deleted");
       queryClient.removeQueries({ queryKey: [...queryKeys.liveStreams(orgId), liveStreamId] });
-      await queryClient.invalidateQueries({ queryKey: [...queryKeys.liveStreams(orgId), "list"] });
+      // Only the lists: asking the deleted stream again would answer "not found" on the page that is leaving.
+      await Promise.all(
+        ["list", "pages"].map((part) =>
+          queryClient.invalidateQueries({ queryKey: [...queryKeys.liveStreams(orgId), part] }),
+        ),
+      );
     },
     onError: reportFailure("Could not delete the live stream"),
   });

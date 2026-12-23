@@ -31,7 +31,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./react": "./src/react.ts",
-    "./embed": "./src/embed.ts"
+    "./embed": "./src/embed.ts",
+    "./text-on": "./src/core/text-on.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -47,6 +48,10 @@
       "./embed": {
         "types": "./dist/types/embed.d.ts",
         "default": "./dist/embed.js"
+      },
+      "./text-on": {
+        "types": "./dist/types/core/text-on.d.ts",
+        "default": "./dist/text-on.js"
       },
       "./cdn": "./dist/cdn/vidcastx-player.js"
     }

@@ -4,11 +4,13 @@ import { useEffect, useSyncExternalStore } from "react";
 export interface PageCrumb {
   label: string;
   /** The list it leads back to. */
-  to?: "/library" | "/playlists" | "/live/streams" | "/settings";
+  to?: "/library" | "/playlists" | "/live/streams" | "/settings" | "/developers/webhooks";
   /** With `/library`: the folder it opens. */
   folder?: string;
   /** With `/live/streams`: the stream it opens. */
   liveStream?: string;
+  /** With `/developers/webhooks`: the endpoint it opens. */
+  webhook?: string;
 }
 
 const NONE: readonly PageCrumb[] = [];

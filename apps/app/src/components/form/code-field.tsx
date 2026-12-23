@@ -41,7 +41,7 @@ export function CodeField({
       >
         <InputOTPGroup>
           {Array.from({ length: DIGITS }, (_, index) => (
-            <InputOTPSlot key={index} index={index} aria-invalid={invalid} />
+            <InputOTPSlot key={index} index={index} aria-invalid={invalid} className="aria-invalid:text-destructive" />
           ))}
         </InputOTPGroup>
       </InputOTP>

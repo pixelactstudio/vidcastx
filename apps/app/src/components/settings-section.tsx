@@ -13,7 +13,10 @@ export function SettingsSection({
   children,
   className,
   id: anchor,
+  wide = false,
 }: {
+  /** The fields take all the width beside the title, for a list of choices. */
+  wide?: boolean;
   /** Of the section's element, for a link to it. */
   id?: string;
   title: ReactNode;
@@ -37,7 +40,7 @@ export function SettingsSection({
         </h2>
         {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
       </div>
-      <div className="flex w-full max-w-140 min-w-0 flex-col gap-5">{children}</div>
+      <div className={cn("flex w-full min-w-0 flex-col gap-5", !wide && "max-w-140")}>{children}</div>
     </section>
   );
 }

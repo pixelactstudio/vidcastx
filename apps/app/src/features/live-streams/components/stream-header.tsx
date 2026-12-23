@@ -1,85 +1,64 @@
-import { Link } from "@tanstack/react-router";
-import { Camera01, LinkExternal01 } from "@untitledui/icons";
-
-import { buttonVariants } from "@vidcastx/ui/components/button";
+import type { ReactNode } from "react";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
-import { CopyButton } from "#app/components/copy-button";
 import { PageHeader } from "#app/components/page-header";
+import { StatusBadge } from "#app/components/status-badge";
 import { LiveStatusBadge } from "#app/features/live-streams/components/live-status-badge";
-import { StreamActions } from "#app/features/live-streams/components/stream-actions";
-import { isLiveStatus } from "#app/features/live-streams/utils/live-status";
-import {
-  deliveryLabel,
-  peakViewersLabel,
-  sessionLength,
-  sessionSeconds,
-  viewerCount,
-  visibilityLabel,
-} from "#app/features/live-streams/utils/stream-labels";
-import { useCanManage } from "#app/features/organizations";
-import { formatDate, formatDuration, formatRelative } from "#app/lib/format";
+import { isLiveStatus, LIVE_STATUS_LABELS } from "#app/features/live-streams/utils/live-status";
+import { lastLive, sessionSeconds, visibilityLabel } from "#app/features/live-streams/utils/stream-labels";
+import { formatDuration, formatTime } from "#app/lib/format";
 
-/** The facts under the title: what the stream is doing now, then how it is delivered. */
-function facts(stream: LiveStream, now: number): string[] {
-  const delivery = `${deliveryLabel(stream)} · ${visibilityLabel(stream.visibility)}`;
+/** What the stream is doing: how long it has been live, or when it last was. */
+export function StreamActivity({ stream, now }: { stream: LiveStream; now: number }) {
   const last = stream.lastSession;
-  if (isLiveStatus(stream.status)) {
-    const elapsed = last ? [`Live for ${formatDuration(sessionSeconds(last, now))}`] : [];
-    return [...elapsed, `${viewerCount(stream.viewers)} watching`, delivery];
+  if (!isLiveStatus(stream.status)) {
+    if (!last) return <span>Never live yet</span>;
+    const when = lastLive(last, now);
+    return (
+      <span>
+        Last live <span className="max-md:hidden">{when.full}</span>
+        <span className="md:hidden">{when.short}</span>
+      </span>
+    );
   }
-  if (!last?.endedAt) return ["Never live", delivery];
-  const peak = peakViewersLabel(last.peakViewers);
-  return [
-    `Ended ${formatRelative(last.endedAt, now)}`,
-    peak ? `${sessionLength(last)} · ${peak}` : sessionLength(last),
-    `Last live ${formatDate(last.startedAt)}`,
-    delivery,
-  ];
+  if (stream.status === "connected") return last ? <span>Session started {formatTime(last.startedAt)}</span> : null;
+  return (
+    <>
+      {last ? (
+        <>
+          <span className="tabular-nums">Live for {formatDuration(sessionSeconds(last, now))}</span>
+          <span aria-hidden className="max-md:hidden">
+            ·
+          </span>
+          <span className="max-md:hidden">Started {formatTime(last.startedAt)}</span>
+        </>
+      ) : null}
+      {stream.viewers === null ? null : (
+        <>
+          {last ? <span aria-hidden>·</span> : null}
+          <span className="tabular-nums">{stream.viewers.toLocaleString("en-US")} watching</span>
+        </>
+      )}
+    </>
+  );
 }
 
-export function StreamHeader({ stream, now }: { stream: LiveStream; now: number }) {
-  const canManage = useCanManage();
+export function StreamHeader({ stream, now, actions }: { stream: LiveStream; now: number; actions: ReactNode }) {
   return (
     <PageHeader
       crumbs={[{ label: "Live streams", to: "/live/streams" }]}
       title={stream.name}
-      badges={<LiveStatusBadge status={stream.status} />}
+      badges={<LiveStatusBadge status={stream.status} className="max-md:hidden" />}
       facts={
         <>
-          <span className="flex items-center gap-1">
-            <code className="bg-secondary rounded-sm border px-1.5 py-0.5 font-mono text-xs">{stream.id}</code>
-            <CopyButton value={stream.id} label="Copy stream ID" iconOnly />
-          </span>
-          {facts(stream, now).map((fact) => (
-            <span key={fact}>{fact}</span>
-          ))}
+          {/* On a phone the state stands with the other facts; the suite waits on the one by the title. */}
+          <StatusBadge status={LIVE_STATUS_LABELS[stream.status]} className="md:hidden" />
+          <StatusBadge status={visibilityLabel(stream.visibility)} />
+          <StreamActivity stream={stream} now={now} />
         </>
       }
-      actions={
-        <>
-          <a
-            href={`/v/${stream.playbackId}`}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            <LinkExternal01 />
-            Watch page
-          </a>
-          {canManage && stream.mode === "standard" && stream.status !== "disabled" ? (
-            <Link
-              to="/live/$liveStreamId/broadcast"
-              params={{ liveStreamId: stream.id }}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <Camera01 />
-              Broadcast from browser
-            </Link>
-          ) : null}
-          {canManage ? <StreamActions stream={stream} /> : null}
-        </>
-      }
+      actions={actions}
+      actionsFromMd
     />
   );
 }

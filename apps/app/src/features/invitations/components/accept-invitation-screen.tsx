@@ -1,19 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Mail01, SlashCircle01, UserX01 } from "@untitledui/icons";
+import { AlertTriangle, Mail01, Mail02, SlashCircle01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
-import { Badge } from "@vidcastx/ui/components/badge";
-import { Button } from "@vidcastx/ui/components/button";
+import { Button, buttonVariants } from "@vidcastx/ui/components/button";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Spinner } from "@vidcastx/ui/components/spinner";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import { LocalDate } from "#app/components/local-date";
-import { AUTH_LINK, AuthLayout, signOut } from "#app/features/auth";
+import { SignedOutPage } from "#app/components/signed-out-page";
+import { SignedInAs, useSignOut } from "#app/features/auth";
 import { useAcceptInvitation, useDeclineInvitation } from "#app/features/invitations/api/invitation-mutations";
 import { invitationQueryOptions } from "#app/features/invitations/api/invitation-queries";
 import { describeInvitationError, invitationPath } from "#app/features/invitations/utils/invitation-path";
 import { ApiError } from "#app/lib/api-error";
-import { initialsOf } from "#app/lib/initials";
 
 interface AcceptInvitationScreenProps {
   invitationId: string;
@@ -31,50 +32,40 @@ export function AcceptInvitationScreen({ invitationId, signedIn, email }: Accept
 function SignInFirst({ invitationId }: { invitationId: string }) {
   const redirect = invitationPath(invitationId);
   return (
-    <AuthLayout
-      boxed
+    <SignedOutPage
       icon={Mail01}
       title="You have been invited"
       description="Sign in, or create an account, with the email address the invitation was sent to. You will come straight back here to accept it."
     >
-      <Button render={<Link to="/sign-in" search={{ redirect }} />}>Sign in</Button>
-      <Button variant="outline" render={<Link to="/sign-up" search={{ redirect }} />}>
-        Create an account
-      </Button>
-    </AuthLayout>
+      <div className="flex flex-col gap-3">
+        <Link to="/sign-in" search={{ redirect }} className={cn(buttonVariants({ size: "lg" }))}>
+          Sign in
+        </Link>
+        <Link to="/sign-up" search={{ redirect }} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+          Create an account
+        </Link>
+      </div>
+    </SignedOutPage>
   );
 }
 
-/** Who is signed in, and the way out when it is the wrong account. */
-function SignedInAs({ email }: { email: string | undefined }) {
-  const switchAccount = useSwitchAccount();
-  if (!email) return null;
+/** Grey bars where the organization, the sentence and the two buttons will be. */
+function LoadingInvitation() {
   return (
-    <>
-      Signed in as {email}.{" "}
-      <button
-        type="button"
-        className={AUTH_LINK}
-        onClick={() => {
-          void switchAccount();
-        }}
-      >
-        Switch account
-      </button>
-    </>
+    <SignedOutPage>
+      <div role="status" aria-label="Loading your invitation" className="flex flex-col gap-5">
+        <Skeleton className="size-12 rounded-md" />
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-5 w-60" />
+          <Skeleton className="h-3 w-80" />
+        </div>
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-11 rounded-md" />
+          <Skeleton className="h-11 rounded-md" />
+        </div>
+      </div>
+    </SignedOutPage>
   );
-}
-
-function useSwitchAccount() {
-  const router = useRouter();
-  return async () => {
-    const result = await signOut();
-    if (!result.ok) {
-      toast.error(result.message, { duration: Infinity });
-      return;
-    }
-    await router.invalidate();
-  };
 }
 
 function InvitationDetails({ invitationId, email }: { invitationId: string; email: string | undefined }) {
@@ -107,92 +98,99 @@ function InvitationDetails({ invitationId, email }: { invitationId: string; emai
     });
   }
 
-  if (invitation.isPending) {
+  if (invitation.isPending) return <LoadingInvitation />;
+
+  if (invitation.isError) {
     return (
-      <AuthLayout boxed title="Loading your invitation" description="Checking the invitation…">
-        <div className="flex justify-center py-2">
-          <Spinner className="size-5" />
-        </div>
-      </AuthLayout>
+      <InvitationProblem
+        error={invitation.error}
+        email={email}
+        onRetry={() => {
+          void invitation.refetch();
+        }}
+      />
     );
   }
 
-  if (invitation.isError) return <InvitationProblem error={invitation.error} email={email} />;
-
   const { organizationName, inviterEmail, role, expiresAt } = invitation.data;
   return (
-    <AuthLayout
-      boxed
+    <SignedOutPage
       media={
         <span
           aria-hidden
-          className="bg-primary-solid flex size-14 items-center justify-center rounded-xl text-lg font-semibold text-white"
+          className="bg-primary-solid flex size-12 items-center justify-center rounded-md text-base font-semibold text-white uppercase"
         >
-          {initialsOf(organizationName)}
+          {organizationName.trim().charAt(0)}
         </span>
       }
       title={`Join ${organizationName}`}
-      description={`${inviterEmail} invited you to the ${organizationName} video library.`}
-      footer={<SignedInAs email={email} />}
+      description={`${inviterEmail} invited you to join as ${/^[aeiou]/.test(role) ? "an" : "a"} ${role}.`}
+      foot={email ? <SignedInAs email={email} stay /> : null}
     >
-      <dl className="divide-y rounded-lg border text-sm">
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-          <dt className="text-muted-foreground">Role</dt>
-          <dd>
-            <Badge className="capitalize">{role}</Badge>
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-          <dt className="text-muted-foreground">Expires</dt>
-          <dd className="text-foreground font-medium">
-            <LocalDate value={expiresAt} />
-          </dd>
-        </div>
-      </dl>
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="outline" disabled={busy} onClick={declineInvitation}>
-          {decline.isPending ? "Declining..." : "Decline"}
-        </Button>
+      <div className="flex flex-col gap-3">
         <Button
+          size="lg"
           disabled={busy}
+          aria-busy={accept.isPending}
+          className={cn(accept.isPending && "disabled:bg-primary-hover disabled:opacity-100")}
           onClick={() => {
             acceptInvitation(organizationName);
           }}
         >
+          {accept.isPending ? <Spinner /> : null}
           {accept.isPending ? "Joining..." : "Accept invitation"}
         </Button>
+        <Button variant="outline" size="lg" disabled={busy} onClick={declineInvitation}>
+          {decline.isPending ? "Declining..." : "Decline"}
+        </Button>
+        <p className="text-muted-foreground text-center text-xs">
+          This invitation expires on <LocalDate value={expiresAt} />.
+        </p>
       </div>
-    </AuthLayout>
+    </SignedOutPage>
   );
 }
 
-function InvitationProblem({ error, email }: { error: Error; email: string | undefined }) {
-  const switchAccount = useSwitchAccount();
+function InvitationProblem({
+  error,
+  email,
+  onRetry,
+}: {
+  error: Error;
+  email: string | undefined;
+  onRetry: () => void;
+}) {
+  const leave = useSignOut();
   const text = describeInvitationError(error instanceof ApiError ? error.status : undefined);
+  const icon = text.signOutHelps ? Mail02 : text.canRetry ? AlertTriangle : SlashCircle01;
 
   return (
-    <AuthLayout
-      boxed
-      icon={text.signOutHelps ? UserX01 : SlashCircle01}
-      tone="warning"
+    <SignedOutPage
+      icon={icon}
       title={text.title}
       description={text.description}
-      footer={text.signOutHelps ? null : <SignedInAs email={email} />}
+      foot={email && !text.signOutHelps ? <SignedInAs email={email} stay /> : null}
     >
-      <div className="flex flex-wrap gap-3 *:flex-1">
-        <Button variant="outline" render={<Link to="/library" />}>
-          Go to your library
-        </Button>
+      <div className="flex flex-col gap-3">
         {text.signOutHelps ? (
           <Button
+            size="lg"
             onClick={() => {
-              void switchAccount();
+              void leave({ stay: true });
             }}
           >
-            Sign in as someone else
+            Sign out and use another account
           </Button>
         ) : null}
+        {text.canRetry ? (
+          <Button size="lg" onClick={onRetry}>
+            Try again
+          </Button>
+        ) : null}
+        <Link to="/library" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+          Go to your library
+        </Link>
       </div>
-    </AuthLayout>
+    </SignedOutPage>
   );
 }

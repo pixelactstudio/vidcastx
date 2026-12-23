@@ -10,6 +10,8 @@ export interface MenuContent {
   chapters: readonly { text: string; startTime: number }[];
   /** The chapter playing now; -1 for none. */
   chapter: number;
+  /** The labels of the host's link rows (the `menu-links` attribute), above its own row. */
+  links: readonly string[];
   /** The label of the host's own row (the `menu-action` attribute); null for none. */
   action: string | null;
 }
@@ -18,11 +20,11 @@ export interface MenuContent {
 export type MenuChoice =
   | { kind: "setting"; key: SettingKey; value: string }
   | { kind: "chapter"; startTime: number }
-  | { kind: "action" };
+  | { kind: "action"; label: string };
 
 export type MenuView = "settings" | "chapters" | SettingKey;
 
-const EMPTY: MenuContent = { settings: [], chapters: [], chapter: -1, action: null };
+const EMPTY: MenuContent = { settings: [], chapters: [], chapter: -1, links: [], action: null };
 const ICONS: Record<SettingKey, IconName> = {
   captions: "captions",
   audio: "audio",
@@ -56,7 +58,7 @@ function iconButton(className: string, icon: IconName, label: string): HTMLButto
 
 /**
  * The menu of `<vidcastx-player>`: the settings (captions, audio, quality, speed and the host's own
- * row), each with a page of its own, or the chapters. A popup over a wide player; over a small one
+ * rows), each with a page of its own, or the chapters. A popup over a wide player; over a small one
  * it covers the picture and has a close button. Arrow keys, Home and End move between the rows,
  * right opens a page, left and Escape go back or close, and focus returns to the button that opened it.
  */
@@ -154,14 +156,12 @@ export class VidcastxMenuElement extends HTMLElement {
         this.#focusStart();
       }),
     );
-    const { action } = this.#content;
-    if (action !== null) {
-      rows.push(
-        this.#row("flag", action, "", () => {
-          this.#pick({ kind: "action" });
-        }),
-      );
-    }
+    const { links, action } = this.#content;
+    const pick = (label: string) => () => {
+      this.#pick({ kind: "action", label });
+    };
+    rows.push(...links.map((label) => this.#command("link", label, pick(label))));
+    if (action !== null) rows.push(this.#row("flag", action, "", pick(action)));
     this.#render("Settings", rows);
   }
 
@@ -232,6 +232,15 @@ export class VidcastxMenuElement extends HTMLElement {
     item.prepend(iconElement(icon));
     item.append(iconElement("chevron-right"));
     item.dataset.submenu = "";
+    item.addEventListener("click", activate);
+    return item;
+  }
+
+  /** A row that does something at once: an icon and a label, no page behind it. */
+  #command(icon: IconName, label: string, activate: () => void): HTMLButtonElement {
+    const item = this.#item(label, "");
+    item.setAttribute("role", "menuitem");
+    item.prepend(iconElement(icon));
     item.addEventListener("click", activate);
     return item;
   }

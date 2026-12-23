@@ -1,12 +1,14 @@
+import type { AppPlayerOptions } from "#app/components/app-player";
 import { AppPlayer } from "#app/components/app-player";
 import { useViewerProgress } from "#app/features/watch";
 
 interface PublicPlaylistPlayerProps {
   playbackId: string;
   duration: number | null;
-  autoplay: boolean;
   fill: boolean;
-  onTimeUpdate: (seconds: number) => void;
+  options: AppPlayerOptions;
+  /** The viewer picked "Up next" on the end screen. */
+  onNext: () => void;
   onEnded: () => void;
 }
 
@@ -14,9 +16,9 @@ interface PublicPlaylistPlayerProps {
 export function PublicPlaylistPlayer({
   playbackId,
   duration,
-  autoplay,
   fill,
-  onTimeUpdate,
+  options,
+  onNext,
   onEnded,
 }: PublicPlaylistPlayerProps) {
   const progress = useViewerProgress(playbackId, undefined, duration);
@@ -24,15 +26,17 @@ export function PublicPlaylistPlayer({
     <AppPlayer
       playbackId={playbackId}
       fill={fill}
-      options={{ autoplay }}
-      onTimeUpdate={(seconds) => {
-        progress.onTimeUpdate(seconds);
-        onTimeUpdate(Math.floor(seconds));
-      }}
+      options={options}
+      onTimeUpdate={progress.onTimeUpdate}
       onPause={progress.flush}
       onEnded={() => {
         progress.flush();
         onEnded();
+      }}
+      onNext={(next) => {
+        // The playlist moves on itself, so that its list and its address follow.
+        next.preventDefault();
+        onNext();
       }}
     />
   );

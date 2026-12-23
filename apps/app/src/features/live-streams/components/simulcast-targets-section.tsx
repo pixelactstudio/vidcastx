@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DotsHorizontal, Edit02, Plus, RefreshCw01, Signal01, Trash01 } from "@untitledui/icons";
+import { AlertCircle, DotsVertical, Edit01, Plus, RefreshCw01, Trash01 } from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +14,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
-import { EmptyState } from "#app/components/empty-state";
-import { ErrorState } from "#app/components/error-state";
+import { StatusBadge } from "#app/components/status-badge";
 import {
   useCreateSimulcastTarget,
   useDeleteSimulcastTarget,
@@ -30,13 +27,13 @@ import { toSimulcastBody, toSimulcastPatch } from "#app/features/live-streams/ut
 import { SIMULCAST_STATUS_LABELS } from "#app/features/live-streams/utils/simulcast-status";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 
-const STATUS_DOTS = {
-  idle: "bg-muted-foreground/60",
-  starting: "bg-status-active",
-  live: "bg-status-ready",
-  retrying: "bg-status-active",
-  failed: "bg-status-failed",
-} as const satisfies Record<SimulcastTarget["status"], string>;
+/** Idle and live are how it goes; only what needs a look gets a badge. */
+function TargetStatus({ target }: { target: SimulcastTarget }) {
+  if (!target.enabled) return <StatusBadge status="Disabled" />;
+  const label = SIMULCAST_STATUS_LABELS[target.status];
+  if (label === "Idle" || label === "Live") return <span className="text-secondary-foreground">{label}</span>;
+  return <StatusBadge status={label} />;
+}
 
 function TargetRow({
   target,
@@ -51,43 +48,30 @@ function TargetRow({
   onDelete: () => void;
   onReconnect: () => void;
 }) {
-  const failing = target.lastError && (target.status === "retrying" || target.status === "failed");
+  const failing = target.status === "retrying" || target.status === "failed";
   return (
-    <li className="flex items-start gap-3 border-b py-3 last:border-b-0" data-testid="simulcast-target">
-      <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", STATUS_DOTS[target.status])} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          {target.name}
-          <span className="text-muted-foreground text-xs font-normal">{SIMULCAST_STATUS_LABELS[target.status]}</span>
-          {target.enabled ? null : <Badge variant="outline">Disabled</Badge>}
-        </p>
-        <p className="text-muted-foreground truncate font-mono text-xs" title={target.url}>
-          {target.url} · key {target.streamKeyHint}
-        </p>
-        {failing ? <p className="text-destructive text-xs">{target.lastError}</p> : null}
-      </div>
-      {canManage ? (
-        <div className="flex shrink-0 items-center gap-1">
-          {target.status === "failed" ? (
-            <Button variant="outline" size="sm" aria-label={`Fix ${target.name}`} onClick={onEdit}>
-              Fix
-            </Button>
-          ) : null}
+    <li
+      className="border-border flex flex-col gap-1 border-b py-3 first:pt-0 last:border-b-0"
+      data-testid="simulcast-target"
+    >
+      <div className="flex min-h-6 items-center gap-2">
+        <p className="text-foreground min-w-0 flex-1 truncate font-medium">{target.name}</p>
+        <TargetStatus target={target} />
+        {canManage && target.status === "failed" ? (
+          <Button variant="ghost" size="icon-xs" aria-label={`Reconnect ${target.name}`} onClick={onReconnect}>
+            <RefreshCw01 />
+          </Button>
+        ) : null}
+        {canManage ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${target.name}`} />}
+              render={<Button variant="ghost" size="icon-xs" aria-label={`Actions for ${target.name}`} />}
             >
-              <DotsHorizontal />
+              <DotsVertical />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {target.status === "failed" ? (
-                <DropdownMenuItem onClick={onReconnect}>
-                  <RefreshCw01 />
-                  Reconnect
-                </DropdownMenuItem>
-              ) : null}
               <DropdownMenuItem onClick={onEdit}>
-                <Edit02 />
+                <Edit01 />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
@@ -96,16 +80,41 @@ function TargetRow({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        ) : null}
+      </div>
+      <p className="text-muted-foreground truncate font-mono text-xs" title={target.url}>
+        {target.url}
+      </p>
+      {failing && target.lastError ? (
+        <p className={cn("text-xs", target.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
+          {target.lastError}
+        </p>
       ) : null}
     </li>
   );
 }
 
+function LoadFailure({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <div role="alert" className="flex gap-2">
+        <AlertCircle aria-hidden className="text-destructive size-5 shrink-0" />
+        <span className="flex flex-col">
+          <span className="text-foreground font-medium">Could not load the targets</span>
+          <span className="text-muted-foreground">The server did not answer. The stream itself is not affected.</span>
+        </span>
+      </div>
+      <Button variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /**
- * The stream page's simulcast section: the platforms the stream is
- * forwarded to while it is live, each with its forwarding status. Owners
- * and admins add, edit and remove them (they hold stream keys).
+ * The platforms the stream is forwarded to while it is live, each with its
+ * forwarding status. Owners and admins add, edit and remove them (they hold
+ * stream keys).
  */
 export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string }) {
   const { id: orgId } = useActiveOrg();
@@ -121,67 +130,56 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
   const editing = form?.target ?? null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Simulcast</CardTitle>
-        <CardDescription>
-          Forward this stream, without re-encoding, to YouTube, Twitch or any RTMP server while it is live.
-        </CardDescription>
-        {canManage ? (
-          <CardAction>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setForm({ target: null });
+    <section aria-label="Simulcast" className="border-border flex flex-col gap-4 rounded-xl border p-5 text-sm">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-foreground text-base font-semibold">Simulcast</h2>
+        <p className="text-muted-foreground">
+          Forward this stream to YouTube, Twitch or any RTMP server while it is live.
+        </p>
+      </div>
+      {targets.isPending ? <Skeleton className="h-16 w-full" /> : null}
+      {targets.isError ? (
+        <LoadFailure
+          onRetry={() => {
+            void targets.refetch();
+          }}
+        />
+      ) : null}
+      {targets.data?.length === 0 ? (
+        <p className="text-muted-foreground">This stream plays only through Vidcastx.</p>
+      ) : null}
+      {targets.data && targets.data.length > 0 ? (
+        <ul aria-label="Simulcast targets">
+          {targets.data.map((target) => (
+            <TargetRow
+              key={target.id}
+              target={target}
+              canManage={canManage}
+              onEdit={() => {
+                setForm({ target });
               }}
-            >
-              <Plus />
-              Add target
-            </Button>
-          </CardAction>
-        ) : null}
-      </CardHeader>
-      <CardContent>
-        {targets.isPending ? <Skeleton className="h-16 w-full" /> : null}
-        {targets.isError ? (
-          <ErrorState
-            title="Could not load the simulcast targets"
-            error={targets.error}
-            onRetry={() => {
-              void targets.refetch();
-            }}
-          />
-        ) : null}
-        {targets.data?.length === 0 ? (
-          <EmptyState
-            bare
-            icon={Signal01}
-            title="No simulcast targets"
-            description="This stream plays only through Vidcastx."
-          />
-        ) : null}
-        {targets.data && targets.data.length > 0 ? (
-          <ul aria-label="Simulcast targets">
-            {targets.data.map((target) => (
-              <TargetRow
-                key={target.id}
-                target={target}
-                canManage={canManage}
-                onEdit={() => {
-                  setForm({ target });
-                }}
-                onDelete={() => {
-                  setDeleting(target);
-                }}
-                onReconnect={() => {
-                  reconnect.mutate(target.id);
-                }}
-              />
-            ))}
-          </ul>
-        ) : null}
-      </CardContent>
+              onDelete={() => {
+                setDeleting(target);
+              }}
+              onReconnect={() => {
+                reconnect.mutate(target.id);
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {canManage && targets.data ? (
+        <Button
+          variant="outline"
+          className="self-start"
+          onClick={() => {
+            setForm({ target: null });
+          }}
+        >
+          <Plus />
+          Add target
+        </Button>
+      ) : null}
 
       <SimulcastTargetDialog
         open={form !== null}
@@ -200,7 +198,7 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        title="Remove this simulcast target?"
+        title={`Remove “${deleting?.name ?? ""}”?`}
         description="The stream stops being forwarded to it, and its stream key is deleted."
         confirmLabel="Remove target"
         destructive
@@ -214,6 +212,6 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
           });
         }}
       />
-    </Card>
+    </section>
   );
 }

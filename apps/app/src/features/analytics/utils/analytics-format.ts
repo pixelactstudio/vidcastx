@@ -108,3 +108,40 @@ export function formatCoverage(from: string | Date, to: string | Date, today = n
   if (first.slice(0, 7) === last.slice(0, 7)) return `${formatDay(first)}–${String(Number(last.slice(8)))}`;
   return `${formatDay(first)} to ${formatDay(last)}`;
 }
+
+/** A count in full, short from `from` up: `131,043`, `1.3B`, `986M`, `85.1M`; on a phone `68.1K`. */
+export function formatBig(value: number, from = 1_000_000): string {
+  if (value < from) return value.toLocaleString("en-US");
+  // One decimal while there is room for it: `85.1M`, but `986M`.
+  const digits = value / 1000 ** Math.floor(Math.log10(value) / 3) >= 100 ? 0 : 1;
+  return value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: digits });
+}
+
+/** Watch time with its minutes however long it is, `8,389 h 06 min`, and short past 100,000 hours: `524K h`. */
+export function formatPlayed(seconds: number): string {
+  const total = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0;
+  const hours = Math.floor(total / 3600);
+  if (hours >= 100_000) return `${formatBig(hours, 0)} h`;
+  if (hours >= 100)
+    return `${hours.toLocaleString("en-US")} h ${String(Math.floor(total / 60) % 60).padStart(2, "0")} min`;
+  return formatWatchTime(total);
+}
+
+/** How long one view lasted on average: `46 s`, `3 min 50 s`. */
+export function formatPerView(seconds: number): string {
+  const total = Math.round(seconds);
+  if (total < 60) return `${String(total)} s`;
+  return `${String(Math.floor(total / 60))} min ${String(total % 60)} s`;
+}
+
+/** `Wed 2`: a day of the last week on a chart's axis. */
+export function formatWeekdayShort(day: string | Date): string {
+  const date = dayOf(day);
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  return `${weekday} ${String(date.getUTCDate())}`;
+}
+
+/** `Dec 2025`: a month on a year's chart. */
+export function formatMonth(day: string | Date): string {
+  return dayOf(day).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+}
