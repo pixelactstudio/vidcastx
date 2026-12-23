@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@vidcastx/ui/lib/utils";
+
 import type { PageCrumb } from "#app/lib/page-crumbs";
 import { Breadcrumbs } from "#app/components/breadcrumbs";
 
@@ -21,14 +23,20 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
   return (
     <header className="flex flex-col gap-1">
       {crumbs ? <Breadcrumbs items={crumbs} className="mb-0.5" /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      {/* On a phone the facts of a detail page stand between the title and the buttons. */}
+      <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3", facts && "max-md:contents")}>
         {/* Grows, so a long title wraps beside the actions; under 20rem they drop below it. */}
-        <div className="flex min-h-9 min-w-0 grow basis-80 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:grow md:basis-80">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
           {badges}
         </div>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1">
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>:not([aria-haspopup])]:flex-1",
+              facts && "max-md:order-last max-md:mt-2",
+            )}
+          >
             {actions}
           </div>
         ) : null}

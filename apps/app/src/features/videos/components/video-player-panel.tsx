@@ -38,7 +38,7 @@ function Place({ icon: PlaceIcon, failed = false, title, text, children, classNa
     <div
       className={cn(
         "bg-secondary border-border flex aspect-video flex-col items-center justify-center gap-4 rounded-xl border p-6 text-center",
-        "max-md:aspect-auto max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:p-4 max-md:py-8",
+        "max-md:aspect-auto max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:px-6 max-md:py-8",
         className,
       )}
     >
@@ -61,7 +61,7 @@ function Place({ icon: PlaceIcon, failed = false, title, text, children, classNa
   );
 }
 
-const WIDE_ON_PHONE = "max-md:h-11 max-md:w-full max-md:text-base";
+const WIDE_ON_PHONE = "max-md:mt-2 max-md:h-11 max-md:w-full max-md:text-base";
 
 /** On a phone the notice about the trash or a takedown stands here instead of above the player. */
 function OffPlace({

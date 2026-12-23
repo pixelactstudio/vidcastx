@@ -114,7 +114,7 @@ function Facts({ video }: { video: VideoDetail }) {
   ];
 
   return (
-    <div className="border-border grid gap-x-10 gap-y-3 border-t pt-5.5 md:grid-cols-2">
+    <div className="border-border grid gap-x-10 gap-y-3 md:grid-cols-2 md:border-t md:pt-5.5">
       {[left, right].map((facts, column) => (
         <FactList key={column} labelWidth={124}>
           {facts.map(([label, value]) => (
@@ -193,10 +193,10 @@ export function DetailsTab({ video, editable, editing, onEditingChange }: Detail
       >
         <Description text={video.description} />
         {video.tags.length > 0 ? (
-          <ul aria-label="Tags" className="flex flex-wrap gap-2">
+          <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
             {video.tags.map((tag) => (
               <li key={tag}>
-                <Badge variant="outline" size="md" className="bg-secondary shadow-none">
+                <Badge variant="outline" size="md" className="bg-secondary px-2 shadow-none">
                   {tag}
                 </Badge>
               </li>

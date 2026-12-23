@@ -204,7 +204,7 @@ export function CallsToAction({ videoId, editable }: { videoId: string; editable
   return (
     <Section
       title="Calls to action"
-      description="Buttons the player shows over the film or on its end screen."
+      description={<span className="max-md:hidden">Buttons the player shows over the film or on its end screen.</span>}
       actions={
         canManage && settings.data && ctas.length < MAX_CALLS_TO_ACTION ? (
           <Button
