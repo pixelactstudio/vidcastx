@@ -2,6 +2,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/co
 import { Input } from "@vidcastx/ui/components/input";
 import { Textarea } from "@vidcastx/ui/components/textarea";
 
+import { DateField } from "#app/components/date-field";
 import { useFieldContext } from "#app/components/form/form-context";
 
 interface TextFieldProps {
@@ -36,6 +37,15 @@ export function TextField({ label, type = "text", description, multiline = false
           onChange={(event) => {
             field.handleChange(event.target.value);
           }}
+        />
+      ) : type === "datetime-local" ? (
+        <DateField
+          time
+          id={field.name}
+          value={field.state.value}
+          onValueChange={field.handleChange}
+          onBlur={field.handleBlur}
+          aria-invalid={invalid}
         />
       ) : (
         <Input
