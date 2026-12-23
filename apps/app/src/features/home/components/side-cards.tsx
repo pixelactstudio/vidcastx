@@ -6,6 +6,7 @@ import { BookOpen01, ChevronRight, Code02, Key01, PlayCircle, Signal01 } from "@
 
 import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Progress } from "@vidcastx/ui/components/progress";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { HomeData } from "#app/features/home/api/home-queries";
@@ -65,6 +66,21 @@ export function InProgressCard({ inProgress }: { inProgress: HomeData["inProgres
           {more.toLocaleString("en-US")} more
         </Link>
       ) : null}
+    </SideCard>
+  );
+}
+
+export function InProgressSkeleton() {
+  return (
+    <SideCard title="In progress" className="order-2">
+      <div role="status" aria-label="Loading what is in progress" className="flex flex-col gap-4">
+        {["w-50", "w-60"].map((width) => (
+          <div key={width} className="flex flex-col gap-2.5 py-1.5">
+            <Skeleton className={cn("h-2.5", width)} />
+            <Skeleton className="h-2.5 w-28" />
+          </div>
+        ))}
+      </div>
     </SideCard>
   );
 }

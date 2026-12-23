@@ -105,7 +105,7 @@ export function FilterMenu<T extends string>({
               className={cn(
                 "pr-2.5 pointer-coarse:h-11",
                 phoneIcon && "max-md:border-input max-md:bg-card max-md:w-11 max-md:px-0",
-                chosen && "text-foreground",
+                chosen && "text-foreground pr-1",
               )}
             />
           }
@@ -138,7 +138,7 @@ export function FilterMenu<T extends string>({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="mr-1"
+          className="mr-0.5"
           aria-label={`Clear the ${label.toLowerCase()} filter`}
           onClick={() => {
             onValueChange(undefined);

@@ -55,7 +55,9 @@ export function RadioCards<T extends string>({
             key={option.value}
             className={cn(
               "has-data-checked:border-primary has-data-checked:ring-primary flex items-start gap-3 rounded-xl border p-4 transition-colors has-data-checked:ring-1",
-              disabled || option.disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+              // One choice that cannot be taken is greyed; a group that cannot be used at all is faded.
+              option.disabled ? "bg-muted cursor-not-allowed" : "cursor-pointer",
+              disabled && "cursor-not-allowed opacity-60",
             )}
           >
             <RadioGroupItem value={option.value} disabled={option.disabled} className="mt-0.5 shrink-0" />

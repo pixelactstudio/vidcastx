@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
@@ -27,6 +27,12 @@ const VISIBILITY_HINTS = {
 export function VideoDetailsForm({ video, onDone }: { video: VideoDetail; onDone: () => void }) {
   const update = useUpdateVideo(video.id);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The button that opened the form is gone, so focus comes here and not to the top of the page.
+  useEffect(() => {
+    formRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const form = useAppForm({
     defaultValues: detailsFromVideo(video),
@@ -51,8 +57,11 @@ export function VideoDetailsForm({ video, onDone }: { video: VideoDetail; onDone
   return (
     <form
       id="video-details"
+      ref={formRef}
+      tabIndex={-1}
+      aria-label="Edit details"
       noValidate
-      className="flex max-w-140 flex-col gap-5 [&_#passthrough]:min-h-15.5 [&_textarea]:min-h-21"
+      className="flex max-w-140 flex-col gap-5 outline-none [&_#passthrough]:min-h-15.5 [&_textarea]:min-h-21"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();

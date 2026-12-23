@@ -2,14 +2,7 @@ import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Check, ChevronSelectorVertical, Plus } from "@untitledui/icons";
 
-import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@vidcastx/ui/components/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@vidcastx/ui/components/command";
 import {
   Dialog,
   DialogBody,
@@ -122,9 +115,10 @@ export function OrganizationSwitcher({ rail = false }: { rail?: boolean }) {
             );
           })}
         </CommandGroup>
-        <CommandSeparator alwaysRender className="mx-0" />
+        {/* Stays in sight under a long list; inside it still, so the arrow keys reach it. */}
         <CommandItem
           forceMount
+          className="border-border bg-raised sticky bottom-0 min-h-10 rounded-none border-t"
           value="create organization"
           onSelect={() => {
             setOpen(false);

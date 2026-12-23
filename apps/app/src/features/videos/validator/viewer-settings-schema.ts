@@ -59,11 +59,9 @@ export const CallToActionSchema = z
   })
   .superRefine((values, context) => {
     if (values.placement !== "overlay") return;
-    if (values.start === "") {
-      context.addIssue({ code: "custom", path: ["start"], message: "Say when it appears" });
-      return;
-    }
-    const start = parseStartTime(values.start);
+    if (values.start === "") context.addIssue({ code: "custom", path: ["start"], message: "Say when it appears" });
+    // An end of 0:00 is wrong whenever it appears, so it is said along with the missing start.
+    const start = values.start === "" ? 0 : parseStartTime(values.start);
     const end = values.end === "" ? undefined : parseStartTime(values.end);
     if (start !== undefined && end !== undefined && end <= start) {
       context.addIssue({ code: "custom", path: ["end"], message: "End after it appears" });

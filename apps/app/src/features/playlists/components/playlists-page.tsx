@@ -107,16 +107,9 @@ export function PlaylistsPage() {
   // A phone keeps one short button beside the title.
   const phone = useIsPhone();
 
-  const createButton = canEdit ? (
-    <Button
-      onClick={() => {
-        setCreating(true);
-      }}
-    >
-      <Plus />
-      {phone ? "Create" : "Create playlist"}
-    </Button>
-  ) : null;
+  const openCreate = () => {
+    setCreating(true);
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -127,7 +120,14 @@ export function PlaylistsPage() {
             ? undefined
             : "Ordered sets of videos. A public playlist has its own page and embed that play the videos in turn."
         }
-        actions={none || !canEdit ? undefined : createButton}
+        actions={
+          none || !canEdit ? undefined : (
+            <Button onClick={openCreate}>
+              <Plus />
+              {phone ? "Create" : "Create playlist"}
+            </Button>
+          )
+        }
         inlineActions
       />
       {playlists.isError && !playlists.data ? (
@@ -146,7 +146,7 @@ export function PlaylistsPage() {
           title="No playlists yet"
           description={canEdit ? "Create one, then put videos in it." : "The playlists of your team show up here."}
         >
-          {createButton}
+          {canEdit ? <Button onClick={openCreate}>Create playlist</Button> : null}
         </EmptyState>
       ) : null}
       {playlists.isPending || (playlists.data && !none) ? (

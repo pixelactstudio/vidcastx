@@ -111,6 +111,8 @@ describe("calls to action", () => {
     expect(CallToActionSchema.safeParse({ ...base, buttonLabel: " " }).success).toBe(false);
     expect(CallToActionSchema.safeParse({ ...base, start: "" }).error?.issues[0]?.message).toBe("Say when it appears");
     expect(CallToActionSchema.safeParse({ ...base, end: "5" }).error?.issues[0]?.message).toBe("End after it appears");
+    const both = CallToActionSchema.safeParse({ ...base, start: "", end: "0:00" }).error?.issues;
+    expect(both?.map((issue) => issue.message)).toEqual(["Say when it appears", "End after it appears"]);
     expect(CallToActionSchema.safeParse({ ...base, placement: "end", start: "" }).success).toBe(true);
   });
 });

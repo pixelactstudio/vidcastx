@@ -94,6 +94,27 @@ media-poster:not([data-visible]) {
   display: none;
 }
 
+/* A file with sound only has no picture: say so where one would be. The big play button lies over it. */
+.sound-only {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  place-items: center;
+  color: #fff;
+}
+
+.sound-only .icon {
+  width: 24px;
+  height: 24px;
+}
+
+:host([data-sound-only]) .sound-only {
+  display: grid;
+}
+
 media-poster img {
   display: block;
   width: 100%;
@@ -633,6 +654,11 @@ media-container:has(media-buffering-indicator[data-visible]) .big-play {
   visibility: hidden;
 }
 
+/* A screen says what happens: the spinner must not show through it. */
+media-container:has(.screen:not([hidden])) media-buffering-indicator {
+  display: none;
+}
+
 @keyframes spin {
   to {
     rotate: 360deg;
@@ -821,6 +847,11 @@ media-container[data-layout="wide"] .menu-head-root {
 
 .screen-action {
   margin-top: 12px;
+}
+
+.screen-action .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .button {
@@ -1131,6 +1162,15 @@ media-container:not([data-layout="wide"]) {
     width: 32px;
     height: 32px;
     stroke-width: 2;
+  }
+
+  media-controls:not([data-started]) .skip {
+    display: none;
+  }
+
+  .menu-head .icon {
+    width: 20px;
+    height: 20px;
   }
 
   .big-play,

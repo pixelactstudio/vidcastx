@@ -23,7 +23,13 @@ const COPY = {
     title: "Fix the server’s setup",
     description: "Something on this server needs attention.",
   },
-  upload: { action: "Upload", title: "Upload your first video", description: "Drop a file or import one from a link." },
+  upload: {
+    action: "Upload",
+    title: "Upload your first video",
+    description: "Drop a file or import one from a link.",
+    // A phone has nothing to drop a file from.
+    phoneDescription: "Choose a file or import one from a link.",
+  },
   invite: { action: "Invite", title: "Invite a teammate", description: "Share the library with your team." },
   "api-key": { action: "Create key", title: "Create an API key", description: "Call the API from your own servers." },
   webhook: {
@@ -32,7 +38,10 @@ const COPY = {
     description: "Hear the moment a video is ready.",
   },
   live: { action: "Create stream", title: "Create a live stream", description: "Go live from OBS or the browser." },
-} as const satisfies Record<SetupStepId, { action: string; title: string; description: string }>;
+} as const satisfies Record<
+  SetupStepId,
+  { action: string; title: string; description: string; phoneDescription?: string }
+>;
 
 /** Where the steps that are pages lead. */
 const STEP_LINKS = {
@@ -112,13 +121,18 @@ export function GetStarted() {
           <span className="text-muted-foreground text-sm tabular-nums">
             {done} of {steps.length} done
           </span>
-          <Progress value={(done / Math.max(steps.length, 1)) * 100} aria-label="Setup progress" className="w-40" />
+          <Progress
+            value={(done / Math.max(steps.length, 1)) * 100}
+            aria-label="Setup progress"
+            className="w-40 max-md:hidden"
+          />
         </div>
       }
     >
       <ol aria-label="Setup steps">
         {steps.map((step) => {
-          const { title, description } = COPY[step.id];
+          const copy = COPY[step.id];
+          const { title, description } = copy;
           const Mark = step.done ? CheckCircle : Circle;
           return (
             <li key={step.id} className="border-border relative flex items-center gap-3 border-b py-3 last:border-b-0">
@@ -130,7 +144,16 @@ export function GetStarted() {
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <p className="text-sm font-medium">{title}</p>
                 <p className="text-muted-foreground text-sm">
-                  {step.id === "system" ? (issues?.[0]?.message ?? description) : description}
+                  {step.id === "system" ? (
+                    (issues?.[0]?.message ?? description)
+                  ) : "phoneDescription" in copy ? (
+                    <>
+                      <span className="max-md:hidden">{description}</span>
+                      <span className="md:hidden">{copy.phoneDescription}</span>
+                    </>
+                  ) : (
+                    description
+                  )}
                 </p>
               </div>
               {step.done ? null : <StepAction id={step.id} />}

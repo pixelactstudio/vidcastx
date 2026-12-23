@@ -69,10 +69,10 @@ function OverrideSelect({
   onChange: (value: Override) => void;
 }) {
   return (
-    <SettingRow title={title} description={description} htmlFor={id}>
+    <SettingRow title={title} description={description} htmlFor={id} stacked>
       <NativeSelect
         id={id}
-        className="w-50 max-md:w-36"
+        className="w-50 max-md:w-full"
         value={value}
         onChange={(event) => {
           onChange(overrideOf(event.target.value));
@@ -187,6 +187,18 @@ function AccessForm({
           void form.handleSubmit();
         }}
       >
+        {video.visibility === "private" && video.scheduledAt ? (
+          <Notice
+            title={`Becomes public on ${formatDateTime(video.scheduledAt, hydrated ? undefined : "UTC")}`}
+            action={
+              <Button type="button" variant="outline" size="xs" onClick={onChangeSchedule}>
+                Change
+              </Button>
+            }
+          >
+            Until then only people you let in can watch.
+          </Notice>
+        ) : null}
         <form.Field name="access">
           {(field) => (
             // The group's name reads as the section's title.
@@ -221,14 +233,17 @@ function AccessForm({
                         onValueChange={field.handleChange}
                         onBlur={field.handleBlur}
                         invalid={invalid}
-                        aria-describedby="viewer-password-help"
+                        aria-describedby={invalid ? undefined : "viewer-password-help"}
                       />
-                      <FieldDescription id="viewer-password-help">
-                        {settings.hasPassword
-                          ? "A password is set. Leave this empty to keep it."
-                          : "At least 4 characters. Viewers type it on the watch page or in the embed."}
-                      </FieldDescription>
-                      {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                      {invalid ? (
+                        <FieldError errors={field.state.meta.errors} />
+                      ) : (
+                        <FieldDescription id="viewer-password-help">
+                          {settings.hasPassword
+                            ? "A password is set. Leave this empty to keep it."
+                            : "At least 4 characters. Viewers type it on the watch page or in the embed."}
+                        </FieldDescription>
+                      )}
                     </Field>
                   );
                 }}
@@ -236,18 +251,6 @@ function AccessForm({
             ) : null
           }
         </form.Subscribe>
-        {video.visibility === "private" && video.scheduledAt ? (
-          <Notice
-            title={`Becomes public on ${formatDateTime(video.scheduledAt, hydrated ? undefined : "UTC")}`}
-            action={
-              <Button type="button" variant="outline" size="xs" onClick={onChangeSchedule}>
-                Change
-              </Button>
-            }
-          >
-            Until then only people you let in can watch.
-          </Notice>
-        ) : null}
       </form>
       {video.visibility === "private" ? <SignedLinks video={video} /> : null}
       <Section title="Where it plays">
@@ -405,13 +408,16 @@ export function AccessTab({ video, onChangeSchedule, onDirtyChange }: AccessTabP
   } else if (settings.isError) {
     body = (
       <>
-        <ErrorState
-          title="The access settings could not be loaded"
-          error={settings.error}
-          onRetry={() => {
-            void settings.refetch();
-          }}
-        />
+        <Section title="Who can watch">
+          <ErrorState
+            title="The access settings could not be loaded"
+            description="The server did not answer. Nothing is lost."
+            error={settings.error}
+            onRetry={() => {
+              void settings.refetch();
+            }}
+          />
+        </Section>
         <PlaybackIds videoId={video.id} canManage={canManage} />
       </>
     );

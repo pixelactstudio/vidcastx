@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Copy01, DotsVertical, FolderDownload, Pin01, Pin02, Trash01 } from "@untitledui/icons";
+import { ArrowUpRight, Copy01, DotsVertical, Folder, Pin01, Pin02, Trash01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -114,7 +114,7 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
                   setMoving(true);
                 }}
               >
-                <FolderDownload />
+                <Folder />
                 Move to folder
               </DropdownMenuItem>
             </>

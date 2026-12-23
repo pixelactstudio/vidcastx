@@ -64,7 +64,7 @@ interface ChoiceRowProps<Value extends string> {
 function ChoiceRow<Value extends string>(props: ChoiceRowProps<Value>) {
   const { id, title, description, value, options, fallback, onChange } = props;
   return (
-    <SettingRow title={title} description={description} htmlFor={id} className={ROW}>
+    <SettingRow title={title} description={description} htmlFor={id} stacked>
       <NativeSelect
         id={id}
         className={CONTROL}
@@ -269,7 +269,7 @@ export function FileSettings({ video, canManage, onDirtyChange }: FileSettingsPr
                       : "The second the picture is taken from. Counts from the next file on."
                   }
                   htmlFor="video-poster-time"
-                  className={ROW}
+                  stacked
                 >
                   <div className={cn("flex flex-col gap-1.5", CONTROL)}>
                     <MarkedInput

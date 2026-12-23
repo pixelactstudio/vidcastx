@@ -7,7 +7,7 @@ const LABELS: Record<AiStatus, string> = {
   disabled: "AI is not configured on this server. Whoever runs the server can turn it on.",
   none: "Nothing has been generated yet.",
   pending: "Queued: waiting to start.",
-  processing: "Working on the transcript, chapters and summary.",
+  processing: "Working on the transcript, chapters and summary. This page updates by itself.",
   completed: "Transcript, captions, chapters and summary are ready.",
   failed: "Something went wrong. You can run it again.",
 };

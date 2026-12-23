@@ -2,17 +2,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Film01, Upload01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { homeQueryOptions } from "#app/features/home/api/home-queries";
-import { AttentionList } from "#app/features/home/components/attention-list";
+import { AttentionList, AttentionSkeleton } from "#app/features/home/components/attention-list";
 import { GetStarted } from "#app/features/home/components/get-started";
 import { RecentVideos } from "#app/features/home/components/recent-videos";
-import { ApiLinksCard, InProgressCard, LiveNowCard, LiveRows } from "#app/features/home/components/side-cards";
+import {
+  ApiLinksCard,
+  InProgressCard,
+  InProgressSkeleton,
+  LiveNowCard,
+  LiveRows,
+} from "#app/features/home/components/side-cards";
 import { firstName } from "#app/features/home/utils/checklist";
 import { useUploadFiles } from "#app/features/library";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
@@ -28,21 +33,24 @@ function FirstDay() {
   return (
     <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-6">
       <div className="flex min-w-0 flex-col gap-8">
-        <FileDropzone
-          multiple
-          accept={ACCEPT_ATTRIBUTE}
-          title="or drop videos here"
-          description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
-          buttonLabel="Choose files"
-          className="h-57.5 max-md:hidden"
-          onFiles={upload}
-          onReject={(rejected) => {
-            upload(rejected.map(({ file }) => file));
-          }}
-        />
+        {/* A phone has its two buttons instead. */}
+        <div className="max-md:hidden">
+          <FileDropzone
+            multiple
+            accept={ACCEPT_ATTRIBUTE}
+            title="or drop videos here"
+            description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
+            buttonLabel="Choose files"
+            className="h-57.5"
+            onFiles={upload}
+            onReject={(rejected) => {
+              upload(rejected.map(({ file }) => file));
+            }}
+          />
+        </div>
         <div className="flex flex-col gap-2 md:hidden">
           <Button
-            className="h-11"
+            className="h-11 text-base"
             onClick={() => {
               actions.upload("file");
             }}
@@ -52,7 +60,7 @@ function FirstDay() {
           </Button>
           <Button
             variant="outline"
-            className="h-11"
+            className="h-11 text-base"
             onClick={() => {
               actions.upload("url");
             }}
@@ -85,7 +93,8 @@ function ViewerHome({ total }: { total: number | undefined }) {
   return (
     <div className="flex flex-col gap-8">
       {live.length > 0 ? <LiveRows streams={live} /> : null}
-      <RecentVideos title="New videos" shown={8} columns={4} total={total} />
+      {/* No count in the link: the viewer's home is for watching, not for managing. */}
+      <RecentVideos title="New videos" shown={8} columns={4} />
     </div>
   );
 }
@@ -105,7 +114,7 @@ function EditorHome({ total }: { total: number | undefined }) {
     // Below 1280px the two columns dissolve into one, with what is running under what needs attention.
     <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-6">
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-8">
-        {home.isPending ? <Skeleton className="order-1 h-40 w-full rounded-xl" /> : null}
+        {home.isPending ? <AttentionSkeleton className="order-1" /> : null}
         {home.isError && !home.data ? (
           <div className="order-1">
             <ErrorState
@@ -124,6 +133,7 @@ function EditorHome({ total }: { total: number | undefined }) {
         </div>
       </div>
       <div className="contents xl:flex xl:flex-col xl:gap-6">
+        {home.isPending ? <InProgressSkeleton /> : null}
         {running ? (
           <div className="order-2 grid items-start gap-6 md:grid-cols-2 xl:contents">
             {inProgress && inProgress.count > 0 ? <InProgressCard inProgress={inProgress} /> : null}
@@ -155,9 +165,10 @@ export function HomePage({ userName }: { userName: string }) {
       <PageHeader
         title={name ? `${greeting}, ${name}` : greeting}
         description={firstDay ? `${orgName} has no videos yet. Start with one, the rest can wait.` : undefined}
+        actionsFromMd
         actions={
           canEdit ? (
-            <div className="flex items-center gap-2 max-md:hidden">
+            <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 onClick={() => {

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
+import { FieldError } from "@vidcastx/ui/components/field";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import { DialogCancel } from "#app/components/dialog-parts";
@@ -16,6 +17,7 @@ import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUploadCaptions } from "#app/features/videos/api/video-mutations";
 import { ChosenFile } from "#app/features/videos/components/chosen-file";
+import { languageName } from "#app/features/videos/utils/ai-status";
 import {
   CaptionUploadSchema,
   captionUploadBody,
@@ -28,18 +30,16 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
   const upload = useUploadCaptions(videoId);
   const [file, setFile] = useState<File | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const form = useAppForm({
     defaultValues: { language: "", label: "" },
     validators: { onSubmit: CaptionUploadSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      if (!file) {
-        setSubmitError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
-        return;
-      }
+      if (!file) return;
       if (file.size > MAX_CAPTIONS_BYTES) {
-        setSubmitError("The file is larger than 1 MB");
+        setFileError("The file is larger than 1 MB");
         return;
       }
       try {
@@ -57,6 +57,8 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Said here, so it shows even when a field is wrong too.
+        if (!file) setFileError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
         void form.handleSubmit();
       }}
     >
@@ -66,22 +68,27 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
           icon={File06}
           onRemove={() => {
             setFile(null);
+            setFileError(null);
           }}
         />
       ) : (
-        <FileDropzone
-          accept=".vtt,.srt,text/vtt,application/x-subrip"
-          title="or drop it here"
-          description="WebVTT or SubRip (.vtt, .srt), up to 1 MB"
-          buttonLabel="Choose a file"
-          onFiles={([chosen]) => {
-            setFile(chosen ?? null);
-            setSubmitError(null);
-          }}
-          onReject={() => {
-            setSubmitError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
-          }}
-        />
+        <div className="flex flex-col gap-1.5">
+          <FileDropzone
+            accept=".vtt,.srt,text/vtt,application/x-subrip"
+            title="or drop it here"
+            description="WebVTT or SubRip (.vtt, .srt), up to 1 MB"
+            buttonLabel="Choose a file"
+            onFiles={([chosen]) => {
+              setFile(chosen ?? null);
+              setFileError(null);
+              setSubmitError(null);
+            }}
+            onReject={() => {
+              setFileError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
+            }}
+          />
+          <FieldError>{fileError}</FieldError>
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <form.AppField name="language">
@@ -89,10 +96,21 @@ function UploadCaptionsForm({ videoId, onDone }: { videoId: string; onDone: () =
             <field.TextField label="Language" placeholder="en" description="A code such as en, es or pt-BR." />
           )}
         </form.AppField>
-        <form.AppField name="label">
-          {(field) => <field.TextField label="Name (optional)" placeholder="English" />}
-        </form.AppField>
+        <form.Subscribe selector={(state) => state.values.language.trim()}>
+          {(code) => (
+            // Without a name the track is called after its language.
+            <form.AppField name="label">
+              {(field) => (
+                <field.TextField
+                  label="Name (optional)"
+                  placeholder={code.length > 1 ? languageName(code) : "English"}
+                />
+              )}
+            </form.AppField>
+          )}
+        </form.Subscribe>
       </div>
+      {file ? <FieldError>{fileError}</FieldError> : null}
       <FormError message={submitError} />
       <DialogFooter>
         <DialogCancel />

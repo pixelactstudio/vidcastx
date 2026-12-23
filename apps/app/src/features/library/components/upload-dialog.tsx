@@ -2,9 +2,10 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, Film01, Folder, Plus, XClose } from "@untitledui/icons";
+import { AlertCircle, ChevronDown, Film01, Plus, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
 
+import { videoFileExtension } from "@vidcastx/media-formats";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import {
@@ -134,7 +135,6 @@ function Destination({
           onOpenChange(!open);
         }}
       >
-        <Folder />
         <span className="min-w-0 flex-1 truncate text-left">{name}</span>
         <ChevronDown />
       </Button>
@@ -178,13 +178,13 @@ function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: num
 function RefusedFiles({ refused, onDismiss }: { refused: Refused[]; onDismiss: (key: string) => void }) {
   if (refused.length === 0) return null;
   return (
-    <div role="alert" className="flex flex-col gap-2">
+    <div role="alert" className="mt-2 flex flex-col gap-2">
       <p className="font-medium">
         {countLabel(refused.length, "file")} {refused.length === 1 ? "was" : "were"} not added
       </p>
-      <ul className="flex flex-col gap-2">
+      <ul className="border-border divide-border divide-y rounded-md border">
         {refused.map((file) => (
-          <li key={file.key} className="border-border flex items-center gap-3 rounded-md border p-3">
+          <li key={file.key} className="flex items-center gap-3 p-3">
             <AlertCircle className="text-destructive size-5 shrink-0" aria-hidden />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium" title={file.name}>
@@ -192,7 +192,10 @@ function RefusedFiles({ refused, onDismiss }: { refused: Refused[]; onDismiss: (
               </span>
               <span className="text-destructive">{file.reason}</span>
             </span>
-            <span className="text-muted-foreground shrink-0 tabular-nums">{formatBytes(file.size)}</span>
+            {/* The size of a file that is no video says nothing about why it is refused. */}
+            {videoFileExtension(file.name) ? (
+              <span className="text-muted-foreground shrink-0 tabular-nums">{formatBytes(file.size)}</span>
+            ) : null}
             <Button
               type="button"
               variant="ghost"

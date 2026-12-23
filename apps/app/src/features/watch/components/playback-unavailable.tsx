@@ -29,7 +29,7 @@ function TryAgain() {
   return (
     <Button
       variant="outline"
-      className="h-10 max-md:h-11 max-md:text-base"
+      className="h-10 max-md:h-11 max-md:w-full max-md:text-base"
       onClick={() => {
         void router.invalidate();
       }}
@@ -56,7 +56,7 @@ function OtherAccount({ returnTo }: { returnTo: string }) {
   return (
     <Button
       variant="outline"
-      className="h-10 max-md:h-11 max-md:text-base"
+      className="h-10 max-md:h-11 max-md:w-full max-md:text-base"
       onClick={() => {
         signInAgain().catch((error: unknown) => {
           console.error("could not change accounts", error);

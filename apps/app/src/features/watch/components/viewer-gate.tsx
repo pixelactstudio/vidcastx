@@ -84,10 +84,17 @@ function PasswordForm({
                   type="password"
                   autoComplete="off"
                   autoFocus
+                  // A low frame hides the label: the field then says what it is for.
+                  placeholder={framed ? "Password" : undefined}
                   value={field.state.value}
                   aria-invalid={invalid}
                   aria-describedby={invalid ? "viewer-password-error" : undefined}
-                  className={cn(framed ? FRAMED_HEIGHT : "h-11 md:h-10", invalid && "pr-10")}
+                  className={cn(
+                    framed
+                      ? [FRAMED_HEIGHT, "[@media(min-height:360px)]:placeholder:text-transparent"]
+                      : "h-11 md:h-10",
+                    invalid && "pr-10",
+                  )}
                   onBlur={field.handleBlur}
                   onChange={(event) => {
                     setRefusal(null);
@@ -140,7 +147,7 @@ export function ViewerGate({ failure, playbackId, returnTo, onUnlock, framed = f
           search={{ redirect: returnTo }}
           target={framed ? "_blank" : undefined}
           rel={framed ? "noopener" : undefined}
-          className={cn(buttonVariants(), framed ? FRAMED_HEIGHT : "h-10 max-md:h-11 max-md:text-base")}
+          className={cn(buttonVariants(), framed ? FRAMED_HEIGHT : "h-10 max-md:h-11 max-md:w-full max-md:text-base")}
         >
           Sign in
           {framed ? <LinkExternal01 aria-label="(opens in a new tab)" /> : null}

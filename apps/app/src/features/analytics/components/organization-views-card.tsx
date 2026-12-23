@@ -2,6 +2,7 @@ import type { AnalyticsReport } from "#app/features/analytics/api/analytics";
 import { AreaChart } from "#app/components/area-chart";
 import { ChartCard } from "#app/components/chart-card";
 import { AnnotationsButton } from "#app/features/analytics/components/annotations-button";
+import { EmptyViewsChart } from "#app/features/analytics/components/empty-views-chart";
 import {
   dayKey,
   formatBig,
@@ -16,9 +17,6 @@ import { chartTicks, spread } from "#app/lib/chart-scale";
 /** A period longer than this is drawn week by week. */
 const DAYS_BY_DAY = 90;
 const AXIS_LABELS = 5;
-
-/** Only the baseline of an empty chart is numbered. */
-const zeroOnly = (value: number) => (value === 0 ? "0" : "");
 
 /** Views day by day, or week by week for a long period, with the notes people left on the days. */
 export function OrganizationViewsCard({ report, canAnnotate }: { report: AnalyticsReport; canAnnotate: boolean }) {
@@ -68,13 +66,7 @@ export function OrganizationViewsCard({ report, canAnnotate }: { report: Analyti
           axis={axis}
         />
       ) : (
-        // The empty plot keeps its lines and dates, with the words across them.
-        <div className="relative">
-          <AreaChart label={title} points={[]} ticks={[0, 1, 2, 3, 4]} formatTick={zeroOnly} axis={axis} />
-          <p className="text-muted-foreground absolute inset-x-0 top-24 flex justify-center text-sm">
-            <span className="bg-background px-3">No views in these {report.days} days</span>
-          </p>
-        </div>
+        <EmptyViewsChart label={title} axis={axis} days={report.days} />
       )}
     </ChartCard>
   );

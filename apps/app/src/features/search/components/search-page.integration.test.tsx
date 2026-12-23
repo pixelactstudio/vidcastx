@@ -90,6 +90,15 @@ describe("Search page", () => {
     expect(screen.getByText("Title")).toBeVisible();
   });
 
+  test("offers no way to match where the server matches words only", async () => {
+    fakeSearchServer({ mode: "text", results: [] });
+    await renderInApp(<SearchPage q="beta" />, { paths: ROUTES });
+
+    await screen.findByText("Matching titles, descriptions and transcripts");
+    expect(screen.queryByRole("button", { name: /^How to match/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Where to look/ })).toBeInTheDocument();
+  });
+
   test("looks where and how the reader chose, and keeps the query", async () => {
     const api = fakeSearchServer({ mode: "text", results: [] });
     const { user, router } = await renderInApp(<SearchPage q="beta" match="text" />, { paths: ROUTES });

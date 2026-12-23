@@ -43,7 +43,9 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
       <p
         className={cn(
           "text-muted-foreground mt-1 max-w-100 text-balance",
-          framed ? "text-sm [@media(max-height:359px)]:text-xs" : "text-base md:text-sm",
+          framed
+            ? "text-sm [@media(max-height:359px)]:mt-0 [@media(max-height:359px)]:max-w-70 [@media(max-height:359px)]:text-xs"
+            : "text-base md:text-sm",
         )}
       >
         {description}
@@ -52,7 +54,7 @@ export function ViewerMessage({ icon: Icon, title, description, children, framed
         <div
           className={cn(
             "flex w-full max-w-90 flex-col items-center",
-            framed ? "mt-6 [@media(max-height:359px)]:mt-4" : "mt-6",
+            framed ? "mt-6 [@media(max-height:359px)]:mt-3 [@media(max-height:359px)]:max-w-80" : "mt-6",
           )}
         >
           {children}

@@ -162,6 +162,13 @@ interface DetailsTabProps {
 /** What the video is, read first; "Edit details" turns it into a form. */
 export function DetailsTab({ video, editable, editing, onEditingChange }: DetailsTabProps) {
   const teammate = useCanEdit();
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(editing);
+
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (editing && editable) {
     return (
@@ -182,6 +189,7 @@ export function DetailsTab({ video, editable, editing, onEditingChange }: Detail
         actions={
           editable ? (
             <Button
+              ref={editButton}
               variant="outline"
               onClick={() => {
                 onEditingChange(true);

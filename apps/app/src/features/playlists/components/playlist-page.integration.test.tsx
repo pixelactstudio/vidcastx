@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { PlaylistPage } from "#app/features/playlists/components/playlist-page";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
+import { screenIs } from "#app/test/screen";
 
 const DETAIL = "/api/v1/playlists/pls_course";
 const VIDEOS = "/api/v1/playlists/pls_course/videos";
@@ -137,6 +138,20 @@ describe("Playlist page", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Details" }));
     expect(document.querySelectorAll("#title")).toHaveLength(1);
     expect(dialog.getByLabelText("Title")).toHaveValue("Onboarding course");
+  });
+
+  test("on a phone, deletes from the details", async () => {
+    screenIs(true);
+    installFakeApi().on("GET", DETAIL, reply(detail([VIDEO_A])));
+    const { user } = await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
+
+    await screen.findByRole("button", { name: "Details" });
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Details" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Details" }));
+    expect(dialog.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    screenIs(false);
   });
 
   test("stays on screen when a refresh fails, and goes when the playlist is gone", async () => {
