@@ -83,9 +83,7 @@ function CreateSigningKeyDialog({ open, onOpenChange, onCreate }: NameDialogProp
           }}
         >
           <form.AppField name="name">
-            {(field) => (
-              <field.TextField label="Name" description="Name it after the server that will hold it." />
-            )}
+            {(field) => <field.TextField label="Name" description="Name it after the server that will hold it." />}
           </form.AppField>
           <DialogFooter>
             <DialogCancel />
