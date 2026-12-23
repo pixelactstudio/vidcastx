@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { OrganizationDefaultsPage } from "#app/features/settings/components/organization-defaults-page";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const SETTINGS = "/api/v1/organization/settings";
@@ -82,10 +82,10 @@ describe("Defaults page", () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
-    const days = await screen.findByLabelText("Keep trashed videos for (days)");
+    const days = await screen.findByLabelText("Keep videos in the trash for");
     await user.type(days, "7");
-    await user.type(screen.getByLabelText("Keep source files for (days)"), "90");
-    await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
+    await user.type(screen.getByLabelText("Keep original files for"), "90");
+    await user.type(screen.getByLabelText("Playback tokens last"), "15");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
@@ -129,8 +129,8 @@ describe("Defaults page", () => {
 
     await user.selectOptions(await screen.findByLabelText("Downloads"), "capped-1080p");
     await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
-    await user.click(screen.getByRole("switch", { name: "HEVC (H.265)" }));
-    await user.click(screen.getByRole("switch", { name: "Encrypt segments (AES-128)" }));
+    await user.click(screen.getByRole("switch", { name: "Also make HEVC" }));
+    await user.click(screen.getByRole("switch", { name: "Encrypt the video (AES-128)" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
@@ -178,7 +178,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     await user.click(await screen.findByRole("switch", { name: "Public watch page" }));
-    await user.type(screen.getByLabelText("Allowed embed domains"), "example.com{Enter}*.acme.io");
+    await user.type(screen.getByLabelText("Websites that may embed"), "example.com{Enter}*.acme.io");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
@@ -197,7 +197,7 @@ describe("Defaults page", () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
-    await user.type(await screen.findByLabelText("Allowed embed domains"), "https://example.com/page");
+    await user.type(await screen.findByLabelText("Websites that may embed"), "https://example.com/page");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText(/is not a host name/)).toBeVisible();
@@ -223,7 +223,7 @@ describe("Defaults page", () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
-    await user.type(await screen.findByLabelText("Player colour"), "#ff5500");
+    await user.type(await screen.findByLabelText("Player color"), "#ff5500");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
@@ -233,26 +233,75 @@ describe("Defaults page", () => {
     });
   });
 
-  test("shows members the settings without save buttons", async () => {
+  test("shows members the defaults as text", async () => {
     fakeSettingsServer();
     await renderInApp(<OrganizationDefaultsPage />, { role: "member" });
 
-    // Base UI renders the switch as a span, so it is disabled through aria-disabled.
-    expect(await screen.findByRole("switch", { name: "Run AI on new videos" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    expect(await screen.findByText("Library, no folder")).toBeVisible();
+    expect(screen.getByText("Kept for 30 days")).toBeVisible();
+    expect(await screen.findByText("No watermark")).toBeVisible();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+  });
+
+  test("marks the changed section and names it when a value is out of range", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.type(await screen.findByLabelText("Keep videos in the trash for"), "400");
+    const aside = within(screen.getByRole("navigation", { name: "On this page" }));
+    expect(aside.getByRole("img", { name: "Changed" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Use 1 to 365 days.")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Unsaved changes" })).toHaveTextContent(
+      "Changes in Retention are not saved. One field is not right yet.",
     );
-    expect(screen.getByLabelText("Keep trashed videos for (days)")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    expect(api.requestsTo("PATCH", SETTINGS)).toHaveLength(0);
+  });
+
+  test("keeps what could not be saved and says so", async () => {
+    const api = fakeSettingsServer().on("PATCH", WATERMARK, failure(500, "Storage is down"));
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.click(await screen.findByRole("switch", { name: "Also make AV1" }));
+    await user.type(screen.getByLabelText("Text"), "Acme");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Unsaved changes" })).toHaveTextContent(
+        "Changes in Watermark could not be saved. They are still here.",
+      );
+    });
+    expect(api.requestsTo("PATCH", SETTINGS)).toHaveLength(1);
+    expect(screen.getByLabelText("Text")).toHaveValue("Acme");
+  });
+
+  test("chooses the organization's own caption languages", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.click(await screen.findByRole("radio", { name: "Our own choice" }));
+    await user.click(screen.getByRole("button", { name: "Languages" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "German" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ captionLanguages: ["es", "de"] }),
+      ]);
+    });
   });
 
   test("burns a watermark into new videos (MKT-37)", async () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
-    await user.type(await screen.findByLabelText("Watermark text"), "Acme confidential");
-    await user.click(screen.getByRole("radio", { name: "Top left" }));
-    const opacity = screen.getByLabelText("Opacity (%)");
+    await user.type(await screen.findByLabelText("Text"), "Acme confidential");
+    await user.selectOptions(screen.getByLabelText("Position"), "top-left");
+    const opacity = screen.getByLabelText("Opacity");
     await user.clear(opacity);
     await user.type(opacity, "40");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
