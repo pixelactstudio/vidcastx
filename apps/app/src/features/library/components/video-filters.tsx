@@ -75,11 +75,19 @@ function useTagOptions(current: string | undefined): TagOption[] {
 }
 
 /** An applied filter that has no menu of its own to return to: what it is, and a button that takes it off. */
-function Applied({ label, onClear }: { label: string; onClear: () => void }) {
+function Applied({ label, onClear, focus }: { label: string; onClear: () => void; focus?: boolean }) {
   return (
     <span className="bg-selected inline-flex h-9 items-center gap-1 rounded-md pl-3 text-sm font-semibold">
       {label}
-      <Button variant="ghost" size="icon-xs" className="mr-1" aria-label={`Clear ${label}`} onClick={onClear}>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="mr-1"
+        aria-label={`Clear ${label}`}
+        // Just chosen here: the button that opened the choices is gone.
+        autoFocus={focus}
+        onClick={onClear}
+      >
         <XClose />
       </Button>
     </span>
@@ -102,9 +110,11 @@ function TagSearch({
   onValueChange: (value: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(false);
   if (value) {
     return (
       <Applied
+        focus={picked}
         label={`Tag: ${value}`}
         onClear={() => {
           onValueChange(undefined);
@@ -129,6 +139,7 @@ function TagSearch({
                 value={option.value}
                 onSelect={() => {
                   setOpen(false);
+                  setPicked(true);
                   onValueChange(option.value);
                 }}
               >
@@ -202,9 +213,11 @@ function ExternalIdFilter({
   onValueChange: (value: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(false);
   if (value) {
     return (
       <Applied
+        focus={picked}
         label={`External ID: ${value}`}
         onClear={() => {
           onValueChange(undefined);
@@ -223,6 +236,7 @@ function ExternalIdFilter({
           value=""
           onApply={(next) => {
             setOpen(false);
+            setPicked(true);
             onValueChange(next);
           }}
         />
