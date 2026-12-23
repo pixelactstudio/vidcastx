@@ -2,8 +2,6 @@ import type { Step } from "#app/components/steps";
 import type { WebhookDelivery } from "#app/features/developers/api/webhook-queries";
 import { formatWhen } from "#app/lib/format";
 
-export type DeliveryStatus = WebhookDelivery["status"];
-
 export const DELIVERY_STATUS_NAMES = { pending: "Pending", succeeded: "Delivered", failed: "Failed" } as const;
 
 type Attempted = Pick<WebhookDelivery, "status" | "attemptCount" | "nextAttemptAt">;

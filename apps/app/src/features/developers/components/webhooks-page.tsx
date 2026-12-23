@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ClockRefresh, Code02, Edit01, Plus, RefreshCcw01, Send01, Trash01 } from "@untitledui/icons";
 
-import { Button, buttonVariants } from "@vidcastx/ui/components/button";
+import { buttonVariants } from "@vidcastx/ui/components/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@vidcastx/ui/components/dropdown-menu";
 
 import type { Column } from "#app/components/data-table";
