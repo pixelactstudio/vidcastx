@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { AccessibilityPage } from "#app/features/accessibility/components/accessibility-page";
@@ -11,7 +11,7 @@ const REPORT = {
   complete: 1,
   captions: { none: 2, auto: 1, reviewed: 1 },
   transcript: 2,
-  audioDescriptionStated: 1,
+  audioDescriptionStated: 3,
 };
 
 const VIDEO = {
@@ -22,33 +22,53 @@ const VIDEO = {
   audioDescription: null,
   complete: false,
   thumbnailUrl: null,
+  views: 12,
   languages: 0,
 };
 
+const PATHS = ["/videos", "/videos/$videoId"];
+
 // MKT-11: the organization's accessibility report.
 describe("Accessibility page", () => {
-  test("shows how many ready videos are accessible and the ones to fix", async () => {
+  test("says what is missing and lists the most viewed videos to fix", async () => {
     const api = installFakeApi()
       .on("GET", "/api/v1/accessibility/report", reply(REPORT))
-      .on("GET", "/api/v1/accessibility/videos", reply({ total: 1, pageSize: 25, videos: [VIDEO] }))
+      .on("GET", "/api/v1/accessibility/videos", reply({ total: 3, pageSize: 7, videos: [VIDEO] }))
       .on("POST", "/api/v1/videos/:id/ai/rerun", reply({ status: "queued" }));
-    const { user } = await renderInApp(<AccessibilityPage />, { paths: ["/videos", "/videos/$videoId"] });
+    const { user } = await renderInApp(<AccessibilityPage />, { paths: PATHS });
 
-    expect(await screen.findByText("25%")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /See the videos that are not yet accessible/ })).toHaveAttribute(
+    expect(await screen.findByRole("heading", { name: "1 of 4 ready videos are accessible" })).toBeInTheDocument();
+    expect(screen.getByText("2 videos have no captions")).toBeInTheDocument();
+    expect(screen.getByText("1 video does not say if an audio description is there")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review captions" })).toHaveAttribute(
       "href",
-      "/videos?access=incomplete",
+      "/videos?access=unreviewed-captions&status=ready",
     );
-    expect(screen.getByRole("link", { name: /No captions/ })).toHaveAttribute("href", "/videos?access=no-captions");
-    expect(await screen.findByRole("link", { name: "Town hall" })).toHaveAttribute("href", "/videos/vid_town");
+    expect(screen.getByRole("link", { name: "See videos" })).toHaveAttribute(
+      "href",
+      "/videos?access=no-audio-description&status=ready",
+    );
 
-    await user.click(screen.getByRole("radio", { name: "No captions · 2" }));
-    await waitFor(() => {
-      expect(api.requestsTo("GET", "/api/v1/accessibility/videos").at(-1)?.query.get("filter")).toBe("no-captions");
-    });
-    await user.click(screen.getByRole("button", { name: "Generate captions" }));
+    const table = await screen.findByRole("table", { name: "Not yet accessible" });
+    expect(within(table).getByRole("link", { name: "Town hall" })).toHaveAttribute("href", "/videos/vid_town");
+    expect(api.requestsTo("GET", "/api/v1/accessibility/videos").at(-1)?.query.get("sort")).toBe("views");
+
+    await user.click(within(table).getByRole("button", { name: "Actions for Town hall" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Generate captions" }));
     await waitFor(() => {
       expect(api.requestsTo("POST", "/api/v1/videos/:id/ai/rerun")).toHaveLength(1);
     });
+  });
+
+  test("says when nothing is missing", async () => {
+    installFakeApi().on(
+      "GET",
+      "/api/v1/accessibility/report",
+      reply({ ...REPORT, complete: 4, captions: { none: 0, auto: 0, reviewed: 4 }, audioDescriptionStated: 4 }),
+    );
+    await renderInApp(<AccessibilityPage />, { paths: PATHS });
+
+    expect(await screen.findByText("Nothing is missing")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "What is missing" })).not.toBeInTheDocument();
   });
 });

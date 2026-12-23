@@ -7,11 +7,19 @@ The **Compliance** group in the sidebar has two pages.
 
 ## Accessibility
 
-**Accessibility** shows the share of the organization's ready videos that are accessible: reviewed captions and a stated audio description. Beside it, a bar splits the videos into **Reviewed captions**, **Generated captions, not reviewed** and **No captions**, and counts the transcripts and stated audio descriptions. **Generated captions, not reviewed** and **No captions** open **All videos** filtered to those videos.
+**Accessibility** says how many of the organization's ready videos are accessible: reviewed captions and a stated audio description. Bars show how many have **Reviewed captions**, a **Transcript** and a stated audio description.
 
-The table under it lists the videos **Needs attention**, **Not reviewed**, with **No captions**, or **All** of them. **Generate captions** runs the AI for a video without captions, and **Review captions** opens one whose captions nobody has checked.
+**What is missing** lists up to three things, each with a button that opens **All videos** filtered to those videos:
 
-**Export report** downloads every ready video with its caption status, transcript, audio description and whether it is complete.
+| Missing                              | Button              |
+| ------------------------------------ | ------------------- |
+| Captions nobody has reviewed         | **Review captions** |
+| No captions                          | **Add captions**    |
+| No statement about audio description | **See videos**      |
+
+**Not yet accessible** lists the most viewed videos that still need something; **See all** shows the rest. For a video without captions, its menu has **Generate captions**, which runs the AI.
+
+**Export CSV** downloads every ready video with its caption status, transcript, audio description and whether it is complete.
 
 To make a video accessible, open it: review or edit its captions in the **Captions** card, and state its audio description under **Accessibility** in its details. See [Accessibility](/docs/video/accessibility).
 
@@ -19,13 +27,15 @@ To make a video accessible, open it: review or edit its captions in the **Captio
 
 **Reports** lists what viewers reported with the **Report** button on watch pages and embeds. Only owners and admins see it; members see **Owners and admins only**.
 
-The filter at the top shows **Open** (the default), **Dealt with**, **Dismissed** or **All** reports. Each report has the video, the reason, the viewer's details and email when given, and when it arrived. Its buttons are:
+The filter at the top shows **Open** (the default), **Actioned**, **Dismissed** or **All** reports, and how many are open. Each row has the video, the reason, the viewer's words and email when given, and when it arrived. The pages go through the newest 200 reports.
 
-| Item                | What it does                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| **Dismiss**         | Nothing to do: the report closes.                                                          |
-| **Mark dealt with** | You dealt with it.                                                                         |
-| **Take down**       | After you confirm, the video stops playing everywhere and the report is marked dealt with. |
-| **Reopen**          | Opens a closed report again.                                                               |
+Open a report for its picture, the full text, and how many other reports the video has. Write a **Note** if you like: it is kept with the report, and the viewer does not see it. A decided report shows the note, who decided and when. The same actions are in each row's menu:
+
+| Action                  | What it does                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| **Dismiss**             | Nothing to do: the report closes.                                                        |
+| **Mark as actioned**    | You dealt with it.                                                                       |
+| **Take the video down** | After you confirm, the video stops playing everywhere and the report is marked actioned. |
+| **Reopen**              | Opens a closed report again.                                                             |
 
 Reinstate a taken-down video from its own page. See [Abuse reports and takedown](/docs/video/abuse-reports).

@@ -5,26 +5,30 @@ import type { ConfirmableAction } from "#app/features/live-streams/utils/live-st
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useDeleteLiveStream, useLiveStreamAction } from "#app/features/live-streams/api/live-stream-mutations";
 
-const CONFIRM_COPY = {
-  complete: {
-    title: "End the session now?",
+function confirmCopy(action: ConfirmableAction, name: string) {
+  if (action === "complete") {
+    return {
+      title: "End the stream now?",
+      description:
+        "Viewers see it end, and its recording is finished without waiting for the encoder. The encoder is cut off. Streaming again starts a new session.",
+      confirmLabel: "End stream",
+    };
+  }
+  if (action === "disable") {
+    return {
+      title: "Disable this live stream?",
+      description:
+        "The live session ends at once, and viewers see the stream as unavailable. Encoders are refused until you enable it again.",
+      confirmLabel: "Disable",
+    };
+  }
+  return {
+    title: `Delete “${name}”?`,
     description:
-      "Viewers see the stream end and its recording is finished, without waiting for the encoder. The encoder is cut off; streaming again starts a new session.",
-    confirmLabel: "End now",
-  },
-  disable: {
-    title: "Disable this live stream?",
-    description:
-      "Encoders are refused until the stream is enabled again. A live session ends at once and viewers see the stream as unavailable.",
-    confirmLabel: "Disable",
-  },
-  delete: {
-    title: "Delete this live stream?",
-    description:
-      "Its key and session history are deleted; recordings stay in the library as videos. A live session ends at once. This cannot be undone.",
+      "Its key and its session history are deleted, and the live session ends at once. Recordings stay in the library as videos. This cannot be undone.",
     confirmLabel: "Delete live stream",
-  },
-} as const;
+  };
+}
 
 /** Asks before ending, disabling or deleting a stream, then does it. */
 export function StreamConfirmDialog({
@@ -54,7 +58,7 @@ export function StreamConfirmDialog({
     }
   }
 
-  const copy = action ? CONFIRM_COPY[action] : null;
+  const copy = action ? confirmCopy(action, stream.name) : null;
   return (
     <ConfirmDialog
       open={copy !== null}

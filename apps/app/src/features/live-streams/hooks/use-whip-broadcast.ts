@@ -121,7 +121,9 @@ function summarize(source: BroadcastSource, devices: Devices): Captured {
 /** A message for the user from a capture or WHIP failure. */
 export function broadcastErrorMessage(error: unknown): string {
   if (error instanceof DOMException) {
-    if (error.name === "NotAllowedError") return "The browser was not allowed to use the camera, microphone or screen.";
+    if (error.name === "NotAllowedError") {
+      return "The browser was not allowed to use the camera, microphone or screen. Allow it in the address bar, then choose again.";
+    }
     if (error.name === "NotFoundError") return "No camera or microphone was found.";
     if (error.name === "NotReadableError") return "The camera or microphone is in use by another application.";
     return error.message;

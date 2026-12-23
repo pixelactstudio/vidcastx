@@ -96,7 +96,13 @@ export const REVIEW_LABELS = {
 } as const satisfies Record<ReviewState, string>;
 
 /** The accessibility filter of the All videos page (MKT-11). */
-export const ACCESS_FILTERS = ["complete", "incomplete", "no-captions", "unreviewed-captions"] as const;
+export const ACCESS_FILTERS = [
+  "complete",
+  "incomplete",
+  "no-captions",
+  "unreviewed-captions",
+  "no-audio-description",
+] as const;
 export type AccessFilter = (typeof ACCESS_FILTERS)[number];
 
 export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
@@ -104,12 +110,14 @@ export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   incomplete: "Not yet accessible",
   "no-captions": "No captions",
   "unreviewed-captions": "Unreviewed captions",
+  "no-audio-description": "Audio description not stated",
 };
 
 /** The list query an accessibility filter asks for. */
 export function accessQuery(filter: AccessFilter | undefined): {
   accessibility?: "complete" | "incomplete";
   captions?: "none" | "auto";
+  audioDescription?: "not_stated";
 } {
   switch (filter) {
     case "complete":
@@ -121,6 +129,9 @@ export function accessQuery(filter: AccessFilter | undefined): {
     }
     case "unreviewed-captions": {
       return { captions: "auto" };
+    }
+    case "no-audio-description": {
+      return { audioDescription: "not_stated" };
     }
     case undefined: {
       return {};

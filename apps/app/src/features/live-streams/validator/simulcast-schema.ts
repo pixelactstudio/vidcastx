@@ -7,9 +7,9 @@ export const SimulcastTargetFormSchema = z
     url: z
       .string()
       .trim()
-      .min(1, "Enter the platform's server URL")
+      .min(1, "Enter the platform's server address")
       .max(2048, "Use at most 2048 characters")
-      .pipe(z.url({ protocol: /^rtmps?$/, error: "Enter a server URL starting with rtmp:// or rtmps://" })),
+      .pipe(z.url({ protocol: /^rtmps?$/, error: "Enter a server address that starts with rtmp:// or rtmps://" })),
     streamKey: z.string().trim().max(512, "Use at most 512 characters"),
     enabled: z.boolean(),
     keepKey: z.boolean(),

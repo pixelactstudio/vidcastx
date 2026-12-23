@@ -15,15 +15,17 @@ interface CopyFieldProps {
   secret?: "visible" | "hidden";
   /** A line of help under the field. */
   description?: string;
+  /** For the whole field, e.g. to set the label beside it. */
+  className?: string;
   /** A long value takes a second line where it does not fit, instead of being cut off. */
   wrap?: boolean;
 }
 
 /** A read-only machine value (ID, key, URL) in mono, with a copy button inside the field. */
-export function CopyField({ id, label, value, secret, description, wrap = false }: CopyFieldProps) {
+export function CopyField({ id, label, value, secret, description, className, wrap = false }: CopyFieldProps) {
   const [hidden, setHidden] = useState(secret === "hidden");
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <Label htmlFor={id}>{label}</Label>
       <div
         className={cn(

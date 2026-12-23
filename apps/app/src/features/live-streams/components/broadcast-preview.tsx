@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Microphone01, MicrophoneOff01 } from "@untitledui/icons";
+import { Microphone01, MicrophoneOff01, VideoRecorderOff } from "@untitledui/icons";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
@@ -32,15 +32,13 @@ function MicMeter({ level, on }: { level: number; on: boolean }) {
   );
 }
 
-/** The local preview, muted so the speaker does not hear themselves, with what is being captured. */
+/** The local preview, muted so the speaker does not hear themselves. */
 export function BroadcastPreview({
   captured,
-  live,
   level,
   microphoneOn,
 }: {
   captured: Captured | null;
-  live: boolean;
   level: number | null;
   microphoneOn: boolean;
 }) {
@@ -52,12 +50,15 @@ export function BroadcastPreview({
 
   if (captured === null) {
     return (
-      <div className="bg-code text-code-foreground/70 flex aspect-video w-full items-center justify-center rounded-xl text-sm">
-        No camera or screen selected
+      <div className="bg-secondary border-border text-muted-foreground flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border">
+        <VideoRecorderOff aria-hidden className="text-icon size-6" />
+        <p>
+          <span className="max-md:hidden">No camera or screen chosen</span>
+          <span className="md:hidden">No camera chosen</span>
+        </p>
       </div>
     );
   }
-  const { size } = captured;
   return (
     <div className="relative">
       <video
@@ -68,16 +69,6 @@ export function BroadcastPreview({
         muted
         playsInline
       />
-      <span className="bg-media-chip text-media-fg absolute top-3 left-3 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
-        <span aria-hidden className={cn("size-1.5 rounded-full", live ? "bg-status-live" : "bg-media-fg/60")} />
-        {live ? "Live" : "Preview · not live"}
-      </span>
-      {size ? (
-        <span className="bg-media-chip text-media-fg absolute top-3 right-3 rounded-md px-2 py-1 font-mono text-xs">
-          {size.width}×{size.height}
-          {size.frameRate ? ` · ${String(Math.round(size.frameRate))} fps` : ""}
-        </span>
-      ) : null}
       {level === null ? null : <MicMeter level={level} on={microphoneOn} />}
     </div>
   );

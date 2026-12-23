@@ -4,16 +4,21 @@ import {
   countryName,
   dayKey,
   deviceLabel,
+  formatBig,
   formatChange,
   formatCount,
   formatCoverage,
   formatDay,
+  formatMonth,
+  formatPerView,
+  formatPlayed,
   formatExactTime,
   formatGigabyteDays,
   formatRate,
   formatRateChange,
   formatWatchTime,
   formatWeekday,
+  formatWeekdayShort,
 } from "./analytics-format";
 
 describe("analytics formatting", () => {
@@ -68,5 +73,33 @@ describe("formatChange", () => {
     expect(formatRateChange(0.58, 0.56)).toBe("+2 pts");
     expect(formatRateChange(0.61, 0.64)).toBe("-3 pts");
     expect(formatRateChange(0.601, 0.599)).toBeNull();
+  });
+});
+
+describe("very large and very small figures", () => {
+  it("keeps counts in full below a million and short above", () => {
+    expect(formatBig(131_043)).toBe("131,043");
+    expect(formatBig(4_000_000)).toBe("4M");
+    expect(formatBig(85_100_000)).toBe("85.1M");
+    expect(formatBig(986_012_706)).toBe("986M");
+    expect(formatBig(1_330_112_918)).toBe("1.3B");
+    expect(formatBig(68_142, 10_000)).toBe("68.1K");
+  });
+
+  it("keeps the minutes of watch time until it is past 100,000 hours", () => {
+    expect(formatPlayed(8389 * 3600 + 6 * 60)).toBe("8,389 h 06 min");
+    expect(formatPlayed(3 * 3600 + 300)).toBe("3 h 05 min");
+    expect(formatPlayed(87_300_000 * 3600)).toBe("87.3M h");
+    expect(formatPlayed(0)).toBe("0 s");
+  });
+
+  it("says how long a view lasted", () => {
+    expect(formatPerView(46.2)).toBe("46 s");
+    expect(formatPerView(230)).toBe("3 min 50 s");
+  });
+
+  it("names days of a week and months of a year", () => {
+    expect(formatWeekdayShort("2026-12-02")).toBe("Wed 2");
+    expect(formatMonth("2025-12-09")).toBe("Dec 2025");
   });
 });
