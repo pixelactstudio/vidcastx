@@ -16,6 +16,7 @@ function fakeTrashServer(titles: string[], retentionDays: number | null = null) 
       id: `vid_${String(index + 1)}`,
       title,
       deletedAt: new Date(Date.now() - (index + 1) * 86_400_000),
+      deletesAt: new Date(Date.now() + ((retentionDays ?? 30) - index - 1) * 86_400_000),
     }),
   );
   const drop = (id: string | undefined) => {
@@ -59,8 +60,8 @@ describe("Trash page", () => {
     await renderInApp(<TrashPage />);
 
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
-    expect(row.getByText("in 29 days")).toBeVisible();
-    expect(within(screen.getByRole("row", { name: /Product demo/ })).getByText("in 28 days")).toBeVisible();
+    expect(row.getByText("In 29 days")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Product demo/ })).getByText("In 28 days")).toBeVisible();
     expect(screen.getByText("2 videos · 2.1 GB of stored files")).toBeVisible();
   });
 
@@ -68,7 +69,7 @@ describe("Trash page", () => {
     fakeTrashServer(["Board meeting"], 7);
     await renderInApp(<TrashPage />);
 
-    expect(await screen.findByText("in 6 days")).toBeVisible();
+    expect(await screen.findByText("In 6 days")).toBeVisible();
     expect(
       screen.getByText(/deleted for good 7 days after they were trashed|deleted for good after 7 days/),
     ).toBeVisible();
@@ -79,8 +80,7 @@ describe("Trash page", () => {
     const { user } = await renderInApp(<TrashPage />);
 
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
-    await user.click(row.getByRole("button", { name: "Actions for Board meeting" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Restore" }));
+    await user.click(row.getByRole("button", { name: "Restore Board meeting" }));
 
     await waitFor(() => {
       expect(screen.queryByRole("row", { name: /Board meeting/ })).not.toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("Trash page", () => {
     expect(bar.getByText("2 selected")).toBeVisible();
     await user.click(bar.getByRole("button", { name: "Delete permanently" }));
 
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete 2 videos permanently?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete 2 videos for good?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete permanently" }));
 
     await waitFor(() => {
@@ -117,7 +117,7 @@ describe("Trash page", () => {
     const api = fakeTrashServer(titles);
     const { user } = await renderInApp(<TrashPage />);
 
-    expect(await screen.findByText("Showing 1–20 of 23")).toBeVisible();
+    expect(await screen.findByText("1–20 of 23 videos")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Empty trash" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Empty the trash?" });
     expect(within(confirm).getByText(/All 23 videos in the trash/)).toBeVisible();
@@ -144,7 +144,7 @@ describe("Trash page", () => {
     await renderInApp(<TrashPage />, { role: "member" });
 
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
-    expect(row.queryByRole("button", { name: "Actions for Board meeting" })).not.toBeInTheDocument();
+    expect(row.queryByRole("button", { name: "Restore Board meeting" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Empty trash" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Restore all" })).not.toBeInTheDocument();
   });

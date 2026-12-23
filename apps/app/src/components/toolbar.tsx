@@ -67,6 +67,8 @@ interface FilterMenuProps<T extends string> {
   value: T | undefined;
   options: readonly { value: T; label: string }[];
   onValueChange: (value: T | undefined) => void;
+  /** Says what an applied choice is a choice of: `Status: Failed`. */
+  prefix?: string;
   /** What the button says once applied, when the choice's own name does not say enough. */
   chosenText?: string;
 }
@@ -78,10 +80,12 @@ export function FilterMenu<T extends string>({
   value,
   options,
   onValueChange,
+  prefix,
   chosenText,
 }: FilterMenuProps<T>) {
   const chosen = options.find((option) => option.value === value);
-  const text = chosen ? (chosenText ?? chosen.label) : anyLabel;
+  const chosenLabel = chosen && prefix ? `${prefix}: ${chosen.label}` : chosen?.label;
+  const text = chosen ? (chosenText ?? chosenLabel) : anyLabel;
   return (
     <span className={cn("inline-flex items-center rounded-md", chosen && "bg-selected")}>
       <DropdownMenu>
@@ -122,5 +126,47 @@ export function FilterMenu<T extends string>({
         </Button>
       ) : null}
     </span>
+  );
+}
+
+/** A choice that is always made, such as the order: a quiet button showing it, opening the others. */
+export function ChoiceMenu<T extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+}: {
+  /** Names the menu, e.g. "Sort". */
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onValueChange: (value: T) => void;
+}) {
+  const chosen = options.find((option) => option.value === value)?.label;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${label}: ${chosen ?? value}`}
+        render={<Button variant="ghost" className="pr-2.5 pointer-coarse:h-11" />}
+      >
+        {chosen}
+        <ChevronDown />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next: unknown) => {
+            const option = options.find((item) => item.value === next);
+            if (option) onValueChange(option.value);
+          }}
+        >
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -68,10 +68,11 @@ describe("Search page", () => {
     const weekly = await screen.findByRole("link", { name: /1:23/ });
     expect(weekly).toHaveTextContent("we agreed to ship the beta on Friday");
     expect(weekly).toHaveAttribute("href", "/videos/vid_weekly?t=83");
-    expect(screen.getByRole("link", { name: "Launch plan" })).toHaveAttribute("href", "/videos/vid_launch");
-    expect(screen.getByRole("link", { name: /1:02:05/ })).toBeVisible();
-    expect(screen.getByText("94% match")).toBeVisible();
-    expect(screen.getByText("2 videos · 2 moments")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Launch plan.*1:02:05/ })).toHaveAttribute(
+      "href",
+      "/videos/vid_launch?t=3725",
+    );
+    expect(screen.getByText("Matched by words and meaning")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/search").map((request) => Object.fromEntries(request.query))).toEqual([
       { q: "beta", limit: "20" },
     ]);
@@ -84,16 +85,16 @@ describe("Search page", () => {
     const link = await screen.findByRole("link", { name: /Beta announcement/ });
     expect(link).toHaveAttribute("href", "/videos/vid_weekly");
     expect(screen.getByText("Title")).toBeVisible();
-    expect(screen.queryByRole("list", { name: /Moments in/ })).not.toBeInTheDocument();
   });
 
   test("looks where and how the reader chose, and keeps the query", async () => {
     const api = fakeSearchServer({ mode: "text", results: [] });
     const { user, router } = await renderInApp(<SearchPage q="beta" match="text" />, { paths: ROUTES });
-    await screen.findByText("No matches");
+    await screen.findByText("No matches for “beta”");
     expect(api.requestsTo("GET", "/api/v1/search")[0]?.query.get("match")).toBe("text");
 
-    await user.click(screen.getByRole("radio", { name: "Chapters" }));
+    await user.click(screen.getByRole("button", { name: "Where to look: Everywhere" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Chapters" }));
 
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ q: "beta", in: "chapters", match: "text" });
@@ -103,13 +104,13 @@ describe("Search page", () => {
   test("shows the video's poster, length and upload date next to its result", async () => {
     fakeSearchServer({ mode: "text", results: [hit({ snippet: "hello", startSeconds: 5 })] });
     await renderInApp(<SearchPage q="hello" />, { paths: ROUTES });
-    const card = within(await screen.findByRole("article"));
+    const row = within(await screen.findByRole("list", { name: "Matches" }));
 
     await waitFor(() => {
       expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/vid_weekly.jpg");
     });
-    expect(card.getByText("10:00")).toBeVisible();
-    expect(card.getByText("Dec 1, 2026")).toBeVisible();
+    expect(row.getByText("10:00")).toBeVisible();
+    expect(row.getByText("Dec 1, 2026")).toBeVisible();
   });
 
   test("asks for more results when the first page is full, up to what the API returns", async () => {
@@ -145,16 +146,15 @@ describe("Search page", () => {
     fakeSearchServer({ mode: "text", results: [] });
     await renderInApp(<SearchPage q="zebra" />, { paths: ROUTES });
 
-    expect(await screen.findByText("No matches")).toBeVisible();
-    expect(screen.getByText(/Nothing in your library matches "zebra"/)).toBeVisible();
+    expect(await screen.findByText("No matches for “zebra”")).toBeVisible();
   });
 
   test("says why a search failed and searches again on retry", async () => {
     const api = installFakeApi().on("GET", "/api/v1/search", failure(500, "The search index is unavailable"));
     const { user } = await renderInApp(<SearchPage q="beta" />, { paths: ROUTES });
 
-    expect(await screen.findByText("Search failed")).toBeVisible();
-    expect(screen.getByText("The search index is unavailable")).toBeVisible();
+    expect(await screen.findByText("The search did not work")).toBeVisible();
+    expect(screen.getByText("The server did not answer. Try again in a moment.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() => {

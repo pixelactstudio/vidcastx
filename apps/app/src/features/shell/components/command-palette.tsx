@@ -55,14 +55,10 @@ function filterCommands(value: string, search: string, keywords?: string[]): num
   return words.every((word) => label.includes(word)) ? 1 : 0;
 }
 
-/** The end of a row: its shortcut, and on the highlighted row "Enter" (drawn by CSS, so it is not part of the name). */
+/** The end of a row: its shortcut. */
 function ItemEnd({ label }: { label: string }) {
   const hint = shortcutHint(label);
-  return (
-    <CommandShortcut className="group-data-selected/command-item:after:content-['Enter'] max-md:hidden">
-      {hint ? <Kbd className="group-data-selected/command-item:hidden">{hint}</Kbd> : null}
-    </CommandShortcut>
-  );
+  return <CommandShortcut className="max-md:hidden">{hint ? <Kbd>{hint}</Kbd> : null}</CommandShortcut>;
 }
 
 /** A video the search found, with its poster from the (cached) video itself. */
@@ -155,7 +151,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
     >
       <Command filter={filterCommands} onKeyDown={onKeyDown} loop>
         <CommandInput placeholder="Search or jump to…" value={query} onValueChange={setQuery} />
-        <CommandList>
+        <CommandList className="max-h-127">
           {titled.length > 0 ? (
             <CommandGroup heading="Videos">
               {titled.map((hit) => (

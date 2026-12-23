@@ -17,7 +17,7 @@ export interface UploadFileInfo {
 /** Why a file cannot be uploaded, or `null` when it can. */
 export function validateUploadFile(file: UploadFileInfo): string | null {
   if (!videoFileExtension(file.name)) {
-    return "Choose a video or audio file (MP4, MOV, WebM, MKV, MXF, MP3, WAV and similar).";
+    return "Choose a video or audio file, such as MP4, MOV, MKV, MP3 or WAV.";
   }
   if (file.name.length > MAX_FILENAME_LENGTH) return "The file name is too long.";
   if (file.size === 0) return "The file is empty.";

@@ -118,6 +118,7 @@ export interface VideoListFilters {
   captions?: "none" | "auto" | "reviewed" | undefined;
   accessibility?: "complete" | "incomplete" | undefined;
   audioDescription?: "not_stated" | "not_needed" | "included" | undefined;
+  review?: "pending" | "approved" | "changes_requested" | undefined;
 }
 
 function listQuery(filters: VideoListFilters) {
@@ -136,6 +137,7 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.captions ? { captions: filters.captions } : {}),
     ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),
     ...(filters.audioDescription ? { audioDescription: filters.audioDescription } : {}),
+    ...(filters.review ? { review: filters.review } : {}),
   };
 }
 
