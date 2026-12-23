@@ -726,6 +726,9 @@ export const VideoDetailResponse = t.Composite([
         {
           id: t.String(),
           status: t.UnionEnum(videoStatusEnum.enumValues),
+          filename: t.Nullable(
+            t.String({ description: "Name of the new file; null for a replacement started before names were kept" }),
+          ),
           failureReason: t.Nullable(t.String()),
         },
         { description: "A new file on its way (MKT-44); the video keeps playing its current file until it is ready" },

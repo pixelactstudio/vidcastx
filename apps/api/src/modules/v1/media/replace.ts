@@ -140,11 +140,16 @@ export async function deleteReplacedMedia(videoId: string, replaced: ReplacedMed
 /** A video's pending replacement as its detail shows it, newest first; null when there is none. */
 export async function presentReplacement(videoId: string) {
   const [row] = await db
-    .select({ id: videos.id, status: videos.status, errorReason: videos.errorReason })
+    .select({
+      id: videos.id,
+      status: videos.status,
+      errorReason: videos.errorReason,
+      filename: videos.replacementFilename,
+    })
     .from(videos)
     .where(eq(videos.replacesVideoId, videoId))
     .orderBy(desc(videos.createdAt))
     .limit(1);
   if (!row) return null;
-  return { id: row.id, status: row.status, failureReason: toFailureReason(row) };
+  return { id: row.id, status: row.status, filename: row.filename, failureReason: toFailureReason(row) };
 }

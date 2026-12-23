@@ -204,6 +204,8 @@ export const videos = pgTable(
      * once it is ready its media moves onto that video and the draft goes away.
      */
     replacesVideoId: text("replaces_video_id").references((): AnyPgColumn => videos.id, { onDelete: "cascade" }),
+    /** Name of the new file a replacement carries, as it was uploaded; null on any other video. */
+    replacementFilename: text("replacement_filename"),
     /** The id whose folders hold this video's media; null is its own. A replaced video's is its replacement's. */
     storageId: text("storage_id"),
     /** Bytes of every stored file of this video at the last hourly measurement; null until measured. */

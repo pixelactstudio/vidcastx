@@ -16,13 +16,17 @@ describe("Replacing a file", () => {
     const { user } = await renderInApp(
       <ReplacementNotice
         videoId="vid_weekly"
-        replacement={{ id: "vid_new", status: "queued", failureReason: null }}
+        replacement={{ id: "vid_new", status: "queued", filename: "cut-4.mov", failureReason: null }}
         canManage
       />,
     );
 
     expect(screen.getByText("A new file is waiting for its turn")).toBeVisible();
+    expect(
+      screen.getByText("cut-4.mov. The video keeps playing its current file until the new one is ready."),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Cancel replacement" }));
+    expect(await screen.findByText("cut-4.mov is deleted. The video keeps its current file.")).toBeVisible();
     expect(api.requests).toHaveLength(0);
     await user.click(await screen.findByRole("button", { name: "Cancel replacement" }));
 
@@ -36,7 +40,7 @@ describe("Replacing a file", () => {
     await renderInApp(
       <ReplacementNotice
         videoId="vid_weekly"
-        replacement={{ id: "vid_new", status: "processing", failureReason: null }}
+        replacement={{ id: "vid_new", status: "processing", filename: null, failureReason: null }}
         canManage
       />,
     );
@@ -50,7 +54,7 @@ describe("Replacing a file", () => {
     const { user } = await renderInApp(
       <ReplacementNotice
         videoId="vid_weekly"
-        replacement={{ id: "vid_new", status: "failed", failureReason: "It could not be read as a video." }}
+        replacement={{ id: "vid_new", status: "failed", filename: "cut-4.mov", failureReason: "It could not be read as a video." }}
         canManage
       />,
     );

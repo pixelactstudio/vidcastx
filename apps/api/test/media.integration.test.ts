@@ -494,7 +494,12 @@ describe("replacing a video's file (MKT-44)", () => {
     expect(started.data?.status).toBe("draft");
 
     const detail = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
-    expect(detail.data?.replacement).toEqual({ id: replacementId, status: "draft", failureReason: null });
+    expect(detail.data?.replacement).toEqual({
+      id: replacementId,
+      status: "draft",
+      filename: "v2.mov",
+      failureReason: null,
+    });
     const library = await api.v1.videos.get({ query: {}, headers: session.headers });
     expect(library.data?.videos.map((row) => row.id)).toEqual([video.id]);
 

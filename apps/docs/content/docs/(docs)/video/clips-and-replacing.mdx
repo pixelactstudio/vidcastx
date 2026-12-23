@@ -40,7 +40,7 @@ curl -X POST "https://videos.example.com/api/v1/videos/$VIDEO_ID/replace" \
 
 2. Upload the file with the usual [multipart routes](/docs/video/uploads#multipart-upload) on `replacementId`. It is transcoded like any upload, with the video's media settings.
 
-While it is pending, the video keeps playing its current file, and `replacement` in `GET /api/v1/videos/{id}` shows how it is going (`{ id, status, failureReason }`). The replacement is never listed on its own and sends no webhooks.
+While it is pending, the video keeps playing its current file, and `replacement` in `GET /api/v1/videos/{id}` shows how it is going (`{ id, status, filename, failureReason }`). The replacement is never listed on its own and sends no webhooks.
 
 When the new file is ready, the video switches to it in one step: the new renditions, poster, downloads and source tracks become the video's, the old ones and the old source are deleted, and `video.ready` is sent again. Players that already loaded the old playlist play on until they reload.
 
