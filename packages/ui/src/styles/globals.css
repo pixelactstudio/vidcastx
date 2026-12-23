@@ -510,11 +510,12 @@
 
 /* A hairline above and below a scrolling part, shown only where content is hidden. For surfaces that are `raised`. */
 @utility scroll-hairlines {
+  /* The lines sit 1px inside, wholly under the covers: on the edge they bled through when centred on half a pixel. */
   background:
-    linear-gradient(var(--raised) 0 0) top / 100% 1px no-repeat local,
-    linear-gradient(var(--raised) 0 0) bottom / 100% 1px no-repeat local,
-    linear-gradient(var(--border) 0 0) top / 100% 1px no-repeat,
-    linear-gradient(var(--border) 0 0) bottom / 100% 1px no-repeat;
+    linear-gradient(var(--raised) 0 0) top / 100% 3px no-repeat local,
+    linear-gradient(var(--raised) 0 0) bottom / 100% 3px no-repeat local,
+    linear-gradient(var(--border) 0 0) left top 1px / 100% 1px no-repeat,
+    linear-gradient(var(--border) 0 0) left bottom 1px / 100% 1px no-repeat;
 }
 
 @layer base {
