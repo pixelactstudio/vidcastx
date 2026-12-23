@@ -25,7 +25,7 @@ import type { SkinParts, VidcastxSkinElement } from "./skin";
 import { endCallToAction, overlayAt } from "../core/calls-to-action";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endScreen } from "../core/end-screen";
-import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
+import { fatalErrorAction, hlsErrorStatus, hlsErrorType, hlsManifestFailed, RecoveryBudget } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
   liveHlsSource,
@@ -105,6 +105,7 @@ const OPTION_ATTRIBUTES = [
   "max-resolution",
   "playback-rate",
   "menu-action",
+  "menu-links",
   "resume-time",
   "no-title",
 ] as const;
@@ -257,7 +258,8 @@ function isAbort(error: unknown): boolean {
  * `muted`, `loop`, `poster` (overrides the video's poster), `default-captions`
  * (a language such as `en`, or `off`), `accent-color` (hex), `no-controls`,
  * `no-title`, `menu-action` (the label of one more settings row, which fires
- * `menuaction`), `resume-time` (offers to continue there; `resumechoice`
+ * `menuaction`), `menu-links` (labels of link rows above it, one per line; they
+ * fire `menuaction` too), `resume-time` (offers to continue there; `resumechoice`
  * says what the viewer chose), `preload` (`none`, `metadata`, `auto`), `max-resolution` (such as `720`),
  * `playback-rate` (the speed to start at), `disable-tracking` (counts no view)
  * and `disable-viewer-id` (counts the view without storing a viewer ID).
@@ -272,7 +274,8 @@ function isAbort(error: unknown): boolean {
  * `ratechange`, `volumechange`, `waiting` (buffering), `playing`,
  * `qualitychange`, `milestone` (25, 50, 75 and 100 percent), `chapterchange`,
  * `error`, `livestatechange`, `next`, `calltoaction`, `menuaction`,
- * `resumechoice`.
+ * `resumechoice`. While the controls are off the picture the element has
+ * `data-controls-hidden`, so a page can take its own overlay away with them.
  */
 export class VidcastxPlayerElement extends HTMLElement {
   static readonly tagName = "vidcastx-player";
@@ -630,6 +633,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#ctaOverlay = ctaOverlay;
     this.#resumePrompt = resumePrompt;
     this.#dvr = dvr;
+    this.#mirrorControls(parts.container, signal);
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
     this.#syncAccentColor();
     this.#syncControls();
@@ -846,13 +850,18 @@ export class VidcastxPlayerElement extends HTMLElement {
       media && this.#loadedSource !== null && this.#liveState === null
         ? {
             source: this.#loadedSource,
-            time: media.currentTime,
+            time: this.#playhead(media),
             playing: !media.paused,
             budget: null,
             reportView: this.#reportView,
           }
         : null;
     return pickResume(saved, source, current);
+  }
+
+  /** Where the viewer is, or will start once the video has loaded. */
+  #playhead(media: HlsJsVideoElement): number {
+    return this.#pendingStart ?? media.currentTime;
   }
 
   /** Asks the API for playback metadata; a refusal or an unusable answer becomes the failure to show. */
@@ -1363,6 +1372,19 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#syncResumePrompt();
   }
 
+  /** `data-controls-hidden` on the element while the controls are off the picture. */
+  #mirrorControls(container: HTMLElement, signal: AbortSignal): void {
+    const controls = container.querySelector<HTMLElement>("media-controls");
+    if (!controls) return;
+    const observer = new MutationObserver(() => {
+      this.toggleAttribute("data-controls-hidden", controls.dataset.visible === undefined);
+    });
+    observer.observe(controls, { attributeFilter: ["data-visible"] });
+    signal.addEventListener("abort", () => {
+      observer.disconnect();
+    });
+  }
+
   // ─── Menu ───────────────────────────────────────────────────────────
 
   /** The settings, the chapters and the chapter's name in the bar, as they are now. */
@@ -1374,7 +1396,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     // A live stream plays at the speed it arrives.
     const settings = settingsFor(this.#isLive() ? { ...state, playbackRate: null } : state);
     const action = this.getAttribute("menu-action");
-    parts.settingsButton.hidden = settings.length === 0 && action === null;
+    const links = (this.getAttribute("menu-links") ?? "").split("\n").filter(Boolean);
+    parts.settingsButton.hidden = settings.length === 0 && action === null && links.length === 0;
     const chapter = this.#chapters[this.#chapterIndex];
     if (parts.chapter) {
       parts.chapter.row.hidden = !chapter;
@@ -1383,7 +1406,7 @@ export class VidcastxPlayerElement extends HTMLElement {
         parts.chapter.button.setAttribute("aria-label", `Chapters: ${chapter.text}`);
       }
     }
-    parts.menu.update({ settings, chapters: this.#chapters, chapter: this.#chapterIndex, action });
+    parts.menu.update({ settings, chapters: this.#chapters, chapter: this.#chapterIndex, links, action });
   }
 
   /** The chapters open over the chapter's name, inside the player. */
@@ -1401,7 +1424,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     if (choice.kind === "action") {
-      this.dispatchEvent(new VidcastxMenuActionEvent());
+      this.dispatchEvent(new VidcastxMenuActionEvent(choice.label));
       return;
     }
     const store = this.#store;
@@ -1659,8 +1682,9 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   /**
-   * A fatal playback error: network blips are retried a few times and a
-   * decoder hiccup is recovered once (hls.js only); anything else is shown.
+   * A fatal playback error: network blips are retried a few times, a decoder
+   * hiccup is recovered once and a source that will not load is loaded again
+   * (hls.js only); anything else is shown.
    */
   #onMediaError(): void {
     const media = this.#media;
@@ -1670,7 +1694,10 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     const engine = media.engine;
-    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, hlsErrorStatus(media.error));
+    const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, {
+      status: hlsErrorStatus(media.error),
+      manifest: !hlsManifestFailed(media.error),
+    });
     if (engine && action === "retry-load") {
       this.#budget.recovered("network", media.currentTime);
       this.#store?.dismissError();
@@ -1684,13 +1711,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       return;
     }
     if (action === "reload-source" && this.#loadedSource !== null) {
-      // The playlist's presigned segment URLs expired (or kept failing): ask the API for fresh ones
-      // and pick up at the same time.
+      // The master playlist did not load, or its presigned segment URLs expired (or kept failing):
+      // ask the API for fresh ones and pick up at the same time.
       this.#budget.recovered("reload", media.currentTime);
       this.#store?.dismissError();
       this.#resume = {
         source: this.#loadedSource,
-        time: media.currentTime,
+        time: this.#playhead(media),
         playing: this.#viewerWasPlaying,
         budget: this.#budget,
         reportView: this.#reportView,
@@ -1735,7 +1762,8 @@ export class VidcastxPlayerElement extends HTMLElement {
         this.#applyPlaybackRate();
         break;
       }
-      case "menu-action": {
+      case "menu-action":
+      case "menu-links": {
         this.#syncMenu();
         break;
       }

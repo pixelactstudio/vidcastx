@@ -16,6 +16,7 @@ import {
 } from "@vidcastx/ui/components/command";
 import { Kbd } from "@vidcastx/ui/components/kbd";
 
+import type { SearchHit } from "#app/features/search";
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
 import { Thumbnail } from "#app/components/thumbnail";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
@@ -24,7 +25,6 @@ import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";
 import { navGroupsFor } from "#app/features/shell/constants/nav-items";
 import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-shortcut-label";
 import { shortcutHint } from "#app/features/shell/utils/shortcuts";
-import { videoQueryOptions } from "#app/features/videos";
 import { formatDuration } from "#app/lib/format";
 import { useDebouncedValue } from "#app/lib/use-debounced-value";
 
@@ -61,37 +61,33 @@ function ItemEnd({ label }: { label: string }) {
   return <CommandShortcut className="max-md:hidden">{hint ? <Kbd>{hint}</Kbd> : null}</CommandShortcut>;
 }
 
-/** A video the search found, with its poster from the (cached) video itself. */
+/** A video the search found. */
 function HitItem({
   value,
-  videoId,
-  title,
+  hit,
   detail,
   end,
   onSelect,
 }: {
   value: string;
-  videoId: string;
-  title: string;
+  hit: SearchHit;
   detail?: ReactNode;
   end?: ReactNode;
   onSelect: () => void;
 }) {
-  const { id: orgId } = useActiveOrg();
-  const video = useQuery(videoQueryOptions(orgId, videoId)).data;
   return (
-    <CommandItem value={value} data-video={videoId} onSelect={onSelect}>
-      {video?.thumbnailUrl ? (
-        <Thumbnail url={video.thumbnailUrl} className="w-12 rounded-sm" />
+    <CommandItem value={value} data-video={hit.videoId} onSelect={onSelect}>
+      {hit.thumbnailUrl ? (
+        <Thumbnail url={hit.thumbnailUrl} className="w-12 rounded-sm" />
       ) : (
         <span className="bg-media-placeholder flex aspect-video w-12 shrink-0 items-center justify-center rounded-sm">
           <Film01 />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate">{title}</span>
+        <span className="truncate">{hit.title}</span>
         <span className="text-muted-foreground truncate text-xs font-normal">
-          {detail ?? (video ? formatDuration(video.duration) : null)}
+          {detail ?? formatDuration(hit.duration)}
         </span>
       </span>
       {end}
@@ -158,8 +154,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                 <HitItem
                   key={hit.videoId}
                   value={`${HIT_PREFIX}title:${hit.videoId}`}
-                  videoId={hit.videoId}
-                  title={hit.title}
+                  hit={hit}
                   onSelect={() => {
                     run(() => {
                       void navigate({ to: "/videos/$videoId", params: { videoId: hit.videoId } });
@@ -175,8 +170,7 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
                 <HitItem
                   key={`${hit.videoId}:${String(hit.startSeconds)}`}
                   value={`${HIT_PREFIX}said:${hit.videoId}:${String(hit.startSeconds)}`}
-                  videoId={hit.videoId}
-                  title={hit.title}
+                  hit={hit}
                   detail={`“${hit.snippet ?? ""}”`}
                   end={<CommandShortcut className="tabular-nums">{formatDuration(hit.startSeconds)}</CommandShortcut>}
                   onSelect={() => {

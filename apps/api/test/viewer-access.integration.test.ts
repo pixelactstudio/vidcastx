@@ -202,6 +202,23 @@ describe("GET /api/v1/playback/:playbackId/page", () => {
     expect(data?.access).toBe("public");
   });
 
+  it("gives a public video's branding before it is ready, and says nothing of any other", async () => {
+    const owner = await createSession();
+    await api.v1.organization.settings.patch({ brandName: "Acme Academy" }, { headers: owner.headers });
+    const page = async (overrides: Parameters<typeof insertVideo>[1]) => {
+      const video = await insertVideo(owner.orgId, { visibility: "public", ...overrides });
+      return api.v1.playback({ playbackId: video.playbackId }).page.get();
+    };
+
+    for (const status of ["queued", "processing", "failed"] as const) {
+      expect((await page({ status })).data).toMatchObject({ access: "public", branding: { name: "Acme Academy" } });
+    }
+    expect((await page({ status: "processing", visibility: "private" })).status).toBe(404);
+    expect((await page({ status: "draft" })).status).toBe(404);
+    expect((await page({ status: "failed", deletedAt: new Date() })).status).toBe(404);
+    expect((await page({ status: "ready", takenDownAt: new Date() })).status).toBe(404);
+  });
+
   it("answers 404 for an unknown playback ID", async () => {
     expect((await api.v1.playback({ playbackId: "pb_doesnotexist" }).page.get()).status).toBe(404);
   });

@@ -29,8 +29,9 @@ const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const DOWNLOAD_OPTIONS = [
   { value: "none", label: "None" },
+  { value: "video-only", label: "MP4" },
+  { value: "audio-only", label: "M4A" },
   { value: "capped-1080p", label: "MP4 and M4A" },
-  { value: "audio-only", label: "M4A audio only" },
 ] as const;
 
 const RESOLUTIONS = [

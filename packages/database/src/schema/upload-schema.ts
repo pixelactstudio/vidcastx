@@ -48,7 +48,11 @@ export const uploads = pgTable(
       .notNull(),
   },
   (table) => [
-    index("upload_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
+    index("upload_orgId_createdAt_id_idx").on(
+      table.orgId,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     // The timeout job looks for waiting uploads past their expiry.
     index("upload_status_expiresAt_idx").on(table.status, table.expiresAt),
     // Deleting a video sets this to null: without an index every delete scans the table.

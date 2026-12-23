@@ -10,7 +10,7 @@ export const MIN_CLIP_SECONDS = 1;
 
 /** `""` follows the organization's default (downloads) or the transcoder's (resolution). */
 export const MediaSettingsSchema = z.object({
-  mp4Support: z.enum(["", "none", "capped-1080p", "audio-only"]),
+  mp4Support: z.enum(["", "none", "capped-1080p", "video-only", "audio-only"]),
   maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
   encodingPreset: z.enum(["", "economy", "standard", "high"]),
   /** Seconds into the video to take the poster at, as `0:14` or seconds; `""` is automatic. */

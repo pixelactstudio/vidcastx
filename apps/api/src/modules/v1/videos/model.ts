@@ -181,10 +181,13 @@ export const VideoResponse = t.Composite([
  * A choice of `mp4Support`, as requests send it. Literals, not t.UnionEnum: Elysia fills an enum's
  * first value in as a default, so every update leaving it out would turn downloads off.
  */
-export const Mp4SupportInput = t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("audio-only")], {
-  description:
-    "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `audio-only`: the M4A only; `none`: no downloads",
-});
+export const Mp4SupportInput = t.Union(
+  [t.Literal("none"), t.Literal("capped-1080p"), t.Literal("video-only"), t.Literal("audio-only")],
+  {
+    description:
+      "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `video-only`: the MP4 only; `audio-only`: the M4A only; `none`: no downloads",
+  },
+);
 
 /** A choice of `maxResolution`, as requests send it. */
 export const MaxResolutionInput = t.Union([t.Literal(720), t.Literal(1080), t.Literal(1440), t.Literal(2160)], {
@@ -620,6 +623,9 @@ export const InsightsResponse = t.Object({
   ),
   transcript: t.Nullable(
     t.Object({
+      source: t.Union([t.Literal("speech"), t.Literal("captions")], {
+        description: "`speech`: speech-to-text wrote it; `captions`: it is read from the uploaded captions",
+      }),
       language: t.String(),
       confidence: t.Nullable(
         t.Integer({ description: "0 to 100: how sure speech-to-text was; null when the model does not say" }),
@@ -726,6 +732,9 @@ export const VideoDetailResponse = t.Composite([
         {
           id: t.String(),
           status: t.UnionEnum(videoStatusEnum.enumValues),
+          filename: t.Nullable(
+            t.String({ description: "Name of the new file; null for a replacement started before names were kept" }),
+          ),
           failureReason: t.Nullable(t.String()),
         },
         { description: "A new file on its way (MKT-44); the video keeps playing its current file until it is ready" },

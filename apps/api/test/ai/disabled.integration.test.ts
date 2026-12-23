@@ -11,7 +11,7 @@ import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
@@ -126,12 +126,19 @@ describe("with no AI provider configured", () => {
 
   it("still searches the library by title", async () => {
     const session = await createSession();
-    const video = await insertVideo(session.orgId, { status: "ready", title: "Quarterly 100% review_final" });
+    const video = await insertVideo(session.orgId, {
+      status: "ready",
+      title: "Quarterly 100% review_final",
+      duration: 90,
+    });
+    await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
     await insertVideo(session.orgId, { status: "ready", title: "Something else" });
 
     const { data } = await api.v1.search.get({ query: { q: "100% review_" }, headers: session.headers });
     expect(data?.mode).toBe("text");
     expect(data?.results.map((r) => [r.videoId, r.startSeconds, r.snippet])).toEqual([[video.id, 0, null]]);
+    expect(data?.results[0]).toMatchObject({ duration: 90, thumbnailUrl: expect.stringContaining(video.id) as string });
+    expect(new Date(data?.results[0]?.createdAt ?? 0)).toEqual(video.createdAt);
 
     // `%` and `_` are literal, not wildcards.
     const wildcard = await api.v1.search.get({ query: { q: "Quarterly%final" }, headers: session.headers });

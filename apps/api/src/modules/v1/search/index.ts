@@ -5,6 +5,8 @@ import { RateLimiter } from "@server/modules/internal/rate-limiter";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
+import { listFacts } from "../videos/list-facts";
+
 const SearchQuery = t.Object({
   q: t.String({ minLength: 1, maxLength: 500, description: "What to look for" }),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, default: 10 })),
@@ -45,6 +47,9 @@ const SearchResponse = t.Object({
       videoId: t.String(),
       title: t.String(),
       playbackId: t.String(),
+      createdAt: t.Date({ description: "When the video was created" }),
+      duration: t.Nullable(t.Number({ description: "The video's length in seconds" })),
+      thumbnailUrl: t.Nullable(t.String({ description: "The video's poster; may expire after an hour" })),
       startSeconds: t.Number({ description: "Where the match starts; seek the player here" }),
       endSeconds: t.Nullable(t.Number()),
       snippet: t.Nullable(
@@ -81,10 +86,10 @@ export const searchController = new Elysia({ prefix: "/search", name: "search-co
         set.headers["retry-after"] = "60";
         return status(429, { error: "Too many searches. Try again in a minute." });
       }
-      return searchLibrary(principal.orgId, query.q.trim(), {
+      const found = await searchLibrary(principal.orgId, query.q.trim(), {
         limit: query.limit ?? 10,
         folderId: query.folderId,
-        folderIds: principal.folderIds,
+        caller: principal,
         createdAfter: query.createdAfter ? new Date(query.createdAfter) : undefined,
         createdBefore: query.createdBefore ? new Date(query.createdBefore) : undefined,
         groupBy: query.groupBy,
@@ -92,6 +97,13 @@ export const searchController = new Elysia({ prefix: "/search", name: "search-co
         match: query.match,
         cursor: query.cursor,
       });
+      const facts = await listFacts(found.results.map((hit) => hit.videoId));
+      // Without facts, the video was deleted since the search found it.
+      const results = found.results.flatMap((hit) => {
+        const video = facts.get(hit.videoId);
+        return video ? [{ ...hit, ...video }] : [];
+      });
+      return { ...found, results };
     },
     {
       detail: operation("Search", "Search the library", {

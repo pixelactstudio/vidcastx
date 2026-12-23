@@ -1,9 +1,4 @@
-import type { CSSProperties } from "react";
-
 import type { AppPlayerOptions } from "#app/components/app-player";
-
-/** Inline theme variables: the shadcn tokens a branded page overrides. */
-export type ThemeVariables = CSSProperties & Partial<Record<"--primary" | "--primary-foreground" | "--ring", string>>;
 
 /** The organization's branding, as the page settings carry it. */
 export interface PageBranding {
@@ -39,26 +34,4 @@ export function brandedPlayerOptions(
   const color = branding?.playerColor;
   if (options.accentColor !== undefined || !color) return options;
   return { ...options, accentColor: color };
-}
-
-const HEX_COLOR = /^#[\da-f]{6}$/i;
-
-/** An 8-bit sRGB channel as linear light. WCAG's 0.03928 threshold falls between 10 and 11 out of 255. */
-function linear(channel: number): number {
-  const value = channel / 255;
-  return channel <= 10 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
-
-/** Black or white, whichever reads better on a `#rrggbb` colour (WCAG relative luminance). */
-function textOn(color: string): string {
-  const rgb = Number.parseInt(color.slice(1), 16);
-  const luminance = 0.2126 * linear((rgb >> 16) & 255) + 0.7152 * linear((rgb >> 8) & 255) + 0.0722 * linear(rgb & 255);
-  return luminance > 0.179 ? "#000000" : "#ffffff";
-}
-
-/** The theme variables a page sets for the organization's accent: buttons and focus rings take it. */
-export function accentVariables(accentColor: string | null | undefined): ThemeVariables {
-  if (!accentColor || !HEX_COLOR.test(accentColor)) return {};
-  const color = accentColor.toLowerCase();
-  return { "--primary": color, "--primary-foreground": textOn(color), "--ring": color };
 }

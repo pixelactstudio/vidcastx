@@ -9,6 +9,7 @@ import { Elysia, t } from "elysia";
 
 import type { HoldNote } from "./service";
 import { ExportResponse } from "../exports/model";
+import { listFacts } from "../videos/list-facts";
 import {
   heldVideos,
   MAX_HOLD_VIDEOS,
@@ -68,6 +69,7 @@ const DiscoveryMatch = t.Object({
   inMetadata: t.Boolean({ description: "The title or description matched." }),
   inTranscript: t.Boolean({ description: "A transcript matched." }),
   held: t.Boolean({ description: "The video has a legal hold of its own." }),
+  thumbnailUrl: t.Nullable(t.String()),
 });
 
 /** One audit event for a change to the holds of many videos. */
@@ -195,7 +197,12 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
     "/discovery",
     async function searchForDiscovery({ principal, query }) {
       const matches = await discoverVideos(principal.orgId, query.q, DISCOVERY_PAGE + 1);
-      return { data: matches.slice(0, DISCOVERY_PAGE), more: matches.length > DISCOVERY_PAGE };
+      const shown = matches.slice(0, DISCOVERY_PAGE);
+      const facts = await listFacts(shown.map((match) => match.id));
+      return {
+        data: shown.map((match) => ({ ...match, thumbnailUrl: facts.get(match.id)?.thumbnailUrl ?? null })),
+        more: matches.length > DISCOVERY_PAGE,
+      };
     },
     {
       requireManager: true,

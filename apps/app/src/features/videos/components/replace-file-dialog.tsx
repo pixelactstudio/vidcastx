@@ -69,13 +69,18 @@ export function ReplacementNotice({ videoId, replacement, canManage }: Replaceme
       <Notice kind={failed ? "error" : "info"} title={noticeTitle(replacement.status)} action={action()}>
         {failed
           ? [replacement.failureReason, "The video keeps playing its current file."].filter(Boolean).join(" ")
-          : "The video keeps playing its current file until the new one is ready."}
+          : [
+              replacement.filename && `${replacement.filename}.`,
+              "The video keeps playing its current file until the new one is ready.",
+            ]
+              .filter(Boolean)
+              .join(" ")}
       </Notice>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
         title="Cancel the replacement?"
-        description="The new file is deleted. The video keeps its current file."
+        description={`${replacement.filename ?? "The new file"} is deleted. The video keeps its current file.`}
         cancelLabel="Keep it"
         confirmLabel="Cancel replacement"
         destructive

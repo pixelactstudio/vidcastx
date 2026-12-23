@@ -1,3 +1,4 @@
+import { renderToString } from "react-dom/server";
 // @vitest-environment jsdom
 import { render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -39,6 +40,15 @@ describe("LocalDate (WEB-34)", () => {
     const time = screen.getByText("Dec 8, 2026");
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("datetime", "2026-12-08T10:00:00.000Z");
+  });
+
+  test("shows UTC in the server's HTML and the viewer's zone after hydration", () => {
+    const format = vi.spyOn(Date.prototype, "toLocaleDateString");
+    renderToString(<LocalDate value="2026-12-08T10:00:00.000Z" />);
+    expect(format).toHaveBeenLastCalledWith("en-US", expect.objectContaining({ timeZone: "UTC" }));
+    render(<LocalDate value="2026-12-08T10:00:00.000Z" />);
+    expect(format).toHaveBeenLastCalledWith("en-US", expect.objectContaining({ timeZone: undefined }));
+    format.mockRestore();
   });
 
   test("shows a dash for a missing date", () => {

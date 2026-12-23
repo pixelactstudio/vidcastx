@@ -1,4 +1,4 @@
-import type { VidcastxPlayerHandle, VidcastxPlayerOptions } from "@vidcastx/player/react";
+import type { VidcastxPlayerHandle, VidcastxPlayerOptions, VidcastxPlayerProps } from "@vidcastx/player/react";
 import type { Ref } from "react";
 
 import { VidcastxPlayer } from "@vidcastx/player/react";
@@ -34,6 +34,13 @@ interface AppPlayerProps {
   /** Count a view when playback starts. Off for the dashboard's previews, so the team does not inflate its own counts. */
   countViews?: boolean;
   options?: AppPlayerOptions;
+  /** A live stream moved to another state. */
+  onLiveStateChange?: VidcastxPlayerProps["onLiveStateChange"];
+  /** The viewer picked a row the page put into the settings menu. */
+  onMenuAction?: VidcastxPlayerProps["onMenuAction"];
+  onResumeChoice?: VidcastxPlayerProps["onResumeChoice"];
+  /** The viewer picked "Up next". */
+  onNext?: VidcastxPlayerProps["onNext"];
 }
 
 /**
@@ -54,6 +61,10 @@ export function AppPlayer({
   fill = false,
   countViews = true,
   options = {},
+  onLiveStateChange,
+  onMenuAction,
+  onResumeChoice,
+  onNext,
 }: AppPlayerProps) {
   return (
     <VidcastxPlayer
@@ -67,6 +78,10 @@ export function AppPlayer({
       onEnded={onEnded}
       onPause={onPause}
       onPlay={onPlay}
+      onLiveStateChange={onLiveStateChange}
+      onMenuAction={onMenuAction}
+      onResumeChoice={onResumeChoice}
+      onNext={onNext}
       disableTracking={options.disableTracking === true || !countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(

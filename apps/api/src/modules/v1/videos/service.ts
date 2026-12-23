@@ -40,15 +40,17 @@ import type { ReplacedMedia } from "../media/replace";
 import type { MediaReport } from "../media/reports";
 import type { OrgDefaults } from "../organization-settings/service";
 import type { CaptionStatus } from "./accessibility";
+import type { Onlooker } from "./folder-filter";
 import type { ListCursor } from "./list-cursor";
 import { deleteReplacedMedia, swapReplacement } from "../media/replace";
 import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
 import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
+import { aspectRatioOf } from "./aspect-ratio";
 import { callerFields } from "./caller-fields";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
-import { inFolders } from "./folder-filter";
+import { shownTo } from "./folder-filter";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
 import { PRESENTED_RELATIONS, presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
@@ -123,8 +125,6 @@ export interface ListVideosOptions {
   cursor?: ListCursor;
   status?: Video["status"];
   folderId?: string;
-  /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
-  folderIds?: readonly string[] | null;
   externalId?: string;
   /** Matches titles, IDs, external IDs and tags. */
   q?: string;
@@ -429,7 +429,7 @@ export const VideoService = {
    * or by `cursor` (keyset on the sort time and id); `nextCursor` is set
    * whenever more rows follow, whichever was used.
    */
-  async listByOrg(principal: Pick<Principal, "orgId" | "role" | "userId">, query: ListVideosOptions) {
+  async listByOrg(principal: Pick<Principal, "orgId" | "role" | "userId" | "folderIds">, query: ListVideosOptions) {
     const { orgId } = principal;
     const sortColumn = query.trashed ? videos.deletedAt : videos.createdAt;
     const filters = and(
@@ -439,7 +439,7 @@ export const VideoService = {
       isNull(videos.replacesVideoId),
       query.status ? eq(videos.status, query.status) : undefined,
       query.folderId ? eq(videos.folderId, query.folderId) : undefined,
-      inFolders(query.folderIds),
+      shownTo(principal),
       query.externalId ? eq(videos.externalId, query.externalId) : undefined,
       query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
       query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
@@ -490,14 +490,14 @@ export const VideoService = {
   },
 
   /**
-   * The organization's tags outside the trash, most used first (at most 500); only those of
-   * `folderIds` for someone limited to some folders.
+   * The organization's tags outside the trash, most used first (at most 500), counting the
+   * videos the caller is shown.
    */
-  async tagCounts(orgId: string, folderIds: readonly string[] | null): Promise<{ tag: string; count: number }[]> {
+  async tagCounts(caller: Onlooker & Pick<Principal, "orgId">): Promise<{ tag: string; count: number }[]> {
     const result = await db.execute<{ tag: string; count: number }>(sql`
       SELECT tag, count(*)::int AS count
       FROM ${videos}, unnest(${videos.tags}) AS tag
-      WHERE ${and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), inFolders(folderIds))}
+      WHERE ${and(eq(videos.orgId, caller.orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), shownTo(caller))}
       GROUP BY tag
       ORDER BY count DESC, tag ASC
       LIMIT 500`);
@@ -629,7 +629,12 @@ export const VideoService = {
    */
   async getVideoFor(videoId: string, principal: Pick<Principal, "orgId" | "folderIds">) {
     const video = await VideoService.getVideoIfOwner(videoId, principal.orgId);
-    return video && inFolderScope(principal.folderIds, video.folderId) ? video : null;
+    if (!video || principal.folderIds === null) return video;
+    // A file replacement (MKT-44) is in no folder itself: it is where the video it replaces is.
+    const placed = video.replacesVideoId
+      ? await db.query.videos.findFirst({ columns: { folderId: true }, where: eq(videos.id, video.replacesVideoId) })
+      : video;
+    return placed && inFolderScope(principal.folderIds, placed.folderId) ? video : null;
   },
 
   /** The refusal for an upload operation on a video that is no longer a draft, or null while it is one. */
@@ -906,7 +911,11 @@ export const VideoService = {
       const before = info.worker === undefined ? video.transcodeInfo : { startedAt: new Date().toISOString() };
       await tx
         .update(videos)
-        .set({ transcodeInfo: { ...before, ...info }, duration })
+        .set({
+          transcodeInfo: { ...before, ...info },
+          duration,
+          aspectRatio: info.source && aspectRatioOf(info.source),
+        })
         .where(eq(videos.id, videoId));
       if (playbackKey !== undefined) await VideoService.addProcessingAssets(videoId, { playbackKey }, tx);
       return { ok: true as const, playbackId: video.playbackId };

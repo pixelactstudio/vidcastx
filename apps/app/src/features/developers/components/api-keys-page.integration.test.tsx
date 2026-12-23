@@ -91,7 +91,7 @@ async function startKey(user: Awaited<ReturnType<typeof renderInApp>>["user"], n
 }
 
 /** Picks a level for one resource in the access table. */
-function accessFor(dialog: ReturnType<typeof within>, resource: string, level: string) {
+function accessFor(dialog: Awaited<ReturnType<typeof startKey>>, resource: string, level: string) {
   return within(dialog.getByRole("radiogroup", { name: resource })).getByRole("radio", { name: level });
 }
 

@@ -18,6 +18,9 @@ export function staticRenditionNamesFor(support: Mp4Support): StaticRenditionNam
     case "capped-1080p": {
       return ["highest.mp4", "audio.m4a"];
     }
+    case "video-only": {
+      return ["highest.mp4"];
+    }
     case "audio-only": {
       return ["audio.m4a"];
     }

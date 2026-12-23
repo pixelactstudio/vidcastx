@@ -1,5 +1,6 @@
 import type { Setting, SettingKey } from "../core/settings";
 import type { IconName } from "./icons";
+import { menuKeyAction } from "../core/menu-keys";
 import { formatTimestamp } from "../core/tracks";
 import { iconMarkup } from "./icons";
 
@@ -9,6 +10,8 @@ export interface MenuContent {
   chapters: readonly { text: string; startTime: number }[];
   /** The chapter playing now; -1 for none. */
   chapter: number;
+  /** The labels of the host's link rows (the `menu-links` attribute), above its own row. */
+  links: readonly string[];
   /** The label of the host's own row (the `menu-action` attribute); null for none. */
   action: string | null;
 }
@@ -17,38 +20,17 @@ export interface MenuContent {
 export type MenuChoice =
   | { kind: "setting"; key: SettingKey; value: string }
   | { kind: "chapter"; startTime: number }
-  | { kind: "action" };
+  | { kind: "action"; label: string };
 
 export type MenuView = "settings" | "chapters" | SettingKey;
 
-const EMPTY: MenuContent = { settings: [], chapters: [], chapter: -1, action: null };
+const EMPTY: MenuContent = { settings: [], chapters: [], chapter: -1, links: [], action: null };
 const ICONS: Record<SettingKey, IconName> = {
   captions: "captions",
   audio: "audio",
   quality: "quality",
   speed: "speed",
 };
-
-/** Where an arrow, Home or End key moves focus among `last + 1` items; null for other keys. */
-function nextIndex(key: string, focused: number, last: number): number | null {
-  switch (key) {
-    case "ArrowDown": {
-      return focused >= last ? 0 : focused + 1;
-    }
-    case "ArrowUp": {
-      return focused <= 0 ? last : focused - 1;
-    }
-    case "Home": {
-      return 0;
-    }
-    case "End": {
-      return last;
-    }
-    default: {
-      return null;
-    }
-  }
-}
 
 function span(className: string, text: string): HTMLSpanElement {
   const element = document.createElement("span");
@@ -76,7 +58,7 @@ function iconButton(className: string, icon: IconName, label: string): HTMLButto
 
 /**
  * The menu of `<vidcastx-player>`: the settings (captions, audio, quality, speed and the host's own
- * row), each with a page of its own, or the chapters. A popup over a wide player; over a small one
+ * rows), each with a page of its own, or the chapters. A popup over a wide player; over a small one
  * it covers the picture and has a close button. Arrow keys, Home and End move between the rows,
  * right opens a page, left and Escape go back or close, and focus returns to the button that opened it.
  */
@@ -174,14 +156,12 @@ export class VidcastxMenuElement extends HTMLElement {
         this.#focusStart();
       }),
     );
-    const { action } = this.#content;
-    if (action !== null) {
-      rows.push(
-        this.#row("flag", action, "", () => {
-          this.#pick({ kind: "action" });
-        }),
-      );
-    }
+    const { links, action } = this.#content;
+    const pick = (label: string) => () => {
+      this.#pick({ kind: "action", label });
+    };
+    rows.push(...links.map((label) => this.#command("link", label, pick(label))));
+    if (action !== null) rows.push(this.#row("flag", action, "", pick(action)));
     this.#render("Settings", rows);
   }
 
@@ -256,6 +236,15 @@ export class VidcastxMenuElement extends HTMLElement {
     return item;
   }
 
+  /** A row that does something at once: an icon and a label, no page behind it. */
+  #command(icon: IconName, label: string, activate: () => void): HTMLButtonElement {
+    const item = this.#item(label, "");
+    item.setAttribute("role", "menuitem");
+    item.prepend(iconElement(icon));
+    item.addEventListener("click", activate);
+    return item;
+  }
+
   #choice(label: string, note: string, checked: boolean, activate: () => void): HTMLButtonElement {
     const item = this.#item(label, note);
     item.setAttribute("role", "menuitemradio");
@@ -307,24 +296,22 @@ export class VidcastxMenuElement extends HTMLElement {
     // The player's own shortcuts (Space plays, arrows seek) stay out of the menu.
     event.stopPropagation();
     const view = this.#view;
-    const inPage = view !== "settings" && view !== "chapters";
+    const page = view === "settings" || view === "chapters" ? null : view;
     const active = this.#active();
-    if (event.key === "Escape" || (event.key === "ArrowLeft" && inPage)) {
-      event.preventDefault();
-      if (inPage) this.#back(view);
-      else this.close(true);
-      return;
-    }
-    if (event.key === "ArrowRight" && active && "submenu" in active.dataset) {
-      event.preventDefault();
-      active.click();
-      return;
-    }
     const buttons = this.#buttons();
-    const next = nextIndex(event.key, active ? buttons.indexOf(active) : -1, buttons.length - 1);
-    if (next === null) return;
+    const action = menuKeyAction(event.key, {
+      page: page !== null,
+      submenu: active !== null && "submenu" in active.dataset,
+      focused: active ? buttons.indexOf(active) : -1,
+      count: buttons.length,
+    });
+    if (action === null) return;
     event.preventDefault();
-    buttons[next]?.focus();
+    if (action === "open") active?.click();
+    else if (action === "leave") {
+      if (page) this.#back(page);
+      else this.close(true);
+    } else buttons[action]?.focus();
   }
 }
 

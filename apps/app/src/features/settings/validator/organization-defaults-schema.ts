@@ -27,7 +27,7 @@ export const VideoDefaultsSchema = z.object({
 export type VideoDefaultsValues = z.infer<typeof VideoDefaultsSchema>;
 
 export const MediaDefaultsSchema = z.object({
-  defaultMp4Support: z.enum(["none", "capped-1080p", "audio-only"]),
+  defaultMp4Support: z.enum(["none", "capped-1080p", "video-only", "audio-only"]),
   /** "" is the transcoder's own `TRANSCODE_MAX_HEIGHT`. */
   maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
   encodingPreset: z.enum(["economy", "standard", "high"]),

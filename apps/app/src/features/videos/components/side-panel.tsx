@@ -1,17 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SearchLg } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Input } from "@vidcastx/ui/components/input";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
+import { Tabs, TabsContent } from "@vidcastx/ui/components/tabs";
 import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ChaptersList } from "#app/components/chapters-list";
+import { PanelLines, PanelMessage, PanelSearch, PanelTabs } from "#app/components/panel";
 import { StoryboardFrame } from "#app/components/storyboard-frame";
 import { TranscriptList } from "#app/components/transcript-list";
 import { useActiveOrg } from "#app/features/organizations";
@@ -20,7 +17,7 @@ import { ChaptersEditor } from "#app/features/videos/components/chapters-editor"
 import { SummaryEditor } from "#app/features/videos/components/summary-editor";
 import { SummaryPanel } from "#app/features/videos/components/summary-panel";
 import { useStoryboard } from "#app/features/videos/hooks/use-storyboard";
-import { languageName } from "#app/features/videos/utils/ai-status";
+import { transcriptOrigin } from "#app/features/videos/utils/ai-status";
 import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { activeIndexAt } from "#app/lib/timeline";
 
@@ -32,31 +29,6 @@ const PANEL_TAB_LABELS: Record<PanelTab, string> = {
   chapters: "Chapters",
   summary: "Summary",
 };
-
-function Message({ title, text, children }: { title: string; text: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-12 text-center md:px-8">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-foreground text-sm font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-sm">{text}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Lines() {
-  return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-5 py-2 md:px-3">
-      {["w-full", "w-4/5", "w-full", "w-3/4", "w-full", "w-2/3"].map((width, index) => (
-        <div key={index} className="flex gap-3">
-          <Skeleton className="h-3 w-9 shrink-0" />
-          <Skeleton className={cn("h-3", width)} />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** The button at the foot of a view that opens its editor. */
 function EditButton({ children, onClick }: { children: string; onClick: () => void }) {
@@ -75,11 +47,6 @@ interface ViewProps {
   onSeek: (seconds: number) => void;
 }
 
-function transcriptOrigin(transcript: NonNullable<VideoInsights["transcript"]>): string {
-  const spoken = `Transcribed from ${languageName(transcript.language)}`;
-  return transcript.confidence === null ? spoken : `${spoken} · ${String(transcript.confidence)}% confidence`;
-}
-
 function TranscriptView({
   video,
   insights,
@@ -94,18 +61,18 @@ function TranscriptView({
 
   if (!available) {
     return insights.status === "disabled" ? (
-      <Message
+      <PanelMessage
         title="No transcript"
         text="AI is not configured on this server. You can still upload captions in Captions and AI."
       />
     ) : (
-      <Message title="No transcript yet" text="Run the AI in Captions and AI, or upload captions there." />
+      <PanelMessage title="No transcript yet" text="Run the AI in Captions and AI, or upload captions there." />
     );
   }
-  if (transcript.isPending) return <Lines />;
+  if (transcript.isPending) return <PanelLines />;
   if (transcript.isError) {
     return (
-      <Message title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
+      <PanelMessage title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
         <Button
           variant="outline"
           size="sm"
@@ -115,7 +82,7 @@ function TranscriptView({
         >
           Try again
         </Button>
-      </Message>
+      </PanelMessage>
     );
   }
 
@@ -129,11 +96,11 @@ function TranscriptView({
         {wanted === "" ? "" : `${String(found)} ${found === 1 ? "line" : "lines"} found`}
       </p>
       {found === 0 ? (
-        <Message title={`No line has “${wanted}”`} text="Try another word.">
+        <PanelMessage title={`No line has “${wanted}”`} text="Try another word.">
           <Button variant="outline" size="sm" onClick={onClearSearch}>
             Clear search
           </Button>
-        </Message>
+        </PanelMessage>
       ) : (
         <TranscriptList
           segments={transcript.data.segments}
@@ -173,7 +140,7 @@ function ChaptersView({ video, insights, canEdit, currentTime, onSeek }: ViewPro
   }
   if (chapters.length === 0) {
     return (
-      <Message
+      <PanelMessage
         title="No chapters yet"
         text={
           insights.status === "disabled"
@@ -182,7 +149,7 @@ function ChaptersView({ video, insights, canEdit, currentTime, onSeek }: ViewPro
         }
       >
         {canEdit ? <EditButton onClick={edit}>Add chapters</EditButton> : null}
-      </Message>
+      </PanelMessage>
     );
   }
   return (
@@ -225,7 +192,7 @@ function SummaryView({ video, insights, canEdit }: ViewProps) {
   }
   if (!summary && aiTags.length === 0 && extraction === null) {
     return (
-      <Message
+      <PanelMessage
         title="No summary yet"
         text={
           insights.status === "disabled"
@@ -234,7 +201,7 @@ function SummaryView({ video, insights, canEdit }: ViewProps) {
         }
       >
         {canEdit ? <EditButton onClick={edit}>Write a summary</EditButton> : null}
-      </Message>
+      </PanelMessage>
     );
   }
   return (
@@ -269,14 +236,20 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
   const body = () => {
     if (!ready) {
       return view.video.takenDownAt ? (
-        <Message title="Not shown" text="Chapters, summary and transcript come back when you reinstate the video." />
+        <PanelMessage
+          title="Not shown"
+          text="Chapters, summary and transcript come back when you reinstate the video."
+        />
       ) : (
-        <Message title="Not ready yet" text="Chapters, summary and transcript appear once the video is ready." />
+        <PanelMessage title="Not ready yet" text="Chapters, summary and transcript appear once the video is ready." />
       );
     }
     if (insights.isError) {
       return (
-        <Message title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
+        <PanelMessage
+          title="The transcript could not be loaded"
+          text="The server did not answer. The film still plays."
+        >
           <Button
             variant="outline"
             size="sm"
@@ -286,10 +259,10 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
           >
             Try again
           </Button>
-        </Message>
+        </PanelMessage>
       );
     }
-    if (!insights.data) return <Lines />;
+    if (!insights.data) return <PanelLines />;
     const props = { ...view, insights: insights.data };
     if (tab === "chapters") return <ChaptersView {...props} />;
     if (tab === "summary") return <SummaryView {...props} />;
@@ -319,48 +292,21 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
           !searchable && "md:pb-0.5",
         )}
       >
-        <TabsList
-          aria-label="What the video says"
-          className="bg-segment-track gap-0.5 rounded-lg p-0.5 shadow-none md:gap-1 md:rounded-none md:bg-transparent md:p-0"
-        >
-          {PANEL_TABS.map((item) => (
-            <TabsTrigger
-              key={item}
-              value={item}
-              className="data-active:bg-segment-thumb md:data-active:bg-accent h-8 items-center rounded-md border-0 px-3 max-md:flex-1 max-md:data-active:shadow-xs md:h-9 pointer-coarse:pt-0"
-            >
-              {PANEL_TAB_LABELS[item]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <PanelTabs tabs={PANEL_TABS.map((value) => ({ value, label: PANEL_TAB_LABELS[value] }))} phoneSegments />
         {searchable ? (
-          <div className="flex items-center gap-2 md:pb-1">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search transcript</span>
-              <SearchLg
-                aria-hidden
-                className="text-icon pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-              />
-              <Input
-                type="search"
-                placeholder="Search transcript"
-                value={query}
-                className="pl-8.5 md:border-transparent md:bg-transparent md:shadow-none pointer-coarse:h-11"
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                }}
-              />
-            </label>
-            {onEditCaptions ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="md:text-muted-foreground md:border-transparent md:bg-transparent md:shadow-none pointer-coarse:h-11"
-                onClick={onEditCaptions}
-              >
-                Edit captions
-              </Button>
-            ) : null}
+          <div className="md:pb-1">
+            <PanelSearch value={query} onChange={setQuery} phoneBoxed>
+              {onEditCaptions ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="md:text-muted-foreground md:border-transparent md:bg-transparent md:shadow-none pointer-coarse:h-11"
+                  onClick={onEditCaptions}
+                >
+                  Edit captions
+                </Button>
+              ) : null}
+            </PanelSearch>
           </div>
         ) : null}
       </div>

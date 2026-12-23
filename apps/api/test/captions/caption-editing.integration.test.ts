@@ -19,6 +19,41 @@ async function readyVideo(session: TestSession) {
   return insertVideo(session.orgId, { status: "ready", visibility: "public", duration: 60 });
 }
 
+describe("a transcript read from uploaded captions", () => {
+  it("stands in for a missing one, for the team and for viewers", async () => {
+    const owner = await createSession();
+    const video = await readyVideo(owner);
+    const captions = `/videos/${video.id}/captions`;
+    const transcript = async (path: string) => call("GET", path, { headers: owner.headers });
+    expect((await transcript(`/videos/${video.id}/transcript`)).status).toBe(404);
+
+    const vtt =
+      "WEBVTT\n\n00:01.000 --> 00:02.000\n<v Ada>Hello <i>there</i>\n\n00:03.000 --> 00:04.500\nSalt &amp;\npepper\n";
+    await call("POST", captions, { headers: owner.headers, body: { language: "nl", srt: SRT } });
+    await call("POST", captions, { headers: owner.headers, body: { language: "en", vtt } });
+    await call("PATCH", `${captions}/en`, { headers: owner.headers, body: { default: true } });
+
+    const expected = {
+      language: "en",
+      text: "Hello there Salt & pepper",
+      segments: [
+        { start: 1, end: 2, text: "Hello there" },
+        { start: 3, end: 4.5, text: "Salt & pepper" },
+      ],
+    };
+    expect(await (await transcript(`/videos/${video.id}/transcript`)).json()).toEqual(expected);
+    expect(await (await call("GET", `/playback/${video.playbackId}/transcript`)).json()).toEqual(expected);
+    expect(await (await transcript(`/videos/${video.id}/insights`)).json()).toMatchObject({
+      status: "disabled",
+      transcript: { source: "captions", language: "en", confidence: null },
+    });
+    expect(await (await transcript(`/videos/${video.id}`)).json()).toMatchObject({
+      accessibility: { transcript: true },
+    });
+    expect(await (await transcript("/accessibility/report")).json()).toMatchObject({ transcript: 1 });
+  });
+});
+
 describe("caption editing", () => {
   it("uploads SRT, reads and saves cues, and downloads both formats", async () => {
     const owner = await createSession();
@@ -93,7 +128,7 @@ describe("caption editing", () => {
     expect(text.split("\r\n")[0]).toBe(
       "video_id,title,playback_id,visibility,captions,transcript,audio_description,complete,created_at",
     );
-    expect(text).toContain(`${video.id},Fixture video,${video.playbackId},public,reviewed,false,not_needed,true,`);
+    expect(text).toContain(`${video.id},Fixture video,${video.playbackId},public,reviewed,true,not_needed,true,`);
   });
 
   it("lets members read cues but not save them", async () => {

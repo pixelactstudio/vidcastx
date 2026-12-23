@@ -35,7 +35,7 @@ export const playlists = pgTable(
       .notNull(),
   },
   (table) => [
-    index("playlist_orgId_createdAt_idx").on(table.orgId, table.createdAt.desc()),
+    index("playlist_orgId_createdAt_idx").on(table.orgId, table.createdAt.desc().nullsFirst()),
     index("playlist_createdBy_idx").on(table.createdBy),
   ],
 );

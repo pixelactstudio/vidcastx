@@ -10,6 +10,7 @@ import {
   watchHead,
   WatchPage,
 } from "#app/features/watch";
+import { themeColorMeta } from "#app/lib/viewer-theme";
 
 export const Route = createFileRoute("/v/$playbackId")({
   // `token` unlocks a signed video; the rest are player options (see the embed docs).
@@ -21,12 +22,14 @@ export const Route = createFileRoute("/v/$playbackId")({
     if (page.settings?.watchPage === false) throw notFound();
     return page;
   },
-  head: ({ loaderData }) =>
-    watchHead(
+  head: ({ loaderData }) => {
+    const head = watchHead(
       loaderData?.load,
       { appUrl: env.VITE_APP_URL, token: loaderData?.token },
       siteName(loaderData?.settings?.branding, env.VITE_PRODUCT_NAME),
-    ),
+    );
+    return { ...head, meta: [...head.meta, themeColorMeta(loaderData?.settings?.branding.accentColor)] };
+  },
   component: WatchRoute,
 });
 

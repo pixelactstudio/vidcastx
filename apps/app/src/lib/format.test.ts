@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   formatBytes,
@@ -95,9 +95,16 @@ describe("formatDate", () => {
     expect(formatDate("2026-12-08T20:00:00.000Z", "Australia/Sydney")).toBe("Dec 9, 2026");
   });
 
-  it("formats ISO strings and dates in UTC", () => {
-    expect(formatDate("2026-12-08T10:00:00.000Z")).toBe("Dec 8, 2026");
-    expect(formatDate(new Date("2026-01-02T00:00:00Z"))).toBe("Jan 2, 2026");
+  it("formats ISO strings and dates", () => {
+    expect(formatDate("2026-12-08T10:00:00.000Z", "UTC")).toBe("Dec 8, 2026");
+    expect(formatDate(new Date("2026-01-02T00:00:00Z"), "UTC")).toBe("Jan 2, 2026");
+  });
+
+  it("leaves the zone to the browser when none is given", () => {
+    const format = vi.spyOn(Date.prototype, "toLocaleDateString");
+    formatDate("2026-12-08T10:00:00.000Z");
+    expect(format).toHaveBeenLastCalledWith("en-US", expect.objectContaining({ timeZone: undefined }));
+    format.mockRestore();
   });
 
   it("shows a dash for missing or invalid dates", () => {

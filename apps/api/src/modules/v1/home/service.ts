@@ -13,7 +13,7 @@ import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { LiveStreamService } from "../live-streams/service";
 import { ReportService } from "../reports/service";
 import { captionStatusSql } from "../videos/accessibility-sql";
-import { inFolders } from "../videos/folder-filter";
+import { shownTo } from "../videos/folder-filter";
 import { stillUrl, toFailureCode, toFailureReason } from "../videos/presenter";
 import { VideoService } from "../videos/service";
 
@@ -32,9 +32,14 @@ const itemColumns = {
 
 type ItemRow = Pick<Video, keyof typeof itemColumns>;
 
-/** The videos outside the trash the caller may see. */
-function visible({ orgId, folderIds }: Principal): SQL | undefined {
-  return and(eq(videos.orgId, orgId), isNull(videos.deletedAt), isNull(videos.replacesVideoId), inFolders(folderIds));
+/** The videos outside the trash the caller is shown. */
+function visible(principal: Principal): SQL | undefined {
+  return and(
+    eq(videos.orgId, principal.orgId),
+    isNull(videos.deletedAt),
+    isNull(videos.replacesVideoId),
+    shownTo(principal),
+  );
 }
 
 /** Of those, the ones the caller may change (`canEditVideo`, in SQL): what needs their attention. */

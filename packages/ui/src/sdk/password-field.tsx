@@ -59,6 +59,7 @@ export function PasswordField({
         aria-invalid={invalid}
         aria-describedby={describedBy}
         onBlur={onBlur}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the page decides, for a dialog or a page with this one field
         autoFocus={autoFocus}
         placeholder={placeholder}
         className={cn(

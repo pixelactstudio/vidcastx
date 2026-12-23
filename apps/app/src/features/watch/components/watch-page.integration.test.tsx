@@ -15,7 +15,7 @@ const playback: PlaybackInfo = {
   description: "Costs and control",
   status: "ready",
   duration: 768,
-  resolution: "1920x1080",
+  resolution: "1080p",
   aspectRatio: "16:9",
   posterUrl: null,
   previewUrl: null,
@@ -71,5 +71,32 @@ describe("WatchPage", () => {
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Embed" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+  });
+
+  test("offers another account to someone who is not a member", async () => {
+    installFakeApi();
+    const page: ViewerPage = {
+      playbackId: "pb_talk",
+      load: { ok: false, failure: "members-only" },
+      settings: null,
+      token: undefined,
+    };
+    await renderInApp(<WatchPage page={page} startAt={undefined} onUnlock={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "This video is for members only" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in with another account" })).toBeVisible();
+  });
+
+  test("lets the viewer ask again for a video that is not ready", async () => {
+    installFakeApi();
+    const page: ViewerPage = {
+      playbackId: "pb_talk",
+      load: { ok: false, failure: "not-ready" },
+      settings: null,
+      token: undefined,
+    };
+    await renderInApp(<WatchPage page={page} startAt={undefined} onUnlock={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });

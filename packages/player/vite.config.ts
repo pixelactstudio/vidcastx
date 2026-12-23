@@ -44,7 +44,12 @@ export default defineConfig(({ command, mode }) => {
       target: "es2022",
       minify: false,
       lib: {
-        entry: { index: src("index.ts"), react: src("react.ts"), embed: src("embed.ts") },
+        entry: {
+          index: src("index.ts"),
+          react: src("react.ts"),
+          embed: src("embed.ts"),
+          "text-on": src("core/text-on.ts"),
+        },
         formats: ["es"],
       },
       rollupOptions: {

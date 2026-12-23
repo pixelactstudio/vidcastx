@@ -5,7 +5,7 @@ import { accessibilityCompleteSql, captionStatusSql } from "@server/modules/v1/v
 import { inFolders } from "@server/modules/v1/videos/folder-filter";
 import { stillUrl } from "@server/modules/v1/videos/presenter";
 
-import { and, asc, desc, eq, inArray, isNull, sql } from "@vidcastx/database";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -13,11 +13,18 @@ import { assets, videos } from "@vidcastx/database/schema/video-schema";
 /** Most rows the CSV export holds. */
 export const MAX_REPORT_ROWS = 50_000;
 
-/** A finished, not deleted transcript exists (raw names and the derived table: see `captionStatusSql`). */
+/**
+ * A finished, not deleted transcript exists, or uploaded captions stand in for it: `hasTranscript` in
+ * SQL (raw names and the derived tables: see `captionStatusSql`).
+ */
 function hasTranscriptSql() {
-  return sql<boolean>`EXISTS (${sql.raw(
+  const transcript = sql.raw(
     `SELECT 1 FROM (SELECT "video_id", "status", "deleted_at" FROM "transcript") tr WHERE tr."status" = 'completed' AND tr."deleted_at" IS NULL AND tr."video_id" = `,
-  )}${videos.id})`;
+  );
+  const captions = sql.raw(
+    `SELECT 1 FROM (SELECT "video_id", "forced", "source" FROM "caption_track") ct WHERE ct."source" = 'uploaded' AND ct."forced" = false AND ct."video_id" = `,
+  );
+  return sql<boolean>`(EXISTS (${transcript}${videos.id}) OR EXISTS (${captions}${videos.id}))`;
 }
 
 /** Whose report it is: an organization's, or only some folders of it for someone limited to them. */
@@ -51,26 +58,6 @@ export interface AccessibilityCounts {
   captions: Record<CaptionStatus, number>;
   transcript: number;
   audioDescriptionStated: number;
-}
-
-/** Counts from the report's rows. Pure, so the arithmetic is testable without a database. */
-export function countRows(
-  rows: readonly Pick<AccessibilityRow, "captions" | "transcript" | "audioDescription" | "complete">[],
-): AccessibilityCounts {
-  const counts: AccessibilityCounts = {
-    total: rows.length,
-    complete: 0,
-    captions: { none: 0, auto: 0, reviewed: 0 },
-    transcript: 0,
-    audioDescriptionStated: 0,
-  };
-  for (const row of rows) {
-    counts.captions[row.captions] += 1;
-    if (row.complete) counts.complete += 1;
-    if (row.transcript) counts.transcript += 1;
-    if (row.audioDescription !== null) counts.audioDescriptionStated += 1;
-  }
-  return counts;
 }
 
 /** Videos one page of the list holds, unless asked otherwise. */
@@ -130,6 +117,9 @@ async function detailsOf(ids: string[]) {
   return new Map(entries);
 }
 
+/** How many rows meet `condition`. */
+const having = (condition: SQL) => sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
+
 export const AccessibilityService = {
   /** One page of the ready videos a filter keeps, newest or most viewed first. */
   async list(caller: ReportCaller, { filter, sort, page, limit }: AccessibilityListQuery) {
@@ -175,6 +165,21 @@ export const AccessibilityService = {
 
   /** How many ready videos are complete, and why the others are not. */
   async counts(caller: ReportCaller): Promise<AccessibilityCounts> {
-    return countRows(await AccessibilityService.rows(caller));
+    const [counted] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        complete: having(accessibilityCompleteSql()),
+        captions: {
+          none: having(sql`${captionStatusSql()} = 'none'`),
+          auto: having(sql`${captionStatusSql()} = 'auto'`),
+          reviewed: having(sql`${captionStatusSql()} = 'reviewed'`),
+        },
+        transcript: having(hasTranscriptSql()),
+        audioDescriptionStated: having(isNotNull(videos.audioDescription)),
+      })
+      .from(videos)
+      .where(reportScope(caller));
+    if (!counted) throw new Error("counting the accessibility report returned no row");
+    return counted;
   },
 };

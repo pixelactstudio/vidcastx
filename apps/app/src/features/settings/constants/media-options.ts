@@ -1,6 +1,7 @@
 export const MP4_SUPPORT_OPTIONS = [
   { value: "none", label: "None" },
   { value: "capped-1080p", label: "MP4 up to 1080p, and M4A audio" },
+  { value: "video-only", label: "MP4 up to 1080p" },
   { value: "audio-only", label: "M4A audio only" },
 ] as const;
 

@@ -11,6 +11,11 @@ describe("textOn", () => {
     expect(textOn("rgba(0 0 0 / 0.5)")).toBe("#ffffff");
   });
 
+  it("reads a hex colour as it reads rgb", () => {
+    expect(textOn("#FACC15")).toBe("#000000");
+    expect(textOn("#0e7490")).toBe("#ffffff");
+  });
+
   it("leaves colours it cannot read alone", () => {
     expect(textOn("oklch(0.7 0.2 40)")).toBeNull();
     expect(textOn("")).toBeNull();

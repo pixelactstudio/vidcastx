@@ -22,6 +22,9 @@ curl -G https://videos.example.com/api/v1/search \
       "videoId": "vid_4f9KqZ2xLm7Rt0WbN8cYe",
       "title": "Support onboarding",
       "playbackId": "pb_Xc3Lp9QzR2mT7vKw1nB5d",
+      "createdAt": "2026-11-03T09:12:44.000Z",
+      "duration": 1840,
+      "thumbnailUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg",
       "startSeconds": 754.2,
       "endSeconds": 801.6,
       "snippet": "A customer can ask for a refund within 30 days. You open the order, choose Refund…",
@@ -51,6 +54,9 @@ Any member of the organization can search, and so can an API key, up to 60 searc
 | `videoId`      | The video (`vid_…`).                                                                                                   |
 | `title`        | Its title.                                                                                                             |
 | `playbackId`   | Its playback ID, to build a player or watch link.                                                                      |
+| `createdAt`    | When the video was created.                                                                                            |
+| `duration`     | Its length in seconds, or `null`.                                                                                      |
+| `thumbnailUrl` | Its poster, or `null`. For a private video the URL works for an hour.                                                  |
 | `startSeconds` | Where the matching passage starts. Seek the player here.                                                               |
 | `endSeconds`   | Where it ends, or `null` for a title-only match.                                                                       |
 | `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                                                   |

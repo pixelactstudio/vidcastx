@@ -745,10 +745,12 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         PlaybackService.lookup(params.playbackId),
         viewerSettings(params.playbackId),
       ]);
-      if (!playable || !settings) return status(404, { error: "Playback not found" });
+      // Without a token only a public video is known to the visitor before it is ready.
+      const known = playable !== null || (await PlaybackService.notPlayable(params.playbackId, undefined)) !== null;
+      if (!known || !settings) return status(404, { error: "Playback not found" });
       set.headers["cache-control"] = "public, max-age=30";
       return {
-        access: playable.policy === "public" ? ("public" as const) : settings.access,
+        access: !playable || playable.policy === "public" ? ("public" as const) : settings.access,
         watchPage: settings.watchPage,
         embed: settings.embed,
         embedDomains: [...settings.embedDomains],
@@ -760,7 +762,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get the watch page settings", {
         auth: "public",
         description:
-          "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media.",
+          "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media. A public video answers while it is still being processed, or when that failed; a private one only once it is ready.",
       }),
       response: { 200: PlaybackPageResponse, 404: ErrorResponse },
     },

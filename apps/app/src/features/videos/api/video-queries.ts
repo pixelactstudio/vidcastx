@@ -3,7 +3,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { pollWhileProcessing, STATUS_POLL_INTERVAL_MS } from "#app/features/videos/utils/video-status";
 import { api } from "#app/lib/api";
-import { ApiError, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { publicApi } from "#app/lib/public-api";
 import { queryKeys } from "#app/lib/query-keys";
 import { parseStoryboard } from "#app/lib/storyboard";
@@ -17,8 +17,6 @@ export function videoQueryOptions(orgId: string, videoId: string) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "detail"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).get()),
-    // A video that is not there will not be there on the next try either.
-    retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
     refetchInterval: (query) => {
       const status: VideoStatus | undefined = query.state.data?.status;
       // A replacement on its way (MKT-44) swaps in when it is ready, so keep asking meanwhile.

@@ -1,3 +1,5 @@
+import type { CaptionTrack } from "@server/captions/store";
+import { cuesFromWebVtt, spokenText } from "@server/captions/cues";
 import { listCaptionTracks } from "@server/captions/store";
 import { objectStorage } from "@server/lib/object-storage";
 
@@ -6,6 +8,7 @@ import { db } from "@vidcastx/database/client";
 import { aiJobs, videoAiOutputs } from "@vidcastx/database/schema/ai-schema";
 import { videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 
+import type { StoredTranscript } from "./transcript-store";
 import { aiCapabilities, aiConfig } from "./config";
 import { AI_STAGES, isAiStage } from "./stages";
 import { aiRunStatus } from "./status";
@@ -100,13 +103,15 @@ export async function videoInsights(videoId: string) {
     aiOutputsOf(videoId),
   ]);
 
+  const captions = transcript ? undefined : uploadedCaptions(captionTracks);
+
   return {
     status: aiRunStatus(
       stages.map((s) => s.status),
       aiCapabilities(aiConfig()).transcription,
     ),
     stages,
-    transcript: transcript ? { language: transcript.language, confidence: transcript.confidence } : null,
+    transcript: transcriptOrigin(transcript, captions),
     summary: summary
       ? {
           short: summary.shortSummary ?? "",
@@ -128,9 +133,33 @@ export async function videoInsights(videoId: string) {
   };
 }
 
-/** The video's transcript with timed segments, or null when there is none. */
+/** The uploaded track that stands in for a missing transcript: the default one, else the oldest. */
+function uploadedCaptions(tracks: readonly CaptionTrack[]): CaptionTrack | undefined {
+  const uploaded = tracks.filter((track) => track.source === "uploaded" && !track.forced);
+  return uploaded.find((track) => track.isDefault) ?? uploaded[0];
+}
+
+/** What the transcript is made from; null when there is none. */
+function transcriptOrigin(transcript: StoredTranscript | null, captions: CaptionTrack | undefined) {
+  if (transcript) {
+    return { source: "speech" as const, language: transcript.language, confidence: transcript.confidence };
+  }
+  return captions ? { source: "captions" as const, language: captions.language, confidence: null } : null;
+}
+
+/**
+ * The video's transcript with timed segments, or null when there is none. Without one from
+ * speech-to-text, uploaded captions say the same, cue by cue.
+ */
 export async function videoTranscript(videoId: string) {
   const transcript = await findTranscript(videoId);
-  if (!transcript) return null;
-  return { language: transcript.language, text: transcript.content, segments: transcript.segments };
+  if (transcript) return { language: transcript.language, text: transcript.content, segments: transcript.segments };
+  const captions = uploadedCaptions(await listCaptionTracks(videoId));
+  const vtt = captions ? await objectStorage().readText(captions.storageKey) : null;
+  if (!captions || vtt === null) return null;
+  const segments = cuesFromWebVtt(vtt).flatMap(({ start, end, text }) => {
+    const spoken = spokenText(text);
+    return spoken === "" ? [] : [{ start, end, text: spoken }];
+  });
+  return { language: captions.language, text: segments.map((segment) => segment.text).join(" "), segments };
 }

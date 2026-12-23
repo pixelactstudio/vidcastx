@@ -126,10 +126,14 @@ export class VidcastxCallToActionEvent extends Event {
   }
 }
 
-/** `menuaction`: the viewer picked the host's own row of the settings menu (`menu-action`). */
+/** `menuaction`: the viewer picked one of the host's rows of the settings menu (`menu-action`, `menu-links`). */
 export class VidcastxMenuActionEvent extends Event {
-  constructor() {
+  /** The row's label. */
+  readonly label: string;
+
+  constructor(label: string) {
     super("menuaction");
+    this.label = label;
   }
 }
 
