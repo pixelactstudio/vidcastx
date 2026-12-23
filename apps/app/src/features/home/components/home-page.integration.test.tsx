@@ -14,6 +14,7 @@ const ROUTES = [
   "/live/$liveStreamId",
   "/developers/api-keys",
   "/developers/webhooks",
+  "/developers/webhooks/new",
   "/members",
   "/reports",
   "/settings/system",
@@ -131,6 +132,10 @@ describe("Home page", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("1 of 6 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", "/developers/api-keys");
+    expect(screen.getByRole("link", { name: "Add a webhook endpoint" })).toHaveAttribute(
+      "href",
+      "/developers/webhooks/new",
+    );
     expect(screen.getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/members");
   });
 
