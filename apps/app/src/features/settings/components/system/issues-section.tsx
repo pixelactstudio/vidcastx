@@ -6,8 +6,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { SystemIssue, SystemStatus } from "#app/features/settings/api/system-status";
 import { Section } from "#app/components/section";
 import { env } from "#app/env";
-import { docsLink } from "#app/features/settings/utils/system-status";
 import { issueText } from "#app/features/settings/utils/system-issues";
+import { docsLink } from "#app/features/settings/utils/system-status";
 
 const SEVERITY = {
   error: { icon: AlertCircle, label: "Error", className: "text-destructive" },

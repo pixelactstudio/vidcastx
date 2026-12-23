@@ -26,9 +26,10 @@ describe("issueText", () => {
   });
 
   test("splits any other message into a title and the rest", () => {
-    expect(
-      issueText(issue("ai-off", "AI is not configured: no transcripts or captions."), queues),
-    ).toEqual({ title: "AI is not configured", detail: "No transcripts or captions." });
+    expect(issueText(issue("ai-off", "AI is not configured: no transcripts or captions."), queues)).toEqual({
+      title: "AI is not configured",
+      detail: "No transcripts or captions.",
+    });
     expect(issueText(issue("other", "One thing is wrong."), queues)).toEqual({
       title: "One thing is wrong",
       detail: "",

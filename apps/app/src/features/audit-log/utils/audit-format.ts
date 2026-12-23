@@ -55,11 +55,7 @@ const PHRASES: Record<string, (details: AuditEvent["details"]) => string> = {
  * An event's details as a person says them: `from viewer to member`, `limited to Schools, Talks`.
  * `names` (the list's own) turns folder and video IDs into names; an ID without one was deleted since.
  */
-export function detailsSentence(
-  action: string,
-  details: AuditEvent["details"],
-  names: Record<string, string>,
-): string {
+export function detailsSentence(action: string, details: AuditEvent["details"], names: Record<string, string>): string {
   const phrase = PHRASES[action];
   if (phrase) return phrase(details);
   const { from, to, changed, role, ...rest } = details;
@@ -88,10 +84,7 @@ export function detailsSentence(
 /** What the event is about in one line: `Member · from viewer to member`. */
 export function targetLine(event: AuditEvent, names: Record<string, string>): string {
   const kind = AUDIT_KINDS.find((entry) => entry.value === event.targetType);
-  return [
-    kind?.one ?? capitalize(fieldWords(event.targetType)),
-    detailsSentence(event.action, event.details, names),
-  ]
+  return [kind?.one ?? capitalize(fieldWords(event.targetType)), detailsSentence(event.action, event.details, names)]
     .filter(Boolean)
     .join(" · ");
 }

@@ -32,7 +32,12 @@ const COLUMNS: readonly Column<Domain>[] = [
     className: "whitespace-normal",
     cell: (entry) => <span className="text-foreground font-medium wrap-anywhere">{entry.domain}</span>,
   },
-  { key: "organization", header: "Organization", className: "whitespace-normal", cell: (entry) => entry.organization.name },
+  {
+    key: "organization",
+    header: "Organization",
+    className: "whitespace-normal",
+    cell: (entry) => entry.organization.name,
+  },
   { key: "status", header: "Status", className: "w-40", cell: (entry) => <Verified verified={entry.verified} /> },
   {
     key: "actions",

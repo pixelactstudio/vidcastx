@@ -1,7 +1,7 @@
 import { Pagination } from "@vidcastx/ui/components/pagination";
 
-import type { OrganizationUsage } from "#app/features/analytics/api/usage";
 import type { Column } from "#app/components/data-table";
+import type { OrganizationUsage } from "#app/features/analytics/api/usage";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { formatCount, formatDay, formatExactTime } from "#app/features/analytics/utils/analytics-format";
@@ -20,7 +20,12 @@ const COLUMNS: readonly Column<Day>[] = [
     className: "text-right",
     cell: (day) => (day.storageBytes === null ? "—" : formatBytes(day.storageBytes)),
   },
-  { key: "transcoded", header: "Transcoded", className: "text-right", cell: (day) => formatExactTime(day.encodedSeconds) },
+  {
+    key: "transcoded",
+    header: "Transcoded",
+    className: "text-right",
+    cell: (day) => formatExactTime(day.encodedSeconds),
+  },
   { key: "played", header: "Played", className: "text-right", cell: (day) => formatExactTime(day.deliveredSeconds) },
   { key: "views", header: "Views", className: "text-right", cell: (day) => formatCount(day.views) },
 ];

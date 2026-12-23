@@ -1,7 +1,7 @@
 import { Button } from "@vidcastx/ui/components/button";
 
-import type { ChildOrganization } from "#app/features/organizations/api/sub-organizations";
 import type { Column } from "#app/components/data-table";
+import type { ChildOrganization } from "#app/features/organizations/api/sub-organizations";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { StatusBadge } from "#app/components/status-badge";

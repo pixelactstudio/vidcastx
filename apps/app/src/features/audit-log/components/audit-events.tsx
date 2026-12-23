@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { AuditEvent } from "#app/features/audit-log/api/audit-queries";
 import type { Column } from "#app/components/data-table";
+import type { AuditEvent } from "#app/features/audit-log/api/audit-queries";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import {
@@ -29,7 +29,12 @@ function TwoLines({ first, second }: { first: ReactNode; second: ReactNode }) {
 
 function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
   return [
-    { key: "when", header: "When", className: "w-36 max-lg:w-24 max-lg:whitespace-normal", cell: (event) => <When at={event.createdAt} /> },
+    {
+      key: "when",
+      header: "When",
+      className: "w-36 max-lg:w-24 max-lg:whitespace-normal",
+      cell: (event) => <When at={event.createdAt} />,
+    },
     {
       key: "who",
       header: "Who",
@@ -46,7 +51,10 @@ function columns(names: Record<string, string>): readonly Column<AuditEvent>[] {
       header: "What",
       className: "w-80 whitespace-normal max-lg:w-auto",
       cell: (event) => (
-        <TwoLines first={actionLabel(event.action)} second={<span className="font-mono text-xs whitespace-nowrap">{event.action}</span>} />
+        <TwoLines
+          first={actionLabel(event.action)}
+          second={<span className="font-mono text-xs whitespace-nowrap">{event.action}</span>}
+        />
       ),
     },
     {

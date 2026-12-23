@@ -1,6 +1,6 @@
+import type { Column } from "#app/components/data-table";
 import type { AdminOrganization } from "#app/features/admin/api/admin-api";
 import type { OrganizationActions } from "#app/features/admin/components/organizations/organization-menu";
-import type { Column } from "#app/components/data-table";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { StatusBadge } from "#app/components/status-badge";

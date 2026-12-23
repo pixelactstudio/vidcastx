@@ -1,8 +1,8 @@
 import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
 
+import type { Column } from "#app/components/data-table";
 import type { AdminUser } from "#app/features/admin/api/admin-api";
 import type { AccountActions } from "#app/features/admin/components/accounts/account-menu";
-import type { Column } from "#app/components/data-table";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
@@ -44,14 +44,24 @@ function columns(actions: AccountActions): readonly Column<AdminUser>[] {
         </div>
       ),
     },
-    { key: "status", header: "Status", className: "w-36", cell: (user) => <StatusBadge status={statusOf(user)} quiet /> },
+    {
+      key: "status",
+      header: "Status",
+      className: "w-36",
+      cell: (user) => <StatusBadge status={statusOf(user)} quiet />,
+    },
     {
       key: "organizations",
       header: "Organizations",
       className: "w-32 text-right max-lg:hidden",
       cell: (user) => user.organizationCount.toLocaleString("en-US"),
     },
-    { key: "joined", header: "Joined", className: "w-32 max-lg:hidden", cell: (user) => <LocalDate value={user.createdAt} /> },
+    {
+      key: "joined",
+      header: "Joined",
+      className: "w-32 max-lg:hidden",
+      cell: (user) => <LocalDate value={user.createdAt} />,
+    },
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,

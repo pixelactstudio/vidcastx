@@ -1,5 +1,5 @@
-import type { SystemStatus } from "#app/features/settings/api/system-status";
 import type { Column } from "#app/components/data-table";
+import type { SystemStatus } from "#app/features/settings/api/system-status";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { Section } from "#app/components/section";
@@ -61,7 +61,10 @@ export function QueuesSection({ status }: { status: SystemStatus }) {
   }));
   const unreadable = queues.every((queue) => queue.counts === null);
   return (
-    <Section title="Queues" description={unreadable ? undefined : "Jobs that wait, and the workers connected to take them."}>
+    <Section
+      title="Queues"
+      description={unreadable ? undefined : "Jobs that wait, and the workers connected to take them."}
+    >
       {unreadable ? (
         <p className="text-muted-foreground text-sm">The queues cannot be read while Redis does not answer.</p>
       ) : (

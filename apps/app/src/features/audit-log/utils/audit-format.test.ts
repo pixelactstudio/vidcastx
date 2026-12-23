@@ -42,9 +42,9 @@ describe("detailsSentence", () => {
   });
 
   test("says what a few actions mean", () => {
-    expect(
-      detailsSentence("member.folder_access_changed", { restricted: true, folders: "Schools, Talks" }, {}),
-    ).toBe("limited to Schools, Talks");
+    expect(detailsSentence("member.folder_access_changed", { restricted: true, folders: "Schools, Talks" }, {})).toBe(
+      "limited to Schools, Talks",
+    );
     expect(detailsSentence("member.folder_access_changed", { restricted: false, folders: "" }, {})).toBe(
       "every folder",
     );
