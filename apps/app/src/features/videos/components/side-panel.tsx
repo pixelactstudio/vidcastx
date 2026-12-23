@@ -326,10 +326,12 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
         if (chosen) setTab(chosen);
       }}
     >
-      <div className={cn(
+      <div
+        className={cn(
           "md:border-border flex flex-col gap-3 md:gap-1 md:border-b md:px-3 md:pt-3",
           !searchable && "md:pb-2",
-        )}>
+        )}
+      >
         <TabsList
           aria-label="What the video says"
           className="bg-segment-track gap-0.5 rounded-lg p-0.5 shadow-none md:gap-1 md:rounded-none md:bg-transparent md:p-0"

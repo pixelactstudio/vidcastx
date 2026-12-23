@@ -99,7 +99,10 @@ function Figures({ report }: { report: VideoAnalyticsReport }) {
               {/* Against the period before; small, so it stays beside the number in a quarter of the column. */}
               {tile.change && tile.change !== "0%" ? (
                 <span
-                  className={cn("text-xs font-medium", tile.change.startsWith("-") ? "text-destructive" : "text-success")}
+                  className={cn(
+                    "text-xs font-medium",
+                    tile.change.startsWith("-") ? "text-destructive" : "text-success",
+                  )}
                 >
                   {tile.change}
                 </span>
