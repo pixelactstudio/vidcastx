@@ -3,8 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Progress } from "@vidcastx/ui/components/progress";
+import { Card, CardContent } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { AccessibilityReport } from "#app/features/accessibility/api/accessibility-queries";
@@ -15,43 +14,81 @@ import {
   accessibilityReportQueryOptions,
   useExportAccessibility,
 } from "#app/features/accessibility/api/accessibility-queries";
+import { AccessibilityVideos } from "#app/features/accessibility/components/accessibility-videos";
 import { percentOf } from "#app/features/accessibility/utils/report-share";
 import { useActiveOrg } from "#app/features/organizations";
 
-function Tile({ label, value, total, access }: { label: string; value: number; total: number; access?: AccessFilter }) {
+function LegendEntry({
+  dot,
+  label,
+  value,
+  access,
+}: {
+  dot: string;
+  label: string;
+  value: number;
+  access?: AccessFilter;
+}) {
   const body = (
     <>
-      <span className="text-muted-foreground text-sm">{label}</span>
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
-      <span className="text-muted-foreground text-sm tabular-nums">{percentOf(value, total)}% of ready videos</span>
+      <span aria-hidden className={`size-2.5 rounded-sm ${dot}`} />
+      {label} <span className="font-semibold tabular-nums">{value}</span>
     </>
   );
-  const className = "flex flex-col gap-1 border p-3 rounded-lg";
+  const className = "flex items-center gap-2 text-sm";
   return access ? (
-    <Link to="/videos" search={{ access }} className={`${className} hover:bg-muted/40`}>
+    <Link to="/videos" search={{ access }} className={`${className} underline-offset-4 hover:underline`}>
       {body}
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <span className={className}>{body}</span>
   );
 }
 
-function ReportBody({ report }: { report: AccessibilityReport }) {
+const CAPTION_SHARES = [
+  { key: "reviewed", label: "Reviewed captions", color: "bg-chart-1", access: undefined },
+  { key: "auto", label: "Generated captions, not reviewed", color: "bg-chart-3", access: "unreviewed-captions" },
+  { key: "none", label: "No captions", color: "bg-muted", access: "no-captions" },
+] as const;
+
+function ReportSummary({ report }: { report: AccessibilityReport }) {
   const share = percentOf(report.complete, report.total);
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {report.complete} of {report.total} ready videos are accessible
-          </CardTitle>
-          <CardDescription>
-            Accessible means captions a person reviewed and a stated audio description: what WCAG 2.2 AA asks of
-            recorded video.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <Progress value={share} aria-label="Share of accessible videos" />
+    <Card>
+      <CardContent className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-1">
+          <p className="text-muted-foreground text-sm">Share of accessible videos</p>
+          <p className="text-4xl font-semibold tabular-nums">{share}%</p>
+          <p className="text-muted-foreground text-sm">
+            {report.complete} of {report.total} ready videos have reviewed captions and a stated audio description, what
+            WCAG 2.2 AA asks of recorded video.
+          </p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <div aria-hidden className="bg-muted flex h-3 gap-0.5 overflow-hidden rounded-full">
+            {CAPTION_SHARES.map(({ key, color }) => (
+              <span
+                key={key}
+                className={color}
+                style={{ width: `${String(percentOf(report.captions[key], report.total))}%` }}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {CAPTION_SHARES.map(({ key, label, color, access }) => (
+              <LegendEntry key={key} dot={color} label={label} value={report.captions[key]} access={access} />
+            ))}
+          </div>
+          <p className="text-muted-foreground text-sm">
+            Transcript{" "}
+            <span className="text-foreground font-semibold tabular-nums">
+              {report.transcript} of {report.total}
+            </span>
+            {" · "}Audio description stated{" "}
+            <span className="text-foreground font-semibold tabular-nums">
+              {report.audioDescriptionStated} of {report.total}
+            </span>
+          </p>
           <Link
             to="/videos"
             search={{ access: "incomplete" }}
@@ -59,21 +96,9 @@ function ReportBody({ report }: { report: AccessibilityReport }) {
           >
             See the videos that are not yet accessible
           </Link>
-        </CardContent>
-      </Card>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Tile label="Reviewed captions" value={report.captions.reviewed} total={report.total} />
-        <Tile
-          label="Generated captions, not reviewed"
-          value={report.captions.auto}
-          total={report.total}
-          access="unreviewed-captions"
-        />
-        <Tile label="No captions" value={report.captions.none} total={report.total} access="no-captions" />
-        <Tile label="Transcript" value={report.transcript} total={report.total} />
-        <Tile label="Audio description stated" value={report.audioDescriptionStated} total={report.total} />
-      </div>
-    </>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -97,7 +122,7 @@ export function AccessibilityPage() {
             }}
           >
             <Download />
-            Export CSV
+            Export report
           </Button>
         }
       />
@@ -111,7 +136,12 @@ export function AccessibilityPage() {
           }}
         />
       ) : null}
-      {report.data ? <ReportBody report={report.data} /> : null}
+      {report.data ? (
+        <>
+          <ReportSummary report={report.data} />
+          <AccessibilityVideos report={report.data} />
+        </>
+      ) : null}
     </div>
   );
 }

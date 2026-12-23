@@ -6,6 +6,7 @@ import { redis } from "@vidcastx/redis";
 import { safeEqual } from "../modules/internal/credentials";
 import { inLiveOrganization } from "../modules/v1/playback/live-organization";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
+import { liveQuotaReached } from "../usage/quota";
 import { liveWorkersFull } from "./capacity";
 import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { MEDIAMTX_API_USER } from "./mediamtx";
@@ -81,6 +82,7 @@ export async function startCompleteCooldown(liveStreamId: string): Promise<void>
 async function findStream(liveStreamId: string) {
   const [stream] = await db
     .select({
+      orgId: liveStreams.orgId,
       status: liveStreams.status,
       mode: liveStreams.mode,
       streamKeyHash: liveStreams.streamKeyHash,
@@ -99,7 +101,8 @@ type PublishingStream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
  * stream's ingest server, and the stream is neither disabled nor already live
  * (a stream inside its reconnect window, `disconnected`, takes its encoder
  * back). A new session is refused while the recordings volume is nearly full
- * (the live worker reports it), or while every live worker is full (LIVE-02);
+ * (the live worker reports it), while every live worker is full (LIVE-02), or
+ * once the organization used its live hours for the month;
  * a reconnect continues its session and is let in.
  */
 async function checkPublishable(
@@ -126,6 +129,10 @@ async function checkPublishable(
   if (stream.status === "idle" && (await liveWorkersFull())) {
     console.warn("[live] Refused a new session of %s: every live worker is full", liveStreamId);
     return { allowed: false, status: 403, error: "No live worker is free to process the stream" };
+  }
+  // Only a new session counts: the one already open is never cut off.
+  if (stream.status === "idle" && (await liveQuotaReached(stream.orgId))) {
+    return { allowed: false, status: 403, error: "The organization used all its live hours for this month" };
   }
   return { allowed: true, liveStreamId };
 }

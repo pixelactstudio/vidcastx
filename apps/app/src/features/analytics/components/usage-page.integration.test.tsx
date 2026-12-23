@@ -13,7 +13,13 @@ const REPORT = {
   from: "2026-12-01",
   to: "2026-12-03",
   storage: { bytes: 5 * 1024 ** 3, measuredOn: "2026-12-03" },
-  quotas: { storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 2 * 3600 },
+  quotas: {
+    storageBytes: null,
+    encodedMinutesPerMonth: null,
+    encodedSecondsThisMonth: 2 * 3600,
+    liveHoursPerMonth: null,
+    liveSecondsThisMonth: 0,
+  },
   totals: {
     encodedSeconds: 2 * 3600,
     deliveredSeconds: 45 * 60,
@@ -60,6 +66,24 @@ describe("Usage page (MKT-20)", () => {
     expect(onPeriodChange).toHaveBeenCalledWith("last-month");
   });
 
+  test("charts the chosen measure and exports the days as CSV", async () => {
+    installFakeApi().on("GET", USAGE, reply(REPORT));
+    let saved: Blob | undefined;
+    URL.createObjectURL = (blob) => {
+      if (blob instanceof Blob) saved = blob;
+      return "blob:usage";
+    };
+    URL.revokeObjectURL = () => undefined;
+    const { user } = await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+
+    expect(await screen.findByRole("list", { name: "Played per day" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Storage" }));
+    expect(screen.getByRole("list", { name: "Storage per day" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(await saved?.text()).toContain("2026-12-03,5368709120,3600,2100,1200");
+  });
+
   test("says when nothing was used", async () => {
     installFakeApi().on(
       "GET",
@@ -95,12 +119,19 @@ describe("Usage page (MKT-20)", () => {
       USAGE,
       reply({
         ...REPORT,
-        quotas: { storageBytes: 10 * 1024 ** 3, encodedMinutesPerMonth: 120, encodedSecondsThisMonth: 2 * 3600 },
+        quotas: {
+          storageBytes: 10 * 1024 ** 3,
+          encodedMinutesPerMonth: 120,
+          encodedSecondsThisMonth: 2 * 3600,
+          liveHoursPerMonth: 100,
+          liveSecondsThisMonth: 12 * 3600,
+        },
       }),
     );
     await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
     expect(await screen.findByText("Quotas")).toBeVisible();
     expect(screen.getByText("5.0 GB of 10.0 GB")).toBeVisible();
+    expect(screen.getByText("12 h 00 min of 100 h")).toBeVisible();
     expect(screen.getByLabelText("Storage quota")).toBeVisible();
     // 2 h of a 120-minute quota: reached, so new transcodes wait.
     expect(screen.getByText("2 h 00 min of 2 h 00 min")).toBeVisible();

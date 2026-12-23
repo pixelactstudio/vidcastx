@@ -19,7 +19,14 @@ const REPORT = {
   resolvedBy: null,
   resolvedAt: null,
   createdAt: "2026-12-10T00:00:00.000Z",
-  video: { id: "vid_film", title: "Short film", playbackId: "pb_film", visibility: "public", takenDown: false },
+  video: {
+    id: "vid_film",
+    title: "Short film",
+    playbackId: "pb_film",
+    visibility: "public",
+    takenDown: false,
+    thumbnailUrl: null,
+  },
 };
 
 describe("Reports page", () => {
@@ -29,13 +36,12 @@ describe("Reports page", () => {
       .on("PATCH", `${REPORTS}/rpt_1`, reply({ ...REPORT, status: "dismissed" }));
     const { user } = await renderInApp(<ReportsPage />, { role: "admin", paths: PATHS });
 
-    const row = within(await screen.findByRole("row", { name: /Short film/ }));
+    const row = within(await screen.findByRole("listitem", { name: "Short film" }));
     expect(row.getByText("Copyright infringement")).toBeInTheDocument();
-    expect(row.getByText("From owner@example.test")).toBeInTheDocument();
+    expect(row.getByText("· from owner@example.test")).toBeInTheDocument();
     expect(api.requestsTo("GET", REPORTS)[0]?.query.get("status")).toBe("open");
 
-    await user.click(row.getByRole("button", { name: "Actions for the report on Short film" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Dismiss" }));
+    await user.click(row.getByRole("button", { name: "Dismiss" }));
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", `${REPORTS}/rpt_1`).map((request) => request.body)).toEqual([
@@ -50,9 +56,8 @@ describe("Reports page", () => {
       .on("PATCH", `${REPORTS}/rpt_1`, reply({ ...REPORT, status: "actioned" }));
     const { user } = await renderInApp(<ReportsPage />, { role: "owner", paths: PATHS });
 
-    const row = within(await screen.findByRole("row", { name: /Short film/ }));
-    await user.click(row.getByRole("button", { name: "Actions for the report on Short film" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Take the video down" }));
+    const row = within(await screen.findByRole("listitem", { name: "Short film" }));
+    await user.click(row.getByRole("button", { name: "Take down" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Take down" }));
 
     await waitFor(() => {

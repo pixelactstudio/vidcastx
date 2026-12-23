@@ -48,6 +48,7 @@ const domain = {
 
 function fakeAdminServer() {
   return installFakeApi()
+    .on("GET", `${ADMIN}/stats`, reply({ accounts: 128, organizations: 23, videos: 6412, storageBytes: 0 }))
     .on("GET", `${ADMIN}/users`, reply({ users: [maya], total: 1 }))
     .on("GET", `${ADMIN}/organizations`, reply({ organizations: [acme], total: 1 }))
     .on("POST", `${ADMIN}/users/:id/ban`, reply({ status: "suspended", id: maya.id }))
@@ -61,8 +62,10 @@ describe("Instance administration page", () => {
     const api = fakeAdminServer();
     const { user } = await renderInApp(<AdminPage />, { paths: ["/home"], instanceAdmin: true });
 
+    await user.click(await screen.findByRole("tab", { name: "Accounts" }));
     const row = within(await screen.findByRole("row", { name: /maya@acme\.test/ }));
-    await user.click(row.getByRole("button", { name: "Suspend" }));
+    await user.click(row.getByRole("button", { name: "Actions for maya@acme.test" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Suspend" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Suspend maya@acme.test?" }));
     await user.click(dialog.getByRole("button", { name: "Suspend account" }));
 
@@ -77,11 +80,12 @@ describe("Instance administration page", () => {
     const api = fakeAdminServer();
     const { user } = await renderInApp(<AdminPage />, { paths: ["/home"], instanceAdmin: true });
 
-    await user.click(await screen.findByRole("tab", { name: "Organizations" }));
+    expect(await screen.findByText("6,412")).toBeVisible();
     const row = within(await screen.findByRole("row", { name: /Acme/ }));
     expect(row.getByText("5.0 GB")).toBeVisible();
 
-    await user.click(row.getByRole("button", { name: "Domains" }));
+    await user.click(row.getByRole("button", { name: "Actions for Acme" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Domains" }));
     await user.click(await screen.findByRole("button", { name: "Verify acme.test" }));
 
     await waitFor(() => {

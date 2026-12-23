@@ -7,7 +7,7 @@ import { db } from "@vidcastx/database/client";
 import { organizationLimits } from "@vidcastx/database/schema/organization-limits-schema";
 import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
 
-import { latestStorage, monthStart } from "./report";
+import { latestStorage, liveSecondsThisMonth, monthStart } from "./report";
 
 /** The refusal of an upload over the storage quota: 413, like a file over the upload limit. */
 export interface QuotaRefusal {
@@ -42,6 +42,12 @@ export async function refuseOverStorageQuota(
   if (maxStorageBytes <= 0) return null;
   const { bytes } = await latestStorage(orgId);
   return storageQuotaRefusal(maxStorageBytes, bytes ?? 0, addingBytes);
+}
+
+/** Whether an organization streamed all the live hours of its monthly quota. */
+export async function liveQuotaReached(orgId: string): Promise<boolean> {
+  const { maxLiveHoursPerMonth } = await resolveOrgLimits(orgId);
+  return maxLiveHoursPerMonth > 0 && (await liveSecondsThisMonth(orgId)) >= maxLiveHoursPerMonth * 3600;
 }
 
 /**

@@ -26,6 +26,9 @@ const QueueCounts = t.Nullable(
   }),
 );
 
+const Latency = t.Nullable(t.Integer({ description: "Milliseconds; null when it did not answer." }));
+const Text = t.Nullable(t.String());
+
 export const SystemStatusResponse = t.Object({
   version: t.String({ description: "The release this API runs (`dev` outside an image)." }),
   revision: t.Nullable(t.String()),
@@ -58,4 +61,19 @@ export const SystemStatusResponse = t.Object({
     }),
   ),
   checkedAt: t.Date(),
+  details: t.Nullable(
+    t.Object(
+      {
+        uptimeSeconds: t.Integer({ description: "How long this API process has run." }),
+        postgres: t.Object({ latencyMs: Latency, version: Text, vectorVersion: Text, host: Text }),
+        redis: t.Object({ latencyMs: Latency, version: Text, usedMemoryBytes: t.Nullable(t.Integer()), host: Text }),
+        storage: t.Object({ latencyMs: Latency, host: Text, bucket: t.String() }),
+        smtpHost: Text,
+        workers: t.Record(t.String(), t.Array(t.String()), {
+          description: "The addresses each queue's workers connect from.",
+        }),
+      },
+      { description: "Only for instance administrators; null for other owners." },
+    ),
+  ),
 });

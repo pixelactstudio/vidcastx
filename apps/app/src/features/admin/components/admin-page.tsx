@@ -1,11 +1,18 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Globe, ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Globe, MoreHorizontal, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@vidcastx/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
@@ -19,8 +26,10 @@ import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import {
   ADMIN_PAGE_SIZE,
+  adminDomainsQueryOptions,
   adminOrganizationDomainsQueryOptions,
   adminOrganizationsQueryOptions,
+  adminStatsQueryOptions,
   adminUsersQueryOptions,
   useDeleteOrganization,
   useDeleteUser,
@@ -96,15 +105,29 @@ function SearchBox({
       onChange={(event) => {
         onChange(event.target.value);
       }}
-      className="sm:max-w-xs"
+      className="sm:max-w-xs sm:self-end"
     />
+  );
+}
+
+/** The … menu at the end of a row. */
+function RowMenu({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`} />}>
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 function UserStatus({ user }: { user: AdminUser }) {
   if (user.deletedAt) return <Badge variant="destructive">Deleted</Badge>;
-  if (user.banned) return <Badge variant="destructive">Suspended</Badge>;
-  return user.emailVerified ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">Unverified</Badge>;
+  if (user.banned) return <Badge variant="warning">Suspended</Badge>;
+  return user.emailVerified ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Unverified</Badge>;
 }
 
 function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void }) {
@@ -173,21 +196,17 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                   </TableCell>
                   <TableCell>
                     {user.deletedAt ? null : (
-                      <div className="flex justify-end gap-1">
+                      <RowMenu name={user.email}>
                         {user.banned ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
+                          <DropdownMenuItem
                             onClick={() => {
                               unsuspend.mutate(user.id);
                             }}
                           >
                             Restore
-                          </Button>
+                          </DropdownMenuItem>
                         ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
+                          <DropdownMenuItem
                             onClick={() => {
                               onConfirm({
                                 title: `Suspend ${user.email}?`,
@@ -199,11 +218,10 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                             }}
                           >
                             Suspend
-                          </Button>
+                          </DropdownMenuItem>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <DropdownMenuItem
+                          variant="destructive"
                           onClick={() => {
                             onConfirm({
                               title: `Delete ${user.email}?`,
@@ -215,8 +233,8 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                           }}
                         >
                           Delete
-                        </Button>
-                      </div>
+                        </DropdownMenuItem>
+                      </RowMenu>
                     )}
                   </TableCell>
                 </TableRow>
@@ -284,9 +302,9 @@ function OrganizationDomainsDialog({
 }
 
 function OrganizationStatus({ organization }: { organization: AdminOrganization }) {
-  if (organization.deletedAt) return <Badge variant="destructive">Deleted</Badge>;
-  if (organization.suspended) return <Badge variant="destructive">Suspended</Badge>;
-  return <Badge variant="secondary">Active</Badge>;
+  if (organization.deletedAt) return <Badge variant="outline">Deleted</Badge>;
+  if (organization.suspended) return <Badge variant="warning">Suspended</Badge>;
+  return <Badge variant="success">Active</Badge>;
 }
 
 function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) => void }) {
@@ -356,30 +374,24 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
                   <TableCell>{formatBytes(organization.storageBytes)}</TableCell>
                   <TableCell>
                     {organization.deletedAt ? null : (
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                      <RowMenu name={organization.name}>
+                        <DropdownMenuItem
                           onClick={() => {
                             setDomainsOf(organization);
                           }}
                         >
                           Domains
-                        </Button>
+                        </DropdownMenuItem>
                         {organization.suspended ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
+                          <DropdownMenuItem
                             onClick={() => {
                               unsuspend.mutate(organization.id);
                             }}
                           >
                             Restore
-                          </Button>
+                          </DropdownMenuItem>
                         ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
+                          <DropdownMenuItem
                             onClick={() => {
                               onConfirm({
                                 title: `Suspend ${organization.name}?`,
@@ -391,11 +403,10 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
                             }}
                           >
                             Suspend
-                          </Button>
+                          </DropdownMenuItem>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <DropdownMenuItem
+                          variant="destructive"
                           onClick={() => {
                             onConfirm({
                               title: `Delete ${organization.name}?`,
@@ -407,8 +418,8 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
                           }}
                         >
                           Delete
-                        </Button>
-                      </div>
+                        </DropdownMenuItem>
+                      </RowMenu>
                     )}
                   </TableCell>
                 </TableRow>
@@ -425,6 +436,117 @@ function OrganizationsTab({ onConfirm }: { onConfirm: (action: PendingAction) =>
         }}
       />
     </div>
+  );
+}
+
+function DomainsTab() {
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const searched = useDebouncedValue(search, 300);
+  const domains = useQuery({
+    ...adminDomainsQueryOptions({ search: searched, offset }),
+    placeholderData: keepPreviousData,
+  });
+  const verify = useVerifyDomainForOrganization();
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SearchBox
+        id="admin-domain-search"
+        label="Search domains"
+        value={search}
+        onChange={(value) => {
+          setSearch(value);
+          setOffset(0);
+        }}
+      />
+      {domains.isPending ? <Skeleton className="h-40 w-full" /> : null}
+      {domains.isError ? (
+        <ErrorState
+          title="Could not load the domains"
+          error={domains.error}
+          onRetry={() => {
+            void domains.refetch();
+          }}
+        />
+      ) : null}
+      {domains.data ? (
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow>
+                <TableHead>Domain</TableHead>
+                <TableHead>Organization</TableHead>
+                <TableHead className="w-28">Status</TableHead>
+                <TableHead className="w-0">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {domains.data.domains.map((domain) => (
+                <TableRow key={domain.id}>
+                  <TableCell className="font-medium">{domain.domain}</TableCell>
+                  <TableCell>{domain.organization.name}</TableCell>
+                  <TableCell>
+                    <Badge variant={domain.verified ? "success" : "outline"}>
+                      {domain.verified ? "Verified" : "Pending"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {domain.verified ? null : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={verify.isPending}
+                        onClick={() => {
+                          verify.mutate({ organizationId: domain.organization.id, domainId: domain.id });
+                        }}
+                      >
+                        Verify {domain.domain}
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
+      {domains.data ? <Pager offset={offset} total={domains.data.total} onChange={setOffset} /> : null}
+    </div>
+  );
+}
+
+function Totals() {
+  const stats = useQuery(adminStatsQueryOptions());
+  if (stats.isError) {
+    return (
+      <ErrorState
+        title="Could not load the totals"
+        error={stats.error}
+        onRetry={() => {
+          void stats.refetch();
+        }}
+      />
+    );
+  }
+  if (!stats.data) return <Skeleton className="h-22 w-full" />;
+  const tiles = [
+    { label: "Accounts", value: stats.data.accounts.toLocaleString("en-US") },
+    { label: "Organizations", value: stats.data.organizations.toLocaleString("en-US") },
+    { label: "Videos", value: stats.data.videos.toLocaleString("en-US") },
+    { label: "Storage", value: formatBytes(stats.data.storageBytes) },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {tiles.map((tile) => (
+        <div key={tile.label} className="bg-card rounded-xl border p-4 shadow-xs">
+          <dt className="text-muted-foreground text-sm">{tile.label}</dt>
+          <dd className="text-2xl font-semibold tabular-nums">{tile.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -456,16 +578,21 @@ export function AdminPage() {
         title="Instance administration"
         description="Every account and organization on this server. Only the addresses in INSTANCE_ADMIN_EMAILS see this."
       />
-      <Tabs defaultValue="users">
+      <Totals />
+      <Tabs defaultValue="organizations">
         <TabsList>
-          <TabsTrigger value="users">Accounts</TabsTrigger>
           <TabsTrigger value="organizations">Organizations</TabsTrigger>
+          <TabsTrigger value="users">Accounts</TabsTrigger>
+          <TabsTrigger value="domains">Domains</TabsTrigger>
         </TabsList>
         <TabsContent value="users" className="pt-4">
           <UsersTab onConfirm={setPending} />
         </TabsContent>
         <TabsContent value="organizations" className="pt-4">
           <OrganizationsTab onConfirm={setPending} />
+        </TabsContent>
+        <TabsContent value="domains" className="pt-4">
+          <DomainsTab />
         </TabsContent>
       </Tabs>
       <ConfirmDialog

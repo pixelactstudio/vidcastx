@@ -1,10 +1,20 @@
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, Info, Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Database,
+  HardDrive,
+  Info,
+  Lock,
+  Mail,
+  RefreshCw,
+  Server,
+  TriangleAlert,
+} from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -12,12 +22,14 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { SystemIssue, SystemStatus } from "#app/features/settings/api/system-status";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
+import { RelativeDate } from "#app/components/relative-date";
 import { env } from "#app/env";
 import { useActiveOrg } from "#app/features/organizations";
 import { systemStatusQueryOptions } from "#app/features/settings/api/system-status";
-import { docsLink, queueLabel } from "#app/features/settings/utils/system-status";
+import { SettingsSection } from "#app/features/settings/components/settings-section";
+import { docsLink, queueLabel, uptimeText } from "#app/features/settings/utils/system-status";
+import { formatBytes } from "#app/lib/format";
 
 const SEVERITY = {
   error: { icon: CircleAlert, label: "Error", className: "text-destructive" },
@@ -47,161 +59,209 @@ function IssueRow({ issue }: { issue: SystemIssue }) {
   );
 }
 
-function IssuesCard({ issues }: { issues: SystemIssue[] }) {
+function IssuesSection({ issues }: { issues: SystemIssue[] }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Issues</CardTitle>
-        <CardDescription>What needs attention on this server, worst first.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {issues.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm">
-            <CircleCheck className="text-success size-4" />
-            Everything is working.
-          </p>
-        ) : (
-          <ul className="divide-y" aria-label="Issues">
-            {issues.map((issue) => (
-              <IssueRow key={issue.id} issue={issue} />
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function State({ on, yes = "Configured", no = "Not configured" }: { on: boolean; yes?: string; no?: string }) {
-  return <Badge variant={on ? "secondary" : "outline"}>{on ? yes : no}</Badge>;
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <dt className="text-sm">{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-function DependenciesCard({ status }: { status: SystemStatus }) {
-  const names = { postgres: "PostgreSQL", redis: "Redis", storage: "Object storage" } as const;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Dependencies</CardTitle>
-        <CardDescription>
-          Release {status.version}
-          {status.revision ? ` (${status.revision.slice(0, 7)})` : ""}
-          {status.maintenance === "read-only" ? ", in read-only maintenance" : ""}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <dl className="divide-y">
-          {(["postgres", "redis", "storage"] as const).map((name) => (
-            <Fact key={name} label={names[name]}>
-              {status.checks[name] === "up" ? (
-                <Badge variant="secondary">Up</Badge>
-              ) : (
-                <Badge variant="destructive">Down</Badge>
-              )}
-            </Fact>
+    <SettingsSection title="Issues" description="What needs attention on this server, worst first.">
+      {issues.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm">
+          <CircleCheck className="text-success size-4" />
+          Everything is working.
+        </p>
+      ) : (
+        <ul className="divide-y" aria-label="Issues">
+          {issues.map((issue) => (
+            <IssueRow key={issue.id} issue={issue} />
           ))}
-        </dl>
-      </CardContent>
-    </Card>
+        </ul>
+      )}
+    </SettingsSection>
   );
 }
 
-function ServicesCard({ status }: { status: SystemStatus }) {
-  const { services } = status;
+interface Dependency {
+  name: string;
+  icon: LucideIcon;
+  /** Versions and addresses, for instance administrators. */
+  facts: (string | null | undefined)[];
+  latencyMs: number | null | undefined;
+  up: boolean | null;
+}
+
+function dependenciesOf({ checks, details }: SystemStatus): Dependency[] {
+  const postgres = details?.postgres;
+  const redis = details?.redis;
+  const storage = details?.storage;
+  const list: Dependency[] = [
+    {
+      name: "PostgreSQL",
+      icon: Database,
+      facts: [postgres?.version, postgres?.vectorVersion ? `pgvector ${postgres.vectorVersion}` : null, postgres?.host],
+      latencyMs: postgres?.latencyMs,
+      up: checks.postgres === "up",
+    },
+    {
+      name: "Redis",
+      icon: Server,
+      facts: [
+        redis?.version,
+        typeof redis?.usedMemoryBytes === "number" ? `${formatBytes(redis.usedMemoryBytes)} used` : null,
+        redis?.host,
+      ],
+      latencyMs: redis?.latencyMs,
+      up: checks.redis === "up",
+    },
+    {
+      name: "Object storage",
+      icon: HardDrive,
+      facts: [storage?.host, storage ? `bucket ${storage.bucket}` : null],
+      latencyMs: storage?.latencyMs,
+      up: checks.storage === "up",
+    },
+  ];
+  // The mail server is only listed, never probed, so it has no health badge.
+  if (details?.smtpHost) {
+    list.push({ name: "SMTP", icon: Mail, facts: [details.smtpHost], latencyMs: null, up: null });
+  }
+  return list;
+}
+
+function DependenciesSection({ status }: { status: SystemStatus }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Services</CardTitle>
-        <CardDescription>The optional parts of the server and whether they are set up.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <dl className="divide-y">
-          <Fact label="Email">
-            <Badge variant={services.email.delivering ? "secondary" : "outline"}>
-              {services.email.delivering ? services.email.provider : "Log only"}
-            </Badge>
-          </Fact>
-          <Fact label="AI transcripts and captions">
-            <State on={services.ai.transcription} />
-          </Fact>
-          <Fact label="AI chapters and summaries">
-            <State on={services.ai.insights} />
-          </Fact>
-          <Fact label="Semantic search">
-            <State on={services.ai.embeddings} />
-          </Fact>
-          <Fact label="Caption translation">
-            <State on={services.ai.translation} />
-          </Fact>
-          <Fact label="Live streaming">
-            <State on={services.live.enabled} yes="On" no="Off" />
-          </Fact>
-          <Fact label="Segment delivery">
-            <Badge variant="outline">{services.delivery === "cdn" ? "CDN" : "Presigned storage URLs"}</Badge>
-          </Fact>
-          <Fact label="Webhooks">
-            <State on={services.webhooks} yes="On" no="Off" />
-          </Fact>
-          <Fact label="MCP server">
-            <State on={services.mcp} yes="On" no="Off" />
-          </Fact>
-          <Fact label="Import from a URL">
-            <State on={services.urlIngest} yes="On" no="Off" />
-          </Fact>
-        </dl>
-      </CardContent>
-    </Card>
+    <SettingsSection title="Dependencies" description="The services Vidcastx needs to run.">
+      <ul aria-label="Dependencies" className="flex flex-col divide-y">
+        {dependenciesOf(status).map(({ name, icon: Icon, facts, latencyMs, up }) => {
+          const line = facts.filter(Boolean).join(" · ");
+          return (
+            <li key={name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <span
+                aria-hidden
+                className="bg-background flex size-9 shrink-0 items-center justify-center rounded-lg border"
+              >
+                <Icon className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{name}</p>
+                {line ? <p className="text-muted-foreground truncate font-mono text-xs">{line}</p> : null}
+              </div>
+              {latencyMs === null || latencyMs === undefined ? null : (
+                <span className="text-muted-foreground font-mono text-xs">{latencyMs} ms</span>
+              )}
+              {up === null ? null : <Badge variant={up ? "success" : "destructive"}>{up ? "Healthy" : "Down"}</Badge>}
+            </li>
+          );
+        })}
+      </ul>
+    </SettingsSection>
   );
 }
 
-function QueuesCard({ queues }: { queues: SystemStatus["queues"] }) {
+interface Service {
+  name: string;
+  on: boolean;
+  value: string;
+}
+
+function onOff(name: string, on: boolean): Service {
+  return { name, on, value: on ? "On" : "Off" };
+}
+
+function servicesOf({ services }: SystemStatus): Service[] {
+  return [
+    onOff("AI transcripts and captions", services.ai.transcription),
+    onOff("AI chapters and summaries", services.ai.insights),
+    onOff("Caption translation", services.ai.translation),
+    onOff("Semantic search", services.ai.embeddings),
+    {
+      name: "Email",
+      on: services.email.delivering,
+      value: services.email.delivering ? services.email.provider : "Log only",
+    },
+    onOff("Webhooks", services.webhooks),
+    onOff("Import from a URL", services.urlIngest),
+    onOff("Live streaming", services.live.enabled),
+    { name: "Segment delivery", on: true, value: services.delivery === "cdn" ? "CDN" : "Presigned" },
+    onOff("MCP server", services.mcp),
+  ];
+}
+
+function ServicesSection({ status }: { status: SystemStatus }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Workers and queues</CardTitle>
-        <CardDescription>Jobs waiting and the workers connected to take them.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Queue</TableHead>
-              <TableHead className="text-right">Workers</TableHead>
-              <TableHead className="text-right">Waiting</TableHead>
-              <TableHead className="text-right">Running</TableHead>
-              <TableHead className="text-right">Failed</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {Object.entries(queues).map(([name, queue]) => (
-              <TableRow key={name}>
-                <TableCell>{queueLabel(name)}</TableCell>
-                {queue ? (
-                  <>
-                    <TableCell className="text-right tabular-nums">{queue.workers}</TableCell>
-                    <TableCell className="text-right tabular-nums">{queue.waiting + queue.delayed}</TableCell>
-                    <TableCell className="text-right tabular-nums">{queue.active}</TableCell>
-                    <TableCell className="text-right tabular-nums">{queue.failed}</TableCell>
-                  </>
-                ) : (
-                  <TableCell colSpan={4} className="text-muted-foreground text-right">
-                    Could not be read
+    <SettingsSection title="Services" description="The optional parts of the server and whether they are set up.">
+      <dl className="grid gap-2 sm:grid-cols-2">
+        {servicesOf(status).map((service) => (
+          <div key={service.name} className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm">
+            <span
+              aria-hidden
+              className={cn("size-2 shrink-0 rounded-full", service.on ? "bg-status-ready" : "bg-input")}
+            />
+            <dt className="min-w-0 flex-1 font-medium">{service.name}</dt>
+            <dd className="text-muted-foreground text-xs">{service.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </SettingsSection>
+  );
+}
+
+function QueuesSection({ status }: { status: SystemStatus }) {
+  const hosts = status.details?.workers;
+  return (
+    <SettingsSection title="Workers and queues" description="Jobs waiting and the workers connected to take them.">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Queue</TableHead>
+            <TableHead className="text-right">Waiting</TableHead>
+            <TableHead className="text-right">Running</TableHead>
+            <TableHead className="text-right">Failed</TableHead>
+            <TableHead className="text-right">Workers</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Object.entries(status.queues).map(([name, queue]) => (
+            <TableRow key={name}>
+              <TableCell>{queueLabel(name)}</TableCell>
+              {queue ? (
+                <>
+                  <TableCell className="text-right tabular-nums">{queue.waiting + queue.delayed}</TableCell>
+                  <TableCell className="text-right tabular-nums">{queue.active}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", queue.failed > 0 && "text-destructive")}>
+                    {queue.failed}
                   </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+                  <TableCell className="text-right tabular-nums">
+                    {queue.workers}
+                    {hosts?.[name]?.length ? (
+                      <span className="text-muted-foreground block font-mono text-xs">{hosts[name].join(", ")}</span>
+                    ) : null}
+                  </TableCell>
+                </>
+              ) : (
+                <TableCell colSpan={4} className="text-muted-foreground text-right">
+                  Could not be read
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </SettingsSection>
+  );
+}
+
+/** The release, how long it has run and when it was checked, beside the title. */
+function Release({ status }: { status: SystemStatus }) {
+  return (
+    <div className="text-right text-sm">
+      <p className="font-mono">
+        Vidcastx v{status.version}
+        {status.revision ? ` (${status.revision.slice(0, 7)})` : ""}
+      </p>
+      <p className="text-muted-foreground text-xs">
+        {status.details ? `${uptimeText(status.details.uptimeSeconds)} · ` : ""}checked{" "}
+        <RelativeDate value={status.checkedAt} />
+        {status.maintenance === "read-only" ? " · read-only maintenance" : ""}
+      </p>
+    </div>
   );
 }
 
@@ -214,16 +274,19 @@ function SystemStatusContent() {
       title="System"
       description="How this server is doing: its dependencies, workers, queues and optional services."
       actions={
-        <Button
-          variant="outline"
-          disabled={status.isFetching}
-          onClick={() => {
-            void status.refetch();
-          }}
-        >
-          <RefreshCw />
-          Check again
-        </Button>
+        <>
+          {status.data ? <Release status={status.data} /> : null}
+          <Button
+            variant="outline"
+            disabled={status.isFetching}
+            onClick={() => {
+              void status.refetch();
+            }}
+          >
+            <RefreshCw />
+            Check again
+          </Button>
+        </>
       }
     />
   );
@@ -254,15 +317,10 @@ function SystemStatusContent() {
   return (
     <div className="flex flex-col gap-6">
       {header}
-      <IssuesCard issues={data.issues} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <DependenciesCard status={data} />
-        <ServicesCard status={data} />
-      </div>
-      <QueuesCard queues={data.queues} />
-      <p className="text-muted-foreground text-sm">
-        Checked <LocalDate value={data.checkedAt} />.
-      </p>
+      <IssuesSection issues={data.issues} />
+      <DependenciesSection status={data} />
+      <QueuesSection status={data} />
+      <ServicesSection status={data} />
     </div>
   );
 }

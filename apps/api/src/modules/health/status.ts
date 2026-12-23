@@ -17,7 +17,10 @@ export interface StatusQueue {
   getWorkersCount: () => Promise<number>;
 }
 
-export const STATUS_QUEUES: readonly StatusQueue[] = [
+/** A status queue that can also name its workers' connections. */
+export type ListedQueue = StatusQueue & { getWorkers: () => Promise<Record<string, string>[]> };
+
+export const STATUS_QUEUES: readonly ListedQueue[] = [
   transcodeQueue,
   videoIngestQueue,
   videoAiQueue,

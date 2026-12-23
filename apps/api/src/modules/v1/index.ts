@@ -18,6 +18,7 @@ import { adminOrganizationLimitsController, organizationLimitsController } from 
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { playlistController, publicPlaylistController } from "./playlists";
+import { avatarController, profilePhotoController } from "./profile-photo";
 import { reportController } from "./reports";
 import { retentionController } from "./retention";
 import { searchController } from "./search";
@@ -66,6 +67,8 @@ const v1Router = new Elysia({
   .use(subOrganizationController)
   .use(folderAccessController)
   .use(meController)
+  .use(profilePhotoController)
+  .use(avatarController)
   .use(adminController)
   .use(whipController)
   .use(systemController)

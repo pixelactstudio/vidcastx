@@ -7,6 +7,12 @@ import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const EVENTS = "/api/v1/audit-events";
+const MEMBERS = "/api/auth/organization/list-members";
+
+/** The page asks for the members to filter by person. */
+function fakeAuditServer() {
+  return installFakeApi().on("GET", MEMBERS, reply({ members: [], total: 0 }));
+}
 
 function event(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -28,7 +34,7 @@ function event(id: string, overrides: Record<string, unknown> = {}) {
 
 describe("Audit log page", () => {
   test("lists events with who, what and on what, and loads older ones", async () => {
-    const api = installFakeApi().on("GET", EVENTS, ({ query }) =>
+    const api = fakeAuditServer().on("GET", EVENTS, ({ query }) =>
       query.get("cursor") === "next"
         ? reply({ events: [event("aud_2", { action: "api_key.created", targetType: "api_key" })], nextCursor: null })
         : reply({ events: [event("aud_1")], nextCursor: "next" }),
@@ -36,7 +42,7 @@ describe("Audit log page", () => {
     const { user } = await renderInApp(<AuditLogPage />, { role: "admin" });
 
     const row = within(await screen.findByRole("row", { name: /Member role changed/ }));
-    expect(row.getByText("Olivia Owner <olivia@acme.test>")).toBeVisible();
+    expect(row.getByText("Olivia Owner")).toBeVisible();
     expect(row.getByText(/203\.0\.113\.7/)).toBeVisible();
     expect(row.getByText("from: member · to: admin")).toBeVisible();
 
@@ -46,7 +52,7 @@ describe("Audit log page", () => {
   });
 
   test("filters by what changed", async () => {
-    const api = installFakeApi().on("GET", EVENTS, reply({ events: [], nextCursor: null }));
+    const api = fakeAuditServer().on("GET", EVENTS, reply({ events: [], nextCursor: null }));
     const { user } = await renderInApp(<AuditLogPage />, { role: "owner" });
 
     expect(await screen.findByText("No events")).toBeVisible();
@@ -58,7 +64,7 @@ describe("Audit log page", () => {
   });
 
   test("exports the filtered events as CSV", async () => {
-    const api = installFakeApi()
+    const api = fakeAuditServer()
       .on("GET", EVENTS, reply({ events: [event("aud_1")], nextCursor: null }))
       .on("GET", `${EVENTS}/export`, reply("time,actor_type\r\n"));
     URL.createObjectURL = () => "blob:audit";

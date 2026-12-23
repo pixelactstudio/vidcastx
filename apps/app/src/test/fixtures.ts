@@ -142,6 +142,7 @@ export function systemStatus(overrides: Partial<SystemStatus> = {}): SystemStatu
     },
     issues: [],
     checkedAt: new Date("2026-12-11T10:00:00Z"),
+    details: null,
     ...overrides,
   };
 }

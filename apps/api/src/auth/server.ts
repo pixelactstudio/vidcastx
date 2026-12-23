@@ -8,7 +8,7 @@ import { refreshOrganizationPlayback } from "../modules/v1/playback/organization
 import { notifyMemberJoined } from "../notifications/notify";
 import { webAppOrigin } from "./app-origin";
 import { captchaSettings } from "./captcha";
-import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
+import { AUTH_CLIENT_COUNTRY_HEADER, AUTH_CLIENT_IP_HEADER } from "./client-ip";
 
 /** Where invitation, verification and reset links lead: `APP_URL`, else the first trusted origin. */
 const appOrigin = webAppOrigin(env);
@@ -23,6 +23,7 @@ export const auth = initAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: env.TRUSTED_ORIGINS,
   clientIpHeader: AUTH_CLIENT_IP_HEADER,
+  clientCountryHeader: AUTH_CLIENT_COUNTRY_HEADER,
   signUpMode: env.SIGN_UP_MODE,
   signInPolicy: {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)

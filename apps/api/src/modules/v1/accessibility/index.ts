@@ -3,7 +3,7 @@ import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import { toCsv } from "./csv";
-import { AccessibilityService } from "./service";
+import { ACCESSIBILITY_FILTERS, AccessibilityService } from "./service";
 
 const AccessibilityReportResponse = t.Object({
   total: t.Integer({ minimum: 0, description: "Ready videos outside the trash" }),
@@ -14,6 +14,28 @@ const AccessibilityReportResponse = t.Object({
   ),
   transcript: t.Integer({ minimum: 0, description: "Videos with a finished transcript" }),
   audioDescriptionStated: t.Integer({ minimum: 0, description: "Videos whose audio description is stated" }),
+});
+
+const AccessibilityVideoList = t.Object({
+  total: t.Integer({ minimum: 0 }),
+  pageSize: t.Integer({ minimum: 1 }),
+  videos: t.Array(
+    t.Object({
+      id: t.String(),
+      title: t.String(),
+      captions: t.Union([t.Literal("none"), t.Literal("auto"), t.Literal("reviewed")]),
+      transcript: t.Boolean(),
+      audioDescription: t.Nullable(t.Union([t.Literal("included"), t.Literal("not_needed")])),
+      complete: t.Boolean(),
+      thumbnailUrl: t.Nullable(t.String()),
+      languages: t.Integer({ minimum: 0, description: "Caption languages, forced tracks aside" }),
+    }),
+  ),
+});
+
+const AccessibilityVideoQuery = t.Object({
+  filter: t.Optional(t.UnionEnum(ACCESSIBILITY_FILTERS, { description: "`attention` (not complete) by default" })),
+  page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
 });
 
 const CSV_HEADER = [
@@ -47,6 +69,20 @@ export const accessibilityController = new Elysia({ prefix: "/accessibility", na
           "How many of the organization's ready videos (outside the trash) are complete: reviewed captions and a stated audio description, what WCAG 2.2 AA asks of prerecorded video. List the others with `GET /v1/videos?accessibility=incomplete` or `?captions=none`.",
       }),
       response: { 200: AccessibilityReportResponse },
+    },
+  )
+
+  .get(
+    "/videos",
+    async function listAccessibilityVideos({ principal, query }) {
+      return AccessibilityService.list(principal.orgId, query.filter ?? "attention", query.page ?? 1);
+    },
+    {
+      detail: operation("Accessibility", "List ready videos by accessibility", {
+        description: "Newest first, 25 a page.",
+      }),
+      query: AccessibilityVideoQuery,
+      response: { 200: AccessibilityVideoList },
     },
   )
 

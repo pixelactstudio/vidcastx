@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Laptop, LogOut } from "lucide-react";
+import { Laptop, LogOut, Smartphone } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -11,6 +11,9 @@ import { sessionsQueryOptions } from "#app/features/settings/api/account-queries
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import { describeUserAgent } from "#app/features/settings/utils/user-agent";
 import { formatDate } from "#app/lib/format";
+
+const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+const PHONE = /iPhone|Android/;
 
 /** Every device signed in as this user, the current one first, each with a way to sign it out. */
 export function SessionsSection({ userId, currentSessionId }: { userId: string; currentSessionId: string }) {
@@ -61,19 +64,21 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
         <ul aria-label="Sessions" className="flex flex-col divide-y rounded-lg border">
           {list.map((session) => {
             const current = session.id === currentSessionId;
+            const Device = PHONE.test(session.userAgent ?? "") ? Smartphone : Laptop;
+            const details = [
+              session.country ? COUNTRY_NAMES.of(session.country) : null,
+              session.ipAddress,
+              current ? "active now" : `signed in ${formatDate(session.createdAt)}`,
+            ];
             return (
               <li key={session.id} className="flex items-center gap-3 px-3 py-2.5">
-                <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center">
-                  <Laptop className="size-4" />
-                </span>
+                <Device aria-hidden className="text-muted-foreground size-5 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     {describeUserAgent(session.userAgent)}
                     {current ? <Badge variant="secondary">This device</Badge> : null}
                   </p>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {session.ipAddress ? `${session.ipAddress} · ` : ""}Signed in {formatDate(session.createdAt)}
-                  </p>
+                  <p className="text-muted-foreground truncate text-xs">{details.filter(Boolean).join(" · ")}</p>
                 </div>
                 {current ? null : (
                   <Button

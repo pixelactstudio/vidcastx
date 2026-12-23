@@ -152,6 +152,8 @@ export const env = createEnv({
     // 413; over the encoding quota its queued videos wait for the next month.
     STORAGE_QUOTA_BYTES_PER_ORG: z.coerce.number().int().min(0).default(0),
     ENCODING_QUOTA_MINUTES_PER_ORG: z.coerce.number().int().min(0).default(0),
+    // Hours one organization may stream live per calendar month (0: none): over it, no new session starts.
+    LIVE_QUOTA_HOURS_PER_ORG: z.coerce.number().int().min(0).default(0),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound } from "lucide-react";
+import { Mail } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -16,7 +16,10 @@ const PROVIDER_LABELS: Record<SocialProviderId, string> = { google: "Google", gi
 
 function Initial({ label }: { label: string }) {
   return (
-    <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center text-sm font-semibold">
+    <span
+      aria-hidden
+      className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold"
+    >
       {label.slice(0, 1)}
     </span>
   );
@@ -56,8 +59,8 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
       {accounts.data ? (
         <ul aria-label="Sign-in methods" className="flex flex-col divide-y rounded-lg border">
           <li className="flex items-center gap-3 px-3 py-2.5">
-            <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center">
-              <KeyRound className="size-4" />
+            <span aria-hidden className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
+              <Mail className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Email and password</p>
@@ -65,7 +68,7 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
                 {hasPassword ? "Set" : "No password: you sign in with a connected account"}
               </p>
             </div>
-            {hasPassword ? <Badge variant="secondary">Connected</Badge> : null}
+            {hasPassword ? <Badge variant="success">Connected</Badge> : null}
           </li>
           {providers.map((provider) => {
             const account = linked.find((entry) => entry.providerId === provider);
@@ -79,9 +82,10 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
                     {account ? `Connected ${formatDate(account.createdAt)}` : "Not connected"}
                   </p>
                 </div>
+                {account ? <Badge variant="success">Connected</Badge> : null}
                 {account ? (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     disabled={!canUnlink || unlink.isPending}
                     title={canUnlink ? undefined : "Your only way to sign in cannot be removed"}

@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 
+import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Progress } from "@vidcastx/ui/components/progress";
@@ -10,13 +12,16 @@ import type { OrganizationUsage, UsagePeriod } from "#app/features/analytics/api
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { organizationUsageQueryOptions, USAGE_PERIOD_LABELS, USAGE_PERIODS } from "#app/features/analytics/api/usage";
+import { UsageChart } from "#app/features/analytics/components/usage-chart";
 import {
   formatCount,
   formatDay,
   formatGigabyteDays,
   formatWatchTime,
 } from "#app/features/analytics/utils/analytics-format";
+import { isoDay } from "#app/features/analytics/utils/usage-chart-data";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { downloadCsv } from "#app/lib/download-csv";
 import { formatBytes } from "#app/lib/format";
 
 function periodOf(value: string): UsagePeriod | null {
@@ -47,7 +52,7 @@ function UsageSummary({ usage }: { usage: OrganizationUsage }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {tiles.map((tile) => (
-        <div key={tile.label} className="bg-secondary rounded-lg border p-3">
+        <div key={tile.label} className="bg-card rounded-xl border p-4 shadow-xs">
           <dt className="text-muted-foreground text-sm">{tile.label}</dt>
           <dd className="text-xl font-semibold tabular-nums">{tile.value}</dd>
           {tile.hint ? <dd className="text-muted-foreground text-sm">{tile.hint}</dd> : null}
@@ -89,6 +94,17 @@ function quotaLines(usage: OrganizationUsage): QuotaLine[] {
       usedText: formatWatchTime(quotas.encodedSecondsThisMonth),
       limitText: formatWatchTime(limitSeconds),
       over: "New videos wait in the queue until the month ends or the quota is raised.",
+    });
+  }
+  if (quotas.liveHoursPerMonth !== null) {
+    const limitSeconds = quotas.liveHoursPerMonth * 3600;
+    lines.push({
+      label: "Live hours this month",
+      used: quotas.liveSecondsThisMonth,
+      limit: limitSeconds,
+      usedText: formatWatchTime(quotas.liveSecondsThisMonth),
+      limitText: formatWatchTime(limitSeconds),
+      over: "Encoders cannot start a new live session until the month ends or the quota is raised.",
     });
   }
   return lines;
@@ -158,56 +174,32 @@ function UsageDays({ daily }: { daily: OrganizationUsage["daily"] }) {
   );
 }
 
-function UsageReport({ period }: { period: UsagePeriod }) {
-  const { id: orgId } = useActiveOrg();
-  const usage = useQuery(organizationUsageQueryOptions(orgId, period));
-  if (usage.isPending) return <Skeleton className="h-64 w-full" />;
-  if (usage.isError) {
-    return (
-      <ErrorState
-        title="Could not load the usage"
-        error={usage.error}
-        onRetry={() => {
-          void usage.refetch();
-        }}
-      />
-    );
-  }
-  return (
-    <>
-      <UsageSummary usage={usage.data} />
-      <UsageQuotas usage={usage.data} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Per day</CardTitle>
-          <CardDescription>
-            {formatDay(usage.data.from)} to {formatDay(usage.data.to)} (UTC). Days with nothing used are left out.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <UsageDays daily={usage.data.daily} />
-        </CardContent>
-      </Card>
-    </>
+function exportUsage(usage: OrganizationUsage) {
+  downloadCsv(
+    `usage-${isoDay(usage.from)}-to-${isoDay(usage.to)}.csv`,
+    ["day", "storage_bytes", "transcoded_seconds", "played_seconds", "views"],
+    usage.daily.map((day) => [
+      isoDay(day.day),
+      day.storageBytes ?? "",
+      day.encodedSeconds,
+      day.deliveredSeconds,
+      day.views,
+    ]),
   );
 }
 
-/** What the organization uses (MKT-20): storage, transcoded and played time, views. */
-export function UsagePage({
-  period,
-  onPeriodChange,
-}: {
-  period: UsagePeriod;
-  onPeriodChange: (period: UsagePeriod) => void;
-}) {
-  const canManage = useCanManage();
+const DESCRIPTION = "Storage, transcoding and playback of this organization, to plan capacity or bill for it.";
+
+function UsageReport({ period, onPeriodChange }: UsagePageProps) {
+  const { id: orgId } = useActiveOrg();
+  const usage = useQuery(organizationUsageQueryOptions(orgId, period));
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <>
       <PageHeader
         title="Usage"
-        description="Storage, transcoding and playback of this organization, to plan capacity or bill for it."
+        description={DESCRIPTION}
         actions={
-          canManage ? (
+          <>
             <NativeSelect
               id="usage-period"
               aria-label="Period"
@@ -223,13 +215,68 @@ export function UsagePage({
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-          ) : null
+            <Button
+              variant="outline"
+              disabled={!usage.data}
+              onClick={() => {
+                if (usage.data) exportUsage(usage.data);
+              }}
+            >
+              <Download />
+              Export CSV
+            </Button>
+          </>
         }
       />
+      {usage.isPending ? <Skeleton className="h-64 w-full" /> : null}
+      {usage.isError ? (
+        <ErrorState
+          title="Could not load the usage"
+          error={usage.error}
+          onRetry={() => {
+            void usage.refetch();
+          }}
+        />
+      ) : null}
+      {usage.data ? (
+        <>
+          <UsageSummary usage={usage.data} />
+          <UsageChart daily={usage.data.daily} today={isoDay(new Date())} />
+          <UsageQuotas usage={usage.data} />
+          <Card>
+            <CardHeader>
+              <CardTitle>Per day</CardTitle>
+              <CardDescription>
+                {formatDay(usage.data.from)} to {formatDay(usage.data.to)} (UTC). Days with nothing used are left out.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <UsageDays daily={usage.data.daily} />
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+interface UsagePageProps {
+  period: UsagePeriod;
+  onPeriodChange: (period: UsagePeriod) => void;
+}
+
+/** What the organization uses (MKT-20): storage, transcoded and played time, views. */
+export function UsagePage({ period, onPeriodChange }: UsagePageProps) {
+  const canManage = useCanManage();
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       {canManage ? (
-        <UsageReport period={period} />
+        <UsageReport period={period} onPeriodChange={onPeriodChange} />
       ) : (
-        <p className="text-muted-foreground text-sm">Only owners and admins can see the usage.</p>
+        <>
+          <PageHeader title="Usage" description={DESCRIPTION} />
+          <p className="text-muted-foreground text-sm">Only owners and admins can see the usage.</p>
+        </>
       )}
     </div>
   );

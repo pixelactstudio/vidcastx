@@ -37,6 +37,20 @@ export function adminOrganizationsQueryOptions(params: ListParams) {
   });
 }
 
+export function adminStatsQueryOptions() {
+  return queryOptions({
+    queryKey: [...queryKeys.admin(), "stats"] as const,
+    queryFn: async () => unwrap(await api.api.v1.admin.stats.get()),
+  });
+}
+
+export function adminDomainsQueryOptions(params: ListParams) {
+  return queryOptions({
+    queryKey: [...queryKeys.admin(), "domains", params] as const,
+    queryFn: async () => unwrap(await api.api.v1.admin.domains.get({ query: listQuery(params) })),
+  });
+}
+
 export function adminOrganizationDomainsQueryOptions(organizationId: string) {
   return queryOptions({
     queryKey: [...queryKeys.admin(), "organizations", organizationId, "domains"] as const,

@@ -16,7 +16,7 @@ export type ReportFilter = ReportStatus | "all";
 export const REPORT_FILTERS = ["open", "actioned", "dismissed", "all"] as const satisfies readonly ReportFilter[];
 export const REPORT_FILTER_LABELS = {
   open: "Open",
-  actioned: "Actioned",
+  actioned: "Dealt with",
   dismissed: "Dismissed",
   all: "All",
 } as const satisfies Record<ReportFilter, string>;
@@ -35,7 +35,7 @@ export type Resolution =
 
 const RESOLVED_COPY = {
   dismissed: "Report dismissed",
-  actioned: "Report actioned",
+  actioned: "Report marked dealt with",
   open: "Report reopened",
 } as const satisfies Record<Resolution["status"], string>;
 
