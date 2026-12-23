@@ -1,10 +1,19 @@
 import type { ReactNode } from "react";
+import { useRef } from "react";
 import { useBlocker } from "@tanstack/react-router";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@vidcastx/ui/components/alert-dialog";
 import { Button } from "@vidcastx/ui/components/button";
 import { Spinner } from "@vidcastx/ui/components/spinner";
 
-import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { useCssHeight } from "#app/lib/use-css-height";
 
 interface SaveBarProps {
@@ -52,6 +61,7 @@ export function SaveBar({
     withResolver: true,
   });
   const heightRef = useCssHeight("--save-bar-height");
+  const keepRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
@@ -89,19 +99,33 @@ export function SaveBar({
           </div>
         </>
       ) : null}
-      <ConfirmDialog
+      <AlertDialog
         open={blocker.status === "blocked"}
         onOpenChange={(open) => {
           if (!open) blocker.reset?.();
         }}
-        title="Leave without saving?"
-        description={lost}
-        cancelLabel="Keep editing"
-        confirmLabel="Leave"
-        onConfirm={() => {
-          blocker.proceed?.();
-        }}
-      />
+      >
+        <AlertDialogContent initialFocus={keepRef}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>{lost}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {/* Staying is the main button: leaving loses work. */}
+          <AlertDialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                blocker.proceed?.();
+              }}
+            >
+              Leave
+            </Button>
+            <AlertDialogCancel ref={keepRef} variant="default">
+              Keep editing
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

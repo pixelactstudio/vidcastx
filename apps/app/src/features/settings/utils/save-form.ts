@@ -70,6 +70,12 @@ export function saveMessage(
   return message;
 }
 
+/** What is said before leaving a page with changes. */
+export function lostMessage(summary: SaveSummary, listSections: boolean): string {
+  const where = listSections && summary.changed.length > 0 ? ` in ${joinNames(summary.changed)}` : "";
+  return `Your changes${where} are lost.`;
+}
+
 /** What `form.Subscribe` reads for the save bar. */
 export function formStatus(state: {
   isDefaultValue: boolean;
