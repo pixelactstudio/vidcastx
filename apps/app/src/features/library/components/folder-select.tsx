@@ -33,7 +33,10 @@ export function FolderSelect({ label, description, value, onChange, noFolderLabe
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           id={id}
-          className={cn(fieldSurface, "flex h-9 w-full items-center gap-2 px-2.75 text-left text-sm pointer-coarse:h-11")}
+          className={cn(
+            fieldSurface,
+            "flex h-9 w-full items-center gap-2 px-2.75 text-left text-sm pointer-coarse:h-11",
+          )}
         >
           <span className="min-w-0 flex-1 truncate">{value === null ? noFolderLabel : (folder.data?.name ?? "…")}</span>
           <ChevronDown className="text-icon size-4 shrink-0" />

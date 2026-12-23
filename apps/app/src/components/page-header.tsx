@@ -55,10 +55,7 @@ export function PageHeader({
         >
           <h1
             title={!wrapTitle && typeof title === "string" ? title : undefined}
-            className={cn(
-              "text-foreground min-w-0 text-2xl font-semibold wrap-anywhere",
-              !wrapTitle && "md:truncate",
-            )}
+            className={cn("text-foreground min-w-0 text-2xl font-semibold wrap-anywhere", !wrapTitle && "md:truncate")}
           >
             {title}
           </h1>
