@@ -192,7 +192,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
         </div>
       ) : null}
       {filters.view === "grid" && videos.length > 0 ? (
-        <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {videos.map((video) => (
             <VideoCard
               key={video.id}

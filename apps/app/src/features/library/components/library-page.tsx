@@ -37,7 +37,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /** Folder cards shown before "Show all". */
 const FOLDERS_SHOWN = 8;
 
-const GRID = "grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const GRID = "grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 const FOLDER_GRID = "grid gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4";
 
 function LibrarySkeleton() {

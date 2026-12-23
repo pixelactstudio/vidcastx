@@ -177,7 +177,11 @@ export function LibraryTable({
       key: "duration",
       header: "Duration",
       className: "min-w-26 text-right max-lg:hidden",
-      cell: (row) => (row.kind === "video" ? formatDuration(row.video.duration) : null),
+      cell: (row) => {
+        const item = video(row);
+        if (!item) return null;
+        return item.duration === null ? "–" : formatDuration(item.duration);
+      },
     },
     {
       key: "views",

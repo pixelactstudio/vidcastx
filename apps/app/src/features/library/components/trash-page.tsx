@@ -153,7 +153,7 @@ function trashColumns(now: number, canManage: boolean): Column<TrashedVideo>[] {
       key: "duration",
       header: "Duration",
       className: "min-w-26 text-right max-lg:hidden",
-      cell: (video) => formatDuration(video.duration),
+      cell: (video) => (video.duration === null ? "–" : formatDuration(video.duration)),
     },
     {
       key: "trashed",

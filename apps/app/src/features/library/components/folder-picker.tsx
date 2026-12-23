@@ -8,6 +8,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { FolderRow } from "#app/components/folder";
 import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
 import { ROOT_LABEL } from "#app/features/library/utils/browse";
+import { sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg } from "#app/features/organizations";
 
 interface FolderPickerProps {
@@ -26,7 +27,7 @@ export function FolderPicker({ value, onChange, disabledId = null }: FolderPicke
   const { id: orgId } = useActiveOrg();
   const level = useQuery(folderLevelQueryOptions(orgId, value));
 
-  const folders = level.data ? [...level.data.pinnedFolders, ...level.data.folders] : [];
+  const folders = sortFolders(level.data ? [...level.data.pinnedFolders, ...level.data.folders] : []);
   const steps = [{ id: null, name: ROOT_LABEL }, ...(level.data?.ancestors ?? [])];
 
   return (
