@@ -3,6 +3,7 @@ import { Share07 } from "@untitledui/icons";
 import { Button } from "@vidcastx/ui/components/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -10,35 +11,32 @@ import {
   DialogTrigger,
 } from "@vidcastx/ui/components/dialog";
 
-import { CopyButton } from "#app/components/copy-button";
-import { CopyField } from "#app/components/copy-field";
-import { env } from "#app/env";
-import { formatDuration } from "#app/lib/format";
-import { buildShareLinks, withOptions } from "#app/lib/share-links";
+import type { ShareVideo } from "#app/lib/share-links";
+import { ShareFields } from "#app/components/share-fields";
 
-/** "Share": the watch link, and the link that starts where the viewer is now. */
-export function ShareDialog({ playbackId, currentTime }: { playbackId: string; currentTime: number }) {
-  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, playbackId);
+interface ShareDialogProps {
+  playbackId: string;
+  video: ShareVideo;
+  /** Where the viewer is, in seconds; 0 offers no "Start at". */
+  currentTime: number;
+}
+
+/** "Share": the watch link and the embed code. */
+export function ShareDialog({ playbackId, video, currentTime }: ShareDialogProps) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="outline" />}>
+      <DialogTrigger render={<Button />}>
         <Share07 />
         Share
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Share this video</DialogTitle>
-          <DialogDescription>Send the link to anyone.</DialogDescription>
+          <DialogDescription>Send the link, or embed the video on your own site.</DialogDescription>
         </DialogHeader>
-        <CopyField id="watch-link" label="Link" value={watchUrl} />
-        {currentTime > 0 ? (
-          <div>
-            <CopyButton
-              value={withOptions(watchUrl, { startAt: currentTime })}
-              label={`Copy link at ${formatDuration(currentTime)}`}
-            />
-          </div>
-        ) : null}
+        <DialogBody>
+          <ShareFields playbackId={playbackId} video={video} currentTime={currentTime} />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

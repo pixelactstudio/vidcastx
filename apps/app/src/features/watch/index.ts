@@ -1,6 +1,7 @@
 export { handleOembed } from "./api/oembed";
 export { loadPlaybackPage } from "./api/playback-page";
-export { PublicVideoDetails } from "./components/public-video-details";
+export { ReportVideoDialog } from "./components/report-video-dialog";
+export { VideoAbout } from "./components/video-about";
 export { browserStorage, useViewerProgress } from "./hooks/use-viewer-progress";
 export { readSavedPosition } from "./utils/watch-progress";
 export { EmbedPage } from "./components/embed-page";

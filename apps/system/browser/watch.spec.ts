@@ -53,6 +53,8 @@ test("the watch page plays the video and seeks to a chapter", async ({ page }) =
   // The player counts the view itself when playback starts.
   expect((await viewReport).ok()).toBe(true);
 
+  // The transcript is the panel's first tab.
+  await page.getByRole("tab", { name: "Chapters" }).click();
   const chapters = page.getByRole("region", { name: "Chapters" });
   await chapters.getByRole("button", { name: /Goodbye/ }).click();
   await expect.poll(() => currentTime(video)).toBeGreaterThanOrEqual(6);
@@ -76,20 +78,20 @@ test("the embed plays inside a page on another origin", async ({ page }) => {
   await expectPlaying(video);
 });
 
-test("the embed dialog offers the web component and the iframe", async ({ page }) => {
+test("the share dialog offers the iframe and the web component", async ({ page }) => {
   await page.goto(`/v/${playbackId}`);
   const dialog = page.getByRole("dialog");
   // The server renders the button before the page can act on it.
   await expect(async () => {
-    await page.getByRole("button", { name: "Embed", exact: true }).first().click();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass();
-  const code = dialog.getByRole("tabpanel");
+  const code = dialog.locator("pre");
+  await expect(code).toContainText(`<iframe src="${urls.app}/embed/${playbackId}"`);
+
+  await dialog.getByRole("radio", { name: "Web component" }).click();
+
   await expect(code).toContainText("/@vidcastx/player@");
   await expect(code).toContainText(`playback-id="${playbackId}"`);
   await expect(code).toContainText(`api-url="${urls.api}"`);
-
-  await dialog.getByRole("tab", { name: "iframe" }).click();
-
-  await expect(code).toContainText(`<iframe src="${urls.app}/embed/${playbackId}"`);
 });

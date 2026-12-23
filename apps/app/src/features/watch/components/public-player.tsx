@@ -1,4 +1,4 @@
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { PlayerLiveState, VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { Ref } from "react";
 
 import type { AppPlayerOptions } from "#app/components/app-player";
@@ -15,6 +15,9 @@ interface PublicPlayerProps {
   onEnded?: () => void;
   onPause?: () => void;
   onPlay?: () => void;
+  onLiveStateChange?: (state: PlayerLiveState) => void;
+  onMenuAction?: (label: string) => void;
+  onResumeChoice?: (choice: { resume: boolean; time: number }) => void;
   fill?: boolean;
   /** What the link's query string asked of the player. */
   options?: AppPlayerOptions;
@@ -25,38 +28,14 @@ interface PublicPlayerProps {
  * A live stream always gets the player: it shows the waiting, ended and disabled screens
  * itself while the stream has no playback URL.
  */
-export function PublicPlayer({
-  playback,
-  token,
-  startAt,
-  handle,
-  onTimeUpdate,
-  onEnded,
-  onPause,
-  onPlay,
-  fill,
-  options,
-}: PublicPlayerProps) {
+export function PublicPlayer({ playback, fill, ...props }: PublicPlayerProps) {
   if (!playback.playbackUrl && !playback.live) {
     return (
-      <div className="bg-muted text-muted-foreground flex aspect-video size-full items-center justify-center p-4 text-center text-sm">
+      <div className="text-media-fg flex aspect-video size-full items-center justify-center p-4 text-center text-sm">
         This video is not ready to play yet.
       </div>
     );
   }
 
-  return (
-    <AppPlayer
-      playbackId={playback.playbackId}
-      token={token}
-      startAt={startAt}
-      handle={handle}
-      onTimeUpdate={onTimeUpdate}
-      onEnded={onEnded}
-      onPause={onPause}
-      onPlay={onPlay}
-      fill={fill}
-      options={options}
-    />
-  );
+  return <AppPlayer playbackId={playback.playbackId} fill={fill} {...props} />;
 }

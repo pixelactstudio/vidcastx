@@ -1,99 +1,166 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Translate01 } from "@untitledui/icons";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
+import { Button } from "@vidcastx/ui/components/button";
+import { Tabs, TabsContent } from "@vidcastx/ui/components/tabs";
 
 import type { PlaybackInfo } from "#app/features/watch/api/playback.functions";
+import type { useWatchPanel } from "#app/features/watch/hooks/use-watch-panel";
 import { ChaptersList } from "#app/components/chapters-list";
+import { PanelLines, PanelMessage, PanelSearch, PanelTabs } from "#app/components/panel";
 import { StoryboardFrame } from "#app/components/storyboard-frame";
-import { fetchStoryboard, fetchTranscript } from "#app/features/watch/api/public-media";
-import { PublicTranscript } from "#app/features/watch/components/public-transcript";
+import { TranscriptList } from "#app/components/transcript-list";
+import { fetchStoryboard, type fetchTranscript } from "#app/features/watch/api/public-media";
+import { transcriptFileName, transcriptText } from "#app/features/watch/utils/transcript-file";
 import { activeIndexAt } from "#app/lib/timeline";
 
-interface WatchSidePanelProps {
+type Segments = readonly { start: number; text: string }[];
+type Transcript = UseQueryResult<Awaited<ReturnType<typeof fetchTranscript>>>;
+
+function download(title: string, segments: Segments) {
+  const url = URL.createObjectURL(new Blob([transcriptText(title, segments)], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = transcriptFileName(title);
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+interface ViewProps {
   playback: PlaybackInfo;
   token: string | undefined;
   currentTime: number;
   onSeek: (seconds: number) => void;
 }
 
-/** Beside the player: chapters, transcript and summary, each as a tab when the video has it. */
-export function WatchSidePanel({ playback, token, currentTime, onSeek }: WatchSidePanelProps) {
-  const { playbackId, summary } = playback;
+/** The lines, or what stands in their place while they are not there. */
+function TranscriptLines({
+  playback,
+  transcript,
+  query,
+  currentTime,
+  onSeek,
+}: Omit<ViewProps, "token"> & { transcript: Transcript; query: string }) {
+  if (transcript.isPending) return <PanelLines twoLines className="px-6 py-4 md:px-6" />;
+  if (transcript.isError || !transcript.data) {
+    return (
+      <PanelMessage title="The transcript could not be loaded" text="The server did not answer. The film still plays.">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void transcript.refetch();
+          }}
+        >
+          Try again
+        </Button>
+      </PanelMessage>
+    );
+  }
+  const { segments } = transcript.data;
+  const found = segments.filter((segment) =>
+    segment.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  ).length;
+  const count = `${String(found)} ${found === 1 ? "line" : "lines"}`;
+  return (
+    <>
+      <p aria-live="polite" className={query !== "" && found > 0 ? "text-muted-foreground px-6 pt-3" : "sr-only"}>
+        {query === "" ? "" : count}
+      </p>
+      {found === 0 && query !== "" ? (
+        <PanelMessage title={`No line has “${query}”`} text="Check the spelling, or try a shorter word." />
+      ) : (
+        <TranscriptList
+          segments={segments}
+          chapters={playback.chapters ?? []}
+          query={query}
+          follow
+          neutral
+          currentTime={currentTime}
+          onSeek={onSeek}
+          className="max-h-none min-h-0 flex-1 p-3"
+        />
+      )}
+    </>
+  );
+}
+
+function Chapters({ playback, token, currentTime, onSeek }: ViewProps) {
   const chapters = playback.chapters ?? [];
-  const captions = playback.captions ?? [];
-  const transcript = useQuery({
-    queryKey: ["playback", playbackId, "transcript", token ?? null],
-    queryFn: () => fetchTranscript(playbackId, token),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-  if (transcript.isError) console.error("could not load the transcript", transcript.error);
   const storyboard = useQuery({
-    queryKey: ["playback", playbackId, "storyboard", token ?? null],
-    queryFn: () => fetchStoryboard(playbackId, token),
-    enabled: playback.storyboardUrl !== null && chapters.length > 0,
+    queryKey: ["playback", playback.playbackId, "storyboard", token ?? null],
+    queryFn: () => fetchStoryboard(playback.playbackId, token),
+    enabled: playback.storyboardUrl !== null,
     staleTime: 10 * 60_000,
     retry: false,
   });
   if (storyboard.isError) console.error("could not load the chapter pictures", storyboard.error);
   const frames = storyboard.data ?? [];
-  const segments = transcript.data?.segments ?? [];
-  const tabs = [
-    ...(chapters.length > 0 ? ["Chapters"] : []),
-    ...(segments.length > 0 ? ["Transcript"] : []),
-    ...(summary ? ["Summary"] : []),
-  ];
+  return (
+    <section aria-label="Chapters" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <ChaptersList
+        chapters={chapters}
+        currentTime={currentTime}
+        onSeek={onSeek}
+        neutral
+        thumbnail={
+          frames.length > 0
+            ? (seconds) => {
+                const frame = frames[Math.max(0, activeIndexAt(frames, seconds))];
+                return frame ? <StoryboardFrame frame={frame} className="size-full" /> : null;
+              }
+            : undefined
+        }
+      />
+    </section>
+  );
+}
+
+/** Beside the player, under the description on a phone: transcript, chapters and summary. */
+export function WatchSidePanel({ panel, ...view }: ViewProps & { panel: ReturnType<typeof useWatchPanel> }) {
+  const { transcript, tabs } = panel;
   const [picked, setPicked] = useState<string | null>(null);
-  const shown = picked !== null && tabs.includes(picked) ? picked : tabs[0];
-  if (shown === undefined) return null;
+  const [query, setQuery] = useState("");
+  const shown = tabs.find((tab) => tab.value === picked)?.value ?? tabs[0]?.value;
+  const segments = transcript.data?.segments ?? [];
+  const wanted = query.trim();
 
   return (
-    <aside className="bg-card flex w-full flex-col overflow-hidden rounded-xl border lg:w-100 lg:shrink-0">
-      <Tabs
-        value={shown}
-        onValueChange={(next) => {
-          setPicked(String(next));
-        }}
-      >
-        <TabsList className="mx-4 w-auto">
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab} value={tab} className="flex-none">
-              {tab}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="Chapters" className="max-h-[32rem] overflow-y-auto p-3">
-          <section aria-label="Chapters">
-            <ChaptersList
-              chapters={chapters}
-              currentTime={currentTime}
-              onSeek={onSeek}
-              thumbnail={
-                frames.length > 0
-                  ? (seconds) => {
-                      const frame = frames[Math.max(0, activeIndexAt(frames, seconds))];
-                      return frame ? <StoryboardFrame frame={frame} className="size-full" /> : null;
-                    }
-                  : undefined
-              }
-            />
-          </section>
-        </TabsContent>
-        <TabsContent value="Transcript" className="p-3">
-          <PublicTranscript title={playback.title} segments={segments} currentTime={currentTime} onSeek={onSeek} />
-        </TabsContent>
-        <TabsContent value="Summary" className="p-4">
-          <p className="whitespace-pre-wrap">{summary}</p>
-        </TabsContent>
-      </Tabs>
-      {captions.length > 0 ? (
-        <p className="text-muted-foreground flex items-center gap-2 border-t px-4 py-3 text-sm">
-          <Translate01 className="size-4 shrink-0" aria-hidden />
-          Captions: {captions.map((track) => track.label).join(", ")}
-        </p>
-      ) : null}
-    </aside>
+    <Tabs
+      value={shown}
+      className="min-h-0 flex-1 gap-0"
+      onValueChange={(next) => {
+        setPicked(String(next));
+      }}
+    >
+      <div className="border-border flex flex-col gap-1 border-b px-3 pt-3 pb-1">
+        <PanelTabs tabs={tabs} />
+        {shown === "transcript" ? (
+          <PanelSearch value={query} onChange={setQuery}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:h-11"
+              disabled={segments.length === 0}
+              onClick={() => {
+                download(view.playback.title, segments);
+              }}
+            >
+              Download
+            </Button>
+          </PanelSearch>
+        ) : null}
+      </div>
+      <TabsContent value="transcript" className="flex min-h-0 flex-col">
+        <TranscriptLines {...view} transcript={transcript} query={wanted} />
+      </TabsContent>
+      <TabsContent value="chapters" className="flex min-h-0 flex-col">
+        <Chapters {...view} />
+      </TabsContent>
+      <TabsContent value="summary" className="min-h-0 overflow-y-auto p-4">
+        <p className="text-secondary-foreground whitespace-pre-wrap">{view.playback.summary}</p>
+      </TabsContent>
+    </Tabs>
   );
 }

@@ -64,6 +64,7 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 | `end-screen`        | Show Replay when the video ends.                                                                             |
 | `next-playback-id`  | Add "Up next" to the end screen for this video; `next-title` labels it, `next-token` signs it.               |
 | `menu-action`       | Add a row with this label, such as `Report`, at the end of the settings menu. Picking it fires `menuaction`. |
+| `menu-links`        | Rows above it that act at once, such as `Copy link`: one label per line. Each fires `menuaction`.            |
 | `resume-time`       | Offer to continue from here (same forms as `start-time`), until the viewer answers or starts the video.      |
 | `no-title`          | Leave the title off the top of a wide player, for a page that shows it itself.                               |
 
@@ -101,7 +102,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `chapterchange`              | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange`            | A live stream changed state: `event.state`.                                                                                                                                                   |
 | `calltoaction`               | The viewer clicked a call to action's button: `event.id`, `event.placement` (`overlay` or `end`), `event.url`. The link opens in a new tab.                                                   |
-| `menuaction`                 | The viewer picked the `menu-action` row of the settings menu.                                                                                                                                 |
+| `menuaction`                 | The viewer picked a `menu-action` or `menu-links` row; `event.label` says which.                                                                                                              |
 | `resumechoice`               | The viewer answered the `resume-time` prompt: `event.resume`, `event.time`. On Resume the player plays from there.                                                                            |
 | `error`                      | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 

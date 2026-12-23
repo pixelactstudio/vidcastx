@@ -81,8 +81,8 @@ export function failureForStatus(status: unknown, body?: unknown): PlaybackFailu
 
 export const FAILURE_COPY: Record<PlaybackFailure, { title: string; description: string }> = {
   "not-found": {
-    title: "This video isn’t available",
-    description: "The link may be mistyped, the owner may have removed the video, or it is still being processed.",
+    title: "Video not found",
+    description: "It may have been removed, or it is still being processed. Try again in a moment.",
   },
   "not-ready": {
     title: "This video is not ready to play yet",
@@ -93,19 +93,19 @@ export const FAILURE_COPY: Record<PlaybackFailure, { title: string; description:
     description: "There is nothing to play. Ask whoever shared it for another link.",
   },
   "needs-token": {
-    title: "This video needs a signed link",
-    description: "Ask the site or person that shared it for a fresh link.",
+    title: "This video is private",
+    description: "Ask the person who shared it for a link that includes access.",
   },
   "bad-token": {
     title: "This link has expired",
-    description: "Links to videos work for a limited time. Ask whoever shared it for a fresh link.",
+    description: "Ask the person who shared it for a new link.",
   },
   unavailable: {
     title: "Could not load the video",
     description: "Something went wrong on our side. Try again in a moment.",
   },
   password: {
-    title: "This video is password protected",
+    title: "This video is protected",
     description: "Enter the password to watch it.",
   },
   "sign-in": {

@@ -43,6 +43,7 @@ const SHAPES = {
   speed:
     '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="m13.2 10.8 3.3-3.3M7 12a5 5 0 0 1 3-4.6"/>',
   flag: '<path d="M5 21V4m0 0h13l-3 4.5 3 4.5H5"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   film: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 3v18m8-18v18M3 12h18M3 7.5h5m-5 9h5m8-9h5m-5 9h5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3m-4 4v2.5"/>',
   clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.5 2"/>',
