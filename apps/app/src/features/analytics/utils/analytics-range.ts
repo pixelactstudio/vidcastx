@@ -10,3 +10,7 @@ export const RANGE_LABELS: Record<AnalyticsRange, string> = {
   "90": "90 days",
   all: "All time",
 };
+
+/** The periods the organization's page offers. */
+export const ORGANIZATION_RANGES = ["7", "30", "90", "365"] as const;
+export type OrganizationRange = (typeof ORGANIZATION_RANGES)[number];
