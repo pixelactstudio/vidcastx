@@ -65,7 +65,11 @@ export const LiveDefaultsSchema = z.object({
   liveDvrWindowMinutes: z.number().int("Use whole minutes.").min(0, "Use 0 or more."),
   liveRecordingEnabled: z.boolean(),
   liveCaptionsEnabled: z.boolean(),
-  liveReconnectWindowSeconds: z.number().int("Use whole seconds.").min(0, "Use 0 or more.").max(1800, "Use at most 1800."),
+  liveReconnectWindowSeconds: z
+    .number()
+    .int("Use whole seconds.")
+    .min(0, "Use 0 or more.")
+    .max(1800, "Use at most 1800."),
   /** `stream`: a recording takes its stream's visibility. */
   liveRecordingVisibility: z.enum(["stream", "private", "public"]),
 });

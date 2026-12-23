@@ -1,8 +1,8 @@
-import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { useState } from "react";
 
 import { Button } from "@vidcastx/ui/components/button";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ListRow } from "#app/components/list-row";
 import { ProviderIcon } from "#app/features/auth";
@@ -39,7 +39,10 @@ export function ProviderRows({ userId, providers, accounts }: ProviderRowsProps)
           <ListRow
             key={provider}
             lead={
-              <span aria-hidden className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-md *:size-4">
+              <span
+                aria-hidden
+                className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-md *:size-4"
+              >
                 <ProviderIcon provider={provider} />
               </span>
             }

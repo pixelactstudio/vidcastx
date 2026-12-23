@@ -1,10 +1,4 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import { useDisableTwoFactor } from "#app/features/settings/api/account-mutations";
 import { PasswordPrompt } from "#app/features/settings/components/account/password-prompt";

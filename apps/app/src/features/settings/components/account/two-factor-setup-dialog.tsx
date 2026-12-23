@@ -1,4 +1,3 @@
-import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
 import { useState } from "react";
 
 import {
@@ -11,6 +10,7 @@ import {
   DialogTitle,
 } from "@vidcastx/ui/components/dialog";
 
+import type { TwoFactorSetup } from "#app/features/settings/api/account-mutations";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { TwoFactorSteps } from "#app/components/two-factor-steps";

@@ -11,9 +11,9 @@ import {
 
 import type { PageSection } from "#app/components/on-this-page";
 import { OnThisPage } from "#app/components/on-this-page";
-import { useSaveRegistry } from "#app/features/settings/hooks/use-save-registry";
 import { DEFAULTS_SECTIONS } from "#app/features/settings/constants/defaults-sections";
 import { useCurrentSection } from "#app/features/settings/hooks/use-current-section";
+import { useSaveRegistry } from "#app/features/settings/hooks/use-save-registry";
 import { useReducedMotion } from "#app/lib/use-reduced-motion";
 
 const IDS = DEFAULTS_SECTIONS.map((section) => section.id);
@@ -60,9 +60,7 @@ export function SectionMenu() {
             onValueChange={(next: unknown) => {
               const section = sections.find((entry) => entry.id === next);
               if (section) {
-                document
-                  .getElementById(section.id)
-                  ?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+                document.getElementById(section.id)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
               }
             }}
           >

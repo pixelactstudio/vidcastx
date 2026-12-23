@@ -60,7 +60,11 @@ function fakeOrganizationServer() {
       reply(typeof body === "object" && body !== null ? { ...settings, ...body } : settings),
     )
     .on("GET", DOMAINS, reply({ domains: [] }))
-    .on("GET", "/api/v1/organization/members", reply({ members: [], total: 2, organizationTotal: 3, page: 1, limit: 25 }))
+    .on(
+      "GET",
+      "/api/v1/organization/members",
+      reply({ members: [], total: 2, organizationTotal: 3, page: 1, limit: 25 }),
+    )
     .on("GET", "/api/v1/videos", reply({ videos: [], total: 214, page: 1, limit: 1 }))
     .on(
       "GET",

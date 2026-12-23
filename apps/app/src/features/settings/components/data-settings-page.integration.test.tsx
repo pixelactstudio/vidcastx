@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
-import type { DataTab } from "#app/features/settings/constants/data-tabs";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 
+// @vitest-environment jsdom
+import type { DataTab } from "#app/features/settings/constants/data-tabs";
 import { DataSettingsPage } from "#app/features/settings/components/data-settings-page";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";

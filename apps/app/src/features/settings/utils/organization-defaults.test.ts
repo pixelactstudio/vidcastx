@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { OrganizationSettings } from "./organization-defaults";
-import { defaultsSummary } from "./defaults-summary";
 import {
   AiDefaultsSchema,
   BrandingSchema,
@@ -9,6 +8,7 @@ import {
   RetentionDefaultsSchema,
   ViewerPagesSchema,
 } from "../validator/organization-defaults-schema";
+import { defaultsSummary } from "./defaults-summary";
 import {
   aiPatch,
   aiValues,

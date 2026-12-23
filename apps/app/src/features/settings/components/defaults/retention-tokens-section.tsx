@@ -26,9 +26,7 @@ export function RetentionTokensSection({ settings }: { settings: OrganizationSet
   const { trashRetentionDays, sourceRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
   const tokenMinutes = String(playbackTokenTtlSeconds / 60);
   const originals =
-    sourceRetentionDays === 0
-      ? "Empty or 0: forever."
-      : `Empty: ${String(sourceRetentionDays)} days. 0: forever.`;
+    sourceRetentionDays === 0 ? "Empty or 0: forever." : `Empty: ${String(sourceRetentionDays)} days. 0: forever.`;
 
   return (
     <SettingsSection

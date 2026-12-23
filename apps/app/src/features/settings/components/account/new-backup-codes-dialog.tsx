@@ -9,13 +9,7 @@ import {
   AlertDialogTitle,
 } from "@vidcastx/ui/components/alert-dialog";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 
 import { BackupCodes, DownloadBackupCodes } from "#app/components/backup-codes";
 import { CopyButton } from "#app/components/copy-button";

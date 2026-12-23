@@ -1,5 +1,3 @@
-import type { Column } from "#app/components/data-table";
-import type { DiscoveryMatch } from "#app/features/settings/api/retention";
 import { DotsVertical } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -10,6 +8,8 @@ import {
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
+import type { Column } from "#app/components/data-table";
+import type { DiscoveryMatch } from "#app/features/settings/api/retention";
 import { DataTable } from "#app/components/data-table";
 import { ListRow } from "#app/components/list-row";
 import { StatusBadge } from "#app/components/status-badge";
