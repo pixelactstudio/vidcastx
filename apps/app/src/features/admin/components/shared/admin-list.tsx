@@ -21,6 +21,8 @@ interface AdminListProps {
   onRetry: () => void;
   /** What the search looks at. */
   hint: string;
+  /** What a failed load has not harmed. */
+  kept: string;
   /** Shown when there is none at all. */
   none: { title: string; description: string };
   children: ReactNode;
@@ -58,7 +60,8 @@ function Foot({ one, many, paging, total }: Pick<AdminListProps, "one" | "many" 
 }
 
 /** A searchable, paged list of the server's: the field, the rows or why there are none, and the count. */
-export function AdminList({ one, many, paging, total, error, onRetry, hint, none, children }: AdminListProps) {
+export function AdminList(props: AdminListProps) {
+  const { one, many, paging, total, error, onRetry, hint, kept, none, children } = props;
   // The last row of the last page can be deleted: step back to a page that exists.
   useExistingPage({
     page: paging.offset / ADMIN_PAGE_SIZE + 1,
@@ -71,7 +74,7 @@ export function AdminList({ one, many, paging, total, error, onRetry, hint, none
 
   function body() {
     if (total === undefined && error) {
-      return <ErrorState title={`The ${many} could not be loaded`} error={error} onRetry={onRetry} />;
+      return <ErrorState title={`The ${many} could not be loaded`} error={error} note={kept} onRetry={onRetry} />;
     }
     if (total === 0) {
       return paging.searched.trim() === "" ? (

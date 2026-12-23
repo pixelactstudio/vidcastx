@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { AdminPage } from "#app/features/admin/components/admin-page";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const ADMIN = "/api/v1/admin";
@@ -149,5 +149,14 @@ describe("Instance administration page", () => {
     expect(await screen.findByText("No accounts match “zed”")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await screen.findByRole("row", { name: /maya@acme\.test/ })).toBeVisible();
+  });
+
+  test("says what a failed list has not harmed", async () => {
+    installFakeApi()
+      .on("GET", `${ADMIN}/stats`, reply({ accounts: 1, organizations: 1, videos: 0, storageBytes: 0 }))
+      .on("GET", `${ADMIN}/users`, failure(500, "The server did not answer."));
+    await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
+
+    expect(await screen.findByText(/Nobody was signed out\./)).toBeVisible();
   });
 });

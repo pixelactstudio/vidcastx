@@ -43,6 +43,7 @@ export function OrganizationsSection() {
         void organizations.refetch();
       }}
       hint="The search looks at names and slugs."
+      kept="Nothing was changed."
       none={{ title: "No organizations yet", description: "Organizations appear here as people create them." }}
     >
       <OrganizationTable
