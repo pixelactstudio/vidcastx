@@ -47,7 +47,7 @@ export function VideoPageLoading() {
         aria-hidden
         className="max-xl:contents xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-5"
       >
-        <Skeleton className="aspect-video w-full rounded-xl max-md:order-first max-md:-mx-4 max-md:-mt-5 max-md:w-[calc(100%+2rem)] max-md:rounded-none xl:col-start-1" />
+        <Skeleton className="aspect-video w-full rounded-xl max-md:order-first max-md:-mx-4 max-md:-mt-5 max-md:w-[calc(100%+2rem)] max-md:max-w-none max-md:rounded-none xl:col-start-1" />
         <div className="flex min-w-0 flex-col gap-5 max-md:order-3 xl:col-start-1">
           <div className="flex h-8 gap-4 overflow-hidden shadow-[inset_0_-1px_0_var(--border)] md:gap-5">
             {VIDEO_TABS.map((tab) => (
