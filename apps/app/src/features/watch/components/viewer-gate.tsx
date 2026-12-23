@@ -140,7 +140,7 @@ export function ViewerGate({ failure, playbackId, returnTo, onUnlock, framed = f
           search={{ redirect: returnTo }}
           target={framed ? "_blank" : undefined}
           rel={framed ? "noopener" : undefined}
-          className={cn(buttonVariants(), framed ? FRAMED_HEIGHT : "h-10 max-md:h-11 max-md:text-base")}
+          className={cn(buttonVariants(), framed ? FRAMED_HEIGHT : "h-10 max-md:h-11 max-md:w-full max-md:text-base")}
         >
           Sign in
           {framed ? <LinkExternal01 aria-label="(opens in a new tab)" /> : null}
