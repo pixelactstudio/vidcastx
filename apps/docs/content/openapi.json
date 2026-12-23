@@ -819,6 +819,7 @@
                             "enum": [
                               "none",
                               "capped-1080p",
+                              "video-only",
                               "audio-only"
                             ]
                           },
@@ -2056,6 +2057,7 @@
                           "enum": [
                             "none",
                             "capped-1080p",
+                            "video-only",
                             "audio-only"
                           ]
                         },
@@ -2928,6 +2930,7 @@
                       "enum": [
                         "none",
                         "capped-1080p",
+                        "video-only",
                         "audio-only"
                       ]
                     },
@@ -3324,6 +3327,7 @@
                       "required": [
                         "id",
                         "status",
+                        "filename",
                         "failureReason"
                       ],
                       "properties": {
@@ -3341,6 +3345,14 @@
                             "processing",
                             "ready",
                             "failed"
+                          ]
+                        },
+                        "filename": {
+                          "nullable": true,
+                          "description": "Name of the new file; null for a replacement started before names were kept",
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "failureReason": {
@@ -3605,6 +3617,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -3785,6 +3798,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -3965,6 +3979,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -4461,10 +4476,18 @@
                         "null"
                       ],
                       "required": [
+                        "source",
                         "language",
                         "confidence"
                       ],
                       "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "speech",
+                            "captions"
+                          ]
+                        },
                         "language": {
                           "type": "string"
                         },
@@ -4715,7 +4738,7 @@
           "Videos"
         ],
         "summary": "Get a video's transcript",
-        "description": "The speech-to-text transcript, with segment start and end times in seconds.",
+        "description": "The speech-to-text transcript, with segment start and end times in seconds. A video without one but with uploaded captions gets it from those (the default track, else the oldest), a segment per cue.",
         "security": [
           {
             "apiKey": []
@@ -21952,7 +21975,7 @@
           "Playback"
         ],
         "summary": "Get the watch page settings",
-        "description": "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media.",
+        "description": "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media. A public video answers while it is still being processed, or when that failed; a private one only once it is ready.",
         "security": [],
         "parameters": [
           {
@@ -26760,7 +26783,7 @@
           "Playlists"
         ],
         "summary": "Get a playlist",
-        "description": "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`).",
+        "description": "The playlist with its videos in playing order. Trashed videos stay listed (`trashed: true`). Someone limited to some folders gets the videos of those folders only, and changes only their order.",
         "security": [
           {
             "apiKey": []
@@ -31249,6 +31272,9 @@
                           "videoId",
                           "title",
                           "playbackId",
+                          "createdAt",
+                          "duration",
+                          "thumbnailUrl",
                           "startSeconds",
                           "endSeconds",
                           "snippet",
@@ -31264,6 +31290,38 @@
                           },
                           "playbackId": {
                             "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "When the video was created",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "duration": {
+                            "nullable": true,
+                            "description": "The video's length in seconds",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "description": "The video's poster; may expire after an hour",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "startSeconds": {
                             "description": "Where the match starts; seek the player here",
@@ -46064,6 +46122,7 @@
                       "enum": [
                         "none",
                         "capped-1080p",
+                        "video-only",
                         "audio-only"
                       ]
                     },
@@ -46545,6 +46604,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -46893,6 +46953,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -47241,6 +47302,7 @@
                     "enum": [
                       "none",
                       "capped-1080p",
+                      "video-only",
                       "audio-only"
                     ]
                   },
@@ -47552,6 +47614,7 @@
                       "enum": [
                         "none",
                         "capped-1080p",
+                        "video-only",
                         "audio-only"
                       ]
                     },
@@ -62665,7 +62728,8 @@
                           "deletedAt",
                           "inMetadata",
                           "inTranscript",
-                          "held"
+                          "held",
+                          "thumbnailUrl"
                         ],
                         "properties": {
                           "id": {
@@ -62727,6 +62791,13 @@
                           "held": {
                             "description": "The video has a legal hold of its own.",
                             "type": "boolean"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
