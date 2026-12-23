@@ -8,6 +8,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { AccessibilityReport } from "#app/features/accessibility/api/accessibility-queries";
 import type { AccessFilter } from "#app/features/library";
 import { Section } from "#app/components/section";
+import { useCanEdit } from "#app/features/organizations";
 
 interface Task {
   access: AccessFilter;
@@ -54,6 +55,7 @@ function tasks(report: AccessibilityReport): Task[] {
 
 /** The three things that can be missing, each with the videos it is missing from. */
 export function AccessibilityTasks({ report }: { report: AccessibilityReport }) {
+  const canEdit = useCanEdit();
   const open = tasks(report).filter((task) => task.count > 0);
   if (open.length === 0) return null;
   return (
@@ -74,7 +76,7 @@ export function AccessibilityTasks({ report }: { report: AccessibilityReport }) 
                 search={{ access, status: "ready" }}
                 className={cn(buttonVariants({ variant: "outline", className: "pointer-coarse:h-11" }))}
               >
-                {action}
+                {canEdit ? action : "See videos"}
               </Link>
             </div>
           </li>
