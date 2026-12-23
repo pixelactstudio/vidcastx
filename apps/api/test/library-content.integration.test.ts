@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@vidcastx/database/client";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
-import { insertVideo } from "@vidcastx/testing/fixtures";
+import { insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
@@ -189,5 +189,51 @@ describe("review and scheduled publishing", () => {
     });
     expect(scheduled.status).toBe(200);
     expect(await listIds(owner.headers, "scheduled=true")).toEqual([video.id]);
+  });
+});
+
+describe("drafts", () => {
+  it("are in lists, counts, tags, search and playlists only for people who can edit", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const viewer = await createSession({ role: "viewer", orgId: owner.orgId });
+    const folder = await insertFolder(owner.orgId);
+    const placed = { folderId: folder.id, tags: ["launch"] };
+    const ready = await insertVideo(owner.orgId, { ...placed, title: "Launch talk", status: "ready" });
+    const draft = await insertVideo(owner.orgId, { ...placed, title: "Launch draft", status: "draft" });
+    const playlist = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "Launch", videoIds: [draft.id, ready.id] },
+    });
+    const { id: playlistId } = (await playlist.json()) as { id: string };
+
+    const seenBy = async (headers: { cookie: string }) => {
+      const read = async (path: string): Promise<unknown> => (await call("GET", path, { headers })).json();
+      return {
+        list: await read("/videos"),
+        drafts: await read("/videos?status=draft"),
+        tags: await read("/videos/tags"),
+        root: await read("/folders/browse"),
+        folder: await read(`/folders/browse?parentId=${folder.id}`),
+        search: await read("/search?q=launch&groupBy=video"),
+        playlists: await read("/playlists"),
+        playlist: await read(`/playlists/${playlistId}`),
+      };
+    };
+    const showing = (count: number, drafts: number) => ({
+      list: { total: count },
+      drafts: { total: drafts },
+      tags: { tags: [{ tag: "launch", count }] },
+      root: { folders: [{ videoCount: count, totalVideoCount: count }] },
+      folder: { videoCount: count },
+      search: { results: Array.from({ length: count }, () => ({})) },
+      playlists: { playlists: [{ videoCount: count }] },
+      playlist: { videoCount: count },
+    });
+
+    const forViewer = await seenBy(viewer.headers);
+    expect(forViewer).toMatchObject(showing(1, 0));
+    expect(JSON.stringify(forViewer)).not.toContain(draft.id);
+    expect(await seenBy(member.headers)).toMatchObject(showing(2, 1));
   });
 });

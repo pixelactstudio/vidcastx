@@ -1,5 +1,4 @@
 import type { Principal } from "@server/auth/principal";
-import { inFolderScope } from "@server/auth/folder-scope";
 import { canEditVideo } from "@server/auth/principal";
 import { stillUrl } from "@server/modules/v1/videos/presenter";
 
@@ -10,15 +9,16 @@ import { playlistItems, playlists } from "@vidcastx/database/schema/playlist-sch
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 import { posterUrl } from "../playback/urls";
-import { inFolders } from "../videos/folder-filter";
+import type { Onlooker } from "../videos/folder-filter";
+import { isShownTo, shownTo } from "../videos/folder-filter";
 import { organizationBranding } from "../viewer-access/settings";
 import { MAX_PLAYLIST_VIDEOS } from "./model";
 
 type Playlist = typeof playlists.$inferSelect;
 type Visibility = Playlist["visibility"];
 
-/** Whose view of a playlist it is: someone limited to some folders neither sees nor adds videos of the others. */
-type Scope = Pick<Principal, "folderIds">;
+/** Whose view of a playlist it is: they neither see nor add videos the library does not show them. */
+type Scope = Onlooker;
 
 export type PlaylistResult<T> = { ok: true; value: T } | { ok: false; code: 400 | 404; error: string };
 
@@ -73,7 +73,7 @@ async function unknownVideos(orgId: string, videoIds: readonly string[], scope: 
   const rows = await db
     .select({ id: videos.id })
     .from(videos)
-    .where(and(eq(videos.orgId, orgId), inArray(videos.id, [...videoIds]), isNull(videos.deletedAt), inFolders(scope.folderIds)));
+    .where(and(eq(videos.orgId, orgId), inArray(videos.id, [...videoIds]), isNull(videos.deletedAt), shownTo(scope)));
   const known = new Set(rows.map((row) => row.id));
   return videoIds.filter((id) => !known.has(id));
 }
@@ -101,12 +101,12 @@ type Executor = Pick<typeof db, "select">;
 /** Every video of a playlist in order, and whether the caller sees it. */
 async function placesOf(executor: Executor, playlistId: string, scope: Scope) {
   const rows = await executor
-    .select({ videoId: videos.id, position: playlistItems.position, folderId: videos.folderId })
+    .select({ videoId: videos.id, position: playlistItems.position, folderId: videos.folderId, status: videos.status })
     .from(playlistItems)
     .innerJoin(videos, eq(videos.id, playlistItems.videoId))
     .where(eq(playlistItems.playlistId, playlistId))
     .orderBy(asc(playlistItems.position));
-  return rows.map(({ folderId, ...row }) => ({ ...row, seen: inFolderScope(scope.folderIds, folderId) }));
+  return rows.map(({ folderId, status, ...row }) => ({ ...row, seen: isShownTo(scope, { folderId, status }) }));
 }
 
 /** The place `position` names in the whole playlist: the caller counts only the videos they see. */
@@ -123,14 +123,14 @@ async function itemOf(executor: Executor, playlistId: string, videoId: string, s
     .from(playlistItems)
     .innerJoin(videos, eq(videos.id, playlistItems.videoId))
     .where(
-      and(eq(playlistItems.playlistId, playlistId), eq(playlistItems.videoId, videoId), inFolders(scope.folderIds)),
+      and(eq(playlistItems.playlistId, playlistId), eq(playlistItems.videoId, videoId), shownTo(scope)),
     );
   return item;
 }
 
 export const PlaylistService = {
-  /** The organization's playlists; a video outside the caller's folders counts for nothing in them. */
-  async list({ orgId, folderIds }: Pick<Principal, "orgId" | "folderIds">, videoId: string | undefined) {
+  /** The organization's playlists; a video the caller is not shown counts for nothing in them. */
+  async list(caller: Scope & Pick<Principal, "orgId">, videoId: string | undefined) {
     const rows = await db
       .select({
         playlist: playlists,
@@ -142,15 +142,15 @@ export const PlaylistService = {
       })
       .from(playlists)
       .leftJoin(playlistItems, eq(playlistItems.playlistId, playlists.id))
-      .leftJoin(videos, and(eq(videos.id, playlistItems.videoId), inFolders(folderIds)))
-      .where(eq(playlists.orgId, orgId))
+      .leftJoin(videos, and(eq(videos.id, playlistItems.videoId), shownTo(caller)))
+      .where(eq(playlists.orgId, caller.orgId))
       .groupBy(playlists.id)
       .orderBy(desc(playlists.createdAt))
       .limit(MAX_LISTED);
-    const holding = videoId === undefined ? null : await playlistsHolding(videoId, { folderIds });
+    const holding = videoId === undefined ? null : await playlistsHolding(videoId, caller);
     const covers = await coversOf(
       rows.map((row) => row.playlist.id),
-      { folderIds },
+      caller,
     );
     return rows.map((row) => ({
       ...present(row.playlist, row.videoCount),
@@ -165,8 +165,8 @@ export const PlaylistService = {
   },
 
   /**
-   * The playlist with its videos in order (trashed ones flagged), for the dashboard. Videos outside
-   * the caller's folders are left out, and `position` counts the ones they see.
+   * The playlist with its videos in order (trashed ones flagged), for the dashboard. Videos the
+   * caller is not shown are left out, and `position` counts the ones they see.
    */
   async detail(playlist: Playlist, scope: Scope) {
     const items = await db.query.playlistItems.findMany({
@@ -190,7 +190,7 @@ export const PlaylistService = {
         },
       },
     });
-    const seen = items.filter(({ video }) => inFolderScope(scope.folderIds, video.folderId));
+    const seen = items.filter(({ video }) => isShownTo(scope, video));
     const presented = await Promise.all(
       seen.map(async ({ video }, position) => ({
         id: video.id,
@@ -213,11 +213,12 @@ export const PlaylistService = {
   },
 
   async create(
-    { orgId, userId, folderIds }: Pick<Principal, "orgId" | "userId" | "folderIds">,
+    caller: Scope & Pick<Principal, "orgId" | "userId">,
     input: { title: string; description?: string | null; visibility?: Visibility; videoIds?: string[] },
   ): Promise<PlaylistResult<Playlist>> {
     const videoIds = input.videoIds ?? [];
-    const refusal = await checkVideoIds(orgId, videoIds, { folderIds });
+    const { orgId, userId } = caller;
+    const refusal = await checkVideoIds(orgId, videoIds, caller);
     if (refusal) return { ok: false, code: 400, error: refusal };
     const playlist = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -422,7 +423,7 @@ async function coversOf(playlistIds: string[], scope: Scope): Promise<Map<string
     .from(playlistItems)
     .innerJoin(videos, and(eq(videos.id, playlistItems.videoId), isNull(videos.deletedAt)))
     .innerJoin(assets, and(eq(assets.videoId, videos.id), eq(assets.type, "thumbnail")))
-    .where(and(inArray(playlistItems.playlistId, playlistIds), inFolders(scope.folderIds)))
+    .where(and(inArray(playlistItems.playlistId, playlistIds), shownTo(scope)))
     .orderBy(playlistItems.playlistId, asc(playlistItems.position));
   const urls = await Promise.all(rows.map(async (row) => stillUrl(row, row, "thumbnail")));
   return new Map(rows.map((row, index) => [row.playlistId, urls[index] ?? null]));
@@ -434,6 +435,6 @@ async function playlistsHolding(videoId: string, scope: Scope): Promise<Set<stri
     .select({ playlistId: playlistItems.playlistId })
     .from(playlistItems)
     .innerJoin(videos, eq(videos.id, playlistItems.videoId))
-    .where(and(eq(playlistItems.videoId, videoId), inFolders(scope.folderIds)));
+    .where(and(eq(playlistItems.videoId, videoId), shownTo(scope)));
   return new Set(rows.map((row) => row.playlistId));
 }

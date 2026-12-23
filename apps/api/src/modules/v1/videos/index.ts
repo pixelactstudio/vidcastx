@@ -529,7 +529,6 @@ export const videoController = new Elysia({
         trashed: query.trashed ?? false,
         status: query.status,
         folderId: query.folderId,
-        folderIds: principal.folderIds,
         externalId: query.externalId,
         q: query.q?.trim() || undefined,
         title: query.title?.trim() || undefined,
@@ -561,7 +560,7 @@ export const videoController = new Elysia({
   .get(
     "/tags",
     async function listVideoTags({ principal }) {
-      return { tags: await VideoService.tagCounts(principal.orgId, principal.folderIds) };
+      return { tags: await VideoService.tagCounts(principal) };
     },
     {
       detail: operation("Videos", "List the tags in use", {

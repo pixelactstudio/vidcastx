@@ -173,7 +173,7 @@ const searchVideos = defineTool({
   scope: "videos:read",
   hints: READ_ONLY,
   run: async ({ query, limit }, { principal }) => {
-    const { mode, results } = await searchLibrary(principal.orgId, query, { limit });
+    const { mode, results } = await searchLibrary(principal.orgId, query, { caller: principal, limit });
     return ok({ mode, results });
   },
 });
@@ -488,7 +488,7 @@ const listFolders = defineTool({
     if (parentId !== undefined && !(await FolderService.getByIdIfOwner(parentId, principal.orgId))) {
       return refuse("Folder not found");
     }
-    const folders = await FolderService.listChildFolders(principal.orgId, parentId ?? null);
+    const folders = await FolderService.listChildFolders(principal, parentId ?? null);
     return ok({
       folders: folders.map((folder) => ({
         id: folder.id,

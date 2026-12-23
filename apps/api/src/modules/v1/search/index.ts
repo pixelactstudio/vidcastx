@@ -89,7 +89,7 @@ export const searchController = new Elysia({ prefix: "/search", name: "search-co
       const found = await searchLibrary(principal.orgId, query.q.trim(), {
         limit: query.limit ?? 10,
         folderId: query.folderId,
-        folderIds: principal.folderIds,
+        caller: principal,
         createdAfter: query.createdAfter ? new Date(query.createdAfter) : undefined,
         createdBefore: query.createdBefore ? new Date(query.createdBefore) : undefined,
         groupBy: query.groupBy,
