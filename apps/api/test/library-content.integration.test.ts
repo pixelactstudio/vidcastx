@@ -68,10 +68,15 @@ describe("the video list for the dashboard", () => {
     const own = await insertVideo(owner.orgId, { uploaderId: author.userId });
     await insertVideo(owner.orgId, { status: "failed", errorReason: "no_video_stream: x", uploaderId: owner.userId });
 
-    expect((await listVideos(author.headers)).filter((video) => video.canEdit).map((video) => video.id)).toEqual([own.id]);
+    expect((await listVideos(author.headers)).filter((video) => video.canEdit).map((video) => video.id)).toEqual([
+      own.id,
+    ]);
     expect((await listVideos(owner.headers)).every((video) => video.canEdit)).toBe(true);
     expect((await listVideos(viewer.headers)).some((video) => video.canEdit)).toBe(false);
-    expect((await listVideos(owner.headers)).map((video) => video.failureCode).toSorted()).toEqual(["no_video_stream", null]);
+    expect((await listVideos(owner.headers)).map((video) => video.failureCode).toSorted()).toEqual([
+      "no_video_stream",
+      null,
+    ]);
   });
 
   it("says when the trash deletes a video, unless it never does", async () => {
@@ -89,7 +94,7 @@ describe("the video list for the dashboard", () => {
 
     expect(await change("/organization/settings", { trashRetentionDays: 7 })).toBe(200);
     expect(await trash()).toEqual({ going: "2026-12-08T10:00:00.000Z", held: null });
-    expect(await change("/retention", { legalHold: true })).toBe(200);
+    expect(await change("/organization/retention", { legalHold: true })).toBe(200);
     expect(await trash()).toEqual({ going: null, held: null });
   });
 });
