@@ -13,6 +13,8 @@ export const webhookSettings = {
   endpointConcurrency: env.WEBHOOK_ENDPOINT_CONCURRENCY,
   /** Days of failing deliveries before an endpoint is turned off; 0 never (`WEBHOOK_AUTO_DISABLE_DAYS`). */
   autoDisableDays: env.WEBHOOK_AUTO_DISABLE_DAYS,
+  /** Days a settled delivery stays in the log; 0 forever (`RETENTION_WEBHOOK_DELIVERY_DAYS`). */
+  deliveryLogDays: env.RETENTION_WEBHOOK_DELIVERY_DAYS,
   /** Hex key that encrypts signing secrets at rest, or undefined (`DATA_ENCRYPTION_KEY`). */
   encryptionKey: env.DATA_ENCRYPTION_KEY,
 };
