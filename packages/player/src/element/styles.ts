@@ -654,6 +654,11 @@ media-container:has(media-buffering-indicator[data-visible]) .big-play {
   visibility: hidden;
 }
 
+/* A screen says what happens: the spinner must not show through it. */
+media-container:has(.screen:not([hidden])) media-buffering-indicator {
+  display: none;
+}
+
 @keyframes spin {
   to {
     rotate: 360deg;
@@ -1157,6 +1162,10 @@ media-container:not([data-layout="wide"]) {
     width: 32px;
     height: 32px;
     stroke-width: 2;
+  }
+
+  media-controls:not([data-started]) .skip {
+    display: none;
   }
 
   .menu-head .icon {

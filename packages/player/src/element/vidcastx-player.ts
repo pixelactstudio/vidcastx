@@ -1695,6 +1695,8 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#reconnectLive();
       return;
     }
+    // A live stream that was given up on: a late error of the old stream says nothing new.
+    if (this.#kind === "live") return;
     const engine = media.engine;
     const action = fatalErrorAction(hlsErrorType(media.error), this.#budget.attempts, {
       status: hlsErrorStatus(media.error),
