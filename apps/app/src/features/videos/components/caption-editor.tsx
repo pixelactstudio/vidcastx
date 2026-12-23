@@ -196,7 +196,8 @@ function CueEditor({
       {
         onSuccess: () => {
           setSaved(next);
-          setCues(next);
+          // What was typed while the save was on its way stays, and is still to be saved.
+          setCues((current) => (current === cues ? next : current));
         },
       },
     );

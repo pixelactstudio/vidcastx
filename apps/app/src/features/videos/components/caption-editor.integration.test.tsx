@@ -82,6 +82,38 @@ describe("Caption editor", () => {
     ]);
   });
 
+  test("keeps what is typed while a save is on its way", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const api = installFakeApi()
+      .on("GET", CUES, reply({ language: "en", label: "English", cues: [{ start: 0, end: 2, text: "Hello" }] }))
+      .on("PUT", CUES, async () => {
+        await held;
+        return reply(TRACK);
+      });
+    const { user } = await renderEditor();
+    const text = await screen.findByLabelText("Text of cue 1");
+
+    await user.type(text, " there");
+    await user.click(screen.getByRole("button", { name: "Save captions" }));
+    await user.type(text, ", all");
+    answer();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save captions" })).toBeEnabled();
+    });
+    expect(text).toHaveValue("Hello there, all");
+    await user.click(screen.getByRole("button", { name: "Save captions" }));
+    await waitFor(() => {
+      expect(api.requestsTo("PUT", CUES).map((request) => request.body)).toEqual([
+        { cues: [{ start: 0, end: 2, text: "Hello there" }] },
+        { cues: [{ start: 0, end: 2, text: "Hello there, all" }] },
+      ]);
+    });
+  });
+
   test("finds a line by its words", async () => {
     installFakeApi().on(
       "GET",
