@@ -1,5 +1,6 @@
 import type { AdvancedIndex } from "fumadocs-core/search/server";
 import { createFileRoute } from "@tanstack/react-router";
+import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
 import { createFromSource } from "fumadocs-core/search/server";
 
 import type { DocsPage } from "#docs/lib/source";
@@ -10,7 +11,11 @@ import { endpointsOf, source } from "#docs/lib/source";
  * make up most of the index the browser downloads, and nobody searches for them.
  */
 async function indexOf(page: DocsPage): Promise<AdvancedIndex> {
-  const base = { id: page.url, url: page.url, title: page.data.title, description: page.data.description };
+  // The part and the folders a result is in, without the site's own name or the sidebar's group headings.
+  const breadcrumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includeRoot: true }).flatMap((item) =>
+    typeof item.name === "string" ? [item.name] : [],
+  );
+  const base = { id: page.url, url: page.url, title: page.data.title, description: page.data.description, breadcrumbs };
   if (page.type === "openapi") {
     const contents = endpointsOf(page).map((content) => ({ heading: undefined, content }));
     return { ...base, structuredData: { headings: [], contents } };
