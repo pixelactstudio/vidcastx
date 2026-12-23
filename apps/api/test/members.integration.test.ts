@@ -28,8 +28,7 @@ describe("GET /api/v1/organization/members", () => {
     await person(owner.orgId, "member", "Mira");
     await person(owner.orgId, "member", "Adam");
     await createSession();
-    const names = async (query: MemberListQuery) =>
-      (await members.get({ query, headers: owner.headers })).data;
+    const names = async (query: MemberListQuery) => (await members.get({ query, headers: owner.headers })).data;
 
     expect((await names({}))?.members.map((row) => row.name)).toEqual(["Zoe", "Adam", "Mira", "Vera"]);
     expect((await names({ sort: "name" }))?.members.map((row) => row.name)).toEqual(["Adam", "Mira", "Vera", "Zoe"]);
