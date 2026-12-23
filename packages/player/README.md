@@ -126,7 +126,7 @@ It checks each message's origin and frame, and holds commands until the embed is
 
 ## Recovery and renewed tokens
 
-Segment URLs in the playlist are presigned and expire (two hours by default). When storage refuses one, or a network error outlasts three retries, the player asks the API for fresh playback metadata and picks up at the same time, playing if it was; it does this twice in a row at most. Network retries, decoder recoveries and reloads are counted again once the video plays on for 10 seconds, so a long video survives more than a few blips.
+Segment URLs in the playlist are presigned and expire (two hours by default). When storage refuses one, or a network error outlasts three retries, the player asks the API for fresh playback metadata and picks up at the same time, playing if it was; it does this twice in a row at most. A master playlist that does not load is handled the same way; after that the player shows an error with "Try again". Network retries, decoder recoveries and reloads are counted again once the video plays on for 10 seconds, so a long video survives more than a few blips.
 
 Changing `token` (or calling `reload()`) on the same video keeps the viewer's place. When a signed video's token has expired, the player reports `error` with the code `bad-token`; set a new `token` and it continues where it stopped.
 

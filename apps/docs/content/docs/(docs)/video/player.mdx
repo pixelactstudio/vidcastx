@@ -288,7 +288,7 @@ Give the player a live stream's playback ID and it plays in live mode by itself:
 
 ### Long videos and network trouble
 
-Segment URLs in the playlist are presigned and expire after two hours (unless a [CDN](/docs/self-hosting/cdn) serves them). When storage refuses a segment because its URL expired, or a network error outlasts three retries, the player asks the API for fresh playback metadata and continues at the same time, so a three-hour lecture or a video paused over lunch plays on. It reloads twice in a row at most before it shows an error. The count of retries, decoder recoveries and reloads starts again once the video has played on for 10 seconds, so a flaky connection does not end a long video after a few blips.
+Segment URLs in the playlist are presigned and expire after two hours (unless a [CDN](/docs/self-hosting/cdn) serves them). When storage refuses a segment because its URL expired, or a network error outlasts three retries, the player asks the API for fresh playback metadata and continues at the same time, so a three-hour lecture or a video paused over lunch plays on. A playlist that does not load is handled the same way. It reloads twice in a row at most before it shows an error with **Try again**. The count of retries, decoder recoveries and reloads starts again once the video has played on for 10 seconds, so a flaky connection does not end a long video after a few blips.
 
 ### Content Security Policy
 
