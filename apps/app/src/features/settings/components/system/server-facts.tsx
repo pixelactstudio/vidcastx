@@ -97,10 +97,18 @@ function release({ version, revision, details }: SystemStatus): { name: string; 
   ];
 }
 
-function Facts({ title, facts }: { title: string; facts: { name: string; value: ReactNode }[] }) {
+function Facts({
+  title,
+  facts,
+  labelWidth = LABEL_WIDTH,
+}: {
+  title: string;
+  facts: { name: string; value: ReactNode }[];
+  labelWidth?: number;
+}) {
   return (
     <Section title={title} className="gap-2">
-      <FactList labelWidth={LABEL_WIDTH}>
+      <FactList labelWidth={labelWidth}>
         {facts.map((fact) => (
           <Fact key={fact.name} label={fact.name}>
             {fact.value}
@@ -115,7 +123,8 @@ function Facts({ title, facts }: { title: string; facts: { name: string; value: 
 export function ServerFacts({ status }: { status: SystemStatus }) {
   return (
     <>
-      <Facts title="Connections" facts={connections(status)} />
+      {/* Versions and addresses need the room the labels would take. */}
+      <Facts title="Connections" facts={connections(status)} labelWidth={status.details ? 128 : LABEL_WIDTH} />
       <Facts title="Optional parts" facts={optionalParts(status)} />
       <Facts title="Release" facts={release(status)} />
     </>

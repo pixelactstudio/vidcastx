@@ -23,7 +23,8 @@ function shareOf(used: number, limit: number | null): number | null {
 function Month({ usage, canEdit }: { usage: AiUsage; canEdit: boolean }) {
   const heading = useId();
   const { limits, priced } = usage;
-  const unpriced = !priced.stt && !priced.llm && !priced.embeddings;
+  // Runs keep the cost they had, so prices taken away since leave amounts above zero.
+  const unpriced = !priced.stt && !priced.llm && !priced.embeddings && usage.estimatedCostUsd === 0;
   const minutes = usage.audioSeconds / 60;
   const spoken = formatMinutes(usage.audioSeconds);
   const cost = formatUsd(usage.estimatedCostUsd);
