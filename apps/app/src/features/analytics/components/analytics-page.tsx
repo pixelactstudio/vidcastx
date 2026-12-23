@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Download01, Lock01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { OrganizationRange } from "#app/features/analytics/utils/analytics-range";
@@ -13,6 +12,7 @@ import { organizationAnalyticsQueryOptions } from "#app/features/analytics/api/a
 import { OrganizationBreakdowns } from "#app/features/analytics/components/organization-breakdowns";
 import { OrganizationFigures } from "#app/features/analytics/components/organization-figures";
 import { OrganizationViewsCard } from "#app/features/analytics/components/organization-views-card";
+import { CardPending, TilesPending } from "#app/features/analytics/components/tiles-pending";
 import { TopVideos } from "#app/features/analytics/components/top-videos";
 import { ORGANIZATION_RANGES } from "#app/features/analytics/utils/analytics-range";
 import { downloadDaily } from "#app/features/analytics/utils/export-daily";
@@ -23,15 +23,11 @@ const RANGE_OPTIONS = ORGANIZATION_RANGES.map((value) => ({ value, label: `${val
 function ReportSkeleton() {
   return (
     <div role="status" aria-label="Loading the analytics" className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-        {ORGANIZATION_RANGES.map((range) => (
-          <Skeleton key={range} className="h-30 rounded-xl" />
-        ))}
-      </div>
-      <Skeleton className="h-70 rounded-xl" />
+      <TilesPending className="gap-4 xl:gap-6" />
+      <CardPending className="h-70" />
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-2">
-        <Skeleton className="h-60 rounded-xl" />
-        <Skeleton className="h-60 rounded-xl" />
+        <CardPending className="h-60" />
+        <CardPending className="h-60" />
       </div>
     </div>
   );
