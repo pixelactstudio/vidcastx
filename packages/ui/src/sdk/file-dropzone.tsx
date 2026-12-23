@@ -122,11 +122,9 @@ export function FileDropOverlay({
           className,
         )}
       >
-        <div className="bg-raised border-border-raised flex max-w-md flex-col items-center gap-1 rounded-xl border px-8 py-6 text-center shadow-xl">
-          <span className="bg-background text-icon border-border mb-2 flex size-10 items-center justify-center rounded-md border shadow-xs">
-            <UploadCloud02 className="size-5" />
-          </span>
-          <p className="text-base font-semibold">{label}</p>
+        <div className="bg-raised border-border-raised flex max-w-md flex-col items-center gap-1 rounded-xl border px-12 py-8 text-center shadow-xl">
+          <UploadCloud02 aria-hidden className="text-brand mb-3 size-8" />
+          <p className="text-lg font-semibold">{label}</p>
           {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
         </div>
       </FileInputDropzone>
