@@ -629,7 +629,12 @@ export const VideoService = {
    */
   async getVideoFor(videoId: string, principal: Pick<Principal, "orgId" | "folderIds">) {
     const video = await VideoService.getVideoIfOwner(videoId, principal.orgId);
-    return video && inFolderScope(principal.folderIds, video.folderId) ? video : null;
+    if (!video || principal.folderIds === null) return video;
+    // A file replacement (MKT-44) is in no folder itself: it is where the video it replaces is.
+    const placed = video.replacesVideoId
+      ? await db.query.videos.findFirst({ columns: { folderId: true }, where: eq(videos.id, video.replacesVideoId) })
+      : video;
+    return placed && inFolderScope(principal.folderIds, placed.folderId) ? video : null;
   },
 
   /** The refusal for an upload operation on a video that is no longer a draft, or null while it is one. */

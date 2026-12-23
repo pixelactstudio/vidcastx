@@ -10,12 +10,12 @@ import { db } from "@vidcastx/database/client";
 import { audioTracks, staticRenditions, videoHlsKeys } from "@vidcastx/database/schema/media-schema";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
-import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
 import type { FakeObjectStorage } from "./helpers/fake-storage";
 import { api, useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
+import { createLimitedSession, createSession } from "./helpers/auth";
 import { addWebhookEndpoint, deliveredEventTypes, useRecordedWebhooks } from "./helpers/webhook-events";
 
 const { storage } = useTestApp();
@@ -521,6 +521,24 @@ describe("replacing a video's file (MKT-44)", () => {
     expect(storage().objects.has(`${dir}/480p_segment000.ts`)).toBe(false);
     expect(storage().objects.has(video.masterAccessUrl ?? "")).toBe(false);
     expect(await deliveredEventTypes(endpoint)).toContain("video.ready");
+  });
+
+  it("lets a member limited to some folders upload the new file of a video in them, and of no other", async () => {
+    const owner = await createSession();
+    const folder = await insertFolder(owner.orgId);
+    const member = await createLimitedSession(owner.orgId, [folder.id]);
+    const { video } = await readyVideo(storage(), owner, { uploaderId: member.userId, folderId: folder.id });
+    const { video: elsewhere } = await readyVideo(storage(), owner);
+    const other = await insertVideo(owner.orgId, { replacesVideoId: elsewhere.id });
+
+    const started = await api.v1
+      .videos({ id: video.id })
+      .replace.post({ filename: "v2.mp4" }, { headers: member.headers });
+    const upload = (id: string) =>
+      api.v1.videos({ id }).multipart.init.post({ contentType: "video/mp4" }, { headers: member.headers });
+
+    expect((await upload(started.data?.replacementId ?? "")).status).toBe(200);
+    expect((await upload(other.id)).status).toBe(404);
   });
 
   it("discards a pending replacement for a new one, and cancels it", async () => {
