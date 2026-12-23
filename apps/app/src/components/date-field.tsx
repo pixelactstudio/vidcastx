@@ -68,7 +68,9 @@ export function DateField({
         {...aria}
       >
         <CalendarIcon className="text-icon size-4 shrink-0" />
-        <span id={valueId} className={cn("truncate tabular-nums", picked ? null : "text-muted-foreground")}>{shown}</span>
+        <span id={valueId} className={cn("truncate tabular-nums", picked ? null : "text-muted-foreground")}>
+          {shown}
+        </span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
         <Calendar
