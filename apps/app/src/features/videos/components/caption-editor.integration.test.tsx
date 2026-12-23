@@ -4,6 +4,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import type { CaptionTrack } from "#app/features/videos/types";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
+import type { FakeReply } from "#app/test/fake-api";
+import { deferred } from "#app/test/deferred";
 import { installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
@@ -83,23 +85,17 @@ describe("Caption editor", () => {
   });
 
   test("keeps what is typed while a save is on its way", async () => {
-    let answer: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
+    const held = deferred<FakeReply>();
     const api = installFakeApi()
       .on("GET", CUES, reply({ language: "en", label: "English", cues: [{ start: 0, end: 2, text: "Hello" }] }))
-      .on("PUT", CUES, async () => {
-        await held;
-        return reply(TRACK);
-      });
+      .on("PUT", CUES, async () => held.promise);
     const { user } = await renderEditor();
     const text = await screen.findByLabelText("Text of cue 1");
 
     await user.type(text, " there");
     await user.click(screen.getByRole("button", { name: "Save captions" }));
     await user.type(text, ", all");
-    answer();
+    held.resolve(reply(TRACK));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Save captions" })).toBeEnabled();

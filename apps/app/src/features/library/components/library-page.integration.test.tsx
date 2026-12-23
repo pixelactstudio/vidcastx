@@ -6,6 +6,7 @@ import type { FolderSummary } from "#app/features/library/types";
 import type { FakeApi, FakeReply } from "#app/test/fake-api";
 import { LibraryPage } from "#app/features/library/components/library-page";
 import { useUpdateVideo } from "#app/features/videos/api/video-mutations";
+import { deferred } from "#app/test/deferred";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
@@ -180,12 +181,9 @@ describe("Library page, filtering by name", () => {
 
 /** Holds the answer to every change of a video until `answer` is called. */
 function holdChanges(api: FakeApi) {
-  let answer: (answer: FakeReply) => void = () => undefined;
-  const held = new Promise<FakeReply>((resolve) => {
-    answer = resolve;
-  });
-  api.on("PATCH", "/api/v1/videos/:id", async () => held);
-  return answer;
+  const held = deferred<FakeReply>();
+  api.on("PATCH", "/api/v1/videos/:id", async () => held.promise);
+  return held.resolve;
 }
 
 describe("Library page, changing a video of the loaded list", () => {

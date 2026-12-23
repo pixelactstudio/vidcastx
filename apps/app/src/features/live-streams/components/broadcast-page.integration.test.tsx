@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { BroadcastPage } from "#app/features/live-streams/components/broadcast-page";
+import { deferred } from "#app/test/deferred";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { liveStream } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
@@ -127,12 +128,8 @@ describe("Broadcast page", () => {
 
   test("does not go live after it was stopped while connecting", async () => {
     getUserMedia.mockResolvedValue(fakeMediaStream());
-    let connect: (session: unknown) => void = () => undefined;
-    whip.publish.mockReturnValue(
-      new Promise((resolve) => {
-        connect = resolve;
-      }),
-    );
+    const session = deferred<unknown>();
+    whip.publish.mockReturnValue(session.promise);
     fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
     const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
     await user.click(await screen.findByRole("button", { name: "Use camera" }));
@@ -142,7 +139,7 @@ describe("Broadcast page", () => {
     });
 
     await user.click(screen.getByRole("button", { name: "Stop broadcasting" }));
-    connect({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+    session.resolve({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
 
     await waitFor(() => {
       expect(whip.stop).toHaveBeenCalledTimes(1);
@@ -152,12 +149,8 @@ describe("Broadcast page", () => {
 
   test("does not go live after the page was left while connecting", async () => {
     getUserMedia.mockResolvedValue(fakeMediaStream());
-    let connect: (session: unknown) => void = () => undefined;
-    whip.publish.mockReturnValue(
-      new Promise((resolve) => {
-        connect = resolve;
-      }),
-    );
+    const session = deferred<unknown>();
+    whip.publish.mockReturnValue(session.promise);
     fakeBroadcastServer().on("POST", `${ITEM}/publish-token`, reply(TARGET));
     const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
     await user.click(await screen.findByRole("button", { name: "Use camera" }));
@@ -167,7 +160,7 @@ describe("Broadcast page", () => {
     });
 
     cleanup();
-    connect({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+    session.resolve({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
 
     await waitFor(() => {
       expect(whip.stop).toHaveBeenCalledTimes(1);
