@@ -6,9 +6,20 @@ import { useFieldContext } from "#app/components/form/form-context";
 const DIGITS = 6;
 
 /** The 6-digit code of an authenticator app, one box per digit, bound to the surrounding form field. */
-export function CodeField({ label, hideLabel = false }: { label: string; hideLabel?: boolean }) {
+export function CodeField({
+  label,
+  hideLabel = false,
+  autoFocus = true,
+  error,
+}: {
+  label: string;
+  hideLabel?: boolean;
+  autoFocus?: boolean;
+  /** What the server said about the code. */
+  error?: string | null;
+}) {
   const field = useFieldContext<string>();
-  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const invalid = Boolean(error) || (field.state.meta.isTouched && !field.state.meta.isValid);
 
   return (
     <Field data-invalid={invalid}>
@@ -22,7 +33,7 @@ export function CodeField({ label, hideLabel = false }: { label: string; hideLab
         inputMode="numeric"
         pattern="^[0-9]+$"
         autoComplete="one-time-code"
-        autoFocus
+        autoFocus={autoFocus}
         aria-invalid={invalid}
         value={field.state.value}
         onChange={field.handleChange}
@@ -34,7 +45,7 @@ export function CodeField({ label, hideLabel = false }: { label: string; hideLab
           ))}
         </InputOTPGroup>
       </InputOTP>
-      {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+      {invalid ? <FieldError errors={error ? [{ message: error }] : field.state.meta.errors} /> : null}
     </Field>
   );
 }

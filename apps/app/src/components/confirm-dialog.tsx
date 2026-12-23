@@ -39,8 +39,10 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   /** What has to be typed to unlock the button: the name of what is about to go. */
   phrase?: string;
-  /** More fields, such as a password. */
+  /** More fields, such as a password; under the phrase. */
   children?: ReactNode;
+  /** What stands in the way, above the fields. */
+  notice?: ReactNode;
   /** Whether those extra fields are complete. */
   ready?: boolean;
 }
@@ -58,6 +60,7 @@ function TypedConfirm({
   onConfirm,
   phrase,
   children,
+  notice,
   ready = true,
 }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("");
@@ -84,7 +87,7 @@ function TypedConfirm({
             if (unlocked && !pending) onConfirm();
           }}
         >
-          {children}
+          {notice}
           {phrase === undefined ? null : (
             <Field>
               <FieldLabel htmlFor={id}>Type {phrase} to confirm</FieldLabel>
@@ -99,6 +102,7 @@ function TypedConfirm({
               />
             </Field>
           )}
+          {children}
           <DialogFooter>
             <DialogCancel>{cancelLabel}</DialogCancel>
             <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={!unlocked || pending}>
