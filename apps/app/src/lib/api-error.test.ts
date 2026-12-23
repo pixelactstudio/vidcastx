@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  ApiError,
-  errorMessage,
-  failureReason,
-  messageFromErrorValue,
-  unwrap,
-  unwrapAuth,
-} from "#app/lib/api-error";
+import { ApiError, errorMessage, failureReason, messageFromErrorValue, unwrap, unwrapAuth } from "#app/lib/api-error";
 
 describe("messageFromErrorValue", () => {
   it("reads the API error shape", () => {
