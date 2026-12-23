@@ -29,7 +29,7 @@ function ReportSkeleton() {
         ))}
       </div>
       <Skeleton className="h-70 rounded-xl" />
-      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-2">
         <Skeleton className="h-60 rounded-xl" />
         <Skeleton className="h-60 rounded-xl" />
       </div>

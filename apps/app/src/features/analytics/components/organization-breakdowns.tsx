@@ -66,7 +66,8 @@ export function OrganizationBreakdowns({ report }: { report: AnalyticsReport }) 
   const heads = { value: "Views", second: "Watch time" };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+    // Side by side only from 1280: under it the columns leave no room for a site's name.
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-2">
       <PartsCard
         title="Devices"
         heads={heads}
