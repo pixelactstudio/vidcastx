@@ -9,9 +9,9 @@ import { useActiveOrg } from "#app/features/organizations";
 import { viewerSettingsQueryOptions } from "#app/features/videos/api/video-queries";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 import { patchListedVideo } from "#app/lib/library-cache";
 import { queryKeys } from "#app/lib/query-keys";
-import { reportFailure } from "#app/lib/error-notice";
 
 /** Fields `PATCH /v1/videos/:id` accepts that the UI edits. */
 export interface VideoPatch {

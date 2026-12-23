@@ -6,8 +6,8 @@ import { ROLE_PHRASES } from "#app/features/members/utils/role-labels";
 import { useActiveOrg } from "#app/features/organizations";
 import { unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 function useRefreshMembers() {
   const queryClient = useQueryClient();

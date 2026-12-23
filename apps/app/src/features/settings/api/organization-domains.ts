@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 /** An email domain of the organization, with the DNS record that verifies it. */
 export type OrganizationDomain = Treaty.Data<(typeof api.api.v1)["organization"]["domains"]["get"]>["domains"][number];

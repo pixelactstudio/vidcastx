@@ -8,8 +8,8 @@ import { env } from "#app/env";
 import { api } from "#app/lib/api";
 import { unwrap, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
-import { queryKeys } from "#app/lib/query-keys";
 import { reportFailure } from "#app/lib/error-notice";
+import { queryKeys } from "#app/lib/query-keys";
 
 /** For a failure the dialog that asked shows under its field. */
 function logFailure(message: string) {

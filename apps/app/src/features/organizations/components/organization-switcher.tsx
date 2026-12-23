@@ -23,8 +23,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 
 import { switchOrganization } from "#app/features/organizations/api/organization-actions";
 import { useActiveOrg } from "#app/features/organizations/hooks/use-active-org";
-import { useIsPhone } from "#app/lib/use-media-query";
 import { failureToast } from "#app/lib/error-notice";
+import { useIsPhone } from "#app/lib/use-media-query";
 
 /** From this many organizations on, the menu has a search field. */
 const SEARCH_FROM = 8;

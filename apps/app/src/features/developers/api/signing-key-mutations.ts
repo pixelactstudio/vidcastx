@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { signingKeysQueryOptions } from "#app/features/developers/api/signing-key-queries";
-import { reportFailure } from "#app/lib/error-notice";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 /** Creates a key pair; resolves with the private key, which the API shows only this once. */
 export function useCreateSigningKey() {

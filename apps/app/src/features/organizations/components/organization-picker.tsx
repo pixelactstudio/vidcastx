@@ -6,8 +6,8 @@ import { Spinner } from "@vidcastx/ui/components/spinner";
 
 import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
 import { switchOrganization } from "#app/features/organizations/api/organization-actions";
-import { DEFAULT_REDIRECT } from "#app/lib/redirect";
 import { failureToast } from "#app/lib/error-notice";
+import { DEFAULT_REDIRECT } from "#app/lib/redirect";
 
 /** Lists organizations so one can be made active. */
 export function OrganizationPicker({ organizations }: { organizations: OrganizationSummary[] }) {
