@@ -27,8 +27,8 @@ export function useRegisterLtiPlatform(orgId: string) {
       toast.success(`${platform.name} registered`);
     },
     onError: (error) => {
+      // The dialog says why, beside the fields to correct.
       console.error("Could not register the learning platform", error);
-      toast.error(errorMessage(error, "Could not register the learning platform"), { duration: Infinity });
     },
   });
 }
