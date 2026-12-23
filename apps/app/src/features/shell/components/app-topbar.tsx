@@ -15,7 +15,7 @@ import { usePaletteShortcutLabel } from "#app/features/shell/hooks/use-palette-s
 import { useCurrentPageCrumbs, backCrumb } from "#app/lib/page-crumbs";
 
 /** A settings page leads back to the list of them, and the list to the library. */
-function settingsBack(pathname: string) {
+function settingsBack(pathname: string): ReturnType<typeof backCrumb> {
   if (pathname === "/settings") return { label: "Library", to: "/library" } as const;
   return isSettingsPath(pathname) ? ({ label: "Settings", to: "/settings" } as const) : undefined;
 }
