@@ -58,6 +58,8 @@ export interface VidcastxPlayerOptions {
   noTitle?: boolean;
   /** The label of one more row at the end of the settings menu, such as "Report this video". */
   menuAction?: string | null;
+  /** Labels of rows above it that act at once, such as "Copy link". */
+  menuLinks?: readonly string[];
   /** Where the viewer stopped last time (seconds): the player offers to continue there. */
   resumeTime?: number | null;
 }
@@ -98,8 +100,8 @@ export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
   onNext?: (next: { playbackId: string; preventDefault: () => void }) => void;
   /** The viewer clicked a call to action's button (its link opens in a new tab). */
   onCallToAction?: (cta: { id: string; placement: "overlay" | "end"; url: string }) => void;
-  /** The viewer picked the `menuAction` row. */
-  onMenuAction?: () => void;
+  /** The viewer picked the `menuAction` row or one of the `menuLinks`; `label` says which. */
+  onMenuAction?: (label: string) => void;
   /** The viewer answered the resume prompt; on "Resume" the player already plays from `time`. */
   onResumeChoice?: (choice: { resume: boolean; time: number }) => void;
   ref?: Ref<VidcastxPlayerHandle>;
@@ -221,7 +223,7 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
   element.addEventListener(
     "menuaction",
     (event) => {
-      if (event instanceof VidcastxMenuActionEvent) handlers.current.onMenuAction?.();
+      if (event instanceof VidcastxMenuActionEvent) handlers.current.onMenuAction?.(event.label);
     },
     { signal },
   );
@@ -261,6 +263,7 @@ function optionAttributes(options: VidcastxPlayerOptions): Record<string, string
     "next-token": text(options.nextToken),
     "no-title": options.noTitle === true ? true : undefined,
     "menu-action": text(options.menuAction),
+    "menu-links": options.menuLinks?.join("\n"),
     "resume-time": text(options.resumeTime),
   };
 }
@@ -297,6 +300,7 @@ export function VidcastxPlayer({
   nextToken,
   noTitle,
   menuAction,
+  menuLinks,
   resumeTime,
   ...handlers
 }: VidcastxPlayerProps) {
@@ -362,6 +366,7 @@ export function VidcastxPlayer({
       nextToken,
       noTitle,
       menuAction,
+      menuLinks,
       resumeTime,
     }),
   });
