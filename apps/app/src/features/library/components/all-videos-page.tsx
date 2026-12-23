@@ -22,12 +22,14 @@ import { isNarrowed, NO_FILTERS } from "#app/features/library/utils/active-filte
 import { accessQuery, createdAfterFor, PAGE_SIZES, pageRangeLabel } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { FailedVideoAction, VideoCard, videoListQueryOptions } from "#app/features/videos";
+import { useExistingPage } from "#app/lib/use-existing-page";
 import { useIsPhone } from "#app/lib/use-media-query";
 import { useSelection } from "#app/lib/use-selection";
 
 interface AllVideosPageProps {
   filters: AllVideosFilters;
-  onFiltersChange: (change: Partial<AllVideosFilters>) => void;
+  /** `replace`: Back must not lead to where this came from. */
+  onFiltersChange: (change: Partial<AllVideosFilters>, options?: { replace: boolean }) => void;
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -84,6 +86,14 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
     }),
     placeholderData: keepPreviousData,
   });
+  useExistingPage({
+    page: filters.page,
+    size: filters.limit,
+    total: list.isPlaceholderData ? undefined : list.data?.total,
+    onPageChange: (page) => {
+      onFiltersChange({ page }, { replace: true });
+    },
+  });
   // A phone lists; it has no switch to the grid.
   const phone = useIsPhone();
   const layout = phone ? "list" : filters.view;
@@ -92,7 +102,7 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
   const selection = useSelection(videos.filter((video) => video.canEdit).map((video) => video.id));
   const filtered = filters.q !== undefined || isNarrowed(filters);
   const isEmpty = list.data !== undefined && total === 0 && !filtered;
-  const noMatch = list.data !== undefined && videos.length === 0 && filtered;
+  const noMatch = list.data !== undefined && total === 0 && filtered;
 
   const uploadButton = (
     <Button

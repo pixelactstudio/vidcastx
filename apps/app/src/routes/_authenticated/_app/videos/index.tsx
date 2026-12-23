@@ -52,7 +52,7 @@ function AllVideosRoute() {
   return (
     <AllVideosPage
       filters={filters}
-      onFiltersChange={(change) => {
+      onFiltersChange={(change, options) => {
         const next = { ...filters, ...change };
         // Defaults stay out of the URL, so the plain page keeps a plain address.
         void navigate({
@@ -69,7 +69,7 @@ function AllVideosRoute() {
             type: next.type,
             view: next.view === "list" ? undefined : next.view,
           },
-          replace: change.page === undefined,
+          replace: options?.replace ?? change.page === undefined,
         });
       }}
     />

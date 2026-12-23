@@ -26,9 +26,9 @@ function upload(overrides: Partial<DirectUpload> = {}): DirectUpload {
 }
 
 /** The page with its filter and page number held as the route holds them in the address. */
-function Page() {
+function Page({ page = 1 }: { page?: number }) {
   const [view, setView] = useState<{ page: number; status: DirectUploadStatus | undefined }>({
-    page: 1,
+    page,
     status: undefined,
   });
   return <DirectUploadsPage {...view} onChange={setView} />;
@@ -98,6 +98,19 @@ describe("Direct uploads page (CFGO-14)", () => {
 
     expect(await screen.findByText("21–40 of 1,284 uploads")).toBeVisible();
     expect(api.requestsTo("GET", "/api/v1/uploads").at(-1)?.query.get("page")).toBe("2");
+  });
+
+  test("goes to the last page there is when the address asks for a later one", async () => {
+    const all = Array.from({ length: 21 }, (_, index) => upload({ id: `upl_${String(index + 1)}` }));
+    installFakeApi().on("GET", "/api/v1/uploads", ({ query }) => {
+      const page = Number(query.get("page"));
+      return reply({ page, limit: 20, total: all.length, uploads: all.slice((page - 1) * 20, page * 20) });
+    });
+    await renderInApp(<Page page={9} />, { paths: PATHS });
+
+    expect((await table()).getByRole("row", { name: /upl_21/ })).toBeVisible();
+    expect(screen.getByText("21–21 of 21 uploads")).toBeVisible();
+    expect(screen.queryByText("No direct uploads yet")).not.toBeInTheDocument();
   });
 
   test("invites nothing but waiting when there are none", async () => {

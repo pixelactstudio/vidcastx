@@ -94,6 +94,14 @@ describe("All videos page", () => {
     expect(api.requestsTo("GET", LIST).at(-1)?.query.get("page")).toBe("2");
   });
 
+  test("goes to the last page there is when the address asks for a later one", async () => {
+    fakeListServer(23);
+    await renderInApp(<Harness initial={{ ...DEFAULTS, page: 9 }} />, { paths: ROUTES });
+
+    expect(await listed(/Episode 23$/)).toBeVisible();
+    expect(screen.getByText("21–23 of 23 videos")).toBeVisible();
+  });
+
   test("sends the filters to the API and offers to clear them", async () => {
     const api = fakeListServer(3);
     const { user } = await renderInApp(<Harness />, { paths: ROUTES });

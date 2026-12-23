@@ -104,12 +104,14 @@ function fakeOrganizationServer(initialMembers: MemberFixture[], initialInvitati
     .on("GET", "/api/v1/organization/members", ({ query }) => {
       const q = query.get("q")?.toLowerCase() ?? "";
       const matches = members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(q));
+      const page = Number(query.get("page") ?? "1");
+      const limit = Number(query.get("limit") ?? "20");
       return reply({
-        members: matches.map((member) => listRow(member)),
+        members: matches.slice((page - 1) * limit, page * limit).map((member) => listRow(member)),
         total: matches.length,
         organizationTotal: members.length,
-        page: 1,
-        limit: 20,
+        page,
+        limit,
       });
     })
     .on("GET", "/api/v1/folder-access", () => reply({ members: [], folders: FOLDERS }))
@@ -260,6 +262,28 @@ describe("Members page", () => {
     expect(api.requestsTo("POST", `${AUTH}/remove-member`).map((request) => request.body)).toEqual([
       { memberIdOrEmail: MEMBER.id, organizationId: TEST_ORG.id },
     ]);
+  });
+
+  test("goes back a page when the last person on it is removed", async () => {
+    const crowd = Array.from({ length: 19 }, (_, index) => ({
+      ...MEMBER,
+      id: `mem_${String(index)}`,
+      userId: `usr_${String(index)}`,
+      name: `Person ${String(index)}`,
+      email: `person${String(index)}@acme.test`,
+    }));
+    fakeOrganizationServer([OWNER, ...crowd, MEMBER]);
+    const { user } = await renderMembers(OWNER);
+    await memberRowOf(/Olivia Owner/);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await user.click((await memberRowOf(/Maya Member/)).getByRole("button", { name: "Actions for Maya Member" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from organization" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Remove Maya Member?" }));
+    await user.click(confirm.getByRole("button", { name: "Remove from organization" }));
+
+    expect(await memberRowOf(/Olivia Owner/)).toBeDefined();
+    expect(screen.queryByText("maya@acme.test")).not.toBeInTheDocument();
   });
 
   test("invites someone by email with a role and shows the link", async () => {
