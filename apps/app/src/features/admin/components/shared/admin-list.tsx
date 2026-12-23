@@ -9,6 +9,7 @@ import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { SearchInput } from "#app/components/toolbar";
 import { ADMIN_PAGE_SIZE } from "#app/features/admin/api/admin-api";
+import { useExistingPage } from "#app/lib/use-existing-page";
 
 interface AdminListProps {
   one: string;
@@ -58,6 +59,16 @@ function Foot({ one, many, paging, total }: Pick<AdminListProps, "one" | "many" 
 
 /** A searchable, paged list of the server's: the field, the rows or why there are none, and the count. */
 export function AdminList({ one, many, paging, total, error, onRetry, hint, none, children }: AdminListProps) {
+  // The last row of the last page can be deleted: step back to a page that exists.
+  useExistingPage({
+    page: paging.offset / ADMIN_PAGE_SIZE + 1,
+    size: ADMIN_PAGE_SIZE,
+    total,
+    onPageChange: (page) => {
+      paging.setOffset((page - 1) * ADMIN_PAGE_SIZE);
+    },
+  });
+
   function body() {
     if (total === undefined && error) {
       return <ErrorState title={`The ${many} could not be loaded`} error={error} onRetry={onRetry} />;

@@ -110,6 +110,33 @@ describe("Instance administration page", () => {
     expect(dialog.getByText("Not deleted")).toBeVisible();
   });
 
+  test("steps back when the last account of the last page is deleted", async () => {
+    let gone = false;
+    const other = { ...maya, id: "usr_noor", name: "Noor Last", email: "noor@acme.test" };
+    installFakeApi()
+      .on("GET", `${ADMIN}/stats`, reply({ accounts: 51, organizations: 1, videos: 0, storageBytes: 0 }))
+      .on("GET", `${ADMIN}/users`, ({ query }) => {
+        const second = query.get("offset") === "50";
+        const rows = second ? (gone ? [] : [other]) : [maya];
+        return reply({ users: rows, total: gone ? 50 : 51 });
+      })
+      .on("DELETE", `${ADMIN}/users/:id`, () => {
+        gone = true;
+        return reply({ status: "deleted", id: other.id });
+      });
+    const { user } = await renderInApp(<AdminPage section="accounts" />, { paths: ["/home"], instanceAdmin: true });
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    const row = within(await screen.findByRole("row", { name: /noor@acme\.test/ }));
+    await user.click(row.getByRole("button", { name: "Actions for Noor Last" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete account" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete the account of Noor Last?" }));
+    await user.click(dialog.getByRole("button", { name: "Delete account" }));
+
+    expect(await screen.findByRole("row", { name: /maya@acme\.test/ })).toBeVisible();
+    expect(screen.getByText("50 accounts")).toBeVisible();
+  });
+
   test("offers to clear a search that finds nothing", async () => {
     installFakeApi()
       .on("GET", `${ADMIN}/stats`, reply({ accounts: 1, organizations: 1, videos: 0, storageBytes: 0 }))
