@@ -9,9 +9,6 @@ import { queryKeys } from "#app/lib/query-keys";
 
 type FolderAccessData = Treaty.Data<(typeof api.api.v1)["folder-access"]["get"]>;
 
-/** A member or viewer and the folders they are limited to (MKT-16). */
-export type FolderAccessEntry = FolderAccessData["members"][number];
-
 /** A folder of the organization, as the folder picker lists it. */
 export type FolderOption = FolderAccessData["folders"][number];
 
