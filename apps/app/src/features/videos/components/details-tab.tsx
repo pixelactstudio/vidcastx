@@ -93,17 +93,20 @@ function Accessibility({ accessibility }: { accessibility: VideoDetail["accessib
 
 const NONE = "–";
 
+function dateFact(value: Date) {
+  return <LocalDate value={value} />;
+}
+
 function Facts({ video }: { video: VideoDetail }) {
   const { id: orgId } = useActiveOrg();
   const captions = useQuery(captionsQueryOptions(orgId, video.id));
   const height = video.resolution?.split("x")[1];
-  const date = (value: Date) => <LocalDate value={value} />;
   const left: [string, ReactNode][] = [
     ["Duration", video.duration === null ? NONE : formatDuration(video.duration)],
     ["Resolution", height ? `${height}p` : NONE],
     ["Aspect ratio", video.aspectRatio ?? NONE],
-    ["Created", date(video.createdAt)],
-    ["Updated", date(video.updatedAt)],
+    ["Created", dateFact(video.createdAt)],
+    ["Updated", dateFact(video.updatedAt)],
   ];
   const right: [string, ReactNode][] = [
     ["Captions", captions.data ? <CaptionNames tracks={captions.data.captions} /> : NONE],

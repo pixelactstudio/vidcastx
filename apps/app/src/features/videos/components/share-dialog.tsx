@@ -267,11 +267,10 @@ export function ShareDialog({ video, access, currentTime, open, onOpenChange }: 
   const teammate = useCanEdit();
   const [minted, setMinted] = useState<MintedLink | null>(null);
   const signing = access === "token";
-  const blocked = !teammate
-    ? "Only people with a signed link can watch. Someone who can change videos can make one."
-    : video.status === "ready"
-      ? null
-      : "A signed link can be made once the video is ready.";
+  const unready = video.status === "ready" ? null : "A signed link can be made once the video is ready.";
+  const blocked = teammate
+    ? unready
+    : "Only people with a signed link can watch. Someone who can change videos can make one.";
 
   return (
     <>

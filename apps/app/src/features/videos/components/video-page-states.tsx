@@ -8,7 +8,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import { Breadcrumbs } from "#app/components/breadcrumbs";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { panelPlacement } from "#app/features/videos/components/side-panel";
+import { panelPlacement } from "#app/features/videos/utils/panel-placement";
 import { VIDEO_TAB_LABELS, VIDEO_TABS } from "#app/features/videos/utils/video-tabs";
 import { ApiError } from "#app/lib/api-error";
 

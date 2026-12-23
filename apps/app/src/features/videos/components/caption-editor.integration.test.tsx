@@ -67,7 +67,9 @@ describe("Caption editor", () => {
       .on("PUT", CUES, reply(TRACK));
     const { user } = await renderEditor();
 
-    const text = await screen.findByLabelText("Text of cue 1");
+    // The player is before the cue, so none is open yet.
+    await user.click(await screen.findByRole("button", { name: /Edit cue 1/ }));
+    const text = screen.getByLabelText("Text of cue 1");
     await user.clear(text);
     await user.type(text, "Welcome back ");
     await user.click(screen.getByRole("button", { name: "Save captions" }));
@@ -95,11 +97,12 @@ describe("Caption editor", () => {
     );
     const { user } = await renderEditor();
 
-    await user.click(await screen.findByRole("button", { name: "Find in captions" }));
+    await screen.findByLabelText("Text of cue 1");
+    await user.click(screen.getByRole("button", { name: "Find in captions" }));
     await user.type(screen.getByLabelText("Words to find"), "pric");
 
     // The cue playing at the start is open; the other one that is left matches.
-    expect(screen.getByRole("button", { name: /Edit cue 2: .*Pricing next/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Edit cue 2:.*Pricing next/ })).toBeVisible();
   });
 
   test("asks before closing over changes", async () => {

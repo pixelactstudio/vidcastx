@@ -81,6 +81,10 @@ function tracksTable() {
   return within(screen.getByRole("table", { name: "Audio tracks" }));
 }
 
+function espanolMenu() {
+  return tracksTable().getByRole("button", { name: "Settings of the Español audio" });
+}
+
 async function findTracksTable() {
   return within(await screen.findByRole("table", { name: "Audio tracks" }));
 }
@@ -162,15 +166,13 @@ describe("Audio tracks", () => {
     ]);
     const { user } = await renderInApp(panel());
     await findTracksTable();
-    const menu = () => tracksTable().getByRole("button", { name: "Settings of the Español audio" });
-
-    await user.click(await screen.findByText("Ready, default").then(menu));
+    await user.click(await screen.findByText("Ready, default").then(espanolMenu));
     await user.click(await screen.findByRole("menuitem", { name: "Make default" }));
     await waitFor(() => {
       expect(api.requestsTo("PATCH", `${TRACKS}/atr_es`).map((request) => request.body)).toEqual([{ isDefault: true }]);
     });
 
-    await user.click(menu());
+    await user.click(espanolMenu());
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await user.click(await screen.findByRole("button", { name: "Delete track" }));
     await waitFor(() => {

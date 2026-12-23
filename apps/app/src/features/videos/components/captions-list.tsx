@@ -176,6 +176,10 @@ interface CaptionsListProps {
   onEdit: (language: string) => void;
 }
 
+function reviewState(track: CaptionTrack) {
+  return track.reviewed ? "Reviewed" : <StatusBadge status="Not reviewed" />;
+}
+
 /** The video's caption tracks, one per language, with uploading and translating. */
 export function CaptionsList({ videoId, canManage, translating = [], onEdit }: CaptionsListProps) {
   const { id: orgId } = useActiveOrg();
@@ -200,8 +204,6 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       }}
     />
   );
-  const review = (track: CaptionTrack) => (track.reviewed ? "Reviewed" : <StatusBadge status="Not reviewed" />);
-
   const columns: Column<CaptionTrack>[] = [
     {
       key: "language",
@@ -220,7 +222,7 @@ export function CaptionsList({ videoId, canManage, translating = [], onEdit }: C
       header: "Made by",
       cell: (track) => <span className="inline-block w-28">{MADE_BY[track.source]}</span>,
     },
-    { key: "review", header: "Review", cell: (track) => <span className="inline-block w-30">{review(track)}</span> },
+    { key: "review", header: "Review", cell: (track) => <span className="inline-block w-30">{reviewState(track)}</span> },
     ...(canManage
       ? [
           {

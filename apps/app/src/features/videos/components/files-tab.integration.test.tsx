@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { StaticRendition } from "#app/features/videos/types";
 import { Downloads } from "#app/features/videos/components/downloads";
 import { FileSettings } from "#app/features/videos/components/file-settings";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
 
@@ -24,13 +24,19 @@ function rendition(overrides: Partial<StaticRendition>): StaticRendition {
   };
 }
 
-/** The organization's own choices, which the selects name beside "Default". */
+/**
+ * The organization's own choices, which the selects name beside "Default". The video is signed and has no
+ * frames on its timeline yet, so the settings also ask for a token and the storyboard.
+ */
 function fakeOrganization() {
-  return installFakeApi().on(
-    "GET",
-    "/api/v1/organization/settings",
-    reply({ defaultMp4Support: "capped-1080p", maxResolution: 2160, encodingPreset: null }),
-  );
+  return installFakeApi()
+    .on(
+      "GET",
+      "/api/v1/organization/settings",
+      reply({ defaultMp4Support: "capped-1080p", maxResolution: 2160, encodingPreset: null }),
+    )
+    .on("POST", `${VIDEO}/playback-token`, reply({ token: "tok_abc", expiresAt: "2026-12-11T12:00:00.000Z" }))
+    .on("GET", "/api/v1/playback/:playbackId/storyboard.vtt", failure(404, "No storyboard"));
 }
 
 function downloadsTable() {
