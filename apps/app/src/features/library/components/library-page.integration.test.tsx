@@ -10,6 +10,7 @@ import { deferred } from "#app/test/deferred";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { videoDetail } from "#app/test/fixtures";
 import { renderInApp } from "#app/test/render";
+import { screenIs } from "#app/test/screen";
 
 const BROWSE = "/api/v1/folders/browse";
 const ROUTES = ["/videos/$videoId", "/library"];
@@ -283,22 +284,6 @@ describe("Library page, by what the viewer may do", () => {
     expect(screen.getByText("Every folder and video of Acme you may see.")).toBeVisible();
   });
 });
-
-/** Answers the media query for a phone, so the page lays itself out as on one. */
-function screenIs(phone: boolean) {
-  vi.mocked(globalThis.matchMedia).mockImplementation((query: string) => ({
-    matches: phone && query === "(max-width: 767px)",
-    media: query,
-    onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
-    addListener: vi.fn(),
-    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
-    removeListener: vi.fn(),
-    dispatchEvent: vi.fn(() => false),
-  }));
-}
 
 describe("Library page on a phone", () => {
   afterEach(() => {
