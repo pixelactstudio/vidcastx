@@ -127,9 +127,9 @@ Both stages read the title, the summary and as much of the transcript as `AI_LLM
 
 The LLM translates a video's captions into other languages, in two ways:
 
-| Trigger    | How                                                                                                                                                                                          | Needs                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Every run  | `AI_CAPTION_LANGUAGES=es,fr,de` adds a translate stage per language after the transcript. The transcript's own language is skipped.                                                          | Speech-to-text and the LLM                               |
+| Trigger    | How                                                                                                                                                                                                    | Needs                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Every run  | `AI_CAPTION_LANGUAGES=es,fr,de` adds a translate stage per language after the transcript. The transcript's own language is skipped.                                                                    | Speech-to-text and the LLM                               |
 | On request | `POST /api/v1/videos/{id}/captions/translate` with `{ "languages": ["es", "fr"] }`, or the **Captions and AI** tab of the video page. Runs only the translations and sends no second `video.ai.ready`. | The LLM only, so uploaded captions can be translated too |
 
 The source is the track in the transcript's language, or else the oldest track that is not itself a translation. Cues go to the model in batches of 50, numbered, and the reply must hold the same numbers in the same order. A bad reply is asked for once more; a second one fails that language. Every cue keeps its timing line and cue settings, so the translation lines up exactly as the source does.

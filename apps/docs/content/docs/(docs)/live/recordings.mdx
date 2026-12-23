@@ -72,13 +72,13 @@ Joining copies data and does not re-encode, so it is quick. Most of the time goe
 
 ## Finding a session's recording
 
-| Where                                                                                           | What you get                                                                |
-| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| The `live_session.ended` webhook                                                                | `recordingVideoId`, as soon as the session ends.                            |
-| [List a live stream's sessions](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) | `recordingVideoId` on every session; `null` when it was not recorded.       |
-| `video.ready` for that ID                                                                       | The moment the recording plays.                                             |
-| The stream's [playback metadata](/docs/live#playback-metadata)                                  | `recordingPlaybackId` of the last ended session, once that video is ready.  |
-| The dashboard                                                                                   | The **Sessions** tab on the stream's page links each session to its video.  |
+| Where                                                                                           | What you get                                                               |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The `live_session.ended` webhook                                                                | `recordingVideoId`, as soon as the session ends.                           |
+| [List a live stream's sessions](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) | `recordingVideoId` on every session; `null` when it was not recorded.      |
+| `video.ready` for that ID                                                                       | The moment the recording plays.                                            |
+| The stream's [playback metadata](/docs/live#playback-metadata)                                  | `recordingPlaybackId` of the last ended session, once that video is ready. |
+| The dashboard                                                                                   | The **Sessions** tab on the stream's page links each session to its video. |
 
 ```bash
 curl "https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions?limit=5" \
