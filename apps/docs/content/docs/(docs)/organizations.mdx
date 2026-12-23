@@ -166,6 +166,10 @@ The active organization is remembered: the next time you sign in, you start in t
 
 API keys do not switch. A key always acts for the organization it was created in, so a server that works with two organizations uses two keys.
 
+## List members with the API
+
+`GET /api/v1/organization/members` returns the organization's people, 25 a page (`page`, `limit` up to 100). `q` searches names and email addresses, `role` keeps one role, and `sort` is `role` (the default), `name` or `joined`. `total` counts the matches and `organizationTotal` everyone. Owners, admins and API keys also see `twoFactorEnabled` and the folders a person is limited to.
+
 ## Change roles and remove members
 
 On **Settings → Members**, owners and admins change a member's role from the **Role** column, and remove a member with **Remove**. An admin cannot change or remove an owner. Nobody changes their own role or removes themselves on this page; to step out, [leave the organization](#leave-an-organization) instead. The organization's last owner cannot be demoted.

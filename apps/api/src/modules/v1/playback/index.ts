@@ -117,6 +117,17 @@ const SegmentQuery = t.Object({
 });
 const ErrorResponse = t.Object({ error: t.String() });
 
+const NotPlayableResponse = t.Object({
+  error: t.String(),
+  code: t.Union([t.Literal("not_ready"), t.Literal("failed")]),
+});
+
+/** What a viewer is told of a video they may watch that has nothing to play. */
+const NOT_PLAYABLE = {
+  not_ready: { error: "This video is not ready to play yet", code: "not_ready" },
+  failed: { error: "This video could not be processed", code: "failed" },
+} as const;
+
 const PlaybackTranscriptResponse = t.Object({
   language: t.String(),
   text: t.String(),
@@ -231,6 +242,12 @@ const PlaybackMetadataResponse = t.Object({
       minimum: 0,
       description:
         "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+    }),
+  ),
+  startedAt: t.Nullable(
+    t.String({
+      format: "date-time",
+      description: "When the live stream's running session started; null while it is not live, or for a video",
     }),
   ),
   lastSessionEndedAt: t.Nullable(
@@ -686,7 +703,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     "/:playbackId",
     async function getPlaybackMetadata({ params, query, request, server, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
-      if (!access.ok) return status(access.code, { error: access.error });
+      if (!access.ok) {
+        const reason = access.code === 404 ? await PlaybackService.notPlayable(params.playbackId, query.token) : null;
+        return reason ? status(409, NOT_PLAYABLE[reason]) : status(access.code, { error: access.error });
+      }
       await PlaybackService.noteWatched(access.playable, playbackClient({ request, server }));
 
       set.headers["cache-control"] =
@@ -707,9 +727,15 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get playback metadata", {
         auth: "public",
         description:
-          "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action and, while its watch page is on, its view count, tags and AI summary. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+          "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action and, while its watch page is on, its view count, tags and AI summary. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status. A public video (or a signed one with a valid token) that is still being processed answers 409 with the code `not_ready`, and one whose processing failed 409 with `failed`; a private one stays 404.",
       }),
-      response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: {
+        200: PlaybackMetadataResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: NotPlayableResponse,
+      },
     },
   )
   .get(

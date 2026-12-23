@@ -72,6 +72,8 @@ export interface LivePlayable {
   sessionId: string | null;
   /** The open session's latency (`standard` when none is open): `low` plays Low-Latency HLS from MediaMTX. */
   latency: LiveStreamLatency;
+  /** When the open session started; null while none is open. */
+  sessionStartedAt: Date | null;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
   lastSessionEndedAt: Date | null;
   /** That session's ID (null with `lastSessionEndedAt`): its final playlists are served for a while (LIVE-14). */
@@ -156,7 +158,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
       sessions: {
-        columns: { id: true, endedAt: true, latency: true, ingestServerId: true },
+        columns: { id: true, startedAt: true, endedAt: true, latency: true, ingestServerId: true },
         orderBy: (session) => [desc(session.startedAt), desc(session.id)],
         limit: 2,
         with: {
@@ -184,6 +186,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     latency: open?.latency ?? "standard",
+    sessionStartedAt: open?.startedAt ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     lastSessionId: open ? null : (lastEnded?.id ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,

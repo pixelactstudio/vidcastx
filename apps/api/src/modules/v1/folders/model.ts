@@ -4,6 +4,8 @@ import { t } from "elysia";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import { failureCodeSchema } from "../videos/model";
+
 const _folderSelect = createSelectSchema(folders);
 const _videoSelect = createSelectSchema(videos);
 
@@ -37,7 +39,8 @@ export const FolderSummary = t.Composite([
     "updatedAt",
   ]),
   t.Object({
-    videoCount: t.Number(),
+    videoCount: t.Number({ description: "Videos directly in the folder, outside the trash" }),
+    totalVideoCount: t.Number({ description: "Videos in the folder and every folder below it, outside the trash" }),
     subfolderCount: t.Number(),
   }),
 ]);
@@ -61,6 +64,10 @@ export const VideoSummary = t.Composite([
     thumbnailUrl: t.Optional(t.Nullable(t.String())),
     previewUrl: t.Optional(t.Nullable(t.String())),
     playbackUrl: t.Optional(t.Nullable(t.String())),
+    failureReason: t.Nullable(t.String()),
+    failureCode: failureCodeSchema(),
+    progress: t.Nullable(t.Integer({ description: "Percent of the running transcode while `processing`" })),
+    canEdit: t.Boolean({ description: "Whether you may change this video" }),
   }),
 ]);
 

@@ -17,6 +17,22 @@ export function encodeListCursor(cursor: ListCursor): string {
   return Buffer.from(JSON.stringify([cursor.at, cursor.id])).toString("base64url");
 }
 
+/** A list cursor whose rows are first ordered by a small number (live streams by state). */
+export interface RankedCursor extends ListCursor {
+  rank: number;
+}
+
+export function encodeRankedCursor({ rank, ...cursor }: RankedCursor): string {
+  return `${String(rank)}.${encodeListCursor(cursor)}`;
+}
+
+/** The ranked cursor a client sent back, or null when it is not one (a plain list cursor included). */
+export function decodeRankedCursor(raw: string, idPrefix: string): RankedCursor | null {
+  const match = /^(\d)\.(.+)$/.exec(raw);
+  const cursor = match?.[2] === undefined ? null : decodeListCursor(match[2], idPrefix);
+  return cursor ? { ...cursor, rank: Number(match?.[1]) } : null;
+}
+
 /** A decoded cursor payload: `[at, id]`, both strings. */
 function isCursorTuple(value: unknown): value is [string, string] {
   return Array.isArray(value) && value.length === 2 && value.every((part: unknown) => typeof part === "string");

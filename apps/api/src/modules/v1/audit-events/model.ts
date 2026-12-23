@@ -39,6 +39,9 @@ export const AuditEventExportQuery = t.Object(Filters);
 
 export const AuditEventListResponse = t.Object({
   events: t.Array(AuditEventResponse),
+  names: t.Record(t.String(), t.String(), {
+    description: "Names of the folders and videos the events' `details` mention, by id; deleted ones are absent",
+  }),
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
 });
 

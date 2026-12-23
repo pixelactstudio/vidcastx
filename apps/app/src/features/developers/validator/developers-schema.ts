@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
+import { selectedFilters } from "#app/features/developers/utils/webhook-form";
 
 const ApiKeyName = z.string().trim().min(1, "Enter a name").max(100, "Use at most 100 characters");
 const AccessLevelSchema = z.enum(["none", "read", "write"]);
@@ -41,8 +42,9 @@ export const WebhookFormSchema = z
     enabled: z.boolean(),
     filterEvents: z.boolean(),
     events: z.array(z.enum(WEBHOOK_EVENT_TYPES)),
+    keptFilters: z.array(z.string()),
   })
-  .refine((values) => !values.filterEvents || values.events.length > 0, {
+  .refine((values) => !values.filterEvents || selectedFilters(values).length > 0, {
     path: ["events"],
     message: "Pick at least one event, or receive every event",
   });

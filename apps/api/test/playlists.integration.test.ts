@@ -54,6 +54,26 @@ describe("playlists", () => {
       [a.id, 2],
     ]);
 
+    const move = async (videoId: string, position: number) =>
+      (
+        await json<PlaylistBody>(
+          await call("PATCH", `/playlists/${playlist.id}/videos/${videoId}`, {
+            headers: owner.headers,
+            body: { position },
+          }),
+        )
+      ).videos.map((video) => [video.id, video.position]);
+    expect(await move(a.id, 0)).toEqual([
+      [a.id, 0],
+      [b.id, 1],
+      [c.id, 2],
+    ]);
+    expect(await move(a.id, 99)).toEqual([
+      [b.id, 0],
+      [c.id, 1],
+      [a.id, 2],
+    ]);
+
     const removed = await call("DELETE", `/playlists/${playlist.id}/videos/${b.id}`, { headers: owner.headers });
     expect((await json<PlaylistBody>(removed)).videos.map((video) => video.id)).toEqual([c.id, a.id]);
 
@@ -155,5 +175,38 @@ describe("playlists", () => {
     expect(body.videos[0]).toMatchObject({ playbackId: shown.playbackId, title: "Lesson 1" });
     expect(body.videos[0]?.posterUrl).toContain(`/playback/${shown.playbackId}/thumbnail.jpg`);
     expect(JSON.stringify(body)).not.toContain(shown.id);
+  });
+});
+
+describe("playlist videos the public page skips", () => {
+  it("says why each one is left out", async () => {
+    const owner = await createSession();
+    const shown = await insertVideo(owner.orgId, { status: "ready", visibility: "public" });
+    const hidden = await insertVideo(owner.orgId, { status: "ready", visibility: "private" });
+    const running = await insertVideo(owner.orgId, { status: "processing", visibility: "public" });
+    const down = await insertVideo(owner.orgId, { status: "ready", visibility: "public", takenDownAt: new Date() });
+
+    const created = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "Course", videoIds: [shown.id, hidden.id, running.id, down.id] },
+    });
+
+    const { videos } = await json<{ videos: { skipped: string | null }[] }>(created);
+    expect(videos.map((video) => video.skipped)).toEqual([null, "private", "not_ready", "taken_down"]);
+  });
+
+  it("does not let another member move a video", async () => {
+    const owner = await createSession();
+    const other = await createSession({ role: "member", orgId: owner.orgId });
+    const video = await insertVideo(owner.orgId, { status: "ready" });
+    const created = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "Course", videoIds: [video.id] },
+    });
+    const { id } = await json<PlaylistBody>(created);
+    const path = `/playlists/${id}/videos/${video.id}`;
+    expect((await call("PATCH", path, { headers: other.headers, body: { position: 0 } })).status).toBe(403);
+    const missing = `/playlists/${id}/videos/vid_missing`;
+    expect((await call("PATCH", missing, { headers: owner.headers, body: { position: 0 } })).status).toBe(404);
   });
 });

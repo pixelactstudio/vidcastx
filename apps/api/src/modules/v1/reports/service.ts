@@ -4,9 +4,10 @@ import type { AbuseReason, AbuseReportStatus } from "@vidcastx/database/schema/a
 import { env } from "@server/env";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitAbuseReported, emitVideoEvent } from "@server/modules/v1/videos/events";
+import { userNames } from "@server/modules/v1/videos/people";
 import { stillUrl } from "@server/modules/v1/videos/presenter";
 
-import { and, count, desc, eq, gt, isNotNull, isNull } from "@vidcastx/database";
+import { and, desc, eq, gt, isNotNull, isNull, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { abuseReports } from "@vidcastx/database/schema/abuse-report-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -22,6 +23,13 @@ export function reporterHash(ip: string): string {
   return createHmac("sha256", env.PLAYBACK_SIGNING_SECRET).update(`abuse-report:${ip}`).digest("hex");
 }
 
+/** Which reports to list: without `page`, all of the newest `MAX_LISTED`. */
+interface ReportQuery {
+  status?: AbuseReportStatus | undefined;
+  page?: number | undefined;
+  limit: number;
+}
+
 type ReportRow = typeof abuseReports.$inferSelect;
 interface ReportVideo {
   id: string;
@@ -30,11 +38,13 @@ interface ReportVideo {
   visibility: "public" | "private";
   playbackPolicy: "public" | "signed";
   takenDownAt: Date | null;
+  duration: number | null;
+  views: number;
   assets: { storageKey: string }[];
 }
 
 /** What owners and admins see of a report: never the reporter's hash. */
-async function presentReport(row: ReportRow, video: ReportVideo) {
+async function presentReport(row: ReportRow, video: ReportVideo, names: ReadonlyMap<string, string>) {
   return {
     id: row.id,
     reason: row.reason,
@@ -43,6 +53,7 @@ async function presentReport(row: ReportRow, video: ReportVideo) {
     status: row.status,
     resolution: row.resolution,
     resolvedBy: row.resolvedBy,
+    resolvedByName: row.resolvedBy === null ? null : (names.get(row.resolvedBy) ?? null),
     resolvedAt: row.resolvedAt,
     createdAt: row.createdAt,
     video: {
@@ -52,12 +63,23 @@ async function presentReport(row: ReportRow, video: ReportVideo) {
       visibility: video.visibility,
       takenDown: video.takenDownAt !== null,
       thumbnailUrl: await stillUrl(video, video.assets[0], "thumbnail"),
+      duration: video.duration,
+      views: video.views,
     },
   };
 }
 
 const REPORT_VIDEO = {
-  columns: { id: true, title: true, playbackId: true, visibility: true, playbackPolicy: true, takenDownAt: true },
+  columns: {
+    id: true,
+    title: true,
+    playbackId: true,
+    visibility: true,
+    playbackPolicy: true,
+    takenDownAt: true,
+    duration: true,
+    views: true,
+  },
   with: {
     assets: {
       columns: { storageKey: true },
@@ -117,22 +139,47 @@ export const ReportService = {
     return { filed: true };
   },
 
-  async list(orgId: string, status: AbuseReportStatus | undefined) {
-    const rows = await db.query.abuseReports.findMany({
-      where: and(eq(abuseReports.orgId, orgId), status ? eq(abuseReports.status, status) : undefined),
-      orderBy: [desc(abuseReports.createdAt)],
-      limit: MAX_LISTED,
-      with: { video: REPORT_VIDEO },
-    });
-    return Promise.all(rows.map(async ({ video, ...row }) => presentReport(row, video)));
+  /** The newest reports (at most `MAX_LISTED`), or one page of them. */
+  async list(orgId: string, query: ReportQuery) {
+    const offset = query.page === undefined ? 0 : (query.page - 1) * query.limit;
+    const pageSize = query.page === undefined ? MAX_LISTED : Math.min(query.limit, MAX_LISTED - offset);
+    const [rows, matching] = await Promise.all([
+      pageSize <= 0
+        ? []
+        : db.query.abuseReports.findMany({
+            where: and(eq(abuseReports.orgId, orgId), query.status ? eq(abuseReports.status, query.status) : undefined),
+            orderBy: [desc(abuseReports.createdAt), desc(abuseReports.id)],
+            limit: pageSize,
+            offset,
+            with: { video: REPORT_VIDEO },
+          }),
+      ReportService.count(orgId, query.status),
+    ]);
+    const names = await userNames(rows.map((row) => row.resolvedBy));
+    return {
+      reports: await Promise.all(rows.map(async ({ video, ...row }) => presentReport(row, video, names))),
+      total: Math.min(matching, MAX_LISTED),
+      more: matching > MAX_LISTED,
+    };
   },
 
-  async openCount(orgId: string): Promise<number> {
-    const [row] = await db
-      .select({ n: count() })
-      .from(abuseReports)
-      .where(and(eq(abuseReports.orgId, orgId), eq(abuseReports.status, "open")));
-    return row?.n ?? 0;
+  async count(orgId: string, status?: AbuseReportStatus): Promise<number> {
+    return db.$count(
+      abuseReports,
+      and(eq(abuseReports.orgId, orgId), status ? eq(abuseReports.status, status) : undefined),
+    );
+  },
+
+  /** One report, with how many others its video has; null when the organization has no such report. */
+  async detail(id: string, orgId: string) {
+    const found = await ReportService.inOrg(id, orgId);
+    if (!found) return null;
+    const { video, ...row } = found;
+    const [names, otherReports] = await Promise.all([
+      userNames([row.resolvedBy]),
+      db.$count(abuseReports, and(eq(abuseReports.videoId, video.id), ne(abuseReports.id, row.id))),
+    ]);
+    return { ...(await presentReport(row, video, names)), otherReports };
   },
 
   async inOrg(id: string, orgId: string) {
@@ -168,7 +215,7 @@ export const ReportService = {
     const updated = await ReportService.inOrg(report.id, report.orgId);
     if (!updated) throw new Error(`abuse report ${report.id} vanished`);
     const { video, ...row } = updated;
-    return presentReport(row, video);
+    return presentReport(row, video, await userNames([row.resolvedBy]));
   },
 };
 

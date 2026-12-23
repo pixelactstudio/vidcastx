@@ -1,6 +1,8 @@
 import { reportRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { db } from "@vidcastx/database/client";
+import { abuseReports } from "@vidcastx/database/schema/abuse-report-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
@@ -25,6 +27,20 @@ async function publicVideo(session: TestSession) {
 
 function fileReport(playbackId: string, body: Record<string, string>, ip = "203.0.113.7") {
   return call("POST", `/playback/${playbackId}/reports`, { headers: { "x-forwarded-for": ip }, body });
+}
+
+/** Reports by different people, a minute apart (every request of a test comes from one address). */
+async function insertReports(orgId: string, videoId: string, count: number) {
+  const now = Date.now();
+  await db.insert(abuseReports).values(
+    Array.from({ length: count }, (_, index) => ({
+      orgId,
+      videoId,
+      reason: "spam" as const,
+      reporterHash: `person-${String(index)}`,
+      createdAt: new Date(now - index * 60_000),
+    })),
+  );
 }
 
 interface ReportList {
@@ -114,5 +130,52 @@ describe("abuse reports", () => {
       body: { reason: "Leaked" },
     });
     expect(twice.status).toBe(409);
+  });
+});
+
+describe("reading reports", () => {
+  it("lists every state without a filter, a page at a time", async () => {
+    const owner = await createSession();
+    const video = await publicVideo(owner);
+    await insertReports(owner.orgId, video.id, 3);
+    const list = async (query: string) => {
+      const response = await call("GET", `/reports${query}`, { headers: owner.headers });
+      return (await response.json()) as ReportList & { total: number; more: boolean };
+    };
+    const [newest] = (await list("")).reports;
+    await call("PATCH", `/reports/${newest?.id ?? ""}`, { headers: owner.headers, body: { status: "dismissed" } });
+
+    expect((await list("")).reports).toHaveLength(3);
+    expect((await list("?status=open")).reports).toHaveLength(2);
+    expect((await list("?status=dismissed")).reports.map((report) => report.id)).toEqual([newest?.id]);
+    const first = await list("?page=1&limit=2");
+    const second = await list("?page=2&limit=2");
+    expect(first).toMatchObject({ total: 3, more: false });
+    expect(first.reports).toHaveLength(2);
+    expect(second.reports).toHaveLength(1);
+    expect(new Set([...first.reports, ...second.reports].map((report) => report.id)).size).toBe(3);
+  });
+
+  it("returns one report with who decided it and the video's other reports", async () => {
+    const owner = await createSession();
+    const stranger = await createSession();
+    const video = await publicVideo(owner);
+    await insertReports(owner.orgId, video.id, 2);
+    const listed = (await (await call("GET", "/reports", { headers: owner.headers })).json()) as ReportList;
+    const id = listed.reports[0]?.id ?? "";
+    await call("PATCH", `/reports/${id}`, {
+      headers: owner.headers,
+      body: { status: "dismissed", resolution: "Not spam" },
+    });
+
+    const report = await call("GET", `/reports/${id}`, { headers: owner.headers });
+    expect(await report.json()).toMatchObject({
+      id,
+      resolution: "Not spam",
+      resolvedByName: "Test User",
+      otherReports: 1,
+      video: { id: video.id, duration: 30 },
+    });
+    expect((await call("GET", `/reports/${id}`, { headers: stranger.headers })).status).toBe(404);
   });
 });

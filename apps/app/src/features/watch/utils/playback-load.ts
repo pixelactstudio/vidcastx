@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** The shape of a playback ID; anything else cannot exist, so the page says "not found" without asking the API. */
 export const PLAYBACK_ID_PATTERN = /^pb_[A-Za-z0-9]+$/;
 
@@ -13,6 +15,8 @@ export type PlaybackFailure =
   | "not-found"
   | "needs-token"
   | "bad-token"
+  | "not-ready"
+  | "failed"
   | "unavailable"
   | "password"
   | "sign-in"
@@ -48,14 +52,20 @@ export function gatedFailure(
   return failure;
 }
 
+const NotPlayableSchema = z.object({ code: z.enum(["not_ready", "failed"]) });
+
 /**
- * What the playback API's status means for the viewer. 404 covers unknown,
- * trashed and not-yet-ready videos alike: the API does not tell them apart.
+ * What the playback API's answer means for the viewer. 404 covers unknown, trashed and private
+ * videos alike: the API does not tell them apart. A 409's body says whether the video is still
+ * being processed or failed.
  */
-export function failureForStatus(status: unknown): PlaybackFailure {
+export function failureForStatus(status: unknown, body?: unknown): PlaybackFailure {
   switch (status) {
     case 404: {
       return "not-found";
+    }
+    case 409: {
+      return NotPlayableSchema.safeParse(body).data?.code === "failed" ? "failed" : "not-ready";
     }
     case 401: {
       return "needs-token";
@@ -73,6 +83,14 @@ export const FAILURE_COPY: Record<PlaybackFailure, { title: string; description:
   "not-found": {
     title: "This video isn’t available",
     description: "The link may be mistyped, the owner may have removed the video, or it is still being processed.",
+  },
+  "not-ready": {
+    title: "This video is not ready to play yet",
+    description: "It is still being processed. Try again in a moment.",
+  },
+  failed: {
+    title: "This video could not be processed",
+    description: "There is nothing to play. Ask whoever shared it for another link.",
   },
   "needs-token": {
     title: "This video needs a signed link",

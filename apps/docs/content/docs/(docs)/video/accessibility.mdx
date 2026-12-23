@@ -36,11 +36,12 @@ A track counts as reviewed when someone uploads it, edits its cues, or marks it 
 
 ## Filter the library
 
-| Query parameter on `GET /api/v1/videos` | Keeps                            |
-| --------------------------------------- | -------------------------------- |
-| `accessibility=complete`                | Complete videos.                 |
-| `accessibility=incomplete`              | Every other video.               |
-| `captions=none`, `auto` or `reviewed`   | Videos with that caption status. |
+| Query parameter on `GET /api/v1/videos`                   | Keeps                               |
+| --------------------------------------------------------- | ----------------------------------- |
+| `accessibility=complete`                                  | Complete videos.                    |
+| `accessibility=incomplete`                                | Every other video.                  |
+| `captions=none`, `auto` or `reviewed`                     | Videos with that caption status.    |
+| `audioDescription=not_stated`, `not_needed` or `included` | Videos with that audio description. |
 
 ## The report
 
@@ -62,7 +63,9 @@ A track counts as reviewed when someone uploads it, edits its cues, or marks it 
 video_id,title,playback_id,visibility,captions,transcript,audio_description,complete,created_at
 ```
 
-Any member can read the report. API keys need `videos:read`.
+`GET /api/v1/accessibility/videos` lists the ready videos behind the counts. `filter` keeps `attention` (not complete, the default), `unreviewed`, `no-captions`, `audio-description-not-stated` or `all`; `sort=views` puts the most viewed first.
+
+Any member can read the report. Someone limited to some folders gets the videos of those folders only. API keys need `videos:read`.
 
 ## Webhooks
 

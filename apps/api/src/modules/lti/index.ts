@@ -92,8 +92,7 @@ export const ltiController = new Elysia({ prefix: "/lti", name: "lti-controller"
         }
         case "pick": {
           asPage(set.headers, launch.frameOrigins);
-          const videos = await pickableVideos(launch.orgId, "");
-          return pickerPage({ session: launch.session, query: "", videos });
+          return pickerPage({ session: launch.session, query: "", ...(await pickableVideos(launch.orgId, "")) });
         }
         case "error": {
           asPage(set.headers, "any");
@@ -113,7 +112,7 @@ export const ltiController = new Elysia({ prefix: "/lti", name: "lti-controller"
       }
       asPage(set.headers, picker.frameOrigins);
       const search = query.q?.trim() ?? "";
-      return pickerPage({ session: query.session, query: search, videos: await pickableVideos(picker.orgId, search) });
+      return pickerPage({ session: query.session, query: search, ...(await pickableVideos(picker.orgId, search)) });
     },
     { query: PickerQuery, response: pageResponses },
   )

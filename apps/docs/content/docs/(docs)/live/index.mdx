@@ -159,7 +159,7 @@ Besides the settings above:
 | `playbackUrl`    | The HLS master playlist. It plays while the stream is `active` or `disconnected`; see [Playback](#playback).                                                                                 |
 | `ingest`         | Where encoders connect, without the key. `serverId` is the ingest server the stream was placed on when it was created; it keeps it. `rtmpsUrl` is `null` when the server has no certificate. |
 
-[`GET /api/v1/live-streams`](/docs/api-reference/live-streams/list-live-streams) lists streams newest first, 10 per page by default and up to 100. Filter with `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore`, and page with `page` or with the previous response's `nextCursor` passed as `cursor`.
+[`GET /api/v1/live-streams`](/docs/api-reference/live-streams/list-live-streams) lists streams newest first, 10 per page by default and up to 100. Filter with `status`, `live=true` (only streams with an encoder), `q` (part of the name), `folderId`, `externalId`, `createdAfter` and `createdBefore`. `sort=state` puts live streams first, then reconnecting, connected and all others. Page with `page` or with the previous response's `nextCursor` passed as `cursor`.
 
 ## Stream keys
 
@@ -229,16 +229,17 @@ A session starts each time a stream goes from `idle` to `connected`, and ends wh
 
 [`GET /api/v1/live-streams/{id}/sessions`](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) lists them, newest first, 20 per page by default (up to 100), with `nextCursor` for the next page:
 
-| Field              | Meaning                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `id`               | `lss_...`.                                                                                                    |
-| `liveStreamId`     | The stream.                                                                                                   |
-| `startedAt`        | When the encoder connected.                                                                                   |
-| `endedAt`          | When the session ended; `null` while it is open.                                                              |
-| `endReason`        | Why it ended (below); `null` while it is open.                                                                |
-| `endMessage`       | For an `error` end, what went wrong in a sentence; `null` otherwise.                                          |
-| `latency`          | The latency the session ran at: the stream's `latency` when it opened.                                        |
-| `recordingVideoId` | The video the session's [recording](/docs/live/recordings) became (`vid_...`). `null` when recording was off. |
+| Field              | Meaning                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `lss_...`.                                                                                                                                                              |
+| `liveStreamId`     | The stream.                                                                                                                                                             |
+| `startedAt`        | When the encoder connected.                                                                                                                                             |
+| `endedAt`          | When the session ended; `null` while it is open.                                                                                                                        |
+| `endReason`        | Why it ended (below); `null` while it is open.                                                                                                                          |
+| `endMessage`       | For an `error` end, what went wrong in a sentence; `null` otherwise.                                                                                                    |
+| `latency`          | The latency the session ran at: the stream's `latency` when it opened.                                                                                                  |
+| `recordingVideoId` | The video the session's [recording](/docs/live/recordings) became (`vid_...`). `null` when recording was off.                                                           |
+| `recordingStatus`  | `none` (not recorded, or the recording was deleted), `pending` (being recorded, saved or processed), `ready` or `failed`. Not part of the `live_session.ended` webhook. |
 
 | `endReason`    | Cause                                                                                                                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -317,6 +318,7 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
 | `liveStatus`          | The stream's status.                                                                                               |
 | `liveLatency`         | The open session's latency while it plays (`standard` or `low`); else `null`. Players tune for it.                 |
 | `dvrWindowSeconds`    | How far back viewers can seek while live; `0` without DVR.                                                         |
+| `startedAt`           | When the running session started; `null` while the stream is not live.                                             |
 | `lastSessionEndedAt`  | When the last session ended; `null` if the stream never went live, or while a session is open.                     |
 | `recordingPlaybackId` | The playback ID of the last ended session's recording, once that video is `ready`; else `null`.                    |
 | `recordingToken`      | A playback token for that recording when it is signed and the request carried a valid stream token; else `null`.   |

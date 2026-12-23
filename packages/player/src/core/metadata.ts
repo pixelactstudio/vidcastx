@@ -69,13 +69,16 @@ export interface PlaybackMetadata {
 export type PlaybackFailure = "not-found" | "needs-token" | "bad-token" | "not-ready" | "unavailable";
 
 /**
- * What the playback API's status means for the viewer. 404 covers unknown,
- * trashed and not-yet-ready videos alike: the API does not tell them apart.
+ * What the playback API's status means for the viewer. 404 covers unknown, trashed and private
+ * videos alike: the API does not tell them apart. 409 is a video still being processed, or one that failed.
  */
 export function failureForStatus(status: number): PlaybackFailure {
   switch (status) {
     case 404: {
       return "not-found";
+    }
+    case 409: {
+      return "not-ready";
     }
     case 401: {
       return "needs-token";

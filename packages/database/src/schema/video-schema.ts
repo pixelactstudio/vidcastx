@@ -255,6 +255,11 @@ export const videos = pgTable(
     index("video_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the library: newest first, id breaks ties.
     index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
+    // The library filtered by status, and what is failed, waiting or running on the home page.
+    index("video_orgId_status_createdAt_id_idx").on(table.orgId, table.status, table.createdAt.desc(), table.id.desc()),
+    index("video_pending_review_idx")
+      .on(table.orgId)
+      .where(sql`${table.reviewStatus} = 'pending'`),
     // Full-text search of titles and descriptions; the search query repeats this exact expression.
     index("video_text_search_idx").using(
       "gin",

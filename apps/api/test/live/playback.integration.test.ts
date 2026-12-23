@@ -79,6 +79,7 @@ const MetadataKeys = [
   "liveStatus",
   "liveLatency",
   "dvrWindowSeconds",
+  "startedAt",
   "lastSessionEndedAt",
   "recordingPlaybackId",
   "recordingToken",
@@ -126,7 +127,8 @@ async function endSession(streamId: string) {
 
 describe("GET /api/v1/playback/:playbackId for a live stream", () => {
   it("describes an active public stream, with its master playlist", async () => {
-    const { stream, playbackId } = await activeStream();
+    const { stream, sessionId, playbackId } = await activeStream();
+    const [open] = await db.select().from(liveSessions).where(eq(liveSessions.id, sessionId));
 
     const res = await get(playbackId);
 
@@ -154,6 +156,7 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
       liveStatus: "active",
       liveLatency: "standard",
       dvrWindowSeconds: 0,
+      startedAt: open?.startedAt.toISOString(),
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -240,6 +243,7 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
     expect(body).toMatchObject({
       liveStatus: "idle",
       playbackUrl: null,
+      startedAt: null,
       lastSessionEndedAt: ended.endedAt?.toISOString(),
       recordingPlaybackId: null,
     });

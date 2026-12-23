@@ -83,6 +83,4 @@ export const UploadTokenParam = t.Object({
   token: t.String({ minLength: 1, maxLength: 200 }),
 });
 
-export const ErrorResponse = t.Object({
-  error: t.String(),
-});
+export { CodedErrorResponse as ErrorResponse } from "@server/lib/refusal";

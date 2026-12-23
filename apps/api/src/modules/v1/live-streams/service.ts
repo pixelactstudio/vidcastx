@@ -1,6 +1,7 @@
-import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
+import type { ListCursor, RankedCursor } from "@server/modules/v1/videos/list-cursor";
 import type { LiveStreamLatency, LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { aiCapabilities, aiConfig } from "@server/ai/config";
+import { likePattern } from "@server/ai/search";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
@@ -9,9 +10,9 @@ import { generateStreamKey } from "@server/live/stream-key";
 import { countLiveViewers } from "@server/live/viewers";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
-import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
+import { encodeListCursor, encodeRankedCursor } from "@server/modules/v1/videos/list-cursor";
 
-import { and, desc, eq, gt, inArray, lt, sql } from "@vidcastx/database";
+import { and, asc, desc, eq, gt, ilike, inArray, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
@@ -20,6 +21,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 type LiveStream = typeof liveStreams.$inferSelect;
 type LiveSession = typeof liveSessions.$inferSelect;
+type VideoStatus = typeof videos.$inferSelect.status;
 
 /** The settings a caller sets on create and changes on update. */
 export interface LiveStreamSettings {
@@ -42,8 +44,15 @@ export interface LiveStreamSettings {
 export interface ListLiveStreamsOptions {
   page: number;
   limit: number;
-  cursor?: ListCursor;
+  /** `state`: live first, then reconnecting, connected and the rest, each newest first. */
+  sort: "newest" | "state";
+  /** With `sort: "state"` it carries the state's rank. */
+  cursor?: ListCursor | RankedCursor;
   status?: LiveStreamStatus;
+  /** Only streams with an encoder: connected, live or reconnecting. */
+  live?: boolean;
+  /** Text in the name. */
+  q?: string;
   folderId?: string;
   externalId?: string;
   createdAfter?: Date;
@@ -91,9 +100,47 @@ function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): 
   return rows.length > limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 }
 
+/** Where a stream's state puts it in the list sorted by state. */
+const STATE_RANK = sql<number>`CASE ${liveStreams.status} WHEN 'active' THEN 0 WHEN 'disconnected' THEN 1 WHEN 'connected' THEN 2 ELSE 3 END`;
+
+const LIVE_STATUSES: LiveStreamStatus[] = ["active", "disconnected", "connected"];
+
+/** The rows after a cursor: older ones, and with a rank also every row of a later state. */
+function afterListCursor(cursor: ListCursor | RankedCursor) {
+  const older = sql`(${liveStreams.createdAt}, ${liveStreams.id}) < (${cursor.at}::timestamp, ${cursor.id})`;
+  if (!("rank" in cursor)) return older;
+  return sql`(${STATE_RANK} > ${cursor.rank}::int OR (${STATE_RANK} = ${cursor.rank}::int AND ${older}))`;
+}
+
+type RecordingStatus = "none" | "pending" | "ready" | "failed";
+
+/** How a session's recording stands: a failed one has a video that never plays (`failed`), an unrecorded one none. */
+function recordingStatus(session: LiveSession, videoStatus: VideoStatus | undefined): RecordingStatus {
+  if (videoStatus === "ready" || videoStatus === "failed") return videoStatus;
+  if (videoStatus !== undefined) return "pending";
+  return session.recordingEnabled && session.endedAt === null ? "pending" : "none";
+}
+
+/** Sessions as the dashboard reads them: the public shape and how each recording stands. */
+async function presentSessions(sessions: LiveSession[]) {
+  const ids = sessions.map((session) => session.recordingVideoId).filter((id) => id !== null);
+  const recordings =
+    ids.length > 0
+      ? await db.select({ id: videos.id, status: videos.status }).from(videos).where(inArray(videos.id, ids))
+      : [];
+  const statuses = new Map(recordings.map((video) => [video.id, video.status]));
+  return sessions.map((session) => ({
+    ...presentLiveSession(session),
+    recordingStatus: recordingStatus(
+      session,
+      session.recordingVideoId === null ? undefined : statuses.get(session.recordingVideoId),
+    ),
+  }));
+}
+
 /**
  * The streams in their public shape, each with its latest session, its session count and, while
- * it is live, who is watching. Two queries for the whole page, not two per stream.
+ * it is live, who is watching. Three queries for the whole page, not three per stream.
  */
 export async function withActivity(streams: LiveStream[]) {
   if (streams.length === 0) return [];
@@ -110,6 +157,7 @@ export async function withActivity(streams: LiveStream[]) {
       .where(inArray(liveSessions.liveStreamId, ids))
       .groupBy(liveSessions.liveStreamId),
   ]);
+  const presented = await presentSessions(latest);
   return Promise.all(
     streams.map(async (stream) => {
       const session = latest.find((row) => row.liveStreamId === stream.id);
@@ -117,7 +165,7 @@ export async function withActivity(streams: LiveStream[]) {
         ...presentLiveStream(stream),
         viewers: session && session.endedAt === null ? await countLiveViewers(stream, session) : null,
         sessionCount: counts.find((row) => row.liveStreamId === stream.id)?.value ?? 0,
-        lastSession: session ? presentLiveSession(session) : null,
+        lastSession: presented.find((row) => row.liveStreamId === stream.id) ?? null,
       };
     }),
   );
@@ -204,30 +252,33 @@ export const LiveStreamService = {
   },
 
   /**
-   * List an org's streams, newest first, with optional filters. Pages by
-   * `page` (offset) or `cursor` (keyset on creation time and id).
+   * List an org's streams, newest first or by state, with optional filters. Pages by
+   * `page` (offset) or `cursor` (keyset on the state's rank, creation time and id).
    */
   async list(orgId: string, query: ListLiveStreamsOptions) {
     const filters = and(
       eq(liveStreams.orgId, orgId),
       query.status ? eq(liveStreams.status, query.status) : undefined,
+      query.live ? inArray(liveStreams.status, LIVE_STATUSES) : undefined,
+      query.q ? ilike(liveStreams.name, likePattern(query.q)) : undefined,
       query.folderId ? eq(liveStreams.folderId, query.folderId) : undefined,
       query.externalId ? eq(liveStreams.externalId, query.externalId) : undefined,
       query.createdAfter ? gt(liveStreams.createdAt, query.createdAfter) : undefined,
       query.createdBefore ? lt(liveStreams.createdAt, query.createdBefore) : undefined,
     );
-    const afterCursor = query.cursor
-      ? sql`(${liveStreams.createdAt}, ${liveStreams.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
-      : undefined;
+    const byState = query.sort === "state";
 
     const [rows, totalRow] = await Promise.all([
       db.query.liveStreams.findMany({
-        where: and(filters, afterCursor),
-        orderBy: [desc(liveStreams.createdAt), desc(liveStreams.id)],
+        where: and(filters, query.cursor ? afterListCursor(query.cursor) : undefined),
+        orderBy: [...(byState ? [asc(STATE_RANK)] : []), desc(liveStreams.createdAt), desc(liveStreams.id)],
         // One extra row tells whether another page follows.
         limit: query.limit + 1,
         offset: query.cursor ? 0 : (query.page - 1) * query.limit,
-        extras: { cursorAt: sql<string>`${liveStreams.createdAt}::text`.as("cursor_at") },
+        extras: {
+          cursorAt: sql<string>`${liveStreams.createdAt}::text`.as("cursor_at"),
+          rank: STATE_RANK.as("state_rank"),
+        },
       }),
       db
         .select({ count: sql<number>`count(*)::int` })
@@ -235,10 +286,14 @@ export const LiveStreamService = {
         .where(filters),
     ]);
 
+    const pageRows = rows.slice(0, query.limit);
+    const last = rows.length > query.limit ? pageRows.at(-1) : undefined;
+    const cursorOf = ({ cursorAt: at, id, rank }: (typeof rows)[number]) =>
+      byState ? encodeRankedCursor({ rank, at, id }) : encodeListCursor({ at, id });
     return {
-      liveStreams: await withActivity(rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => stream)),
+      liveStreams: await withActivity(pageRows.map(({ cursorAt: _cursorAt, rank: _rank, ...stream }) => stream)),
       total: totalRow[0]?.count ?? 0,
-      nextCursor: nextCursorOf(rows, query.limit),
+      nextCursor: last ? cursorOf(last) : null,
     };
   },
 
@@ -321,7 +376,7 @@ export const LiveStreamService = {
       extras: { cursorAt: sql<string>`${liveSessions.startedAt}::text`.as("cursor_at") },
     });
     return {
-      sessions: rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...session }) => presentLiveSession(session)),
+      sessions: await presentSessions(rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...session }) => session)),
       nextCursor: nextCursorOf(rows, query.limit),
     };
   },

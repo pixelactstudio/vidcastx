@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { WebhookEndpoint } from "#app/features/developers/constants/webhook-events";
+import { WEBHOOK_EVENT_GROUPS, WEBHOOK_EVENT_TYPES } from "#app/features/developers/constants/webhook-events";
 import {
   emptyWebhookForm,
   toggleEvent,
   toWebhookBody,
   webhookFormFromEndpoint,
 } from "#app/features/developers/utils/webhook-form";
+import { WebhookFormSchema } from "#app/features/developers/validator/developers-schema";
 
 const endpoint: WebhookEndpoint = {
   id: "wh_1",
@@ -32,6 +34,7 @@ describe("emptyWebhookForm", () => {
       enabled: true,
       filterEvents: false,
       events: [],
+      keptFilters: [],
     });
   });
 });
@@ -44,7 +47,13 @@ describe("webhookFormFromEndpoint", () => {
       enabled: false,
       filterEvents: true,
       events: ["video.ready", "video.failed"],
+      keptFilters: [],
     });
+  });
+
+  it("ticks every event a wildcard covers", () => {
+    const form = webhookFormFromEndpoint({ ...endpoint, events: ["video.ai.*"] });
+    expect(form.events).toEqual(["video.ai.ready", "video.ai.failed"]);
   });
 
   it("treats an empty filter as every event", () => {
@@ -54,10 +63,15 @@ describe("webhookFormFromEndpoint", () => {
     expect(form.description).toBe("");
   });
 
-  it("drops events this UI does not know", () => {
-    expect(webhookFormFromEndpoint({ ...endpoint, events: ["video.ready", "video.exploded"] }).events).toEqual([
-      "video.ready",
-    ]);
+  it.each([
+    ["a wildcard", ["video.*"]],
+    ["a wildcard next to an event", ["video.*", "upload.completed"]],
+    ["an event this version does not know", ["video.ready", "video.exploded"]],
+    ["only events this version does not know", ["video.exploded"]],
+  ])("saves an endpoint with %s unchanged", (_name, events) => {
+    const form = webhookFormFromEndpoint({ ...endpoint, events });
+    expect(form.filterEvents).toBe(true);
+    expect(toWebhookBody(form).events.toSorted()).toEqual(events.toSorted());
   });
 });
 
@@ -70,6 +84,12 @@ describe("toWebhookBody", () => {
       events: ["video.ready"],
     });
     expect(body).toEqual({ url: "https://a.test/x", description: null, enabled: true, events: ["video.ready"] });
+  });
+
+  it("replaces a wildcard by the events left once one of them is unticked", () => {
+    const form = webhookFormFromEndpoint({ ...endpoint, events: ["video.ai.*", "video.exploded"] });
+    const body = toWebhookBody({ ...form, events: toggleEvent(form.events, "video.ai.failed", false) });
+    expect(body.events).toEqual(["video.exploded", "video.ai.ready"]);
   });
 
   it("sends an empty filter for every event, ignoring leftover ticks", () => {
@@ -93,5 +113,25 @@ describe("toggleEvent", () => {
 
   it("does not add twice", () => {
     expect(toggleEvent(["video.ready"], "video.ready", true)).toEqual(["video.ready"]);
+  });
+});
+
+describe("WebhookFormSchema", () => {
+  const form = { ...emptyWebhookForm(), url: "https://a.test/x", filterEvents: true };
+
+  it("refuses a filter that keeps nothing, which the API would read as every event", () => {
+    expect(WebhookFormSchema.safeParse({ ...form, keptFilters: ["video.ai.*"] }).success).toBe(false);
+  });
+
+  it("accepts an endpoint that only filters for an event this version does not know", () => {
+    expect(WebhookFormSchema.safeParse({ ...form, keptFilters: ["video.exploded"] }).success).toBe(true);
+  });
+});
+
+describe("WEBHOOK_EVENT_GROUPS", () => {
+  it("lists the 43 events once", () => {
+    expect(WEBHOOK_EVENT_TYPES).toHaveLength(43);
+    expect(new Set(WEBHOOK_EVENT_TYPES).size).toBe(43);
+    expect(WEBHOOK_EVENT_GROUPS.map((group) => group.events.length)).toEqual([11, 6, 4, 5, 9, 8]);
   });
 });
