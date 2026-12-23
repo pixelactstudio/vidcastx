@@ -38,14 +38,14 @@ export function SectionAside() {
   );
 }
 
-/** Under 1280px the same list is a menu that stays under the top bar (a sheet on a phone). */
+/** Under 1280px the same list is a menu that stays under the top bar; on a phone it stands above the title. */
 export function SectionMenu() {
   const sections = useSections();
   const current = useCurrentSection(IDS);
   const reducedMotion = useReducedMotion();
   const label = sections.find((section) => section.id === current)?.label;
   return (
-    <div className="bg-background border-border sticky top-14 z-10 -mx-4 -mt-5 border-b px-4 py-2 md:top-16 md:-mx-6 md:-mt-6 md:px-6 lg:-mx-8 lg:px-8 xl:hidden">
+    <div className="bg-background border-border sticky top-14 z-10 -mx-4 border-b px-4 py-2 max-md:order-first max-md:-mt-5 md:top-16 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8 xl:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Go to section"
