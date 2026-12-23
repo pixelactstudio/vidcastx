@@ -148,20 +148,16 @@ function TranscriptView({
           </Button>
         </Message>
       ) : (
-        <>
-          <TranscriptList
-            segments={transcript.data.segments}
-            chapters={insights.chapters}
-            query={wanted}
-            follow
-            currentTime={currentTime}
-            onSeek={onSeek}
-            className="max-h-none min-h-0 md:flex-1 md:p-3"
-          />
-          {insights.transcript ? (
-            <p className="text-quaternary px-3 py-2 text-xs">{transcriptOrigin(insights.transcript)}</p>
-          ) : null}
-        </>
+        <TranscriptList
+          segments={transcript.data.segments}
+          chapters={insights.chapters}
+          query={wanted}
+          follow
+          currentTime={currentTime}
+          onSeek={onSeek}
+          footer={insights.transcript ? transcriptOrigin(insights.transcript) : null}
+          className="max-h-none min-h-0 md:flex-1 md:p-3"
+        />
       )}
     </>
   );
@@ -326,7 +322,10 @@ export function SidePanel({ ready, insights, onEditCaptions, className, ...view 
         if (chosen) setTab(chosen);
       }}
     >
-      <div className={cn("md:border-border flex flex-col gap-3 md:border-b md:px-3 md:pt-3", !searchable && "md:pb-2")}>
+      <div className={cn(
+          "md:border-border flex flex-col gap-3 md:gap-1 md:border-b md:px-3 md:pt-3",
+          !searchable && "md:pb-2",
+        )}>
         <TabsList
           aria-label="What the video says"
           className="bg-segment-track md:bg-transparent gap-0.5 rounded-lg p-0.5 shadow-none md:gap-1 md:rounded-none md:p-0"

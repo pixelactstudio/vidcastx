@@ -20,7 +20,7 @@ interface PageHeaderProps {
 export function PageHeader({ title, badges, description, facts, actions, crumbs }: PageHeaderProps) {
   return (
     <header className="flex flex-col gap-1">
-      {crumbs ? <Breadcrumbs items={crumbs} className="mb-1" /> : null}
+      {crumbs ? <Breadcrumbs items={crumbs} className="mb-0.5" /> : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-foreground min-w-0 text-2xl font-semibold wrap-anywhere">{title}</h1>
@@ -34,7 +34,7 @@ export function PageHeader({ title, badges, description, facts, actions, crumbs 
       </div>
       {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
       {facts ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-sm">{facts}</div>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">{facts}</div>
       ) : null}
     </header>
   );

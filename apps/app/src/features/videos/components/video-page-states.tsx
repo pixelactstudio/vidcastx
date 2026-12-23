@@ -24,7 +24,7 @@ function StillTab({ label, open, className }: { label: string; open: boolean; cl
 /** The page while it loads, with the measures of the loaded one. */
 export function VideoPageLoading() {
   return (
-    <div role="status" aria-label="Loading the video" className="flex flex-col gap-6">
+    <div role="status" aria-label="Loading the video" className="flex flex-col gap-5">
       <div aria-hidden className="flex flex-col gap-4 max-md:order-2 max-md:gap-2">
         <Skeleton className="mt-1.5 h-2.5 w-45 max-md:hidden" />
         <Skeleton className="h-6 w-80" />

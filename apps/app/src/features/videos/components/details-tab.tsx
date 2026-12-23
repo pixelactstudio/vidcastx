@@ -83,8 +83,9 @@ function CaptionNames({ tracks }: { tracks: CaptionTrack[] }) {
 function Accessibility({ accessibility }: { accessibility: VideoDetail["accessibility"] }) {
   if (!accessibility.complete) return CAPTION_LABELS[accessibility.captions];
   return (
-    <span className="flex items-center gap-1.5">
-      <CheckCircle aria-hidden className="text-success size-4" />
+    // Inline, so the row lines up on the word and not on the icon.
+    <span>
+      <CheckCircle aria-hidden className="text-success mr-1.5 inline size-4 align-text-bottom" />
       Accessible
     </span>
   );
@@ -195,7 +196,7 @@ export function DetailsTab({ video, editable, editing, onEditingChange }: Detail
           <ul aria-label="Tags" className="flex flex-wrap gap-2">
             {video.tags.map((tag) => (
               <li key={tag}>
-                <Badge variant="outline" size="md">
+                <Badge variant="outline" size="md" className="bg-secondary shadow-none">
                   {tag}
                 </Badge>
               </li>

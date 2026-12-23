@@ -39,8 +39,9 @@ export function Fact({ label, children }: { label: ReactNode; children: ReactNod
 /** A machine value among facts: an ID or key in mono with a copy button. */
 export function FactId({ value, label }: { value: string; label: string }) {
   return (
-    <span className="flex items-center gap-1">
-      <code className="truncate font-mono text-xs">{value}</code>
+    // The copy button is taller than the line; the negative margin keeps the row as high as the others.
+    <span className="-my-1 flex items-center gap-1">
+      <code className="truncate font-mono text-sm">{value}</code>
       <CopyButton value={value} label={label} iconOnly />
     </span>
   );

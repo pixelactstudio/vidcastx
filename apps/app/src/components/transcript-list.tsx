@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -15,6 +16,8 @@ interface TranscriptListProps {
   query?: string;
   /** Keeps the spoken line in view while the film plays. */
   follow?: boolean;
+  /** A small line that scrolls in after the last one, such as where the words came from. */
+  footer?: ReactNode;
   className?: string;
 }
 
@@ -45,6 +48,7 @@ export function TranscriptList({
   chapters = [],
   query = "",
   follow = false,
+  footer,
   className,
 }: TranscriptListProps) {
   const active = activeIndexAt(segments, currentTime);
@@ -109,6 +113,7 @@ export function TranscriptList({
           </li>
         );
       })}
+      {footer ? <li className="text-quaternary px-3 py-2 text-xs">{footer}</li> : null}
     </ol>
   );
 }
