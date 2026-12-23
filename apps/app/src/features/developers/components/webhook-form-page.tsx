@@ -19,7 +19,7 @@ import { webhookQueryOptions } from "#app/features/developers/api/webhook-querie
 import { ManagersOnly } from "#app/features/developers/components/developer-page";
 import { EventPicker } from "#app/features/developers/components/event-picker";
 import { EndpointFailure } from "#app/features/developers/components/webhook-page";
-import { displayUrl, urlProblem } from "#app/features/developers/utils/endpoint";
+import { endpointCrumb, urlProblem } from "#app/features/developers/utils/endpoint";
 import { keepNewSecret } from "#app/features/developers/utils/new-secret";
 import { emptyWebhookForm, toWebhookBody, webhookFormFromEndpoint } from "#app/features/developers/utils/webhook-form";
 import { WebhookFormSchema } from "#app/features/developers/validator/developers-schema";
@@ -240,7 +240,7 @@ function EditWebhookContent({ webhookId }: { webhookId: string }) {
       webhookId={webhookId}
       initial={webhookFormFromEndpoint(endpoint.data)}
       title="Edit webhook"
-      crumbs={[LIST_CRUMB, { label: displayUrl(endpoint.data.url), to: "/developers/webhooks", webhook: webhookId }]}
+      crumbs={[LIST_CRUMB, endpointCrumb(endpoint.data)]}
     />
   );
 }

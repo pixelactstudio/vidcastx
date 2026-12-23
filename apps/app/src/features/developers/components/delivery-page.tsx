@@ -35,7 +35,7 @@ import {
   subjectName,
 } from "#app/features/developers/utils/delivery";
 import { apiReferenceUrl, VERIFY_WEBHOOKS_PATH } from "#app/features/developers/utils/docs-url";
-import { displayUrl } from "#app/features/developers/utils/endpoint";
+import { endpointCrumb } from "#app/features/developers/utils/endpoint";
 import { jsonTokens } from "#app/features/developers/utils/json-tokens";
 import { useActiveOrg } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
@@ -226,12 +226,7 @@ function DeliveryView({ endpoint, delivery }: { endpoint: WebhookDetail; deliver
   const badge = DELIVERY_STATUS_NAMES[delivery.status];
   const crumbs: readonly PageCrumb[] = [
     { label: "Webhooks", to: "/developers/webhooks" },
-    {
-      label: displayUrl(endpoint.url),
-      shortLabel: new URL(endpoint.url).host,
-      to: "/developers/webhooks",
-      webhook: endpoint.id,
-    },
+    endpointCrumb(endpoint),
   ];
   const steps = deliverySteps(delivery, {
     maxAttempts: endpoint.maxAttempts,
