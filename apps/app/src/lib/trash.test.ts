@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { daysUntil, isLastDay, purgeDate, purgeLabel, TRASH_RETENTION_DAYS, trashRetentionDays } from "./trash";
+import { daysUntilPurge, isLastDay, purgeDate, purgeLabel, TRASH_RETENTION_DAYS, trashRetentionDays } from "./trash";
 
 const NOW = Date.parse("2026-12-10T12:00:00.000Z");
 const DAY = 86_400_000;
 
-describe("purgeDate and daysUntil", () => {
+describe("purgeDate and daysUntilPurge", () => {
   it("is the full retention right after trashing", () => {
-    expect(daysUntil(purgeDate(new Date(NOW)), NOW)).toBe(TRASH_RETENTION_DAYS);
+    expect(daysUntilPurge(new Date(NOW), NOW)).toBe(TRASH_RETENTION_DAYS);
+    expect(purgeDate(new Date(NOW)).getTime()).toBe(NOW + TRASH_RETENTION_DAYS * DAY);
   });
 
   it("rounds a part day up", () => {
-    expect(daysUntil(purgeDate(new Date(NOW - 10.5 * DAY)), NOW)).toBe(20);
+    expect(daysUntilPurge(new Date(NOW - 10.5 * DAY), NOW)).toBe(20);
   });
 
   it("never goes below zero", () => {
-    expect(daysUntil(new Date(NOW - 10 * DAY).toISOString(), NOW)).toBe(0);
+    expect(daysUntilPurge(new Date(NOW - 40 * DAY).toISOString(), NOW)).toBe(0);
   });
 });
 

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
-  ChevronsUp,
+  ChevronUpDouble,
   ArrowDown,
   ArrowUp,
   DotsGrid,
@@ -221,7 +221,7 @@ function VideoRow({ video, index, count, canEdit, busy, target, dragged, onMove,
                 onMove(0);
               }}
             >
-              <ChevronsUp />
+              <ChevronUpDouble />
               Move to the top
             </DropdownMenuItem>
             <DropdownMenuSeparator />
