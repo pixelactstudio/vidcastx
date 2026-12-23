@@ -11,6 +11,7 @@ import {
   Signal01,
   Square,
   VideoRecorder,
+  SlashCircle01,
   VideoRecorderOff,
 } from "@untitledui/icons";
 
@@ -382,7 +383,7 @@ function Studio({ stream, broadcaster }: { stream: LiveStream; broadcaster: Broa
   );
 }
 
-function Head({ stream, phase }: { stream: LiveStream; phase: BroadcastPhase }) {
+function Head({ stream, phase }: { stream: LiveStream; phase: BroadcastPhase | "unavailable" }) {
   const live = phase === "live";
   const now = useNow(live || isLiveStatus(stream.status));
   const sendingStatus = phase === "live" ? "active" : phase === "connecting" ? "connected" : null;
@@ -396,7 +397,7 @@ function Head({ stream, phase }: { stream: LiveStream; phase: BroadcastPhase }) 
       title="Go live from the browser"
       badges={<LiveStatusBadge status={status} className="max-md:hidden" />}
       description={
-        live ? null : (
+        live || phase === "unavailable" ? null : (
           <span className="max-md:hidden">Your camera and microphone, or a screen. Nothing to install.</span>
         )
       }
@@ -406,9 +407,10 @@ function Head({ stream, phase }: { stream: LiveStream; phase: BroadcastPhase }) 
           {live ? (
             <>
               <StatusBadge status={visibilityLabel(stream.visibility)} className="max-md:hidden" />
-              <StreamActivity stream={stream} now={now} />
+              {/* The server hears of the broadcast a moment later: until then it would read "Never live yet". */}
+              {isLiveStatus(stream.status) ? <StreamActivity stream={stream} now={now} /> : null}
             </>
-          ) : (
+          ) : phase === "unavailable" ? null : (
             <span className="md:hidden">Your camera and microphone</span>
           )}
         </>
@@ -421,7 +423,7 @@ function Unavailable({ stream }: { stream: LiveStream }) {
   const enable = useLiveStreamAction(stream.id, "enable");
   if (stream.status === "disabled") {
     return (
-      <EmptyState icon={VideoRecorderOff} title="This stream is disabled" description="Enable it to go live.">
+      <EmptyState icon={SlashCircle01} title="This stream is disabled" description="Enable it to go live.">
         <Button
           disabled={enable.isPending}
           onClick={() => {
@@ -509,7 +511,7 @@ export function BroadcastPage({ liveStreamId }: { liveStreamId: string }) {
   }
   return (
     <div className="flex flex-col gap-5">
-      <Head stream={stream} phase="off" />
+      <Head stream={stream} phase="unavailable" />
       {canManage ? (
         <Unavailable stream={stream} />
       ) : (

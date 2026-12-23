@@ -17,7 +17,7 @@ function lookStep(phase: BroadcastPhase, captured: boolean): Step {
 
 function sendStep(phase: BroadcastPhase, captured: boolean): Step {
   const title = "Go live";
-  if (phase === "connecting") return { title, state: "current", text: "Connecting to the live server…" };
+  if (phase === "connecting") return { title: "Connecting to the live server…", state: "current" };
   if (phase === "failed" && captured) return { title, state: "failed", text: "Not broadcasting." };
   return { title, state: "waiting" };
 }
