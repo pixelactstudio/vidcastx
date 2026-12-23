@@ -1,13 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowDown,
-  Check,
+  ArrowUpRight,
+  CheckCircle,
   DotsVertical,
   File02,
-  PlayCircle,
   RefreshCcw01,
   SlashCircle01,
-  XClose,
+  XCircle,
 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -15,6 +15,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
@@ -63,9 +64,10 @@ function RowMenu({ report, onOpen, onTakeDown }: ReportActionsProps & { report: 
             void navigate({ to: "/videos/$videoId", params: { videoId: report.video.id } });
           }}
         >
-          <PlayCircle />
+          <ArrowUpRight />
           Open the video
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
         {report.status === "open" ? (
           <>
             <DropdownMenuItem
@@ -73,7 +75,7 @@ function RowMenu({ report, onOpen, onTakeDown }: ReportActionsProps & { report: 
                 run("dismissed");
               }}
             >
-              <XClose />
+              <XCircle />
               Dismiss
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -81,19 +83,22 @@ function RowMenu({ report, onOpen, onTakeDown }: ReportActionsProps & { report: 
                 run("actioned");
               }}
             >
-              <Check />
+              <CheckCircle />
               Mark as actioned
             </DropdownMenuItem>
             {report.video.takenDown ? null : (
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  onTakeDown(report);
-                }}
-              >
-                <SlashCircle01 />
-                Take the video down
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => {
+                    onTakeDown(report);
+                  }}
+                >
+                  <SlashCircle01 />
+                  Take the video down
+                </DropdownMenuItem>
+              </>
             )}
           </>
         ) : (

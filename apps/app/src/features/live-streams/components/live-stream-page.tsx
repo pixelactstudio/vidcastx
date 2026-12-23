@@ -201,13 +201,16 @@ export function LiveStreamPage({
   if (query.isPending) return <PageSkeleton />;
   if (query.error instanceof ApiError && query.error.status === 404) return <NotFound />;
   return (
-    <ErrorState
-      title="Could not load the live stream"
-      error={query.error}
-      description="The server did not answer. The stream itself goes on."
-      onRetry={() => {
-        void query.refetch();
-      }}
-    />
+    <div className="flex flex-col gap-5">
+      <Breadcrumbs items={[{ label: "Live streams", to: "/live/streams" }]} />
+      <ErrorState
+        title="Could not load the live stream"
+        error={query.error}
+        description="The server did not answer. The stream itself goes on."
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
+    </div>
   );
 }

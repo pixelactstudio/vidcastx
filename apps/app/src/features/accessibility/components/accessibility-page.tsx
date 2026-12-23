@@ -75,8 +75,9 @@ export function AccessibilityPage() {
   const { id: orgId } = useActiveOrg();
   const report = useQuery(accessibilityReportQueryOptions(orgId));
   const exportCsv = useExportAccessibility();
-  const hasVideos = (report.data?.total ?? 0) > 0;
-  const exportButton = hasVideos ? (
+  // Offered when the report did not load too: the export is its own request.
+  const exportable = report.isError || (report.data?.total ?? 0) > 0;
+  const exportButton = exportable ? (
     <Button
       variant="outline"
       className="pointer-coarse:h-11"

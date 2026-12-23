@@ -19,7 +19,7 @@ export function LiveOffState() {
           href={`${env.VITE_DOCS_URL.replace(/\/+$/, "")}/docs/live`}
           target="_blank"
           rel="noreferrer"
-          className={cn(buttonVariants({ variant: "outline" }))}
+          className={cn(buttonVariants())}
         >
           Read the docs
         </a>
