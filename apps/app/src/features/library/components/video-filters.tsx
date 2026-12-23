@@ -285,8 +285,7 @@ export function FilterRow({ filters, onFiltersChange }: VideoFiltersProps) {
     row.current?.querySelector("button")?.focus();
   };
   return (
-    // With room for every filter, the row takes what the search field leaves and wraps one filter at a time.
-    <div ref={row} className="min-w-0 max-md:hidden min-[1360px]:flex-1">
+    <div ref={row} className="max-md:hidden">
       <ToolbarFilters>
         <FilterMenu
           label="Status"
