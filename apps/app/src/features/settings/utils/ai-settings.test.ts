@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  extractionPatch,
-  formatMinutes,
-  formatUsd,
-  limitsPatch,
-  outputsPatch,
-  percentOf,
-  usageStageName,
-} from "./ai-settings";
+import { answerFields, extractionPatch, formatMinutes, formatUsd, limitsPatch, outputsPatch, usageStageName } from "./ai-settings";
 
 describe("AI settings patches", () => {
   it("turns empty limits into null and numbers into numbers", () => {
@@ -30,30 +22,29 @@ describe("AI settings patches", () => {
     });
   });
 
-  it("parses the extraction schema text", () => {
-    expect(
-      extractionPatch({ extract: true, extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' }),
-    ).toEqual({
+  it("parses the schema text, and asks nothing without a question", () => {
+    expect(extractionPatch({ extractionPrompt: "Who speaks?", extractionSchema: '{"type":"object"}' })).toEqual({
       extractionPrompt: "Who speaks?",
       extractionSchema: { type: "object" },
     });
-    expect(extractionPatch({ extract: false, extractionPrompt: "Who?", extractionSchema: "" })).toEqual({
+    expect(extractionPatch({ extractionPrompt: "  ", extractionSchema: "" })).toEqual({
       extractionPrompt: null,
       extractionSchema: null,
     });
-    expect(() => extractionPatch({ extract: true, extractionPrompt: "x", extractionSchema: "[1]" })).toThrow(TypeError);
+    expect(() => extractionPatch({ extractionPrompt: "x", extractionSchema: "[1]" })).toThrow(TypeError);
+  });
+
+  it("names the fields of the answer", () => {
+    expect(answerFields({ type: "object", properties: { animals: {}, places: {} } })).toBe("animals, places");
+    expect(answerFields(null)).toBe("");
   });
 });
 
 describe("AI usage formatting", () => {
-  it("formats dollars, minutes and shares of a limit", () => {
+  it("formats dollars and minutes", () => {
     expect(formatUsd(0.004)).toBe("<$0.01");
     expect(formatUsd(1250)).toBe("$1,250.00");
     expect(formatMinutes(750)).toBe("12.5 min");
-    expect(percentOf(30, 60)).toBe(50);
-    expect(percentOf(90, 60)).toBe(100);
-    expect(percentOf(1, 0)).toBe(100);
-    expect(percentOf(1, null)).toBeNull();
   });
 
   it("names each stage", () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { AiSettingsPage } from "#app/features/settings/components/ai-settings-page";
@@ -58,27 +58,28 @@ describe("AI settings page", () => {
     fakeAiServer();
     await renderInApp(<AiSettingsPage />, { role: "member" });
 
-    expect(await screen.findByText(/December 2026 · resets Jan 1/)).toBeInTheDocument();
-    expect(screen.getByText("Transcript and captions")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+    const table = within(screen.getByRole("table", { name: "AI usage by part" }));
+    expect(table.getByText("Transcript and captions")).toBeInTheDocument();
     expect(await screen.findByText("whisper-large-v3 · OpenAI-compatible endpoint")).toBeInTheDocument();
-    expect(screen.getByText("Not configured")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Audio transcribed used" })).toBeInTheDocument();
-    expect(screen.queryByText("Monthly AI limit reached")).toBeNull();
+    expect(screen.getByText("Not set up")).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "Audio transcribed" })).toHaveAttribute("aria-valuenow", "3");
+    expect(screen.queryByText("The monthly limit is reached")).toBeNull();
   });
 
   test("warns when the organization reached a limit", async () => {
     fakeAiServer("minutes");
     await renderInApp(<AiSettingsPage />, { role: "admin" });
 
-    expect(await screen.findByText("Monthly AI limit reached")).toBeInTheDocument();
+    expect(await screen.findByText("The monthly limit is reached")).toBeInTheDocument();
   });
 
   test("saves the limits an admin sets", async () => {
     const api = fakeAiServer();
     const { user } = await renderInApp(<AiSettingsPage />, { role: "admin" });
 
-    await user.type(await screen.findByLabelText("Audio minutes per month"), "600");
-    await user.type(screen.getByLabelText("Estimated cost per month (US dollars)"), "12.50");
+    await user.type(await screen.findByLabelText("Audio per month"), "600");
+    await user.type(screen.getByLabelText("Estimated cost per month"), "12.50");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
@@ -104,14 +105,12 @@ describe("AI settings page", () => {
     });
   });
 
-  test("refuses an extraction schema that is not a JSON object", async () => {
+  test("refuses answer fields that are not a JSON object", async () => {
     const api = fakeAiServer();
     const { user } = await renderInApp(<AiSettingsPage />, { role: "owner" });
 
-    await user.click(await screen.findByRole("switch", { name: "Extract fields from every video" }));
-    await user.type(screen.getByLabelText("What to extract"), "Who speaks?");
-    const schema = screen.getByLabelText("Result schema (JSON Schema)");
-    await user.click(schema);
+    await user.type(await screen.findByLabelText("Question"), "Who speaks?");
+    await user.click(screen.getByLabelText("Fields of the answer (JSON Schema)"));
     await user.paste("[1, 2]");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
@@ -119,11 +118,12 @@ describe("AI settings page", () => {
     expect(api.requestsTo("PATCH", SETTINGS)).toEqual([]);
   });
 
-  test("shows members the settings without save buttons", async () => {
+  test("shows members the settings as text", async () => {
     fakeAiServer();
     await renderInApp(<AiSettingsPage />, { role: "member" });
 
-    expect(await screen.findByLabelText("Audio minutes per month")).toBeDisabled();
+    expect(await screen.findByText("Only owners and admins can change these.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Audio per month")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 });
