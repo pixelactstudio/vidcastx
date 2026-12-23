@@ -1,7 +1,6 @@
-import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
-
 import type { LibrarySort, LibraryView, StatusFilter } from "#app/features/library/utils/library-view";
-import { FiltersPopover, FilterSelect, SearchField, ViewSwitch } from "#app/features/library/components/list-toolbar";
+import { ChoiceMenu, FilterMenu, SearchInput, Toolbar } from "#app/components/toolbar";
+import { ViewSwitch } from "#app/features/library/components/view-switch";
 import {
   LIBRARY_SORTS,
   SORT_LABELS,
@@ -14,6 +13,8 @@ const STATUS_OPTIONS = STATUS_FILTERS.filter((value) => value !== "all").map((va
   label: STATUS_FILTER_LABELS[value],
 }));
 
+const SORT_OPTIONS = LIBRARY_SORTS.map((value) => ({ value, label: SORT_LABELS[value] }));
+
 interface LibraryToolbarProps {
   query: string;
   onQueryChange: (query: string) => void;
@@ -23,11 +24,9 @@ interface LibraryToolbarProps {
   onSortChange: (sort: LibrarySort) => void;
   view: LibraryView;
   onViewChange: (view: LibraryView) => void;
-  /** `24 videos · 3 folders`. */
-  summary: string | null;
 }
 
-/** Filter by name and status, sort, and switch between the grid and the list. */
+/** Filter the folder by name and status, sort it, and switch between the grid and the list. */
 export function LibraryToolbar({
   query,
   onQueryChange,
@@ -37,45 +36,28 @@ export function LibraryToolbar({
   onSortChange,
   view,
   onViewChange,
-  summary,
 }: LibraryToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SearchField
+    <Toolbar className="max-md:w-full">
+      <SearchInput
         label="Filter by name"
         placeholder="Filter this folder"
         value={query}
         onValueChange={onQueryChange}
+        className="w-56"
       />
-      <FiltersPopover count={status === "all" ? 0 : 1}>
-        <FilterSelect
-          label="Status"
-          anyLabel="Any status"
-          value={status === "all" ? undefined : status}
-          options={STATUS_OPTIONS}
-          onValueChange={(value) => {
-            onStatusChange(value ?? "all");
-          }}
-        />
-      </FiltersPopover>
-      <NativeSelect
-        aria-label="Sort"
-        value={sort}
-        onChange={(event) => {
-          const next = LIBRARY_SORTS.find((value) => value === event.target.value);
-          if (next) onSortChange(next);
+      <FilterMenu
+        label="Status"
+        prefix="Status"
+        anyLabel="All statuses"
+        value={status === "all" ? undefined : status}
+        options={STATUS_OPTIONS}
+        onValueChange={(value) => {
+          onStatusChange(value ?? "all");
         }}
-      >
-        {LIBRARY_SORTS.map((value) => (
-          <NativeSelectOption key={value} value={value}>
-            {SORT_LABELS[value]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <div className="ml-auto flex items-center gap-3">
-        <span className="text-muted-foreground hidden text-sm tabular-nums sm:inline">{summary}</span>
-        <ViewSwitch view={view} onViewChange={onViewChange} />
-      </div>
-    </div>
+      />
+      <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onValueChange={onSortChange} />
+      <ViewSwitch view={view} onViewChange={onViewChange} />
+    </Toolbar>
   );
 }

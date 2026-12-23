@@ -1,5 +1,4 @@
-export { cancelUpload, startReplacementUpload, startUpload } from "./api/upload-manager";
-export { UploadStatusLine } from "./components/upload-status-line";
+export { cancelUpload, retryUpload, startReplacementUpload, startUpload } from "./api/upload-manager";
 export { UploadsTray } from "./components/uploads-tray";
 export { useUpload } from "./hooks/use-uploads";
 export { ACCEPT_ATTRIBUTE, optionalVideoFields, titleFromFilename, validateUploadFile } from "./utils/upload-request";

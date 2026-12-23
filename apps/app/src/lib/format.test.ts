@@ -4,12 +4,12 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
+  formatDayOrTime,
   formatDuration,
   formatCompact,
   formatLength,
   formatRelative,
   formatViews,
-  formatViewsShort,
 } from "#app/lib/format";
 
 describe("formatDuration", () => {
@@ -35,8 +35,6 @@ describe("short forms", () => {
   it("shortens counts", () => {
     expect(formatCompact(842)).toBe("842");
     expect(formatCompact(48_210)).toBe("48.2k");
-    expect(formatViewsShort(1)).toBe("1 view");
-    expect(formatViewsShort(1234)).toBe("1.2k views");
   });
 
   it("says how long ago", () => {
@@ -54,6 +52,15 @@ describe("short forms", () => {
     expect(formatLength(41)).toBe("41 s");
     expect(formatLength(2760)).toBe("46 min");
     expect(formatLength(3900)).toBe("1 h 05 min");
+  });
+});
+
+describe("formatDayOrTime", () => {
+  it("shows the time for today and the date otherwise", () => {
+    const now = new Date(2026, 11, 8, 14, 20).getTime();
+    expect(formatDayOrTime(new Date(2026, 11, 8, 13, 52), now)).toMatch(/^1:52\sPM$/);
+    expect(formatDayOrTime(new Date(2026, 11, 6, 13, 52), now)).toBe("Dec 6, 2026");
+    expect(formatDayOrTime("nonsense", now)).toBe("—");
   });
 });
 

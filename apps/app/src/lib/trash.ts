@@ -16,28 +16,24 @@ export function purgeDate(deletedAt: Date | string, retentionDays = TRASH_RETENT
   return new Date(new Date(deletedAt).getTime() + retentionDays * DAY_MS);
 }
 
-/** Whole days left before the purge job deletes a video trashed at `deletedAt`, never below zero. */
-export function daysUntilPurge(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): number {
-  return Math.max(0, Math.ceil((purgeDate(deletedAt, retentionDays).getTime() - now) / DAY_MS));
+/** Whole days left until `deletesAt`, never below zero. */
+export function daysUntil(deletesAt: Date | string, now: number): number {
+  return Math.max(0, Math.ceil((new Date(deletesAt).getTime() - now) / DAY_MS));
 }
 
-/** `in 12 days`, `Tomorrow`, or `Today` once the purge is due: the "Deleted for good" column. */
-export function purgeLabel(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): string {
-  const days = daysUntilPurge(deletedAt, now, retentionDays);
+/**
+ * What is left of a trashed video's time: `In 12 days`, `Tomorrow`, or `Today` once the purge is due.
+ * `deletesAt` comes from the API; `null` means nothing deletes it (on hold, or the trash keeps everything).
+ */
+export function purgeLabel(deletesAt: Date | string | null, now: number): string {
+  if (deletesAt === null) return "Not scheduled";
+  const days = daysUntil(deletesAt, now);
   if (days <= 0) return "Today";
   if (days === 1) return "Tomorrow";
-  return `in ${String(days)} days`;
+  return `In ${days.toLocaleString("en-US")} days`;
 }
 
-export type PurgeUrgency = "none" | "soon" | "last-day";
-
-/** How close a trashed video is to its end: within a week is soon. */
-export function purgeUrgency(
-  deletedAt: Date | string,
-  now: number,
-  retentionDays = TRASH_RETENTION_DAYS,
-): PurgeUrgency {
-  const days = daysUntilPurge(deletedAt, now, retentionDays);
-  if (days <= 1) return "last-day";
-  return days <= 7 ? "soon" : "none";
+/** The last day: what the trash marks in red. */
+export function isLastDay(deletesAt: Date | string | null, now: number): boolean {
+  return deletesAt !== null && daysUntil(deletesAt, now) <= 1;
 }

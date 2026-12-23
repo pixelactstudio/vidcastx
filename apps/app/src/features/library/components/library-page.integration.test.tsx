@@ -51,10 +51,10 @@ describe("Library page", () => {
     expect(screen.getByText("Showing 2 of 3 videos")).toBeVisible();
     expect(screen.queryByText("Third clip")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Load more videos" }));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
 
     expect(await screen.findByText("Third clip")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Load more videos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
     const queries = api.requestsTo("GET", BROWSE).map((request) => request.query);
     expect(queries[0]?.get("limit")).toBe("50");
     expect(queries[0]?.get("sort")).toBe("newest");

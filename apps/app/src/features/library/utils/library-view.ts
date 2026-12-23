@@ -94,7 +94,16 @@ export const VIDEO_TYPE_LABELS = {
   live: "Live recording",
 } as const satisfies Record<VideoType, string>;
 
-/** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
+/** Where a video stands in review (MKT-19). */
+export const REVIEW_STATES = ["pending", "approved", "changes_requested"] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+
+export const REVIEW_LABELS = {
+  pending: "Waiting for review",
+  approved: "Approved",
+  changes_requested: "Changes requested",
+} as const satisfies Record<ReviewState, string>;
+
 /** The accessibility filter of the All videos page (MKT-11). */
 export const ACCESS_FILTERS = ["complete", "incomplete", "no-captions", "unreviewed-captions"] as const;
 export type AccessFilter = (typeof ACCESS_FILTERS)[number];
@@ -128,13 +137,17 @@ export function accessQuery(filter: AccessFilter | undefined): {
   }
 }
 
+/** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
 export interface AllVideosFilters {
   page: number;
   limit: PageSize;
   status: VideoStatus | undefined;
   created: CreatedRange;
-  /** Text in the title, external ID or a tag, or a video ID. */
+  /** Text in the title, or a video ID. */
   q: string | undefined;
+  /** Exactly this external ID. */
+  externalId: string | undefined;
+  review: ReviewState | undefined;
   tag: string | undefined;
   access: AccessFilter | undefined;
   type: VideoType | undefined;

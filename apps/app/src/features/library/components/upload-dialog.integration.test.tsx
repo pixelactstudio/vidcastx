@@ -102,14 +102,18 @@ describe("Upload dialog", () => {
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
-  test("refuses a file that is not a video", async () => {
+  test("lists a file that is not a video instead of adding it", async () => {
     const api = fakeUploadServer();
     const { user } = await renderDialog();
 
     await choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
+
+    expect(await screen.findByText("1 file was not added")).toBeVisible();
+    expect(screen.getByText(/^Choose a video or audio file, such as MP4/)).toBeVisible();
+
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByText(/notes\.txt: Choose a video or audio file \(MP4, MOV, WebM/)).toBeVisible();
+    expect(await screen.findByText("Choose a video file")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos")).toHaveLength(0);
   });
 
@@ -119,10 +123,10 @@ describe("Upload dialog", () => {
     const { user } = await renderDialog("fld_marketing");
 
     await choose(clip());
-    await user.selectOptions(screen.getByLabelText("Visibility"), "Public (anyone with the link)");
+    await user.selectOptions(screen.getByLabelText("Visibility"), "Public");
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByText("Uploaded. Processing has started.")).toBeVisible();
+    expect(await screen.findByText("Team sync.final is uploaded")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos").map((request) => request.body)).toEqual([
       {
         filename: "Team sync.final.mp4",
@@ -170,7 +174,7 @@ describe("Upload dialog", () => {
     await user.click(screen.getByRole("button", { name: "Upload" }));
     await user.click(await screen.findByRole("button", { name: "Cancel upload" }));
 
-    expect(await screen.findByText("Cancelled")).toBeVisible();
+    expect(await screen.findByText("Upload cancelled")).toBeVisible();
     await waitFor(() => {
       expect(api.requestsTo("DELETE", `${VIDEO}/permanent`)).toHaveLength(1);
     });
@@ -185,8 +189,8 @@ describe("Upload dialog", () => {
 
     await choose(clip());
     await user.click(screen.getByRole("button", { name: "More options" }));
-    await user.type(await screen.findByLabelText("Description"), "Quarterly numbers");
-    await user.type(screen.getByLabelText("External ID"), "rec_4821");
+    await user.type(await screen.findByLabelText("Description, optional"), "Quarterly numbers");
+    await user.type(screen.getByLabelText("External ID, optional"), "rec_4821");
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
     await waitFor(() => {
@@ -238,7 +242,7 @@ describe("Upload dialog", () => {
     await user.type(screen.getByLabelText("Title"), "Keynote");
     await user.click(screen.getByRole("button", { name: "Import video" }));
 
-    expect(await screen.findByText(/Import started/)).toBeVisible();
+    expect(await screen.findByText("Import started")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/videos").map((request) => request.body)).toEqual([
       { input: { url: "https://media.example.test/keynote.mp4" }, title: "Keynote", visibility: "private" },
     ]);

@@ -16,6 +16,7 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import type { FolderSettingsSource } from "#app/features/library/utils/folder-settings";
 import { DialogCancel } from "#app/components/dialog-parts";
 import { ErrorState } from "#app/components/error-state";
+import { FolderGlyph } from "#app/components/folder";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateFolder } from "#app/features/library/api/folder-mutations";
 import { buildFolderPatch, settingsFromFolder } from "#app/features/library/utils/folder-settings";
@@ -31,7 +32,7 @@ interface FolderSettingsDialogProps {
 
 function ColorSwatches({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   return (
-    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-3 p-1">
+    <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
       {FOLDER_COLORS.map((color) => {
         const checked = color.value.toLowerCase() === value.toLowerCase();
         return (
@@ -46,11 +47,12 @@ function ColorSwatches({ value, onChange }: { value: string; onChange: (color: s
               onChange(color.value);
             }}
             className={cn(
-              "focus-visible:ring-ring size-5 rounded-full outline-none focus-visible:ring-4",
-              checked && "ring-primary ring-offset-background ring-2 ring-offset-2",
+              "border-border focus-visible:ring-ring flex size-10 items-center justify-center rounded-md border outline-none focus-visible:ring-2 pointer-coarse:size-11",
+              checked && "border-brand ring-brand ring-1",
             )}
-            style={{ backgroundColor: color.value }}
-          />
+          >
+            <FolderGlyph color={color.value} />
+          </button>
         );
       })}
     </div>
@@ -109,6 +111,12 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
       <form.Field name="defaultVideoPrivate">
         {(field) => (
           <Field orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
+              <FieldDescription>
+                Videos uploaded here need a signed playback token until they are made public.
+              </FieldDescription>
+            </FieldContent>
             <Switch
               id="folder-default-private"
               checked={field.state.value}
@@ -116,16 +124,16 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
-            <FieldContent>
-              <FieldLabel htmlFor="folder-default-private">New videos start private</FieldLabel>
-              <FieldDescription>Videos uploaded here need a signed playback token until made public.</FieldDescription>
-            </FieldContent>
           </Field>
         )}
       </form.Field>
       <form.Field name="pinned">
         {(field) => (
           <Field orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
+              <FieldDescription>Pinned folders come first in the folder they are in.</FieldDescription>
+            </FieldContent>
             <Switch
               id="folder-pinned"
               checked={field.state.value}
@@ -133,10 +141,6 @@ function SettingsForm({ folder, onDone }: { folder: FolderSettingsSource & { id:
                 field.handleChange(checked);
               }}
             />
-            <FieldContent>
-              <FieldLabel htmlFor="folder-pinned">Pin to the top</FieldLabel>
-              <FieldDescription>Pinned folders come first in their parent folder.</FieldDescription>
-            </FieldContent>
           </Field>
         )}
       </form.Field>
@@ -160,7 +164,7 @@ export function FolderSettingsDialog({ open, onOpenChange, folderId }: FolderSet
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Folder settings</DialogTitle>
-          <DialogDescription>How the folder looks in the library and what new videos in it start as.</DialogDescription>
+          <DialogDescription>How the folder looks, and what new videos in it start as.</DialogDescription>
         </DialogHeader>
         {folder.isPending ? <Skeleton className="h-72 w-full" /> : null}
         {folder.isError ? (

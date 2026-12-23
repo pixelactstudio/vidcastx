@@ -34,7 +34,9 @@ interface DataTableProps<T> {
   selection?: Selection;
   /** Names a row for its checkbox. */
   rowLabel?: (row: T) => string;
-  /** While the rows load: how many grey ones to show. */
+  /** A row this refuses has no checkbox. Give `selection` the ids of the others only. */
+  isSelectable?: (row: T) => boolean;
+  /** While the rows load: how many grey ones to show, under the same head. */
   loading?: number;
   /** The same row on a phone: a `ListRow`. */
   phone: (row: T) => ReactNode;
@@ -75,19 +77,48 @@ export function DataTable<T>({
   onSortChange,
   selection,
   rowLabel,
+  isSelectable,
   loading,
   phone,
 }: DataTableProps<T>) {
   if (loading !== undefined) {
+    const grey = Array.from({ length: loading }, (_, index) => index);
     return (
-      <div role="status" aria-label={`Loading ${label}`} className="flex flex-col">
-        {Array.from({ length: loading }, (_, index) => (
-          <div key={index} className="border-border flex h-14 items-center gap-4 border-b last:border-b-0">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="ml-auto h-4 w-24 max-md:hidden" />
-            <Skeleton className="h-4 w-20" />
-          </div>
-        ))}
+      <div role="status" aria-label={`Loading ${label}`}>
+        <div className="max-md:hidden">
+          <Table aria-hidden>
+            <TableHeader>
+              <TableRow>
+                {selection ? <TableHead /> : null}
+                {columns.map((column) => (
+                  <TableHead key={column.key} className={column.className}>
+                    {column.header}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {grey.map((index) => (
+                <TableRow key={index}>
+                  {selection ? <TableCell /> : null}
+                  {columns.map((column, at) => (
+                    <TableCell key={column.key} className={column.className}>
+                      <Skeleton className={cn("h-4", at === 0 ? "w-2/3" : "inline-block w-16")} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="flex flex-col md:hidden">
+          {grey.map((index) => (
+            <div key={index} className="border-border flex h-14 items-center gap-4 border-b last:border-b-0">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="ml-auto h-4 w-20" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -134,13 +165,15 @@ export function DataTable<T>({
                 <TableRow key={id} data-state={selection?.isSelected(id) ? "selected" : undefined}>
                   {selection ? (
                     <TableCell>
-                      <Checkbox
-                        aria-label={`Select ${rowLabel?.(row) ?? id}`}
-                        checked={selection.isSelected(id)}
-                        onCheckedChange={() => {
-                          selection.toggle(id);
-                        }}
-                      />
+                      {isSelectable?.(row) === false ? null : (
+                        <Checkbox
+                          aria-label={`Select ${rowLabel?.(row) ?? id}`}
+                          checked={selection.isSelected(id)}
+                          onCheckedChange={() => {
+                            selection.toggle(id);
+                          }}
+                        />
+                      )}
                     </TableCell>
                   ) : null}
                   {columns.map((column) => (

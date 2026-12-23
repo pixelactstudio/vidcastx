@@ -1,34 +1,34 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DotsVertical, RefreshCcw01, Trash01 } from "@untitledui/icons";
+import { DotsVertical, ReverseLeft, Trash01 } from "@untitledui/icons";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Spinner } from "@vidcastx/ui/components/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { Pagination } from "@vidcastx/ui/components/pagination";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { PurgeUrgency } from "#app/lib/trash";
+import type { Column } from "#app/components/data-table";
+import { BulkBar } from "#app/components/bulk-bar";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { DataTable } from "#app/components/data-table";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { ListRow } from "#app/components/list-row";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { Thumbnail } from "#app/components/thumbnail";
 import { useBulkVideoAction, useWholeTrashAction } from "#app/features/library/api/bulk-mutations";
-import { Pager } from "#app/features/library/components/pager";
 import { countLabel } from "#app/features/library/utils/browse";
+import { pageRangeLabel } from "#app/features/library/utils/library-view";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo } from "#app/features/videos";
 import { formatBytes, formatDuration } from "#app/lib/format";
-import { purgeLabel, purgeUrgency, trashRetentionDays } from "#app/lib/trash";
+import { isLastDay, purgeLabel, trashRetentionDays } from "#app/lib/trash";
 import { useSelection } from "#app/lib/use-selection";
 
 const PAGE_SIZE = 20;
@@ -39,26 +39,74 @@ interface TrashedVideo {
   duration: number | null;
   thumbnailUrl: string | null;
   deletedAt: Date | string | null;
+  /** When the purge deletes it; `null` when nothing does. */
+  deletesAt: Date | string | null;
 }
 
-/** For owners and admins: restore, or delete for good, one trashed video. Members see the trash read-only. */
+/** "Delete for good?", for one row. */
+function DeleteDialog({ video, onOpenChange }: { video: TrashedVideo; onOpenChange: (open: boolean) => void }) {
+  const remove = useDeleteVideoPermanently();
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={onOpenChange}
+      title={`Delete “${video.title}”?`}
+      description="The video and every file of it are removed for good. This cannot be undone."
+      confirmLabel="Delete permanently"
+      destructive
+      pending={remove.isPending}
+      onConfirm={() => {
+        remove.mutate(video.id, {
+          onSuccess: () => {
+            onOpenChange(false);
+          },
+        });
+      }}
+    />
+  );
+}
+
+/** For owners and admins: restore, or delete for good, one trashed video. */
 function RowActions({ video }: { video: TrashedVideo }) {
   const restore = useRestoreVideo();
-  const remove = useDeleteVideoPermanently();
   const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <Button
+        variant="outline"
+        size="xs"
+        aria-label={`Restore ${video.title}`}
+        disabled={restore.isPending}
+        onClick={() => {
+          restore.mutate(video.id);
+        }}
+      >
+        Restore
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Delete ${video.title} permanently`}
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        <Trash01 />
+      </Button>
+      {confirming ? <DeleteDialog video={video} onOpenChange={setConfirming} /> : null}
+    </div>
+  );
+}
 
+/** The same two actions behind a menu, for a phone's row. */
+function RowMenu({ video }: { video: TrashedVideo }) {
+  const restore = useRestoreVideo();
+  const [confirming, setConfirming] = useState(false);
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-quaternary"
-              aria-label={`Actions for ${video.title}`}
-            />
-          }
+          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${video.title}`} />}
         >
           <DotsVertical />
         </DropdownMenuTrigger>
@@ -69,7 +117,7 @@ function RowActions({ video }: { video: TrashedVideo }) {
               restore.mutate(video.id);
             }}
           >
-            <RefreshCcw01 />
+            <ReverseLeft />
             Restore
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -83,53 +131,61 @@ function RowActions({ video }: { video: TrashedVideo }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="Delete permanently?"
-        description={`"${video.title}" and every stored file will be removed. This cannot be undone.`}
-        confirmLabel="Delete permanently"
-        destructive
-        pending={remove.isPending}
-        onConfirm={() => {
-          remove.mutate(video.id, {
-            onSuccess: () => {
-              setConfirming(false);
-            },
-          });
-        }}
-      />
+      {confirming ? <DeleteDialog video={video} onOpenChange={setConfirming} /> : null}
     </>
   );
 }
 
-const URGENCY = {
-  none: "",
-  soon: "text-warning before:bg-warning",
-  "last-day": "text-destructive before:bg-destructive",
-} as const satisfies Record<PurgeUrgency, string>;
+function trashColumns(now: number, canManage: boolean): Column<TrashedVideo>[] {
+  const columns: Column<TrashedVideo>[] = [
+    {
+      key: "name",
+      header: "Name",
+      className: "w-full max-w-0",
+      cell: (video) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Thumbnail url={video.thumbnailUrl} className="grayscale" />
+          <span className="text-foreground truncate font-medium">{video.title}</span>
+        </span>
+      ),
+    },
+    {
+      key: "duration",
+      header: "Duration",
+      className: "min-w-26 text-right max-lg:hidden",
+      cell: (video) => formatDuration(video.duration),
+    },
+    {
+      key: "trashed",
+      header: "Trashed",
+      className: "min-w-32",
+      cell: (video) => <LocalDate value={video.deletedAt} timeToday />,
+    },
+    {
+      key: "deletes",
+      header: "Deleted for good",
+      className: "min-w-36",
+      cell: (video) => (
+        <span className={cn(isLastDay(video.deletesAt, now) && "text-destructive font-medium")}>
+          {purgeLabel(video.deletesAt, now)}
+        </span>
+      ),
+    },
+  ];
+  if (canManage)
+    columns.push({
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      cell: (video) => <RowActions video={video} />,
+    });
+  return columns;
+}
 
-function PurgeCell({
-  deletedAt,
-  now,
-  retentionDays,
-}: {
-  deletedAt: Date | string;
-  now: number;
-  retentionDays: number;
-}) {
-  const urgency = purgeUrgency(deletedAt, now, retentionDays);
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5",
-        urgency !== "none" && "font-medium before:size-1.5 before:rounded-full",
-        URGENCY[urgency],
-      )}
-    >
-      {purgeLabel(deletedAt, now, retentionDays)}
-    </span>
-  );
+/** `Deleted in 29 days`, `Deleted tomorrow`: the countdown as a phone's row says it. */
+function phoneCountdown(video: TrashedVideo, now: number): string {
+  if (video.deletesAt === null) return "Not scheduled for deletion";
+  const label = purgeLabel(video.deletesAt, now);
+  return `Deleted ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }
 
 type TrashConfirm = "empty" | "restore-all" | "delete-selected" | null;
@@ -168,8 +224,8 @@ export function TrashPage() {
         title="Trash"
         description={
           canManage
-            ? `Trashed videos stop playing and are deleted for good ${String(retentionDays)} days after they were trashed.`
-            : `Trashed videos stop playing and are deleted for good after ${String(retentionDays)} days. Only owners and admins can restore them or delete them sooner.`
+            ? `Videos in the trash do not play. They are deleted for good ${String(retentionDays)} days after they were trashed.`
+            : `Videos in the trash do not play. They are deleted for good after ${String(retentionDays)} days. Owners and admins can restore them or delete them sooner.`
         }
         actions={
           total > 0 && canManage ? (
@@ -181,12 +237,11 @@ export function TrashPage() {
                   setConfirm("restore-all");
                 }}
               >
-                <RefreshCcw01 />
+                <ReverseLeft />
                 Restore all
               </Button>
               <Button
-                variant="outline"
-                className="text-destructive hover:text-destructive"
+                variant="destructive-outline"
                 disabled={busy}
                 onClick={() => {
                   setConfirm("empty");
@@ -196,14 +251,14 @@ export function TrashPage() {
                 Empty trash
               </Button>
             </>
-          ) : null
+          ) : undefined
         }
       />
 
-      {trash.isPending ? <Skeleton className="h-64 w-full" /> : null}
-      {trash.isError ? (
+      {trash.isError && !trash.data ? (
         <ErrorState
-          title="Could not load the trash"
+          title="The trash could not be loaded"
+          description="The server did not answer. Try again in a moment."
           error={trash.error}
           onRetry={() => {
             void trash.refetch();
@@ -214,113 +269,49 @@ export function TrashPage() {
         <EmptyState icon={Trash01} title="The trash is empty" description="Videos you trash show up here." />
       ) : null}
 
-      {canManage && selection.count > 0 ? (
-        <div
-          role="toolbar"
-          aria-label="Selected videos"
-          className="bg-secondary flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2"
-        >
-          <span className="text-sm font-semibold tabular-nums">{selection.count} selected</span>
-          <Button variant="ghost" size="sm" onClick={selection.clear}>
-            Clear
-          </Button>
-          {bulk.isPending ? <Spinner className="size-3.5" /> : null}
-          <div className="ml-auto flex gap-2">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                bulk.mutate({ videoIds: selection.ids, action: { kind: "restore" } }, { onSuccess: selection.clear });
-              }}
-            >
-              <RefreshCcw01 />
-              Restore
-            </Button>
-            <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive"
-              disabled={busy}
-              onClick={() => {
-                setConfirm("delete-selected");
-              }}
-            >
-              <Trash01 />
-              Delete permanently
-            </Button>
-          </div>
-        </div>
+      {trash.isPending || videos.length > 0 ? (
+        <DataTable
+          label="Trash"
+          columns={trashColumns(now, canManage)}
+          rows={videos}
+          rowKey={(video) => video.id}
+          selection={canManage ? selection : undefined}
+          rowLabel={(video) => video.title}
+          loading={trash.isPending ? 6 : undefined}
+          phone={(video) => (
+            <ListRow
+              key={video.id}
+              lead={<Thumbnail url={video.thumbnailUrl} className="grayscale" />}
+              title={video.title}
+              description={
+                <span className={cn(isLastDay(video.deletesAt, now) && "text-destructive")}>
+                  {phoneCountdown(video, now)}
+                </span>
+              }
+              end={canManage ? <RowMenu video={video} /> : null}
+            />
+          )}
+        />
       ) : null}
 
-      {videos.length > 0 ? (
-        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all videos"
-                    checked={selection.allSelected}
-                    indeterminate={selection.count > 0 && !selection.allSelected}
-                    onCheckedChange={(checked) => {
-                      selection.setAll(checked);
-                    }}
-                  />
-                </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className="hidden md:table-cell">Duration</TableHead>
-                <TableHead className="hidden sm:table-cell">Trashed</TableHead>
-                <TableHead className="hidden sm:table-cell">Deleted for good</TableHead>
-                <TableHead className="w-10">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {videos.map((video) => {
-                const selected = selection.isSelected(video.id);
-                return (
-                  <TableRow key={video.id} data-state={selected ? "selected" : undefined}>
-                    <TableCell>
-                      <Checkbox
-                        aria-label={`Select ${video.title}`}
-                        checked={selected}
-                        onCheckedChange={() => {
-                          selection.toggle(video.id);
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell className="max-w-0 min-w-56">
-                      <span className="flex items-center gap-3 font-medium">
-                        <Thumbnail url={video.thumbnailUrl} className="w-16 opacity-70 grayscale" />
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-foreground truncate">{video.title}</span>
-                          <span className="text-quaternary truncate font-mono text-xs font-normal">{video.id}</span>
-                        </span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden font-mono text-xs tabular-nums md:table-cell">
-                      {formatDuration(video.duration)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground hidden sm:table-cell">
-                      <LocalDate value={video.deletedAt} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground hidden sm:table-cell">
-                      {video.deletedAt ? (
-                        <PurgeCell deletedAt={video.deletedAt} now={now} retentionDays={retentionDays} />
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell>{canManage ? <RowActions video={video} /> : null}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          {total > PAGE_SIZE ? (
-            <Pager page={page} limit={PAGE_SIZE} total={total} onPageChange={setPage} className="border-t" />
-          ) : null}
-        </div>
+      {total > PAGE_SIZE ? (
+        <Pagination
+          summary={`${pageRangeLabel(page, PAGE_SIZE, total)} videos`}
+          onPrevious={
+            page > 1
+              ? () => {
+                  setPage(page - 1);
+                }
+              : undefined
+          }
+          onNext={
+            page * PAGE_SIZE < total
+              ? () => {
+                  setPage(page + 1);
+                }
+              : undefined
+          }
+        />
       ) : null}
 
       {total > 0 ? (
@@ -330,11 +321,34 @@ export function TrashPage() {
         </p>
       ) : null}
 
+      {canManage ? (
+        <BulkBar count={selection.count} pending={bulk.isPending} onClear={selection.clear}>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              bulk.mutate({ videoIds: selection.ids, action: { kind: "restore" } }, { onSuccess: selection.clear });
+            }}
+          >
+            Restore
+          </Button>
+          <Button
+            variant="destructive-outline"
+            disabled={busy}
+            onClick={() => {
+              setConfirm("delete-selected");
+            }}
+          >
+            Delete permanently
+          </Button>
+        </BulkBar>
+      ) : null}
+
       <ConfirmDialog
         open={confirm === "delete-selected"}
         onOpenChange={closeConfirm}
-        title={`Delete ${countLabel(selection.count, "video")} permanently?`}
-        description="They and every stored file will be removed. This cannot be undone."
+        title={`Delete ${countLabel(selection.count, "video")} for good?`}
+        description="The videos and every file of them are removed. This cannot be undone."
         confirmLabel="Delete permanently"
         destructive
         pending={bulk.isPending}
@@ -354,7 +368,7 @@ export function TrashPage() {
         open={confirm === "empty"}
         onOpenChange={closeConfirm}
         title="Empty the trash?"
-        description={`All ${countLabel(total, "video")} in the trash and every stored file will be removed. This cannot be undone.`}
+        description={`All ${countLabel(total, "video")} in the trash and every file of them are removed. This cannot be undone.`}
         confirmLabel="Empty trash"
         destructive
         pending={whole.isPending}

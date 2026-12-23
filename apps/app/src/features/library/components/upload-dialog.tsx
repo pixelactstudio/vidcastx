@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle, ChevronDown, File02, Folder, Link01, Monitor04, XClose } from "@untitledui/icons";
+import { AlertCircle, ChevronDown, Film01, Folder, Plus, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@vidcastx/ui/components/collapsible";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -19,16 +20,17 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/co
 import { Input } from "@vidcastx/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
 import { Progress } from "@vidcastx/ui/components/progress";
+import { cn } from "@vidcastx/ui/lib/utils";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { UploadFormValues, UploadSource } from "#app/features/library/validator/library-schema";
 import { DialogCancel } from "#app/components/dialog-parts";
-import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { Notice } from "#app/components/notice";
 import { folderLevelQueryOptions } from "#app/features/library/api/library-queries";
 import { FolderPicker } from "#app/features/library/components/folder-picker";
-import { ROOT_LABEL } from "#app/features/library/utils/browse";
+import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
 import { UploadFormSchema } from "#app/features/library/validator/library-schema";
 import { useActiveOrg } from "#app/features/organizations";
 import {
@@ -36,9 +38,9 @@ import {
   cancelUpload,
   isUploadActive,
   optionalVideoFields,
+  retryUpload,
   startUpload,
   titleFromFilename,
-  UploadStatusLine,
   useUpload,
   validateUploadFile,
 } from "#app/features/uploads";
@@ -58,25 +60,19 @@ interface UploadDialogProps {
   defaultVisibility?: "private" | "public";
 }
 
+/** Words that differ on a phone. */
+function ByWidth({ phone, wide }: { phone: string; wide: string }) {
+  return (
+    <>
+      <span className="max-md:hidden">{wide}</span>
+      <span className="md:hidden">{phone}</span>
+    </>
+  );
+}
+
 const SOURCES = [
-  {
-    value: "file",
-    label: (
-      <>
-        <Monitor04 />
-        Files
-      </>
-    ),
-  },
-  {
-    value: "url",
-    label: (
-      <>
-        <Link01 />
-        From a URL
-      </>
-    ),
-  },
+  { value: "file", label: <ByWidth wide="From this computer" phone="From this phone" /> },
+  { value: "url", label: "From a URL" },
 ] as const;
 
 function emptyForm(
@@ -100,33 +96,51 @@ function emptyForm(
 /** Files one batch takes; the uploads themselves run two at a time. */
 const MAX_FILES = 20;
 
-/** Where the videos go, on one line; Change opens the folder tree. */
-function Destination({ folderId, onChange }: { folderId: string | null; onChange: (id: string | null) => void }) {
+interface Refused {
+  key: string;
+  name: string;
+  size: number;
+  reason: string;
+}
+
+function fileKey(file: File, index: number): string {
+  return `${String(index)}:${file.name}:${String(file.size)}:${String(file.lastModified)}`;
+}
+
+/** The folder the videos go to: a select-like button that opens the folder tree under itself. */
+function Destination({
+  folderId,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  folderId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (id: string | null) => void;
+}) {
   const { id: orgId } = useActiveOrg();
-  const [choosing, setChoosing] = useState(false);
   const level = useQuery(folderLevelQueryOptions(orgId, folderId));
-  const path = [ROOT_LABEL, ...(level.data?.ancestors.map((folder) => folder.name) ?? [])].join(" / ");
+  const name = folderId === null ? ROOT_LABEL : (level.data?.ancestors.at(-1)?.name ?? "…");
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm">
-        <Folder aria-hidden className="text-quaternary size-4 shrink-0" />
-        <span className="text-muted-foreground">Uploading to</span>
-        <span className="min-w-0 flex-1 truncate font-medium">{path}</span>
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="px-0"
-          aria-expanded={choosing}
-          onClick={() => {
-            setChoosing((open) => !open);
-          }}
-        >
-          {choosing ? "Done" : "Change"}
-        </Button>
-      </div>
-      {choosing ? <FolderPicker value={folderId} onChange={onChange} /> : null}
-    </div>
+    <Field>
+      <FieldLabel htmlFor="upload-folder">Folder</FieldLabel>
+      <Button
+        id="upload-folder"
+        type="button"
+        variant="outline"
+        className="w-full justify-start font-normal pointer-coarse:h-11"
+        aria-expanded={open}
+        onClick={() => {
+          onOpenChange(!open);
+        }}
+      >
+        <Folder />
+        <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+        <ChevronDown />
+      </Button>
+      {open ? <FolderPicker value={folderId} onChange={onChange} /> : null}
+    </Field>
   );
 }
 
@@ -135,24 +149,16 @@ function submitLabel(source: UploadSource, count: number): string {
   return count > 1 ? `Upload ${String(count)} videos` : "Upload";
 }
 
-function fileKey(file: File, index: number): string {
-  return `${String(index)}:${file.name}:${String(file.size)}:${String(file.lastModified)}`;
-}
-
 function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: number) => void }) {
   return (
-    <ul aria-label="Chosen files" className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+    <ul aria-label="Chosen files" className="flex flex-col gap-2">
       {files.map((file, index) => (
-        <li key={fileKey(file, index)} className="flex items-center gap-3 rounded-lg border p-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md border shadow-xs">
-            <File02 className="text-secondary-foreground size-4" aria-hidden />
+        <li key={fileKey(file, index)} className="border-border flex items-center gap-3 rounded-md border p-3">
+          <Film01 className="text-icon size-5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate font-medium" title={file.name}>
+            {file.name}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium" title={file.name}>
-              {file.name}
-            </span>
-            <span className="text-muted-foreground text-xs tabular-nums">{formatBytes(file.size)}</span>
-          </span>
+          <span className="text-muted-foreground shrink-0 tabular-nums">{formatBytes(file.size)}</span>
           <Button
             type="button"
             variant="ghost"
@@ -170,37 +176,252 @@ function ChosenFiles({ files, onRemove }: { files: File[]; onRemove: (index: num
   );
 }
 
-function DoneView({
+function RefusedFiles({ refused, onDismiss }: { refused: Refused[]; onDismiss: (key: string) => void }) {
+  if (refused.length === 0) return null;
+  return (
+    <div role="alert" className="flex flex-col gap-2">
+      <p className="font-medium">
+        {countLabel(refused.length, "file")} {refused.length === 1 ? "was" : "were"} not added
+      </p>
+      <ul className="flex flex-col gap-2">
+        {refused.map((file) => (
+          <li key={file.key} className="border-border flex items-center gap-3 rounded-md border p-3">
+            <AlertCircle className="text-destructive size-5 shrink-0" aria-hidden />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-medium" title={file.name}>
+                {file.name}
+              </span>
+              <span className="text-destructive">{file.reason}</span>
+            </span>
+            <span className="text-muted-foreground shrink-0 tabular-nums">{formatBytes(file.size)}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Dismiss ${file.name}`}
+              onClick={() => {
+                onDismiss(file.key);
+              }}
+            >
+              <XClose />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The chosen files and the refused ones, with a zone to drop or choose more into. */
+function FilesField({
+  files,
+  onChange,
+  refused,
+  onRefusedChange,
+}: {
+  files: File[];
+  onChange: (files: File[]) => void;
+  refused: Refused[];
+  onRefusedChange: (refused: Refused[]) => void;
+}) {
+  const more = useRef<HTMLInputElement>(null);
+
+  function add(added: File[]) {
+    const good: File[] = [];
+    const bad: Refused[] = [];
+    for (const [index, file] of added.entries()) {
+      const reason =
+        validateUploadFile(file) ??
+        (files.length + good.length >= MAX_FILES
+          ? `Upload at most ${String(MAX_FILES)} files at a time.`
+          : null);
+      if (reason) bad.push({ key: fileKey(file, index), name: file.name, size: file.size, reason });
+      else good.push(file);
+    }
+    onRefusedChange(bad);
+    if (good.length > 0) onChange([...files, ...good]);
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-2"
+      onDragOver={(event) => {
+        event.preventDefault();
+      }}
+      onDrop={(event) => {
+        // The first choice has its own zone; this takes the files dropped onto the list.
+        if (files.length === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        add([...event.dataTransfer.files]);
+      }}
+    >
+      {files.length === 0 ? (
+        <FileDropzone
+          multiple
+          accept={ACCEPT_ATTRIBUTE}
+          title="or drop videos here"
+          description="MP4, MOV, WebM, MKV and more, up to 50 GB each."
+          buttonLabel="Choose files"
+          onFiles={add}
+          onReject={(rejections) => {
+            add(rejections.map(({ file }) => file));
+          }}
+        />
+      ) : (
+        <>
+          <ChosenFiles
+            files={files}
+            onRemove={(index) => {
+              onChange(files.filter((_file, position) => position !== index));
+            }}
+          />
+          <Button
+            type="button"
+            variant="link"
+            className="self-start"
+            onClick={() => {
+              more.current?.click();
+            }}
+          >
+            <Plus />
+            Add more videos
+          </Button>
+          <input
+            ref={more}
+            type="file"
+            multiple
+            accept={ACCEPT_ATTRIBUTE}
+            className="hidden"
+            aria-label="Add more videos"
+            onChange={(event) => {
+              add([...(event.target.files ?? [])]);
+              event.target.value = "";
+            }}
+          />
+        </>
+      )}
+      <RefusedFiles
+        refused={refused}
+        onDismiss={(key) => {
+          onRefusedChange(refused.filter((file) => file.key !== key));
+        }}
+      />
+    </div>
+  );
+}
+
+/** What the dialog says once it has handed the work over: a heading, a sentence and the ways on. */
+function Outcome({
   title,
-  status,
-  videoId,
-  onClose,
-  extra,
+  description,
+  children,
+  actions,
 }: {
   title: string;
-  status: ReactNode;
-  videoId: string | null;
-  onClose: () => void;
-  extra?: ReactNode;
+  description: string;
+  children?: ReactNode;
+  actions: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="truncate text-sm font-medium">{title}</p>
-        {status}
-      </div>
-      {extra}
-      <DialogFooter>
-        {videoId ? (
-          <Link to="/videos/$videoId" params={{ videoId }} onClick={onClose} className={buttonVariants()}>
-            Open video
-          </Link>
-        ) : null}
-        <Button variant="outline" onClick={onClose}>
-          Close
-        </Button>
-      </DialogFooter>
-    </div>
+    <>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      {children}
+      <DialogFooter>{actions}</DialogFooter>
+    </>
+  );
+}
+
+function CloseButton({ onClose, primary = false }: { onClose: () => void; primary?: boolean }) {
+  return (
+    <Button variant={primary ? "default" : "outline"} onClick={onClose}>
+      Close
+    </Button>
+  );
+}
+
+function OpenVideoLink({ videoId, onClose }: { videoId: string; onClose: () => void }) {
+  return (
+    <Link to="/videos/$videoId" params={{ videoId }} onClick={onClose} className={buttonVariants()}>
+      Open video
+    </Link>
+  );
+}
+
+/** The one upload the dialog stays open for, from its progress to how it ended. */
+function UploadOutcome({ uploadId, onClose }: { uploadId: string; onClose: () => void }) {
+  const upload = useUpload(uploadId);
+  if (!upload) return null;
+
+  if (isUploadActive(upload)) {
+    return (
+      <Outcome
+        title="Uploading"
+        description="You can close this window. The upload goes on, and you find it at the bottom right."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                cancelUpload(upload.id);
+              }}
+            >
+              Cancel upload
+            </Button>
+            <CloseButton onClose={onClose} primary />
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate font-medium">{upload.title}</p>
+            <span className="text-muted-foreground tabular-nums">{upload.progress}%</span>
+          </div>
+          <Progress value={upload.progress} aria-label={`Upload progress of ${upload.title}`} />
+        </div>
+      </Outcome>
+    );
+  }
+
+  if (upload.status === "error") {
+    return (
+      <Outcome
+        title="The upload failed"
+        description={upload.error ?? "Check your connection and try again."}
+        actions={
+          <>
+            <CloseButton onClose={onClose} />
+            <Button
+              onClick={() => {
+                retryUpload(upload.id);
+              }}
+            >
+              Try again
+            </Button>
+          </>
+        }
+      />
+    );
+  }
+
+  if (upload.status === "cancelled") {
+    return <Outcome title="Upload cancelled" description="Nothing was kept." actions={<CloseButton onClose={onClose} />} />;
+  }
+
+  return (
+    <Outcome
+      title={`${upload.title} is uploaded`}
+      description="Processing has started. It can be played as soon as that is done."
+      actions={
+        <>
+          <CloseButton onClose={onClose} />
+          {upload.videoId ? <OpenVideoLink videoId={upload.videoId} onClose={onClose} /> : null}
+        </>
+      }
+    />
   );
 }
 
@@ -217,9 +438,9 @@ export function UploadDialog({
   const importVideo = useImportVideo();
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [imported, setImported] = useState<{ id: string; title: string } | null>(null);
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<Refused[]>([]);
+  const [choosingFolder, setChoosingFolder] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const upload = useUpload(uploadId);
 
   function refreshLibrary() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) });
@@ -250,7 +471,7 @@ export function UploadDialog({
       });
     }
     toast.success(`Uploading ${String(value.files.length)} videos`, {
-      description: "Their progress shows in the corner; you can keep working.",
+      description: "Their progress shows in the corner. You can keep working.",
     });
     onOpenChange(false);
   }
@@ -268,6 +489,7 @@ export function UploadDialog({
       setImported({ id: video.id, title: video.title });
     } catch (error) {
       // useImportVideo already logged and toasted; keep the reason next to the form too.
+      console.error("import from a URL failed", error);
       setSubmitError(errorMessage(error, "Could not import the video"));
     }
   }
@@ -290,7 +512,8 @@ export function UploadDialog({
     // Closing never stops an upload; it only returns the dialog to an empty form.
     setUploadId(null);
     setImported(null);
-    setRejected([]);
+    setRefused([]);
+    setChoosingFolder(false);
     setSubmitError(null);
   }, [open, folderId, initialSource, defaultVisibility, form]);
 
@@ -301,241 +524,220 @@ export function UploadDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Upload videos</DialogTitle>
-          <DialogDescription>
-            MP4, MOV, MKV or WebM up to 50 GB. Uploads resume if the connection drops, and run while you keep working.
-          </DialogDescription>
-        </DialogHeader>
-
-        {upload ? (
-          <DoneView
-            title={upload.title}
-            status={<UploadStatusLine upload={upload} />}
-            videoId={upload.status === "complete" ? upload.videoId : null}
-            onClose={close}
-            extra={
-              isUploadActive(upload) ? (
-                <div className="flex items-center gap-3">
-                  <Progress value={upload.progress} className="flex-1" />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      cancelUpload(upload.id);
-                    }}
-                  >
-                    Cancel upload
-                  </Button>
-                </div>
-              ) : null
-            }
-          />
-        ) : null}
+        {uploadId ? <UploadOutcome uploadId={uploadId} onClose={close} /> : null}
 
         {imported ? (
-          <DoneView
-            title={imported.title}
-            videoId={imported.id}
-            onClose={close}
-            status={
-              <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                <CheckCircle className="text-success size-3.5" aria-hidden />
-                Import started. Processing begins as soon as the server has the file.
-              </p>
+          <Outcome
+            title="Import started"
+            description={`“${imported.title}” is being fetched. Processing begins as soon as the server has the file.`}
+            actions={
+              <>
+                <CloseButton onClose={close} />
+                <OpenVideoLink videoId={imported.id} onClose={close} />
+              </>
             }
           />
         ) : null}
 
-        {upload || imported ? null : (
-          <form
-            className="flex flex-col gap-4"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <form.Field name="source">
-              {(field) => (
-                <SegmentedControl
-                  aria-label="Source"
-                  className="w-full *:flex-1"
-                  value={field.state.value}
-                  onValueChange={(source) => {
-                    field.handleChange(source);
-                    setSubmitError(null);
+        {uploadId || imported ? null : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Upload a video</DialogTitle>
+              <DialogDescription>
+                <form.Subscribe selector={(state) => ({ source: state.values.source, count: state.values.files.length })}>
+                  {({ source, count }) => {
+                    if (source === "url") return "The server fetches the file. You can keep working meanwhile.";
+                    if (count > 1) return "Each file becomes a video, named after the file.";
+                    return (
+                      <ByWidth
+                        wide="You can keep working while it uploads."
+                        phone="Keep this page open until it is done."
+                      />
+                    );
                   }}
-                  options={SOURCES}
-                />
-              )}
-            </form.Field>
-
-            <form.Subscribe selector={(state) => state.values.source}>
-              {(source) =>
-                source === "file" ? (
-                  <form.Field name="files">
-                    {(field) => {
-                      const files = field.state.value;
-                      const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
-                      return (
-                        <Field data-invalid={invalid}>
-                          <FileDropzone
-                            multiple
-                            accept={ACCEPT_ATTRIBUTE}
-                            title={files.length > 0 ? "or drop more here" : "or drop them here"}
-                            description={`Up to ${String(MAX_FILES)} files at a time · resumable`}
-                            buttonLabel="Choose files"
-                            className={files.length > 0 ? "py-4" : undefined}
-                            onFiles={(added) => {
-                              const all = [...files, ...added];
-                              const next = all.slice(0, MAX_FILES);
-                              field.handleChange(next);
-                              setRejected(
-                                all.length > MAX_FILES
-                                  ? [`Only the first ${String(MAX_FILES)} files were kept. Upload the others next.`]
-                                  : [],
-                              );
-                              const [only] = next;
-                              if (next.length === 1 && only && form.getFieldValue("title").trim() === "") {
-                                form.setFieldValue("title", titleFromFilename(only.name));
-                              }
-                            }}
-                            onReject={(rejections) => {
-                              setRejected(
-                                rejections.map(
-                                  ({ file }) =>
-                                    `${file.name}: ${validateUploadFile(file) ?? "This file cannot be uploaded."}`,
-                                ),
-                              );
-                            }}
-                          />
-                          {files.length > 0 ? (
-                            <ChosenFiles
-                              files={files}
-                              onRemove={(index) => {
-                                field.handleChange(files.filter((_file, position) => position !== index));
-                              }}
-                            />
-                          ) : null}
-                          {rejected.map((message) => (
-                            <p key={message} role="alert" className="text-destructive text-sm">
-                              {message}
-                            </p>
-                          ))}
-                          {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
-                        </Field>
-                      );
-                    }}
-                  </form.Field>
-                ) : (
-                  <form.Field name="url">
-                    {(field) => {
-                      const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
-                      return (
-                        <Field data-invalid={invalid}>
-                          <FieldLabel htmlFor="upload-url">Video URL</FieldLabel>
-                          <Input
-                            id="upload-url"
-                            type="url"
-                            inputMode="url"
-                            placeholder="https://example.com/keynote.mp4"
-                            aria-invalid={invalid}
-                            value={field.state.value}
-                            onBlur={field.handleBlur}
-                            onChange={(event) => {
-                              field.handleChange(event.target.value);
-                            }}
-                          />
-                          <FieldDescription>
-                            A public http(s) link to the file itself, not to a page that plays it.
-                          </FieldDescription>
-                          {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
-                        </Field>
-                      );
-                    }}
-                  </form.Field>
-                )
-              }
-            </form.Subscribe>
-
-            <form.Subscribe selector={(state) => state.values.source === "url" || state.values.files.length === 1}>
-              {(single) =>
-                single ? (
-                  <>
-                    <form.AppField name="title">
-                      {(field) => <field.TextField label="Title" description="Defaults to the file name." />}
-                    </form.AppField>
-                    <Collapsible>
-                      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more flex items-center gap-1 text-sm font-medium">
-                        <ChevronDown className="size-3.5 transition-transform group-data-panel-open/more:rotate-180" />
-                        More options
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="flex flex-col gap-4 pt-4">
-                        <form.AppField name="description">
-                          {(field) => (
-                            <field.TextField label="Description" multiline placeholder="What is this video about?" />
-                          )}
-                        </form.AppField>
-                        <form.AppField name="externalId">
-                          {(field) => (
-                            <field.TextField
-                              label="External ID"
-                              placeholder="rec_4821"
-                              description="Your own ID for this video, such as a record in your app."
-                            />
-                          )}
-                        </form.AppField>
-                        <form.AppField name="passthrough">
-                          {(field) => (
-                            <field.TextField
-                              label="Passthrough"
-                              multiline
-                              placeholder='{"customer":"acme"}'
-                              description="Up to 1,000 characters of your own data, returned untouched in the API and webhooks."
-                            />
-                          )}
-                        </form.AppField>
-                      </CollapsibleContent>
-                    </Collapsible>
-                  </>
-                ) : null
-              }
-            </form.Subscribe>
-
-            <form.Field name="folderId">
-              {(field) => <Destination folderId={field.state.value} onChange={field.handleChange} />}
-            </form.Field>
-
-            <form.Field name="visibility">
-              {(field) => (
-                <Field>
-                  <FieldLabel htmlFor="upload-visibility">Visibility</FieldLabel>
-                  <NativeSelect
-                    id="upload-visibility"
-                    className="w-full"
-                    value={field.state.value}
-                    onChange={(event) => {
-                      field.handleChange(event.target.value === "public" ? "public" : "private");
-                    }}
-                  >
-                    <NativeSelectOption value="private">Private (signed playback)</NativeSelectOption>
-                    <NativeSelectOption value="public">Public (anyone with the link)</NativeSelectOption>
-                  </NativeSelect>
-                </Field>
-              )}
-            </form.Field>
-
-            <FormError message={submitError} />
-            <DialogFooter>
-              <DialogCancel />
-              <form.AppForm>
-                <form.Subscribe selector={(state) => submitLabel(state.values.source, state.values.files.length)}>
-                  {(label) => <form.SubmitButton pendingLabel="Starting...">{label}</form.SubmitButton>}
                 </form.Subscribe>
-              </form.AppForm>
-            </DialogFooter>
-          </form>
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void form.handleSubmit();
+              }}
+            >
+              <DialogBody className="gap-4">
+                {submitError ? (
+                  <Notice kind="error" title="The video could not be imported">
+                    {submitError}
+                  </Notice>
+                ) : null}
+                <form.Field name="source">
+                  {(field) => (
+                    <SegmentedControl
+                      aria-label="Source"
+                      className="self-start"
+                      value={field.state.value}
+                      onValueChange={(source) => {
+                        field.handleChange(source);
+                        setSubmitError(null);
+                      }}
+                      options={SOURCES}
+                    />
+                  )}
+                </form.Field>
+
+                <form.Subscribe selector={(state) => state.values.source}>
+                  {(source) =>
+                    source === "file" ? (
+                      <form.Field name="files">
+                        {(field) => {
+                          const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                          return (
+                            <Field data-invalid={invalid}>
+                              <FilesField
+                                files={field.state.value}
+                                refused={refused}
+                                onRefusedChange={setRefused}
+                                onChange={(files) => {
+                                  field.handleChange(files);
+                                  const [only] = files;
+                                  if (files.length === 1 && only && form.getFieldValue("title").trim() === "") {
+                                    form.setFieldValue("title", titleFromFilename(only.name));
+                                  }
+                                }}
+                              />
+                              {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                            </Field>
+                          );
+                        }}
+                      </form.Field>
+                    ) : (
+                      <form.Field name="url">
+                        {(field) => {
+                          const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                          return (
+                            <Field data-invalid={invalid}>
+                              <FieldLabel htmlFor="upload-url">Video URL</FieldLabel>
+                              <Input
+                                id="upload-url"
+                                type="url"
+                                inputMode="url"
+                                placeholder="https://example.com/keynote.mp4"
+                                aria-invalid={invalid}
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => {
+                                  field.handleChange(event.target.value);
+                                }}
+                              />
+                              <FieldDescription>
+                                A public link to the file itself, not to a page that plays it.
+                              </FieldDescription>
+                              {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                            </Field>
+                          );
+                        }}
+                      </form.Field>
+                    )
+                  }
+                </form.Subscribe>
+
+                <form.Subscribe
+                  selector={(state) => ({ source: state.values.source, count: state.values.files.length })}
+                >
+                  {({ source, count }) =>
+                    source === "url" || count <= 1 ? (
+                      <>
+                        <form.AppField name="title">
+                          {(field) => (
+                            <field.TextField
+                              label="Title"
+                              placeholder={source === "url" ? "The file name, if you leave this empty" : undefined}
+                            />
+                          )}
+                        </form.AppField>
+                        <Collapsible>
+                          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/more focus-visible:ring-ring flex items-center gap-1 rounded-xs font-medium outline-none focus-visible:ring-2 pointer-coarse:min-h-11">
+                            <ChevronDown className="size-4 transition-transform group-data-panel-open/more:rotate-180" />
+                            More options
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="flex flex-col gap-4 pt-4">
+                            <form.AppField name="description">
+                              {(field) => (
+                                <field.TextField
+                                  label="Description, optional"
+                                  multiline
+                                  placeholder="What is this video about?"
+                                />
+                              )}
+                            </form.AppField>
+                            <form.AppField name="externalId">
+                              {(field) => (
+                                <field.TextField
+                                  label="External ID, optional"
+                                  placeholder="rec_4821"
+                                  description="Your own ID for this video, such as a record in your app."
+                                />
+                              )}
+                            </form.AppField>
+                            <form.AppField name="passthrough">
+                              {(field) => (
+                                <field.TextField
+                                  label="Passthrough, optional"
+                                  multiline
+                                  placeholder='{"customer":"acme"}'
+                                  description="Up to 1,000 characters of your own data. It comes back untouched in the API and webhooks."
+                                />
+                              )}
+                            </form.AppField>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </>
+                    ) : null
+                  }
+                </form.Subscribe>
+
+                <div className={cn("grid items-start gap-4", !choosingFolder && "md:grid-cols-2")}>
+                  <form.Field name="folderId">
+                    {(field) => (
+                      <Destination
+                        folderId={field.state.value}
+                        open={choosingFolder}
+                        onOpenChange={setChoosingFolder}
+                        onChange={field.handleChange}
+                      />
+                    )}
+                  </form.Field>
+                  <form.Field name="visibility">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel htmlFor="upload-visibility">Visibility</FieldLabel>
+                        <NativeSelect
+                          id="upload-visibility"
+                          className="w-full"
+                          value={field.state.value}
+                          onChange={(event) => {
+                            field.handleChange(event.target.value === "public" ? "public" : "private");
+                          }}
+                        >
+                          <NativeSelectOption value="private">Private</NativeSelectOption>
+                          <NativeSelectOption value="public">Public</NativeSelectOption>
+                        </NativeSelect>
+                      </Field>
+                    )}
+                  </form.Field>
+                </div>
+              </DialogBody>
+              <DialogFooter>
+                <DialogCancel />
+                <form.AppForm>
+                  <form.Subscribe selector={(state) => submitLabel(state.values.source, state.values.files.length)}>
+                    {(label) => <form.SubmitButton pendingLabel="Starting...">{label}</form.SubmitButton>}
+                  </form.Subscribe>
+                </form.AppForm>
+              </DialogFooter>
+            </form>
+          </>
         )}
       </DialogContent>
     </Dialog>

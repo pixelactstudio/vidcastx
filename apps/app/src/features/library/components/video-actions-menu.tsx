@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy01, DotsVertical, FolderDownload, Pin01, Pin02, Play, Trash01 } from "@untitledui/icons";
+import { ArrowUpRight, Copy01, DotsVertical, FolderDownload, Pin01, Pin02, Trash01 } from "@untitledui/icons";
 import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
@@ -15,11 +16,12 @@ import {
 import type { LibraryVideo } from "#app/features/library/types";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { MoveVideoDialog } from "#app/features/library/components/move-video-dialog";
-import { useCanManage } from "#app/features/organizations";
+import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo, useTrashVideo } from "#app/features/videos";
+import { trashRetentionDays } from "#app/lib/trash";
 
 interface VideoActionsMenuProps {
-  video: Pick<LibraryVideo, "id" | "title" | "folderId" | "pinned">;
+  video: Pick<LibraryVideo, "id" | "title" | "folderId" | "pinned"> & { canEdit?: boolean };
 }
 
 async function copyVideoId(videoId: string) {
@@ -32,11 +34,43 @@ async function copyVideoId(videoId: string) {
   }
 }
 
+/** Asked only once "Move to trash" was chosen, so a list of videos does not ask for the settings. */
+function TrashVideoDialog({
+  video,
+  onOpenChange,
+}: {
+  video: { id: string; title: string };
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { id: orgId } = useActiveOrg();
+  const settings = useQuery(organizationSettingsQueryOptions(orgId));
+  const trash = useTrashVideo();
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={onOpenChange}
+      title="Move to the trash?"
+      description={`“${video.title}” stops playing right away. It stays in the trash for ${String(trashRetentionDays(settings.data))} days.`}
+      confirmLabel="Move to trash"
+      destructive
+      pending={trash.isPending}
+      onConfirm={() => {
+        trash.mutate(video.id, {
+          onSuccess: () => {
+            onOpenChange(false);
+          },
+        });
+      }}
+    />
+  );
+}
+
+/** A video's menu. Pin and move need the right to change it, the trash needs an owner or an admin. */
 export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
   const canManage = useCanManage();
+  const canEdit = video.canEdit !== false;
   const [moving, setMoving] = useState(false);
   const [trashing, setTrashing] = useState(false);
-  const trash = useTrashVideo();
   const pin = usePinVideo();
 
   return (
@@ -44,37 +78,36 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-quaternary"
-              aria-label={`Actions for ${video.title}`}
-            />
+            <Button variant="ghost" size="icon-xs" aria-label={`Actions for ${video.title}`} />
           }
         >
           <DotsVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem render={<Link to="/videos/$videoId" params={{ videoId: video.id }} />}>
-            <Play />
+            <ArrowUpRight />
             Open
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              pin.mutate({ videoId: video.id, pinned: !video.pinned });
-            }}
-          >
-            {video.pinned ? <Pin02 /> : <Pin01 />}
-            {video.pinned ? "Unpin" : "Pin to the top"}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              setMoving(true);
-            }}
-          >
-            <FolderDownload />
-            Move to folder
-          </DropdownMenuItem>
+          {canEdit ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  pin.mutate({ videoId: video.id, pinned: !video.pinned });
+                }}
+              >
+                {video.pinned ? <Pin02 /> : <Pin01 />}
+                {video.pinned ? "Unpin" : "Pin to the top"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setMoving(true);
+                }}
+              >
+                <FolderDownload />
+                Move to folder
+              </DropdownMenuItem>
+            </>
+          ) : null}
           <DropdownMenuItem
             onClick={() => {
               void copyVideoId(video.id);
@@ -100,29 +133,16 @@ export function VideoActionsMenu({ video }: VideoActionsMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <MoveVideoDialog
-        open={moving}
-        onOpenChange={setMoving}
-        videoId={video.id}
-        title={video.title}
-        currentFolderId={video.folderId}
-      />
-      <ConfirmDialog
-        open={trashing}
-        onOpenChange={setTrashing}
-        title="Move to the trash?"
-        description={`"${video.title}" stops playing right away. You can restore it from the trash.`}
-        confirmLabel="Move to trash"
-        destructive
-        pending={trash.isPending}
-        onConfirm={() => {
-          trash.mutate(video.id, {
-            onSuccess: () => {
-              setTrashing(false);
-            },
-          });
-        }}
-      />
+      {moving ? (
+        <MoveVideoDialog
+          open
+          onOpenChange={setMoving}
+          videoId={video.id}
+          title={video.title}
+          currentFolderId={video.folderId}
+        />
+      ) : null}
+      {trashing ? <TrashVideoDialog video={video} onOpenChange={setTrashing} /> : null}
     </>
   );
 }
