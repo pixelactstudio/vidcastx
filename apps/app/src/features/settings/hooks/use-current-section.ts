@@ -18,7 +18,7 @@ export function useCurrentSection(ids: readonly string[]) {
       { rootMargin: "-64px 0px -50% 0px" },
     );
     for (const id of ids) {
-      const element = document.getElementById(id);
+      const element = document.querySelector(`#${id}`);
       if (element) observer.observe(element);
     }
     return () => {

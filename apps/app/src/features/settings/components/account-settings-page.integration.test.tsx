@@ -133,6 +133,24 @@ async function renderPage(socialProviders: ("github" | "discord")[] = []) {
   );
 }
 
+async function openPasswordDialog() {
+  const view = await renderPage();
+  await view.user.click(await screen.findByRole("button", { name: "Change password" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Change your password" }));
+  return { ...view, dialog };
+}
+
+async function typePasswords(
+  { user, dialog }: Awaited<ReturnType<typeof openPasswordDialog>>,
+  current: string,
+  again = "new-password-1",
+) {
+  await user.type(dialog.getByLabelText("Current password"), current);
+  await user.type(dialog.getByLabelText("New password"), "new-password-1");
+  await user.type(dialog.getByLabelText("New password again"), again);
+  await user.click(dialog.getByRole("button", { name: "Change password" }));
+}
+
 describe("Account settings page", () => {
   test("saves a new name from the save bar", async () => {
     const api = fakeAccountServer();
@@ -196,24 +214,6 @@ describe("Account settings page", () => {
     expect(await dialog.findByText("Enter a valid email address.")).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/change-email`)).toHaveLength(0);
   });
-
-  async function openPasswordDialog() {
-    const view = await renderPage();
-    await view.user.click(await screen.findByRole("button", { name: "Change password" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Change your password" }));
-    return { ...view, dialog };
-  }
-
-  async function typePasswords(
-    { user, dialog }: Awaited<ReturnType<typeof openPasswordDialog>>,
-    current: string,
-    again = "new-password-1",
-  ) {
-    await user.type(dialog.getByLabelText("Current password"), current);
-    await user.type(dialog.getByLabelText("New password"), "new-password-1");
-    await user.type(dialog.getByLabelText("New password again"), again);
-    await user.click(dialog.getByRole("button", { name: "Change password" }));
-  }
 
   test("changes the password and signs out the other devices", async () => {
     const api = fakeAccountServer();

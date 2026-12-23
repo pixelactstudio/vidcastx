@@ -29,7 +29,7 @@ function aiMakes(settings: OrganizationSettings): string {
     settings.aiCaptions ? "Transcript and captions" : null,
     settings.aiChapters ? "chapters" : null,
     settings.aiSummary ? "summary" : null,
-  ].filter(Boolean);
+  ].filter((entry) => entry !== null);
   const [first, ...rest] = made;
   if (first === undefined) return "Nothing";
   return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(", ");

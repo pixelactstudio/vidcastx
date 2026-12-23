@@ -36,8 +36,8 @@ export function sameSummary(a: SaveSummary, b: SaveSummary): boolean {
   return (
     a.invalid === b.invalid &&
     a.saving === b.saving &&
-    a.changed.join() === b.changed.join() &&
-    a.wrong.join() === b.wrong.join()
+    a.changed.join(",") === b.changed.join(",") &&
+    a.wrong.join(",") === b.wrong.join(",")
   );
 }
 
