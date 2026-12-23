@@ -11,3 +11,8 @@
 :root {
   --media-font-family: var(--font-sans);
 }
+
+/* Sonner paints its own ground behind a toast's close button in the dark, even on an unstyled toast. */
+[data-sonner-toaster][data-sonner-theme="dark"] [data-sonner-toast] [data-close-button]:not(:hover) {
+  @apply text-icon border-transparent bg-transparent;
+}
