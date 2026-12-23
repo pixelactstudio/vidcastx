@@ -35,14 +35,14 @@ function viewerPage(load: ViewerPage["load"], settings: PlaybackPageSettings | n
 }
 
 const ORGANIZATIONS: OrganizationSummary[] = [
-  { id: "org_acme", name: "Acme", slug: "acme", role: "admin", viaParent: false, parentName: null, suspended: false },
+  { id: "org_acme", name: "Acme", slug: "acme", role: "admin", viaParent: false, parent: null, suspended: false },
   {
     id: "org_side",
     name: "Side project",
     slug: "side-project",
     role: "owner",
     viaParent: false,
-    parentName: null,
+    parent: null,
     suspended: false,
   },
 ];

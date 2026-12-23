@@ -10,6 +10,7 @@ import {
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import type { OrganizationSummary } from "#app/features/organizations/api/organization.functions";
 import type { OrgRole } from "#app/lib/permissions";
 import { ActiveOrgProvider } from "#app/features/organizations";
 
@@ -22,6 +23,10 @@ interface RenderOptions {
   paths?: string[];
   /** Limited to some folders of the library (MKT-16). */
   folderLimited?: boolean;
+  /** The organization is a child of this one, and opened through the role there. */
+  parent?: { id: string; name: string };
+  /** The other organizations the user can open. */
+  others?: OrganizationSummary[];
   /** Named by the server's INSTANCE_ADMIN_EMAILS (DATA-20). */
   instanceAdmin?: boolean;
 }
@@ -36,7 +41,15 @@ export const TEST_ORG = { id: "org_test", name: "Acme" } as const;
  */
 export async function renderInApp(
   ui: ReactElement,
-  { role = "owner", url = "/", paths = [], folderLimited = false, instanceAdmin = false }: RenderOptions = {},
+  {
+    role = "owner",
+    url = "/",
+    paths = [],
+    folderLimited = false,
+    parent,
+    others = [],
+    instanceAdmin = false,
+  }: RenderOptions = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const root = createRootRoute({
@@ -46,10 +59,20 @@ export async function renderInApp(
           value={{
             ...TEST_ORG,
             role,
-            viaParent: false,
+            viaParent: parent !== undefined,
             folderLimited,
             instanceAdmin,
-            organizations: [{ ...TEST_ORG, slug: "acme", role, viaParent: false, parentName: null, suspended: false }],
+            organizations: [
+              {
+                ...TEST_ORG,
+                slug: "acme",
+                role,
+                viaParent: parent !== undefined,
+                parent: parent ?? null,
+                suspended: false,
+              },
+              ...others,
+            ],
           }}
         >
           {ui}

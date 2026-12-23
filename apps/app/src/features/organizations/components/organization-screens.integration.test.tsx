@@ -16,7 +16,7 @@ const SCHOOLS: OrganizationSummary = {
   slug: "acme-schools",
   role: "member",
   viaParent: false,
-  parentName: "Acme",
+  parent: { id: "org_acme", name: "Acme" },
   suspended: false,
 };
 
