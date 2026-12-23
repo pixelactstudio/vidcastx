@@ -8,6 +8,8 @@ import {
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
 
+import { MenuSheetTitle } from "#app/components/menu-sheet-title";
+
 /** What can be done with one person. On a phone the role is changed from here too. */
 export function MemberMenu({
   name,
@@ -28,6 +30,7 @@ export function MemberMenu({
         <DotsVertical />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <MenuSheetTitle title={name} />
         {onChangeRole ? (
           <DropdownMenuItem onClick={onChangeRole}>
             <UserEdit />
