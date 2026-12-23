@@ -3,8 +3,9 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 export type NotificationPreferences = Treaty.Data<(typeof api.api.v1.me.notifications)["get"]>;
 
@@ -26,9 +27,6 @@ export function useUpdateNotificationPreferences(userId: string) {
       queryClient.setQueryData(notificationPreferencesQueryOptions(userId).queryKey, preferences);
       toast.success("Notification settings saved");
     },
-    onError: (error) => {
-      console.error("Could not save the notification settings", error);
-      toast.error(errorMessage(error, "Could not save the notification settings"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not save the notification settings"),
   });
 }

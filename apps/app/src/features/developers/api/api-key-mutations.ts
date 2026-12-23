@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import type { ApiKeyInput } from "#app/features/developers/utils/api-key-access";
 import { apiKeysQueryOptions } from "#app/features/developers/api/api-key-queries";
-import { reportFailure } from "#app/features/developers/utils/report-failure";
+import { reportFailure } from "#app/lib/error-notice";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";

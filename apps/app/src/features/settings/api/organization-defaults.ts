@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import type { OrganizationSettingsPatch } from "#app/features/settings/utils/organization-defaults";
 import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
+import { reportFailure } from "#app/lib/error-notice";
 
 const SAVED = {
   id: "settings-saved",
@@ -24,9 +25,6 @@ export function useUpdateOrganizationSettings(saved: { id: string; title: string
       queryClient.setQueryData(organizationSettingsQueryOptions(orgId).queryKey, settings);
       toast.success(saved.title, { id: saved.id, description: saved.description });
     },
-    onError: (error) => {
-      console.error("Could not save the settings", error);
-      toast.error(errorMessage(error, "Could not save the settings"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not save the settings"),
   });
 }

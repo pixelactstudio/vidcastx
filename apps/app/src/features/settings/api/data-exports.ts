@@ -3,8 +3,9 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 export type DataExport = Treaty.Data<(typeof api.api.v1.organization.exports)["get"]>["data"][number];
 
@@ -55,13 +56,7 @@ export function useRequestExport(owner: ExportOwner) {
       toast.success("Export started", { description: "We email you when it is ready." });
       await queryClient.invalidateQueries({ queryKey: listKey(owner) });
     },
-    onError: (error) => {
-      console.error("Could not start the export", error);
-      toast.error("Could not start the export", {
-        description: errorMessage(error, "The server did not answer."),
-        duration: Infinity,
-      });
-    },
+    onError: reportFailure("Could not start the export"),
   });
 }
 
@@ -80,9 +75,6 @@ export function useDownloadExport(owner: ExportOwner) {
     onSuccess: (url) => {
       window.location.assign(url);
     },
-    onError: (error) => {
-      console.error("Could not download the export", error);
-      toast.error(errorMessage(error, "Could not download the export"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not download the export"),
   });
 }

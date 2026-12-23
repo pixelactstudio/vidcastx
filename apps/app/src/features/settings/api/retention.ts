@@ -4,8 +4,9 @@ import { toast } from "sonner";
 
 import { organizationExportsQueryOptions } from "#app/features/settings/api/data-exports";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 type RetentionPatch = Parameters<typeof api.api.v1.organization.retention.patch>[0];
 export type DiscoveryMatch = Treaty.Data<(typeof api.api.v1.organization.discovery)["get"]>["data"][number];
@@ -39,13 +40,6 @@ export function discoveryQueryOptions(orgId: string, query: string) {
   });
 }
 
-function reportError(what: string) {
-  return (error: unknown) => {
-    console.error(`Could not ${what}`, error);
-    toast.error(errorMessage(error, `Could not ${what}`), { duration: Infinity });
-  };
-}
-
 export function useUpdateRetention(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -54,7 +48,7 @@ export function useUpdateRetention(orgId: string) {
       queryClient.setQueryData(retentionQueryOptions(orgId).queryKey, settings);
       toast.success("Retention saved");
     },
-    onError: reportError("save the retention"),
+    onError: reportFailure("Could not save the retention"),
   });
 }
 
@@ -80,7 +74,7 @@ export function usePlaceHolds(orgId: string) {
       toast.success(`${changedLabel(changed)} ${changed === 1 ? "is" : "are"} now on hold`);
       await refreshHolds(queryClient, orgId);
     },
-    onError: reportError("place the legal hold"),
+    onError: reportFailure("Could not place the legal hold"),
   });
 }
 
@@ -94,7 +88,7 @@ export function useReleaseHolds(orgId: string) {
       toast.success(`The hold on ${changedLabel(changed)} is lifted`);
       await refreshHolds(queryClient, orgId);
     },
-    onError: reportError("lift the legal hold"),
+    onError: reportFailure("Could not lift the legal hold"),
   });
 }
 
@@ -107,6 +101,6 @@ export function useExportMatches(orgId: string) {
       toast.success("Export started", { description: "We email you when it is ready." });
       await queryClient.invalidateQueries({ queryKey: organizationExportsQueryOptions(orgId).queryKey });
     },
-    onError: reportError("start the export"),
+    onError: reportFailure("Could not start the export"),
   });
 }

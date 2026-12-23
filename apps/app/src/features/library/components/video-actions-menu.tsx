@@ -22,6 +22,7 @@ import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#a
 import { usePinVideo, useTrashVideo } from "#app/features/videos";
 import { trashRetentionDays } from "#app/lib/trash";
 import { useIsPhone } from "#app/lib/use-media-query";
+import { failureToast } from "#app/lib/error-notice";
 
 interface VideoActionsMenuProps {
   video: Pick<LibraryVideo, "id" | "title" | "folderId" | "pinned"> & { canEdit?: boolean };
@@ -33,7 +34,7 @@ async function copyVideoId(videoId: string) {
     toast.success("Video ID copied");
   } catch (error) {
     console.error("could not copy the video id", error);
-    toast.error("Could not copy to the clipboard", { duration: Infinity });
+    failureToast("Could not copy to the clipboard");
   }
 }
 

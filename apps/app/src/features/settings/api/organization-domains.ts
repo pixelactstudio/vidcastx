@@ -4,8 +4,9 @@ import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 /** An email domain of the organization, with the DNS record that verifies it. */
 export type OrganizationDomain = Treaty.Data<(typeof api.api.v1)["organization"]["domains"]["get"]>["domains"][number];
@@ -17,13 +18,6 @@ export function organizationDomainsQueryOptions(orgId: string) {
     queryKey: [...queryKeys.access(orgId), "domains"] as const,
     queryFn: async () => unwrap(await api.api.v1.organization.domains.get()).domains,
   });
-}
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
 }
 
 function useRefreshDomains() {

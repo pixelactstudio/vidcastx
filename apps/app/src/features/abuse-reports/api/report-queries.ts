@@ -5,8 +5,9 @@ import { toast } from "sonner";
 
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 const reports = api.api.v1.reports;
 
@@ -90,9 +91,6 @@ export function useResolveReport() {
         queryClient.invalidateQueries({ queryKey: queryKeys.library(orgId) }),
       ]);
     },
-    onError: (error: unknown) => {
-      console.error("could not resolve the report", error);
-      toast.error(errorMessage(error, "Could not update the report"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not update the report"),
   });
 }

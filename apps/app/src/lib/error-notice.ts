@@ -1,3 +1,7 @@
+import { toast } from "sonner";
+
+import { errorMessage } from "#app/lib/api-error";
+
 /** A refusal as a notice says it: what happened, then what to do. */
 export interface ErrorNotice {
   title: string;
@@ -22,4 +26,21 @@ const BY_CODE: ReadonlyMap<string, ErrorNotice> = new Map([
 /** Any other refusal keeps the server's own sentence. */
 export function errorNotice({ code, message }: { code: string | null; message: string }): ErrorNotice {
   return BY_CODE.get(code ?? "") ?? { title: message };
+}
+
+/** A failed action as a toast that stays: what could not be done, and the server's reason. */
+export function failureToast(title: string, reason?: string, retry?: () => void): void {
+  toast.error(title, {
+    description: reason === title ? undefined : reason,
+    duration: Infinity,
+    ...(retry ? { action: { label: "Try again", onClick: retry } } : {}),
+  });
+}
+
+/** For a mutation's `onError`: logs the error and says what could not be done. */
+export function reportFailure(title: string, retry?: () => void) {
+  return (error: unknown) => {
+    console.error(title, error);
+    failureToast(title, errorMessage(error, ""), retry);
+  };
 }

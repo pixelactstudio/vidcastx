@@ -3,8 +3,9 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 export type LtiPlatformList = Treaty.Data<(typeof api.api.v1.organization.lti.platforms)["get"]>;
 export type LtiPlatform = LtiPlatformList["data"][number];
@@ -42,9 +43,6 @@ export function useRemoveLtiPlatform(orgId: string) {
       await queryClient.invalidateQueries({ queryKey: ltiPlatformsQueryOptions(orgId).queryKey });
       toast.success("Learning platform removed");
     },
-    onError: (error) => {
-      console.error("Could not remove the learning platform", error);
-      toast.error(errorMessage(error, "Could not remove the learning platform"), { duration: Infinity });
-    },
+    onError: reportFailure("Could not remove the learning platform"),
   });
 }

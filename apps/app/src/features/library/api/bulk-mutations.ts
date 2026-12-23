@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import { countLabel } from "#app/features/library/utils/browse";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
-import { unwrap } from "#app/lib/api-error";
+import { errorMessage, unwrap } from "#app/lib/api-error";
 import { mapSettled } from "#app/lib/concurrency";
+import { failureToast, reportFailure } from "#app/lib/error-notice";
 import { queryKeys } from "#app/lib/query-keys";
 
 /** One change applied to every selected video. */
@@ -62,13 +63,23 @@ interface Undo {
 interface BulkOutcome {
   done: number;
   failed: number;
+  /** Why the first of the failed ones was refused. */
+  reason: string;
+}
+
+function outcomeOf(results: readonly PromiseSettledResult<unknown>[], what: string): BulkOutcome {
+  const failures = results.filter((result) => result.status === "rejected");
+  for (const failure of failures) console.error(what, failure.reason);
+  return {
+    done: results.length - failures.length,
+    failed: failures.length,
+    reason: errorMessage(failures[0]?.reason, ""),
+  };
 }
 
 async function applyToAll(videoIds: readonly string[], action: BulkAction): Promise<BulkOutcome> {
   const results = await mapSettled(videoIds, BULK_CONCURRENCY, (videoId) => apply(videoId, action));
-  const failures = results.filter((result) => result.status === "rejected");
-  for (const failure of failures) console.error(`bulk ${action.kind} failed for a video`, failure.reason);
-  return { done: results.length - failures.length, failed: failures.length };
+  return outcomeOf(results, `bulk ${action.kind} failed for a video`);
 }
 
 const TRASH_PAGE_LIMIT = 100;
@@ -99,15 +110,15 @@ function useBulkMutation<TInput>(
   }
 
   async function undo(action: Undo) {
-    const { done, failed } = await action.run();
+    const { done, failed, reason } = await action.run();
     if (done > 0) toast.success(`${countLabel(done, "video")} ${action.done}`);
-    if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${action.done}`, { duration: Infinity });
+    if (failed > 0) failureToast(`${countLabel(failed, "video")} could not be ${action.done}`, reason);
     await refresh();
   }
 
   return useMutation({
     mutationFn: run,
-    onSuccess: ({ done, failed }, input) => {
+    onSuccess: ({ done, failed, reason }, input) => {
       const verb = DONE[kind(input)];
       const reverse = undoOf?.(input) ?? null;
       if (done > 0) {
@@ -119,12 +130,9 @@ function useBulkMutation<TInput>(
         };
         toast.success(`${countLabel(done, "video")} ${verb}`, action ? { action } : {});
       }
-      if (failed > 0) toast.error(`${countLabel(failed, "video")} could not be ${verb}`, { duration: Infinity });
+      if (failed > 0) failureToast(`${countLabel(failed, "video")} could not be ${verb}`, reason);
     },
-    onError: (error) => {
-      console.error("bulk video action failed", error);
-      toast.error("Could not change the videos", { duration: Infinity });
-    },
+    onError: reportFailure("Could not change the videos"),
     onSettled: refresh,
   });
 }
@@ -160,9 +168,7 @@ function undoBulk({ videoIds, action, folders }: BulkInput): Undo | null {
       const outcomes = await mapSettled(videoIds, BULK_CONCURRENCY, async (videoId) =>
         apply(videoId, { kind: "move", folderId: folders.get(videoId) ?? null }),
       );
-      const failures = outcomes.filter((outcome) => outcome.status === "rejected");
-      for (const failure of failures) console.error("could not move a video back", failure.reason);
-      return { done: outcomes.length - failures.length, failed: failures.length };
+      return outcomeOf(outcomes, "could not move a video back");
     },
   };
 }

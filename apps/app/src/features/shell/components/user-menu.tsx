@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { LogOut01, Monitor01, Moon01, Server01, Settings01, Sun, User01 } from "@untitledui/icons";
-import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@vidcastx/ui/components/avatar";
 import { Button } from "@vidcastx/ui/components/button";
@@ -20,6 +19,7 @@ import { signOut } from "#app/features/auth";
 import { initialsOf } from "#app/lib/initials";
 import { useIsPhone } from "#app/lib/use-media-query";
 import { useTheme } from "#app/lib/use-theme";
+import { failureToast } from "#app/lib/error-notice";
 
 export interface ShellUser {
   name: string;
@@ -57,7 +57,7 @@ export function UserMenu({ user, instanceAdmin }: { user: ShellUser; instanceAdm
   async function handleSignOut() {
     const result = await signOut();
     if (!result.ok) {
-      toast.error(result.message, { duration: Infinity });
+      failureToast("Could not sign out", result.message);
       return;
     }
     queryClient.clear();

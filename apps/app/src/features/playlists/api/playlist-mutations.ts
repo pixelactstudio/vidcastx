@@ -7,17 +7,11 @@ import { useActiveOrg } from "#app/features/organizations";
 import { playlistQueryOptions } from "#app/features/playlists/api/playlist-queries";
 import { appendNew } from "#app/features/playlists/utils/playlist-order";
 import { api } from "#app/lib/api";
-import { errorMessage, unwrap } from "#app/lib/api-error";
+import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+import { reportFailure } from "#app/lib/error-notice";
 
 const playlists = api.api.v1.playlists;
-
-function reportFailure(message: string) {
-  return (error: unknown) => {
-    console.error(message, error);
-    toast.error(errorMessage(error, message), { duration: Infinity });
-  };
-}
 
 /** After a change: keep the playlist the API returned and refresh every list of playlists. */
 function useStorePlaylist() {
