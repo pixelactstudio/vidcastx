@@ -1,3 +1,5 @@
+import type { AuditFilters } from "#app/features/audit-log/api/audit-queries";
+
 /** What an event can be about, as the API filters it (`targetType`). */
 export const AUDIT_KINDS = [
   { value: "member", label: "Members", one: "Member" },
@@ -65,4 +67,15 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "webhook.updated": "Webhook updated",
   "webhook.secret_rotated": "Webhook secret rotated",
   "webhook.deleted": "Webhook deleted",
+};
+
+export interface AuditChoice {
+  filters: AuditFilters;
+  /** How far back was asked: a number of days, `date`, or empty. */
+  period: string;
+}
+
+export const NO_CHOICE: AuditChoice = {
+  filters: { targetType: "", actorUserId: "", action: "", since: "" },
+  period: "",
 };

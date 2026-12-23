@@ -1,22 +1,12 @@
 import { Button } from "@vidcastx/ui/components/button";
 
 import type { AuditFilters } from "#app/features/audit-log/api/audit-queries";
+import type { AuditChoice } from "#app/features/audit-log/constants/audit-terms";
 import { DateField } from "#app/components/date-field";
 import { FilterMenu, Toolbar, ToolbarFilters } from "#app/components/toolbar";
-import { AUDIT_ACTIONS, AUDIT_KINDS } from "#app/features/audit-log/constants/audit-terms";
+import { AUDIT_ACTIONS, AUDIT_KINDS, NO_CHOICE } from "#app/features/audit-log/constants/audit-terms";
 import { daysAgoDate } from "#app/features/audit-log/utils/audit-format";
 import { formatDate } from "#app/lib/format";
-
-export interface AuditChoice {
-  filters: AuditFilters;
-  /** How far back was asked: a number of days, `date`, or empty. */
-  period: string;
-}
-
-export const NO_CHOICE: AuditChoice = {
-  filters: { targetType: "", actorUserId: "", action: "", since: "" },
-  period: "",
-};
 
 const PERIODS = [
   { value: "7", label: "Last 7 days" },
@@ -59,8 +49,7 @@ export function AuditFilterBar({
           value={filters.targetType || undefined}
           options={AUDIT_KINDS}
           chosenText={`Show: ${kind?.label ?? ""}`}
-          onValueChange={(next) => {
-            const targetType = next ?? "";
+          onValueChange={(targetType = "") => {
             const keeps = targetType === "" || filters.action.startsWith(`${targetType}.`);
             set({ targetType, action: keeps ? filters.action : "" });
           }}
@@ -83,8 +72,7 @@ export function AuditFilterBar({
           value={period || undefined}
           options={PERIODS}
           chosenText={filters.since ? `Since ${formatDate(filters.since)}` : "Since a date"}
-          onValueChange={(next) => {
-            const chosen = next ?? "";
+          onValueChange={(chosen = "") => {
             const since = chosen === "" || chosen === "date" ? "" : daysAgoDate(Number(chosen));
             onChange({ period: chosen, filters: { ...filters, since } });
           }}

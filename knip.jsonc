@@ -11,7 +11,7 @@
     ".agents/**",
     // Design v4 page blocks that the screen branches stacked on the foundation use. Remove each line once a page
     // imports the file; none may be left when the redesign is merged.
-    "apps/app/src/components/{shares-card,steps}.tsx",
+    "apps/app/src/components/{facts,folder,shares-card,steps}.tsx",
   ],
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],

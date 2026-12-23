@@ -34,15 +34,15 @@ export function usageLimits({ quotas, storage }: Pick<OrganizationUsage, "quotas
 const REACHED = {
   storage: {
     title: "The storage limit is reached",
-    then: () => "New uploads are refused until something is deleted.",
+    effect: () => "New uploads are refused until something is deleted.",
   },
   transcoded: {
     title: "The transcoding limit of this month is reached",
-    then: (next: string) => `New videos wait in the queue until ${next}.`,
+    effect: (next: string) => `New videos wait in the queue until ${next}.`,
   },
   live: {
     title: "The live hours of this month are used up",
-    then: (next: string) => `No new live session can start until ${next}.`,
+    effect: (next: string) => `No new live session can start until ${next}.`,
   },
 } as const;
 
@@ -61,7 +61,7 @@ export function limitNotice(limits: readonly UsageLimit[], now = new Date()): { 
   return {
     title: rest.length === 0 ? REACHED[first.kind].title : both,
     text: [
-      ...reached.map((entry) => REACHED[entry.kind].then(nextMonth)),
+      ...reached.map((entry) => REACHED[entry.kind].effect(nextMonth)),
       `The administrator of this server can raise ${raise}.`,
     ].join(" "),
   };

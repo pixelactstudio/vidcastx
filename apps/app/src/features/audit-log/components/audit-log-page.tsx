@@ -5,14 +5,15 @@ import { ClockRewind, Download01, SearchLg } from "@untitledui/icons";
 import { Button } from "@vidcastx/ui/components/button";
 import { Spinner } from "@vidcastx/ui/components/spinner";
 
-import type { AuditChoice } from "#app/features/audit-log/components/audit-filters";
+import type { AuditChoice } from "#app/features/audit-log/constants/audit-terms";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { auditEventsQueryOptions, useExportAuditEvents } from "#app/features/audit-log/api/audit-queries";
 import { AuditEvents } from "#app/features/audit-log/components/audit-events";
-import { AuditFilterBar, NO_CHOICE } from "#app/features/audit-log/components/audit-filters";
+import { AuditFilterBar } from "#app/features/audit-log/components/audit-filters";
+import { NO_CHOICE } from "#app/features/audit-log/constants/audit-terms";
 import { membersQueryOptions } from "#app/features/members";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { formatDate } from "#app/lib/format";

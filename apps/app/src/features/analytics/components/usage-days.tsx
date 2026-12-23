@@ -10,7 +10,7 @@ import { formatBytes, formatViews } from "#app/lib/format";
 
 type Day = OrganizationUsage["daily"][number];
 
-export const USAGE_PAGE_SIZES = [20, 50, 100] as const;
+const USAGE_PAGE_SIZES = [20, 50, 100] as const;
 
 const COLUMNS: readonly Column<Day>[] = [
   { key: "day", header: "Day", cell: (day) => <span className="font-medium">{formatDay(day.day)}</span> },
