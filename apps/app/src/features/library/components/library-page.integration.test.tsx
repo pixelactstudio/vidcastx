@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import type { FolderSummary } from "#app/features/library/types";
 import type { FakeApi, FakeReply } from "#app/test/fake-api";
 import { LibraryPage } from "#app/features/library/components/library-page";
 import { useUpdateVideo } from "#app/features/videos/api/video-mutations";
@@ -103,6 +104,79 @@ function fakeFailures() {
     )
     .on("POST", "/api/v1/videos/:id/retry", reply({ status: "queued", videoId: "vid_b" }));
 }
+
+function subfolder(name: string): FolderSummary {
+  return {
+    id: `fld_${name}`,
+    name,
+    color: "#64748b",
+    coverImageUrl: null,
+    visibility: "private",
+    pinned: false,
+    parentId: null,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    updatedAt: new Date("2026-12-01T10:00:00Z"),
+    videoCount: 0,
+    totalVideoCount: 0,
+    subfolderCount: 0,
+  };
+}
+
+/** A root folder with these folders and videos; the API filters the videos only. */
+function fakeRoot(folders: string[], titles: string[]) {
+  return installFakeApi().on("GET", BROWSE, ({ query }) => {
+    const videos = titles.filter((title) => title.toLowerCase().includes(query.get("q") ?? ""));
+    return reply({
+      folder: null,
+      ancestors: [],
+      folders: folders.map((name) => subfolder(name)),
+      pinnedFolders: [],
+      pinnedVideos: [],
+      videos: videos.map((title) => videoDetail({ id: `vid_${title}`, title })),
+      nextCursor: null,
+      videoCount: videos.length,
+    });
+  });
+}
+
+describe("Library page, filtering by name", () => {
+  test("keeps the focus in the field in a folder that has only folders", async () => {
+    const api = fakeRoot(["Marketing", "Sales"], []);
+    const { user } = await renderLibrary();
+    const field = await screen.findByRole("searchbox", { name: "Filter by name" });
+
+    await user.click(field);
+    await user.keyboard("mark");
+
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("mark");
+    expect(screen.getByText("Marketing")).toBeVisible();
+    expect(screen.queryByText("Sales")).not.toBeInTheDocument();
+
+    await user.keyboard("zz");
+    await waitFor(() => {
+      expect(api.requestsTo("GET", BROWSE).some((request) => request.query.get("q") === "markzz")).toBe(true);
+    });
+    expect(await screen.findByText("Nothing here matches “markzz”")).toBeVisible();
+    expect(field).toHaveFocus();
+  });
+
+  test("does not call a folder empty while the answer to a cleared filter is on its way", async () => {
+    fakeRoot([], ["Keynote"]);
+    const { user } = await renderLibrary();
+    const field = await screen.findByRole("searchbox", { name: "Filter by name" });
+    await user.type(field, "zzz");
+    await waitFor(() => {
+      expect(screen.queryByText("Keynote")).not.toBeInTheDocument();
+    });
+
+    await user.clear(field);
+
+    expect(screen.queryByText("Your library is empty")).not.toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(await screen.findByText("Keynote")).toBeVisible();
+  });
+});
 
 /** Holds the answer to every change of a video until `answer` is called. */
 function holdChanges(api: FakeApi) {

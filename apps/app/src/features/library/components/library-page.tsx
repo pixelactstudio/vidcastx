@@ -89,6 +89,8 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const [allShown, setAllShown] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  /** How many videos the folder has when nothing is filtered; null until the API said. */
+  const [folderVideoCount, setFolderVideoCount] = useState<number | null>(null);
   const searched = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   // The API sorts, filters and pages the videos; the next filter's first page replaces the list once it arrives.
   const browse = useInfiniteQuery({
@@ -106,7 +108,11 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const videoCount = firstPage?.videoCount ?? 0;
   const selection = useSelection(videos.filter((video) => video.canEdit).map((video) => video.id));
   const filtering = query.trim() !== "" || status !== "all";
-  const isEmpty = firstPage !== undefined && !filtering && allFolders.length === 0 && videoCount === 0;
+  // The page may still show the answer to the filter before, so only an answer to no filter counts here.
+  const unfilteredAnswer = firstPage && !browse.isPlaceholderData && searched.trim() === "" && status === "all";
+  if (unfilteredAnswer && folderVideoCount !== videoCount) setFolderVideoCount(videoCount);
+  const hasVideos = folderVideoCount !== 0;
+  const isEmpty = firstPage !== undefined && !filtering && allFolders.length === 0 && !hasVideos;
   const noMatch = firstPage !== undefined && filtering && folders.length === 0 && videos.length === 0;
   const visibility = folder?.defaultVideoPrivate === false ? "public" : "private";
   const folderName = folder?.name ?? null;
@@ -139,6 +145,33 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       view={view}
       onViewChange={onViewChange}
     />
+  );
+
+  // Subfolders and no videos: the folders are the page's one list. A status filter shows videos only.
+  const onlyFolders = layout === "grid" && !hasVideos && status === "all";
+  let mainHeading = { title: "Videos", count: videoCount };
+  if (layout === "list") mainHeading = { title: "Folders and videos", count: folders.length + videoCount };
+  else if (onlyFolders) mainHeading = { title: "Folders", count: folders.length };
+
+  const folderCards = (
+    <>
+      <div className={FOLDER_GRID}>
+        {shownFolders.map((item) => (
+          <FolderCard key={item.id} folder={item} parentName={folderName} canEdit={canEdit} />
+        ))}
+      </div>
+      {folders.length > shownFolders.length ? (
+        <Button
+          variant="ghost"
+          className="self-start"
+          onClick={() => {
+            setAllShown(true);
+          }}
+        >
+          Show all {folders.length.toLocaleString("en-US")} folders
+        </Button>
+      ) : null}
+    </>
   );
 
   const uploadButtons = (
@@ -246,43 +279,35 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         </EmptyState>
       ) : null}
 
-      {layout === "grid" && folders.length > 0 ? (
-        <Section
-          title="Folders"
-          count={folders.length}
-          actions={videoCount === 0 && !filtering ? toolbar : undefined}
-          // Without the toolbar the heading is only as high as its words.
-          className="gap-3 *:first:min-h-0"
-        >
-          <div className={FOLDER_GRID}>
-            {shownFolders.map((item) => (
-              <FolderCard key={item.id} folder={item} parentName={folderName} canEdit={canEdit} />
-            ))}
-          </div>
-          {folders.length > shownFolders.length ? (
-            <Button
-              variant="ghost"
-              className="self-start"
-              onClick={() => {
-                setAllShown(true);
-              }}
-            >
-              Show all {folders.length.toLocaleString("en-US")} folders
-            </Button>
-          ) : null}
+      {layout === "grid" && !onlyFolders && folders.length > 0 ? (
+        // Without the toolbar the heading is only as high as its words.
+        <Section title="Folders" count={folders.length} className="gap-3 *:first:min-h-0">
+          {folderCards}
         </Section>
       ) : null}
 
-      {layout === "grid" && firstPage && !isEmpty && (videoCount > 0 || filtering) ? (
-        <Section title="Videos" count={videoCount} actions={toolbar}>
-          {videos.length > 0 && phone ? (
+      {/* One section for the toolbar, whatever it lists: in another one the field someone types in would be a new one. */}
+      {firstPage && !isEmpty ? (
+        <Section {...mainHeading} actions={toolbar} className={onlyFolders ? "gap-3" : undefined}>
+          {onlyFolders && folders.length > 0 ? folderCards : null}
+          {layout === "list" && (folders.length > 0 || videos.length > 0) ? (
+            <LibraryTable
+              label="Folders and videos"
+              folders={folders}
+              videos={videos}
+              selection={canEdit ? selection : undefined}
+              parentName={folderName}
+              canEdit={canEdit}
+            />
+          ) : null}
+          {layout === "grid" && videos.length > 0 && phone ? (
             <ul aria-label="Videos">
               {videos.map((video) => (
                 <PhoneVideoRow key={video.id} video={video} selection={canEdit ? selection : undefined} />
               ))}
             </ul>
           ) : null}
-          {videos.length > 0 && !phone ? (
+          {layout === "grid" && videos.length > 0 && !phone ? (
             <div className={GRID}>
               {videos.map((video) => (
                 <VideoCard
@@ -304,21 +329,6 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
                 />
               ))}
             </div>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {layout === "list" && firstPage && !isEmpty ? (
-        <Section title="Folders and videos" count={folders.length + videoCount} actions={toolbar}>
-          {folders.length > 0 || videos.length > 0 ? (
-            <LibraryTable
-              label="Folders and videos"
-              folders={folders}
-              videos={videos}
-              selection={canEdit ? selection : undefined}
-              parentName={folderName}
-              canEdit={canEdit}
-            />
           ) : null}
         </Section>
       ) : null}
