@@ -16,7 +16,6 @@ export {
   trashQueryOptions,
   videoCountQueryOptions,
   videoListQueryOptions,
-  videoQueryOptions,
   videoTagsQueryOptions,
 } from "./api/video-queries";
 export { VIDEO_STATUSES, STATUS_LABELS } from "./utils/video-status";
