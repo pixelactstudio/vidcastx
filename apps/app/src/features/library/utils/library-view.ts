@@ -94,9 +94,14 @@ export const VIDEO_TYPE_LABELS = {
   live: "Live recording",
 } as const satisfies Record<VideoType, string>;
 
-/** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
 /** The accessibility filter of the All videos page (MKT-11). */
-export const ACCESS_FILTERS = ["complete", "incomplete", "no-captions", "unreviewed-captions"] as const;
+export const ACCESS_FILTERS = [
+  "complete",
+  "incomplete",
+  "no-captions",
+  "unreviewed-captions",
+  "no-audio-description",
+] as const;
 export type AccessFilter = (typeof ACCESS_FILTERS)[number];
 
 export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
@@ -104,12 +109,14 @@ export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   incomplete: "Not yet accessible",
   "no-captions": "No captions",
   "unreviewed-captions": "Unreviewed captions",
+  "no-audio-description": "Audio description not stated",
 };
 
 /** The list query an accessibility filter asks for. */
 export function accessQuery(filter: AccessFilter | undefined): {
   accessibility?: "complete" | "incomplete";
   captions?: "none" | "auto";
+  audioDescription?: "not_stated";
 } {
   switch (filter) {
     case "complete":
@@ -122,12 +129,16 @@ export function accessQuery(filter: AccessFilter | undefined): {
     case "unreviewed-captions": {
       return { captions: "auto" };
     }
+    case "no-audio-description": {
+      return { audioDescription: "not_stated" };
+    }
     case undefined: {
       return {};
     }
   }
 }
 
+/** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
 export interface AllVideosFilters {
   page: number;
   limit: PageSize;

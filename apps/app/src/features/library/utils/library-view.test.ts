@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createdAfterFor, matchesQuery, pageRangeLabel, sortFolders } from "./library-view";
+import { accessQuery, createdAfterFor, matchesQuery, pageRangeLabel, sortFolders } from "./library-view";
 
 function names(sorted: { name: string }[]) {
   return sorted.map((item) => item.name);
@@ -61,5 +61,11 @@ describe("pageRangeLabel", () => {
   it("handles an empty list and large numbers", () => {
     expect(pageRangeLabel(1, 20, 0)).toBe("0 of 0");
     expect(pageRangeLabel(2, 50, 1200)).toBe("51–100 of 1,200");
+  });
+});
+
+describe("accessQuery", () => {
+  it("asks for the videos whose audio description nobody has stated", () => {
+    expect(accessQuery("no-audio-description")).toEqual({ audioDescription: "not_stated" });
   });
 });

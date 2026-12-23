@@ -1,118 +1,145 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { CheckCircle, XCircle } from "@untitledui/icons";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { DotsVertical, MessageTextSquare01, PlayCircle } from "@untitledui/icons";
 
-import { Badge } from "@vidcastx/ui/components/badge";
 import { Button, buttonVariants } from "@vidcastx/ui/components/button";
-import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
-import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 
-import type {
-  AccessibilityFilter,
-  AccessibilityReport,
-  AccessibilityVideo,
-} from "#app/features/accessibility/api/accessibility-queries";
+import type { AccessibilityVideo } from "#app/features/accessibility/api/accessibility-queries";
+import type { Column } from "#app/components/data-table";
+import { DataTable } from "#app/components/data-table";
 import { ErrorState } from "#app/components/error-state";
+import { ListRow } from "#app/components/list-row";
+import { Section } from "#app/components/section";
+import { Thumbnail } from "#app/components/thumbnail";
 import {
   accessibilityVideosQueryOptions,
   useGenerateCaptions,
 } from "#app/features/accessibility/api/accessibility-queries";
-import { Pager } from "#app/features/library";
+import { audioDescriptionLabel, CAPTIONS_LABELS, missingText } from "#app/features/accessibility/utils/missing";
 import { useActiveOrg, useCanEdit } from "#app/features/organizations";
 
-function CaptionsBadge({ video }: { video: AccessibilityVideo }) {
-  if (video.captions === "none") return <Badge variant="destructive">No captions</Badge>;
-  if (video.captions === "auto") return <Badge variant="warning">Generated · not reviewed</Badge>;
+/** How many the page lists; a phone shows fewer. The rest are on the All videos page. */
+const SHOWN = 7;
+const SHOWN_ON_PHONE = 5;
+
+/** Only a video without captions has something to do from here. */
+function RowMenu({ video }: { video: AccessibilityVideo }) {
+  const { id: orgId } = useActiveOrg();
+  const navigate = useNavigate();
+  const generate = useGenerateCaptions(orgId);
   return (
-    <Badge variant="success">
-      Reviewed · {video.languages} {video.languages === 1 ? "language" : "languages"}
-    </Badge>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${video.title}`} />}>
+        <DotsVertical />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onClick={() => {
+            void navigate({ to: "/videos/$videoId", params: { videoId: video.id } });
+          }}
+        >
+          <PlayCircle />
+          Open video
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={generate.isPending}
+          onClick={() => {
+            generate.mutate(video.id);
+          }}
+        >
+          <MessageTextSquare01 />
+          Generate captions
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function VideoRow({ video }: { video: AccessibilityVideo }) {
+function VideoLink({ video, className }: { video: AccessibilityVideo; className?: string }) {
+  return (
+    <Link to="/videos/$videoId" params={{ videoId: video.id }} className={className}>
+      {video.title}
+    </Link>
+  );
+}
+
+const done = (isDone: boolean) => (isDone ? "text-muted-foreground" : "text-foreground");
+
+function columns(canEdit: boolean): Column<AccessibilityVideo>[] {
+  return [
+    {
+      key: "video",
+      header: "Video",
+      className: "w-full max-w-0",
+      cell: (video) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Thumbnail url={video.thumbnailUrl} />
+          <VideoLink
+            video={video}
+            className="text-foreground focus-visible:ring-ring truncate rounded-xs font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+          />
+        </span>
+      ),
+    },
+    {
+      key: "captions",
+      header: "Captions",
+      cell: (video) => <span className={done(video.captions === "reviewed")}>{CAPTIONS_LABELS[video.captions]}</span>,
+    },
+    {
+      key: "audio-description",
+      header: "Audio description",
+      cell: (video) => (
+        <span className={done(video.audioDescription !== null)}>{audioDescriptionLabel(video.audioDescription)}</span>
+      ),
+    },
+    {
+      key: "views",
+      header: "Views",
+      className: "text-right",
+      cell: (video) => video.views.toLocaleString("en-US"),
+    },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            header: <span className="sr-only">Actions</span>,
+            cell: (video: AccessibilityVideo) => (video.captions === "none" ? <RowMenu video={video} /> : null),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** The most viewed videos that are not yet accessible. */
+export function NotYetAccessible({ count }: { count: number }) {
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanEdit();
-  const generate = useGenerateCaptions(orgId);
-  const page = { to: "/videos/$videoId", params: { videoId: video.id } } as const;
-  return (
-    <TableRow>
-      <TableCell>
-        <Link {...page} className="flex items-center gap-3 font-medium underline-offset-4 hover:underline">
-          <span aria-hidden className="bg-media-placeholder block h-10 w-18 shrink-0 overflow-hidden rounded-md">
-            {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="size-full object-cover" /> : null}
-          </span>
-          <span className="max-w-72 truncate">{video.title}</span>
-        </Link>
-      </TableCell>
-      <TableCell>
-        <CaptionsBadge video={video} />
-      </TableCell>
-      <TableCell>
-        {video.transcript ? (
-          <CheckCircle className="text-success size-4" aria-label="Has a transcript" />
-        ) : (
-          <XCircle className="text-muted-foreground size-4" aria-label="No transcript" />
-        )}
-      </TableCell>
-      <TableCell className="text-muted-foreground text-sm">
-        {video.audioDescription === null ? "Not stated" : "Stated"}
-      </TableCell>
-      <TableCell className="text-right">
-        {video.captions === "none" && canEdit ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={generate.isPending}
-            onClick={() => {
-              generate.mutate(video.id);
-            }}
-          >
-            Generate captions
-          </Button>
-        ) : (
-          <Link
-            {...page}
-            className={buttonVariants({ variant: video.captions === "auto" ? "outline" : "ghost", size: "sm" })}
-          >
-            {video.captions === "auto" ? "Review captions" : "Open"}
-          </Link>
-        )}
-      </TableCell>
-    </TableRow>
+  const list = useQuery(accessibilityVideosQueryOptions(orgId, "attention", 1, { sort: "views", limit: SHOWN }));
+  const videos = list.data?.videos ?? [];
+  const seeAll = (className: string) => (
+    <Link
+      to="/videos"
+      search={{ access: "incomplete", status: "ready" }}
+      className={buttonVariants({ variant: "outline", className: `pointer-coarse:h-11 ${className}` })}
+    >
+      See all {count.toLocaleString("en-US")}
+    </Link>
   );
-}
-
-/** The videos behind the report's numbers, a tab per thing to fix. */
-export function AccessibilityVideos({ report }: { report: AccessibilityReport }) {
-  const { id: orgId } = useActiveOrg();
-  const [{ filter, page }, setShown] = useState<{ filter: AccessibilityFilter; page: number }>({
-    filter: "attention",
-    page: 1,
-  });
-  const list = useQuery(accessibilityVideosQueryOptions(orgId, filter, page));
-  const options = [
-    { value: "attention", label: `Needs attention · ${String(report.total - report.complete)}` },
-    { value: "unreviewed", label: `Not reviewed · ${String(report.captions.auto)}` },
-    { value: "no-captions", label: `No captions · ${String(report.captions.none)}` },
-    { value: "all", label: `All · ${String(report.total)}` },
-  ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="overflow-x-auto">
-        <SegmentedControl<AccessibilityFilter>
-          aria-label="Videos"
-          value={filter}
-          onValueChange={(next) => {
-            setShown({ filter: next, page: 1 });
-          }}
-          options={options}
-        />
-      </div>
-      {list.isPending ? <Skeleton className="h-40 w-full" /> : null}
+    <Section
+      title="Not yet accessible"
+      count={count}
+      description="Most viewed first."
+      actions={seeAll("max-md:hidden")}
+    >
       {list.isError ? (
         <ErrorState
           title="Could not load the videos"
@@ -121,44 +148,26 @@ export function AccessibilityVideos({ report }: { report: AccessibilityReport })
             void list.refetch();
           }}
         />
-      ) : null}
-      {list.data ? (
-        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-          {list.data.videos.length === 0 ? (
-            <p className="text-muted-foreground p-4 text-sm">No videos here.</p>
-          ) : (
-            <Table>
-              <TableHeader className="bg-muted/40">
-                <TableRow>
-                  <TableHead>Video</TableHead>
-                  <TableHead>Captions</TableHead>
-                  <TableHead>Transcript</TableHead>
-                  <TableHead>Audio description</TableHead>
-                  <TableHead className="w-0">
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.data.videos.map((video) => (
-                  <VideoRow key={video.id} video={video} />
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {list.data.total > list.data.pageSize ? (
-            <Pager
-              className="border-t"
-              page={page}
-              limit={list.data.pageSize}
-              total={list.data.total}
-              onPageChange={(next) => {
-                setShown({ filter, page: next });
-              }}
+      ) : (
+        <DataTable
+          label="Not yet accessible"
+          columns={columns(canEdit)}
+          rows={videos}
+          rowKey={(video) => video.id}
+          loading={list.isPending ? SHOWN_ON_PHONE : undefined}
+          phone={(video) => (
+            <ListRow
+              key={video.id}
+              className={videos.indexOf(video) < SHOWN_ON_PHONE ? undefined : "hidden"}
+              lead={<Thumbnail url={video.thumbnailUrl} />}
+              title={<VideoLink video={video} />}
+              description={missingText(video)}
+              end={canEdit && video.captions === "none" ? <RowMenu video={video} /> : null}
             />
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+          )}
+        />
+      )}
+      {seeAll("md:hidden")}
+    </Section>
   );
 }
