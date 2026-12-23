@@ -25,11 +25,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 
   if (!inShell) {
     return (
-      <SignedOutPage
-        icon={AlertCircle}
-        title="Something went wrong"
-        description={description ?? failureReason(error)}
-      >
+      <SignedOutPage icon={AlertCircle} title="Something went wrong" description={description ?? failureReason(error)}>
         <Button size="lg" onClick={retry}>
           Try again
         </Button>

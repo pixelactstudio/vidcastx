@@ -1,7 +1,8 @@
-// @vitest-environment jsdom
-import { Toaster } from "@vidcastx/ui/components/sonner";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+
+// @vitest-environment jsdom
+import { Toaster } from "@vidcastx/ui/components/sonner";
 
 import { SignInForm } from "#app/features/auth/components/sign-in-form";
 import { SignUpForm } from "#app/features/auth/components/sign-up-form";

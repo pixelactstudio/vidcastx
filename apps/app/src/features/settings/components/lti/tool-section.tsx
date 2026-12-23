@@ -1,9 +1,9 @@
-import { env } from "#app/env";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { LtiPlatformList } from "#app/features/settings/api/lti-platforms";
 import { CopyField } from "#app/components/copy-field";
 import { SettingsSection } from "#app/components/settings-section";
+import { env } from "#app/env";
 
 /** The tool's own addresses, to enter in the platform; grey blocks until they are known. */
 export function ToolSection({ tool }: { tool?: LtiPlatformList["tool"] }) {
