@@ -351,9 +351,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$SCAN_SARIF_DIRECTORY"
-          images=()
-          for file in digests/*/digest; do images+=("$REPOSITORY@$(cat "$file")"); done
-          scripts/ci-scan-images.sh "${images[@]}"
+          status=0
+          # digests/digest-<image>-<arch>/digest: each digest holds that one architecture.
+          for file in digests/*/digest; do
+            directory="$(dirname "$file")"
+            SCAN_PLATFORM="linux/${directory##*-}" scripts/ci-scan-images.sh "$REPOSITORY@$(cat "$file")" || status=1
+          done
+          exit "$status"
 
       - name: Upload the scan to code scanning
         if: always() && hashFiles(format('{0}/sarif/*.sarif', runner.temp)) != ''

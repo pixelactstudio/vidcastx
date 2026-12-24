@@ -5,6 +5,8 @@
 # finding does not apply, list it in .trivyignore with the reason. With SCAN_REPORT_ONLY=true such an image is a
 # warning instead of a failure (pull requests, until the images are clean).
 #
+# Trivy looks for linux/amd64 in a registry image. Set SCAN_PLATFORM (linux/arm64) for one that has no amd64 build.
+#
 #   scripts/ci-scan-images.sh <image>...     (local or registry references)
 set -eu
 
@@ -34,7 +36,8 @@ trivy() {
     -v "$docker_config:/root/.docker/config.json:ro" \
     ${SCAN_SARIF_DIRECTORY:+-v "$SCAN_SARIF_DIRECTORY:/sarif"} \
     -w /work \
-    "$trivy_image" image --scanners vuln --ignorefile /work/.trivyignore "$@"
+    "$trivy_image" image --scanners vuln --ignorefile /work/.trivyignore \
+    ${SCAN_PLATFORM:+--platform "$SCAN_PLATFORM"} "$@"
 }
 
 for image in "$@"; do
