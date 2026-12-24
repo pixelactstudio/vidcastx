@@ -64,7 +64,7 @@ Inline suppressions use Oxlint names with a reason: `// oxlint-disable-next-line
 
 Prettier-compatible output: `printWidth: 120`, double quotes, semicolons, `trailingComma: "all"`, `endOfLine: "lf"`. `sortImports` keeps the old group order (package type imports, React, packages; `@vidcastx/*`; `#app/*`; relative), with `node:*` first and `bun`/`bun:*` sorted with packages. `sortTailwindcss` sorts classes in `className`, `cn()` and `cva()`.
 
-Not formatted: `packages/ui/src/components/**` (vendored), `pnpm-lock.yaml`, generated files (`routeTree.gen.ts`, `apps/docs/content/openapi.json`, `.source/`), `turbo/generators/templates/**` (Handlebars) and the vendored skills under `.agents/` and `.claude/skills/`.
+Not formatted: `packages/ui/src/components/**` (vendored), `pnpm-lock.yaml`, generated files (`routeTree.gen.ts`, `apps/docs/content/openapi.json`, `.source/`, release-please's `CHANGELOG.md` and `.release-please-manifest.json`), `turbo/generators/templates/**` (Handlebars) and the vendored skills under `.agents/` and `.claude/skills/`.
 
 ## Tests (Vitest)
 
