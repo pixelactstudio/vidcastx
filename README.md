@@ -44,23 +44,24 @@ The API orchestrates and never touches video bytes. See the [architecture docs](
 
 You need Docker with Compose, `git` and `openssl`.
 
-No release is published yet: there is no `vX.Y.Z` tag and no release image on ghcr.io. Until v1 is out, build the images from the `dev` branch:
+Each release is a `vX.Y.Z` tag with images (amd64 and arm64) on `ghcr.io/pixelactstudio`:
 
 ```bash
-# 1. Get the code
-git clone --branch dev https://github.com/pixelactstudio/vidcastx.git
+# 1. Get the newest release
+git clone https://github.com/pixelactstudio/vidcastx.git
 cd vidcastx
+git checkout "$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
 
 # 2. Create the configuration and fill in the secrets (see the comments in prod.env.example;
-#    `openssl rand -hex 32` makes a good one). Keep VIDCASTX_TAG=local: it builds the images here.
+#    `openssl rand -hex 32` makes a good one). Set VIDCASTX_TAG to the release's version, such as 0.1.0.
 cp prod.env.example prod.env
 $EDITOR prod.env
 
-# 3. Build the images and start everything
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
+# 3. Pull the images and start everything
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 ```
 
-Once a release exists, check out its tag, set `VIDCASTX_TAG` to its version and drop `--build`: the images (amd64 and arm64) are then pulled from `ghcr.io/pixelactstudio`. The [install guide](apps/docs/content/docs/self-hosting/install.mdx) has both paths.
+To build the images from your checkout instead, keep `VIDCASTX_TAG=local` and start with `up -d --build`. The [install guide](apps/docs/content/docs/self-hosting/install.mdx) has both paths.
 
 The web app is at <http://localhost:4000> and the API at <http://localhost:4001>. For a real deployment, put a reverse proxy with TLS in front and serve the web app and the API on one host name (`/api/*` to the API, the rest to the web app): with two host names, signing in loops. The [self-hosting guide](apps/docs/content/docs/self-hosting/index.mdx) explains every variable, `S3_PUBLIC_ENDPOINT`, live streaming, managed databases, upgrades and backups.
 

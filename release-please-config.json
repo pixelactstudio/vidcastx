@@ -15,6 +15,7 @@
       "package-name": "@vidcastx/player",
       "component": "player",
       "include-component-in-tag": true,
+      "initial-version": "0.1.0",
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true
     }
