@@ -2,10 +2,10 @@
 
 ## Supported Versions
 
-| Version                                 | Security fixes                                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Newest release (`vX.Y.Z` tag)           | Yes, in a new patch release.                                                                              |
-| Older releases                          | No. Upgrade to the newest release.                                                                        |
+| Version                       | Security fixes                     |
+| ----------------------------- | ---------------------------------- |
+| Newest release (`vX.Y.Z` tag) | Yes, in a new patch release.       |
+| Older releases                | No. Upgrade to the newest release. |
 
 Once v1.0.0 is out, the newest minor release of the newest major gets fixes. A change to this window is announced in the release notes.
 
