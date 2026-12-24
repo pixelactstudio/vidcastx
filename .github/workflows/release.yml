@@ -6,7 +6,8 @@
 # The release PR is opened with GITHUB_TOKEN, and the repo's approval
 # policy treats github-actions[bot] as a first-time contributor, so its
 # CI runs wait in "action_required". To release: open the PR, click
-# "Approve workflows to run", wait for CI, approve the PR and merge.
+# "Approve workflows to run" (or close and reopen the PR, which starts them
+# as you), wait for CI, approve the PR and merge.
 #
 # Merging the release PR also publishes the release's images to ghcr.io
 # (release-images.yml). A tag created with GITHUB_TOKEN starts no workflow
