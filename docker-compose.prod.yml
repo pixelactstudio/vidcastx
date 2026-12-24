@@ -5,8 +5,7 @@
 #
 # The Vidcastx images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
 # VIDCASTX_TAG in prod.env picks the release, and `latest` is the newest one. To build them from this
-# checkout instead, set VIDCASTX_TAG=local and add --build to the command above: until the first release is
-# published that is the only way. VIDCASTX_REGISTRY points the images at a mirror or a fork.
+# checkout instead, set VIDCASTX_TAG=local and add --build to the command above. VIDCASTX_REGISTRY points the images at a mirror or a fork.
 #
 # The web app and the API must share one host name (a reverse proxy sends /api/* to the API and the rest
 # to the web app): APP_URL and API_PUBLIC_URL with different host names make signing in loop.
