@@ -1,6 +1,6 @@
 {
   "name": "@vidcastx/player",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Vidcastx video player: a web component and a React wrapper on Video.js v10, with chapters, storyboard previews, captions and quality menus.",
   "keywords": [
     "vidcastx",
