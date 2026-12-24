@@ -381,7 +381,11 @@ describe("the published images", () => {
     const scan = release.indexOf("scripts/ci-scan-images.sh");
     const tagging = release.indexOf("docker buildx imagetools create");
     assert.ok(scan !== -1 && tagging !== -1 && scan < tagging, "the release scans each image before tagging it");
-    assert.match(release, /SCAN_PLATFORM="linux\/\$\{directory##\*-\}"/, "each image is scanned as its own architecture");
+    assert.match(
+      release,
+      /SCAN_PLATFORM="linux\/\$\{directory##\*-\}"/,
+      "each image is scanned as its own architecture",
+    );
     assert.match(release, /cosign sign --yes "\$REPOSITORY@\$digest"/);
     assert.match(await readRepositoryFile(".github/workflows/ci.yml"), /scripts\/ci-scan-images\.sh/);
   });
