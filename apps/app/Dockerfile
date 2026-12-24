@@ -8,7 +8,7 @@
 # (VITE_APP_URL, VITE_API_URL, VITE_DOCS_URL) and the server settings (API_URL, PORT) are read when the
 # container starts; the server hands the addresses to the browser in each page (src/env.ts).
 
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim
 ARG PNPM_VERSION=11.15.0
 ARG TURBO_VERSION=2.11.2
 
