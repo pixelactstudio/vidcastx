@@ -104,7 +104,8 @@ describe("MCP server", () => {
       const found = z
         .object({ results: z.array(z.object({ videoId: z.string(), startSeconds: z.number() })) })
         .parse(result.structuredContent);
-      return found.results.length > 0 ? found.results : null;
+      // The text match (at 3 s) answers as soon as the transcript is saved, before its passage (from 0 s) is embedded.
+      return found.results.some((hit) => hit.startSeconds === 0) ? found.results : null;
     });
     expect(hits[0]).toEqual(expect.objectContaining({ videoId, startSeconds: 0 }));
   });
