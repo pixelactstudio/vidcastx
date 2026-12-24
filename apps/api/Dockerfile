@@ -8,7 +8,7 @@
 #   /app/index    the API (default)
 #   /app/migrate  applies pending migrations and exits (the compose `migrate` service runs it)
 
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim
 ARG BUN_IMAGE=oven/bun:1.4.5-debian
 ARG RUNTIME_IMAGE=debian:trixie-slim
 ARG PNPM_VERSION=11.15.0

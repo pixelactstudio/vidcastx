@@ -12,7 +12,7 @@
 #   WebRTC playback on (`src/stack.ts` starts the `live` profile, MediaMTX, with this overlay).
 services:
   fakes:
-    image: node:24.21.0-bookworm-slim
+    image: node:24.24.0-bookworm-slim
     command: ["node", "/fakes/fake-services.ts"]
     volumes:
       - ./apps/system/src/fakes:/fakes:ro

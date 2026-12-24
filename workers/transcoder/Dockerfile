@@ -4,7 +4,7 @@
 # Build from the repository root:
 #   docker build -f workers/transcoder/Dockerfile -t vidcastx-transcoder .
 
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim
 ARG PNPM_VERSION=11.15.0
 ARG TURBO_VERSION=2.11.2
 
