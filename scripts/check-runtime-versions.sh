@@ -27,7 +27,7 @@ read_version_file() {
   sed -n '1{s/^[[:space:]]*//;s/[[:space:]]*$//;p;}' "$1"
 }
 
-# Prints "<file>:<line>:<version>" for every image reference such as node:24.21.0-bookworm-slim.
+# Prints "<file>:<line>:<version>" for every image reference such as node:24.24.0-bookworm-slim.
 image_tags() {
   image="$1"
   shift
@@ -63,7 +63,7 @@ turbo_version="$(sed -nE 's/^  turbo@([0-9][^:(]*):$/\1/p' pnpm-lock.yaml | head
 
 case "$node_version" in
   [0-9]*.[0-9]*.[0-9]*) ;;
-  *) fail .node-version "must hold an exact version such as 24.21.0, found '$node_version'." ;;
+  *) fail .node-version "must hold an exact version such as 24.24.0, found '$node_version'." ;;
 esac
 case "$bun_version" in
   [0-9]*.[0-9]*.[0-9]*) ;;
