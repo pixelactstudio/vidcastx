@@ -1,0 +1,1 @@
+ALTER TABLE "video" ADD COLUMN "requeue_count" integer DEFAULT 0 NOT NULL;

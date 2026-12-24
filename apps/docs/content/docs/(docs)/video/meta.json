@@ -1,0 +1,28 @@
+{
+  "title": "Video",
+  "defaultOpen": false,
+  "pages": [
+    "videos",
+    "uploads",
+    "transcoding",
+    "watermarks",
+    "audio",
+    "playback",
+    "signed-playback",
+    "viewer-access",
+    "player",
+    "downloads",
+    "images",
+    "clips-and-replacing",
+    "captions",
+    "accessibility",
+    "ai",
+    "search",
+    "playlists",
+    "folders-and-trash",
+    "views",
+    "viewer-progress",
+    "abuse-reports",
+    "analytics"
+  ]
+}

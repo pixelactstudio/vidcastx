@@ -1,0 +1,84 @@
+---
+title: Members and organization
+description: Invite people to an organization, set their roles and folder access, cancel invitations, rename the organization, require two-factor sign-in, add email domains, read the audit log, manage child organizations or delete it.
+---
+
+An organization's videos, live streams, API keys and webhooks are shared by its members, and each member's role decides what they can change. **Members** (sidebar, **Settings**) manages the people; **Organization** manages the organization itself. For how organizations and roles work across the API, see [Organizations](/docs/organizations) and [Authentication](/docs/authentication).
+
+## The members page
+
+![The members page with nine members, their roles, folders and join dates, and a tab for invitations](/images/dashboard/members.webp)
+
+Every member can see who is in the organization: each person's name and email (with **(you)** next to yours), their **Role** and when they **Joined**. **Search by name or email** and **All roles** narrow the list. The **Invitations** tab holds the invitations nobody has accepted yet.
+
+Owners and admins can also:
+
+- change a member's role with the menu in the **Role** column,
+- remove a member with **Remove from organization** in the row's menu, after confirming. The person loses access to the organization's videos; what they uploaded stays.
+
+Owners and admins also see a **Two-factor** column, saying who has two-factor sign-in on, and a **Folders** column. **Everything** means the person sees the whole library; **Limited** says which or how many folders they see. To change it, choose **Folder access** in the row's menu: turn on **Limit to chosen folders**, tick the folders and choose **Save access**. A limited person sees only those folders and the folders inside them; videos outside any folder are hidden from them. Owners and admins always see everything. See [Folder access](/docs/organizations#folder-access).
+
+Some rows have no menus: admins cannot change or remove owners, and nobody can change their own role or remove themselves (use [Leave organization](/docs/dashboard/account#leaving-an-organization) instead). You can give a role up to your own and no higher, so an admin can make admins but not owners.
+
+## Inviting people
+
+![The Invite people dialog with an email address and the four roles](/images/dashboard/invite-member.webp)
+
+Owners and admins choose **Invite people**, enter the person's **Email**, pick a **Role** (the dialog says what each role can do) and choose **Send invitation**. For a member or viewer, **Limit to chosen folders** gives them only the folders you tick (and the folders inside them) from the moment they accept. Vidcastx emails them a link that works for 48 hours. **Invitation created** then shows the same link, so you can also send it yourself. If the server has no email set up, nothing is emailed: the page says so, and copying the link is the way to invite; see [Email](/docs/self-hosting/email).
+
+The **Invitations** tab lists the invitations not yet accepted, with the **Email** and who sent it, the **Role** (with the folders it is limited to) and until when it is valid. **Copy link** copies an invitation's link. The row's menu has **Send again**, which emails it again and gives it another 48 hours, and **Cancel invitation**, which stops its link working. An invitation past its date shows **Expired**, with **Invite again**.
+
+## Accepting an invitation
+
+The invitation link opens **You have been invited**. Sign in, or create an account, with the email address the invitation was sent to, and you come straight back to the invitation.
+
+Signed in, you see **Join** and the organization's name, who invited you and with what role. **Accept invitation** adds you to the organization and opens **Home**; **Decline** turns it down.
+
+| Message                                          | What to do                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| **This invitation is for another email address** | You are signed in with another address. **Sign out and use another account**, then sign in with the invited one. |
+| **This invitation is no longer valid**           | It expired, was cancelled or was already used. Ask for a new invitation.                                         |
+
+## Roles
+
+What each role can do in the dashboard:
+
+| Action                                                                                                     | Viewer |      Member      |       Admin        | Owner |
+| ---------------------------------------------------------------------------------------------------------- | :----: | :--------------: | :----------------: | :---: |
+| Browse, search, watch, share with a link                                                                   |  Yes   |       Yes        |        Yes         |  Yes  |
+| Upload, create and move folders                                                                            |   No   |       Yes        |        Yes         |  Yes  |
+| Edit a video's details, visibility and folder, pin it                                                      |   No   | Own uploads only |        Yes         |  Yes  |
+| Restore videos from the trash                                                                              |   No   |        No        |        Yes         |  Yes  |
+| Create live streams and watch their preview                                                                |   No   |       Yes        |        Yes         |  Yes  |
+| Move videos to the trash, delete them permanently, delete folders, empty the trash                         |   No   |        No        |        Yes         |  Yes  |
+| Upload, translate and delete captions; re-run AI; generate a storyboard                                    |   No   |        No        |        Yes         |  Yes  |
+| Edit live stream settings, reset keys, end, disable or delete streams, simulcast, go live from the browser |   No   |        No        |        Yes         |  Yes  |
+| Manage API keys and webhooks                                                                               |   No   |        No        |        Yes         |  Yes  |
+| Invite people, change roles, set folder access, remove members                                             |   No   |        No        | Yes, except owners |  Yes  |
+| Rename the organization, change its slug, email domains and two-factor requirement                         |   No   |        No        |        Yes         |  Yes  |
+| Read the audit log, manage child organizations                                                             |   No   |        No        |        Yes         |  Yes  |
+| Delete the organization                                                                                    |   No   |        No        |         No         |  Yes  |
+
+## Organization settings
+
+![The organization settings page with the General, Your membership and Delete organization sections](/images/dashboard/organization.webp)
+
+**Organization** (sidebar, **Settings**), or **Organization settings** in the account menu at the top right, has these sections.
+
+**General** holds the **Organization name** (up to 100 characters) and the **Slug**: 2 to 48 lowercase letters, digits and dashes, unique across this install. Owners and admins edit them and choose **Save changes**; members see them read-only. Members see the new name right away. The section also shows the **Organization ID** with a copy button, for use with the API.
+
+**Two-factor sign-in** (owners and admins) says how many members have not set it up, and has **Require it for every member**. You can turn it on only once your own account has [two-factor sign-in](/docs/dashboard/account#two-factor-authentication). See [Require two-factor sign-in](/docs/organizations#require-two-factor-sign-in).
+
+**Email domains** (owners and admins) lists the domains whose new accounts join the organization. Choose **Add domain**, enter the **Domain** and the role people join as (**Member** or **Viewer**). Add the TXT record shown (copy its **Name** and **Value**) at your DNS provider, then choose **Verify**. The role menu changes the role for people who join later; **Remove domain** in the row's menu stops new people from joining. See [Email domains](/docs/organizations#email-domains).
+
+**Your membership** shows your role and has **Leave organization** (see [Account settings](/docs/dashboard/account#leaving-an-organization)).
+
+**Delete the organization** is shown to owners only. It asks you to type the organization's name to confirm. Every member loses access at once, and the organization, with its videos, live streams, API keys and webhooks, is removed for good after 30 days. The dashboard then switches you to another of your organizations, or asks you to create one.
+
+## Audit log
+
+**Audit log** (sidebar, **Settings**, owners and admins) lists who changed what, newest first: the time, who did it (a person, an API key or the instance administrator) and from which IP address, the action, and what it changed. Filter by area (**Everything**, members, API keys, webhooks, videos and so on), by an exact action such as `member.role_changed`, by time and by person. **Load older events** shows the next 50. **Export CSV** downloads the filtered events, at most 10,000. See [Audit log](/docs/audit-log).
+
+## Child organizations
+
+**Child organizations** (sidebar, **Settings**, owners and admins) lists the organizations under this one, with their status, members, videos and storage used (measured hourly). **New organization** creates one: you become its owner, and this organization's owners and admins act in it as admins. The row's menu has **Open**, which switches to it, **Rename** and **Delete organization**, which deletes it (after 30 days, like any organization). A child organization cannot have children of its own. See [Child organizations](/docs/organizations#child-organizations).

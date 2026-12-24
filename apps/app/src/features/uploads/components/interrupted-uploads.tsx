@@ -1,0 +1,67 @@
+import { useRef, useState } from "react";
+import { PauseCircle } from "@untitledui/icons";
+
+import { Button } from "@vidcastx/ui/components/button";
+
+import type { ResumableUpload } from "#app/features/uploads/utils/upload-resume";
+import { resumeFromFile } from "#app/features/uploads/api/resume-from-file";
+import { discardInterrupted } from "#app/features/uploads/api/upload-manager";
+import { ACCEPT_ATTRIBUTE } from "#app/features/uploads/utils/upload-request";
+import { reportFailure } from "#app/lib/error-notice";
+
+function InterruptedUpload({ upload }: { upload: ResumableUpload }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(file: File) {
+    setBusy(true);
+    await resumeFromFile(upload, file);
+    setBusy(false);
+  }
+
+  async function onDiscard() {
+    setBusy(true);
+    try {
+      await discardInterrupted(upload);
+    } catch (error) {
+      reportFailure("Could not discard the upload")(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex items-start gap-3 py-2 pr-3 pl-4">
+      <PauseCircle className="text-warning size-5 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-sm font-medium">{upload.title}</p>
+        <p className="text-muted-foreground text-xs">Interrupted. Choose {upload.filename} to resume.</p>
+        <div className="mt-2 flex gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept={ACCEPT_ATTRIBUTE}
+            className="hidden"
+            aria-label={`Choose ${upload.filename} to resume ${upload.title}`}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void onFile(file);
+            }}
+          />
+          <Button variant="outline" size="xs" disabled={busy} onClick={() => input.current?.click()}>
+            Resume
+          </Button>
+          <Button variant="ghost" size="xs" disabled={busy} onClick={() => void onDiscard()}>
+            Discard
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Uploads a refresh, a closed tab or a lost connection interrupted: resume with the same file, or discard. */
+export function InterruptedUploads({ uploads }: { uploads: readonly ResumableUpload[] }) {
+  return uploads.map((upload) => <InterruptedUpload key={upload.videoId} upload={upload} />);
+}

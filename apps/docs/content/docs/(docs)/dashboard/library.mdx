@@ -1,0 +1,131 @@
+---
+title: Library and folders
+description: Browse, sort and filter your videos, organize them in nested folders, act on many at once, and restore videos from the trash.
+---
+
+The **Library** (sidebar, **Media**, **Library**) shows the organization's folders and videos one folder at a time. **All videos** lists every video in one table, and **Trash** holds the videos that were moved out. Every member can browse, upload, create folders and move things around; moving videos to the trash, restoring them and deleting are for owners and admins. For what folders and the trash mean on the API side, see [Folders and trash](/docs/video/folders-and-trash).
+
+## Grid and list views
+
+![The library in grid view, with seven folders above six videos](/images/dashboard/library-grid.webp)
+
+The library opens in a grid: folders first, then videos. A video card shows the poster, the duration, the upload date and either the view count or, for a private video, a lock and **Private**. Hover a ready video to play its short preview.
+
+The toggle at the right of the toolbar switches to the list view, a table with the columns **Name**, **Status**, **Duration**, **Views**, **Visibility** and **Created**. Folders come first, with **Folder** in the status column.
+
+![The library in list view, with folders and videos in one table](/images/dashboard/library-list.webp)
+
+The toolbar also has:
+
+- **Filter this folder**, which keeps the folders and videos whose name contains what you type, in the folder you are looking at.
+- A status filter: **All**, **Ready**, **In progress** (uploaded, queued, starting or processing) and **Failed**. Choosing a status hides the folders.
+- A sort menu: **Newest first**, **Oldest first**, by name from A to Z, **Most viewed** and **Longest first**. Folders have no views or duration, so those two sorts order folders by name.
+
+Pinned folders and videos always come first, whatever the sort. The view and the sort are part of the page address, so they stay as you open other folders and survive a reload.
+
+A folder shows its first 50 videos; **Load more** at the bottom, next to the count of how many are shown, fetches the next 50. The filter, the status and the sort run on the server, so they cover every video in the folder, not only the loaded ones. While a video on the page is still processing, the page refreshes the loaded videos every few seconds until it is done.
+
+## Folders
+
+![The Exhibition films folder with its description, four folders inside it and its videos](/images/dashboard/folder.webp)
+
+Click a folder to open it. The breadcrumbs above the title (**Library**, then each parent folder) take you back up. Folders nest: a folder can hold videos and other folders.
+
+To create a folder, choose **New folder** in the library header (or **New**, **New folder** in the top bar, or <kbd>Shift</kbd> <kbd>N</kbd>). Give it a name of up to 60 characters and choose **Create folder**. It is created inside the folder you are looking at.
+
+Each folder shows its color, its name, a pin when pinned, and how many videos and folders it holds. Its **⋮** menu has:
+
+| Item                           | What it does                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| **Pin to the top** / **Unpin** | Pinned folders come first in their parent folder.                                                                         |
+| **Settings**                   | Opens the folder settings below.                                                                                          |
+| **Rename**                     | Changes the name.                                                                                                         |
+| **Move to folder**             | Moves the folder, with everything in it, into another folder or back to the library root.                                 |
+| **Delete folder**              | Owners and admins only. Deletes the folder; its folders and videos move up to the folder it was in (or the library root). |
+
+To pick a destination when moving, open folders in the dialog until you are in the right one, then choose **Move here**.
+
+### Folder settings
+
+![The Folder settings dialog with the name, description, color, New videos start private and Pin to the top](/images/dashboard/folder-settings.webp)
+
+Inside a folder, **Folder settings** in the header opens the same dialog as **Settings** in the folder's menu:
+
+| Field                        | Meaning                                                                                                                                                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                     | The folder's name.                                                                                                                                                                                                                      |
+| **Description**              | Up to 280 characters, shown under the folder's title.                                                                                                                                                                                   |
+| **Color**                    | Slate, Red, Orange, Yellow, Green, Blue, Indigo or Pink. Colors the folder's icon.                                                                                                                                                      |
+| **New videos start private** | On by default. Videos created in this folder start private; with it off, they start public. In the dashboard, **Visibility** in the upload dialog starts there; through the API and MCP, a video without its own `visibility` takes it. |
+| **Pin to the top**           | Same as **Pin to the top** in the menu.                                                                                                                                                                                                 |
+
+A video's own visibility decides who can play it. See [The video page](/docs/dashboard/video-page#details) and [Signed playback](/docs/video/signed-playback).
+
+## Acting on one video
+
+Each video and each table row has a **⋮** menu:
+
+| Item                           | What it does                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Open**                       | Opens the [video page](/docs/dashboard/video-page).                                         |
+| **Pin to the top** / **Unpin** | Pinned videos come first in their folder.                                                   |
+| **Move to folder**             | Moves the video to another folder.                                                          |
+| **Copy video ID**              | Copies the `vid_…` ID for use with the API.                                                 |
+| **Move to trash**              | Owners and admins only. The video stops playing at once; you can restore it from the trash. |
+
+## Selecting several videos
+
+![Two videos selected, with a bar at the bottom offering Move, Visibility, Pin, Unpin and Move to trash](/images/dashboard/library-selection.webp)
+
+Tick the checkbox on a video (it shows on hover) or on a row to select it, or tick the box at the top of the table to select every video shown. Folders cannot be selected. A bar at the bottom of the screen shows how many videos you selected and what you can do with them:
+
+| Action             | What it does                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| **Move**           | Moves them all to one folder.                                                            |
+| **Visibility**     | Sets them all to **Public** (anyone with the link) or **Private** (needs a signed link). |
+| **Pin**, **Unpin** | Pins or unpins them all.                                                                 |
+| **Move to trash**  | Owners and admins only. Moves them all to the trash after you confirm.                   |
+| **⋮**              | **Add to playlist** and **Download**.                                                    |
+| **×**              | Clears the selection.                                                                    |
+
+On a phone, the bar keeps **Move** and **Trash**; the rest is in **⋮**. The same bar works on **All videos**. The dashboard sends one request per video, six at a time, and a message says how many worked and how many did not. **Empty trash** works the same way.
+
+## Dropping files on the library
+
+Drag video files from your computer anywhere onto the library page. The page shows **Drop to upload to** and the folder's name, and the files upload into the folder you are looking at, with that folder's default visibility. Files that are not videos are skipped, and a message says how many. See [Uploading](/docs/dashboard/uploading) for what happens next.
+
+## All videos
+
+![All videos as a table, with a title search and filters for status, time, tag, accessibility, external ID and type](/images/dashboard/all-videos.webp)
+
+**All videos** lists every video in the organization, across folders, newest first. It opens as a table; the toggle at the right switches to a grid. **Search titles** and the filters run on the server, so they cover the whole organization:
+
+| Filter        | Options                                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | **Any status**, or one of Draft, Uploaded, Queued, Starting, Processing, Ready and Failed.                                                                 |
+| Created       | **Any time**, **Last 24 hours**, **Last 7 days** or **Last 30 days**.                                                                                      |
+| Tag           | **Any tag**, or one of the organization's tags.                                                                                                            |
+| Accessibility | **Any accessibility**, **Accessible**, **Not yet accessible**, **No captions** or **Unreviewed captions**. See [Accessibility](/docs/video/accessibility). |
+| External ID   | Type the ID you gave a video (see [Your own data](/docs/dashboard/video-page#your-own-data)) and choose **Apply**.                                         |
+| Type          | **Any type**, **On-demand** or **Live recording**.                                                                                                         |
+
+**Clear filters** resets them. At the bottom you see how many videos match, can show 20, 50 or 100 per page, and move to the previous or next page. The filters and the page are part of the address, so you can bookmark a filtered list or send it to a teammate.
+
+[Video statuses](/docs/dashboard/uploading#processing-states) explains each status.
+
+## Trash
+
+![The trash with two videos, each showing when it was trashed and how many days remain before deletion](/images/dashboard/trash.webp)
+
+A trashed video stops playing, leaves the library and is left out of search. The **Trash** page lists trashed videos with the columns **Name**, **Duration**, **Trashed** and **Deleted for good**, which counts down the days left. After 30 days (or the number set in [Defaults](/docs/dashboard/defaults)), Vidcastx deletes the video and every stored file for good.
+
+Owners and admins can act on the trash. Members see the list only.
+
+| Action                 | What it does                                                              |
+| ---------------------- | ------------------------------------------------------------------------- |
+| **Restore** (on a row) | Puts the video back in the library; it plays again.                       |
+| **Restore all**        | Restores every video in the trash, after you confirm.                     |
+| Trash icon (on a row)  | Deletes that video permanently, after you confirm. This cannot be undone. |
+| **Empty trash**        | Deletes every video in the trash permanently, after you confirm.          |
+
+You can also select rows and restore them or delete them permanently in the bar at the bottom. Opening a trashed video shows **This video is in the trash** with **Restore** and **Delete permanently**.

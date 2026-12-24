@@ -1,4 +1,3 @@
 {
-  "title": "VidcastX",
-  "pages": ["index", "getting-started", "architecture", "development", "contributing"]
+  "pages": ["(docs)", "self-hosting", "api-reference", "guides", "architecture", "contributing"]
 }

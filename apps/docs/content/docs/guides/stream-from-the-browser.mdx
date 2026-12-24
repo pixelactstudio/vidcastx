@@ -1,0 +1,233 @@
+---
+title: Stream from the browser
+description: Let users go live from a web page with their camera or screen over WebRTC (WHIP), using a short-lived publish token instead of the stream key.
+---
+
+A browser can publish to a live stream without OBS: it sends its camera, microphone or screen over WebRTC to the stream's WHIP endpoint. Your server mints a publish token for the stream, so neither the stream key nor your API key reaches the page. Viewers watch the result over HLS like any other live stream, and the session is recorded the same way.
+
+## Before you start
+
+You need:
+
+- A Vidcastx install with live streaming and WebRTC on. The operator sets `MEDIAMTX_WEBRTC_URL` (or `webrtcPort` per server in `LIVE_INGEST_SERVERS`), lists the public addresses in `LIVE_WEBRTC_HOSTS`, and opens UDP port `LIVE_WEBRTC_UDP_PORT` (8189 by default). See [Live streaming setup](/docs/self-hosting/live).
+- A live stream in `standard` mode (the default). Passthrough streams cannot take WebRTC, because browsers send Opus audio that only the re-encoding ladder can turn into HLS. [Go live with OBS](/docs/guides/go-live-with-obs) shows how to create one.
+- An organization API key (`vcx_live_…`) on your server, and a Node 22 server. The example uses [Express](https://expressjs.com) 5: `npm install express`.
+- A page served over HTTPS (or from `localhost`): browsers only give camera and microphone access to secure pages.
+
+<Steps>
+<Step>
+
+### Mint a publish token on your server
+
+`POST /api/v1/live-streams/{id}/publish-token` returns everything the browser needs:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/publish-token" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "ttlSeconds": 300 }'
+```
+
+```json
+{
+  "token": "eyJ…",
+  "expiresAt": "2026-12-12T16:05:00.000Z",
+  "whipUrl": "https://videos.example.com/api/v1/whip/ls_V1StGXR8Z5jdHi6BmyT2a",
+  "iceServers": [{ "urls": ["turn:turn.example.com:3478?transport=udp"], "username": "...", "credential": "..." }]
+}
+```
+
+The token publishes only to this stream, only over WebRTC, and only starts a session before `expiresAt` (`ttlSeconds` from 30 to 3,600, 5 minutes by default). A session that started keeps going after the token expires. Resetting the stream key voids every token. `iceServers` lists the TURN servers the operator set up, and is empty without them.
+
+Wrap it in a route that checks your own user:
+
+```ts title="server.ts"
+import express from "express";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+
+const app = express();
+
+app.post("/api/live/:streamId/publish-token", async (req, res) => {
+  // Check your own session here: is this user allowed to broadcast on this stream?
+  const response = await fetch(
+    `${API_URL}/api/v1/live-streams/${encodeURIComponent(req.params.streamId)}/publish-token`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ttlSeconds: 120 }),
+    },
+  );
+  const body = await response.json();
+  if (!response.ok) {
+    console.error("Vidcastx refused a publish token", body);
+    res.status(response.status === 409 ? 409 : 502).json({ error: body.error });
+    return;
+  }
+  res.json({ token: body.token, whipUrl: body.whipUrl, iceServers: body.iceServers });
+});
+
+app.listen(3000);
+```
+
+</Step>
+<Step>
+
+### Publish from the page
+
+The browser creates a WebRTC connection with one send-only track per camera and microphone track, sends its offer to `whipUrl` with the token, and applies the answer. This client waits until ICE gathering finishes (up to 5 seconds), so the whole exchange is one request:
+
+```ts title="whip.ts"
+export interface PublishTarget {
+  token: string;
+  whipUrl: string;
+  iceServers: RTCIceServer[];
+}
+
+/** The WHIP endpoint refused the offer. */
+export class WhipError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "WhipError";
+    this.status = status;
+  }
+}
+
+function iceGatheringComplete(peer: RTCPeerConnection, timeoutMs = 5000): Promise<void> {
+  if (peer.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      peer.removeEventListener("icegatheringstatechange", onChange);
+      resolve();
+    };
+    const onChange = () => {
+      if (peer.iceGatheringState === "complete") done();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    peer.addEventListener("icegatheringstatechange", onChange);
+  });
+}
+
+/** H.264 first: every browser has it and the live worker decodes it cheaply. */
+function h264First(): RTCRtpCodec[] {
+  const codecs = RTCRtpSender.getCapabilities("video")?.codecs ?? [];
+  const isH264 = (codec: RTCRtpCodec) => codec.mimeType.toLowerCase() === "video/h264";
+  return [...codecs.filter(isH264), ...codecs.filter((codec) => !isH264(codec))];
+}
+
+/** Publish `media` to the stream. Resolves with a function that stops the broadcast. */
+export async function publish(media: MediaStream, target: PublishTarget): Promise<() => Promise<void>> {
+  const peer = new RTCPeerConnection({ iceServers: target.iceServers });
+  const codecs = h264First();
+  for (const track of media.getTracks()) {
+    // Keep the resolution and give up frame rate when bandwidth is short.
+    if (track.kind === "video") track.contentHint = "detail";
+    const transceiver = peer.addTransceiver(track, { direction: "sendonly", streams: [media] });
+    if (track.kind === "video" && codecs.length > 0) transceiver.setCodecPreferences(codecs);
+  }
+
+  await peer.setLocalDescription(await peer.createOffer());
+  await iceGatheringComplete(peer);
+
+  const response = await fetch(target.whipUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/sdp", Authorization: `Bearer ${target.token}` },
+    body: peer.localDescription?.sdp ?? "",
+  });
+  if (response.status !== 201) {
+    peer.close();
+    throw new WhipError(response.status, await response.text());
+  }
+  const location = response.headers.get("Location");
+  const sessionUrl = location ? new URL(location, target.whipUrl).toString() : null;
+  await peer.setRemoteDescription({ type: "answer", sdp: await response.text() });
+
+  return async () => {
+    peer.close();
+    for (const track of media.getTracks()) track.stop();
+    if (sessionUrl) await fetch(sessionUrl, { method: "DELETE" });
+  };
+}
+```
+
+Wire it to the page:
+
+```html title="index.html"
+<video id="preview" autoplay muted playsinline></video>
+<button id="start">Go live</button>
+<button id="stop" disabled>Stop</button>
+```
+
+```ts title="main.ts"
+import { publish, WhipError } from "./whip";
+
+const STREAM_ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
+const preview = document.querySelector<HTMLVideoElement>("#preview");
+const startButton = document.querySelector<HTMLButtonElement>("#start");
+const stopButton = document.querySelector<HTMLButtonElement>("#stop");
+let stopBroadcast: (() => Promise<void>) | null = null;
+
+startButton?.addEventListener("click", async () => {
+  if (!preview || !stopButton) return;
+  startButton.disabled = true;
+  try {
+    const media = await navigator.mediaDevices.getUserMedia({
+      video: { width: 1280, height: 720, frameRate: 30 },
+      audio: true,
+    });
+    preview.srcObject = media;
+
+    const response = await fetch(`/api/live/${STREAM_ID}/publish-token`, { method: "POST" });
+    if (!response.ok) throw new Error(`could not get a publish token: ${response.status}`);
+    stopBroadcast = await publish(media, await response.json());
+    stopButton.disabled = false;
+  } catch (error) {
+    startButton.disabled = false;
+    if (error instanceof WhipError) console.error(`WHIP refused the offer (${error.status}): ${error.message}`);
+    else throw error;
+  }
+});
+
+stopButton?.addEventListener("click", async () => {
+  stopButton.disabled = true;
+  await stopBroadcast?.();
+  stopBroadcast = null;
+  if (startButton) startButton.disabled = false;
+});
+```
+
+To share a screen instead of the camera, use `navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })`.
+
+</Step>
+<Step>
+
+### Watch and end
+
+The stream turns `connected`, then `active`, exactly as with an encoder, and plays at `https://videos.example.com/v/{playbackId}`. Clicking **Stop** sends `DELETE` to the session URL, which counts as the encoder leaving: the stream waits out its reconnect window, then the session ends and its recording is saved. To end it at once, call `POST /api/v1/live-streams/{id}/complete` from your server. See [Go live with OBS](/docs/guides/go-live-with-obs) for the statuses and the recording.
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+- The preview shows the camera, and after **Go live** the stream's `status` is `active` (`GET /api/v1/live-streams/{id}`).
+- The watch page plays the stream a few seconds behind the preview.
+- `GET /api/v1/live-streams/{id}/health` shows the resolution and frame rate the browser sends.
+
+## Common problems
+
+| Status or symptom                       | Cause and fix                                                                                                                                                                      |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `409` on `publish-token`                | The stream is disabled, in passthrough mode, or its live server has no WebRTC. The error says which.                                                                               |
+| `401` from the WHIP endpoint            | The token is missing, invalid or expired, or the stream key was reset after it was minted. Mint a new one right before publishing.                                                 |
+| `403` from the WHIP endpoint            | The stream is disabled, already live, in passthrough mode, live streaming is off, or the recordings volume is nearly full.                                                         |
+| `404` from the WHIP endpoint            | The stream's live server does not take WebRTC.                                                                                                                                     |
+| `503` from the WHIP endpoint            | The live server could not be reached. Try again after the `Retry-After` seconds.                                                                                                   |
+| The offer succeeds, no video arrives    | The browser cannot reach UDP `LIVE_WEBRTC_UDP_PORT`, or `LIVE_WEBRTC_HOSTS` lacks the address it should use. Behind strict networks, the operator can add TURN (`LIVE_TURN_URLS`). |
+| `getUserMedia` throws `NotAllowedError` | The user refused, or the page is not served over HTTPS.                                                                                                                            |
+
+For background, see [Going live from the browser](/docs/live/going-live-from-the-browser).

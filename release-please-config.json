@@ -7,6 +7,15 @@
       "release-type": "node",
       "package-name": "vidcastx",
       "changelog-path": "CHANGELOG.md",
+      "bump-minor-pre-major": true,
+      "exclude-paths": ["packages/player"]
+    },
+    "packages/player": {
+      "release-type": "node",
+      "package-name": "@vidcastx/player",
+      "component": "player",
+      "include-component-in-tag": true,
+      "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true
     }
   }

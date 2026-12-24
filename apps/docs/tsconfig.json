@@ -4,7 +4,7 @@
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "dist", ".source", ".tanstack"],
   "compilerOptions": {
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
 
     /* ─── Workspace paths ────────────────────────────── */
     "paths": {

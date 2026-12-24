@@ -1,0 +1,444 @@
+---
+title: Webhooks
+description: Get an HTTP POST from Vidcastx when a video is ready, an upload finishes or a stream goes live, signed so you can trust it, with retries for an hour.
+---
+
+A webhook endpoint is a URL on your server that Vidcastx calls when something happens in your organization: a video finished transcoding, a direct upload completed, a live stream went live. Your server reacts to the event instead of polling the API. Each organization can have several endpoints, each with its own URL, signing secret and choice of events.
+
+The [event reference](/docs/integrations/webhook-events) lists every event and its payload. [Verifying webhooks](/docs/api-reference/verifying-webhooks) shows how to check the signature in TypeScript, Python and Go.
+
+<Mermaid
+  chart={`
+sequenceDiagram
+  participant V as Vidcastx API
+  participant Y as Your endpoint
+  V->>V: Event happens, one delivery per endpoint
+  V->>Y: POST JSON, signed with Vidcastx-Signature
+  alt 2xx within 10 seconds
+    Y-->>V: 200 OK
+    V->>V: Delivery succeeded
+  else Error, timeout or other status
+    Y-->>V: 500
+    V->>V: Wait, then try again (31 attempts over about 24 hours)
+  end
+`}
+/>
+
+## Add an endpoint
+
+Owners and admins manage endpoints, in the dashboard or with an API key. Members cannot see them, because an endpoint receives data about every video in the organization.
+
+### In the dashboard
+
+<Steps>
+<Step>
+
+Open **Developers**, then **Webhooks**, and click **Add webhook**.
+
+</Step>
+<Step>
+
+Enter the **Endpoint URL** and, if you like, a **Description**. Leave **Enabled** on.
+
+</Step>
+<Step>
+
+To receive only some events, choose **Selected events** and tick them. With **All events**, every event is sent, including event types added in later versions.
+
+</Step>
+<Step>
+
+Choose **Add webhook**, then copy **Your signing secret**. The dashboard shows it once. Store it where your server reads its configuration, for example as `VIDCASTX_WEBHOOK_SECRET`.
+
+</Step>
+</Steps>
+
+![The Webhooks page with two enabled endpoints, their descriptions and the events each one receives.](/images/dashboard/webhooks.webp)
+
+### With the API
+
+```bash
+curl https://videos.example.com/api/v1/webhooks \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.example.com/webhooks/vidcastx",
+    "description": "Production app",
+    "events": ["video.ready", "video.failed"]
+  }'
+```
+
+```json
+{
+  "id": "wh_Ab4Tn8Qz2LkV6pXr1WcYe",
+  "url": "https://www.example.com/webhooks/vidcastx",
+  "description": "Production app",
+  "enabled": true,
+  "events": ["video.ready", "video.failed"],
+  "createdAt": "2026-12-10T08:52:17.204Z",
+  "updatedAt": "2026-12-10T08:52:17.204Z",
+  "secret": "whsec_…"
+}
+```
+
+The `secret` is in this response only. `GET /api/v1/webhooks` and `GET /api/v1/webhooks/{id}` never return it. If you lose it, [rotate it](#rotate-the-signing-secret).
+
+| Field         | Type             | Description                                                                                                |
+| ------------- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `url`         | string           | Where to send events, up to 2,048 characters. `http` or `https`. See [URL rules](#url-rules).              |
+| `description` | string or null   | A note for people, up to 500 characters.                                                                   |
+| `enabled`     | boolean          | Whether events are sent. `true` by default.                                                                |
+| `events`      | array of strings | The event types to send, each listed once. Omitted or empty means every event, including ones added later. |
+
+The API reference has the full operations: [Create a webhook endpoint](/docs/api-reference/webhooks/create-a-webhook-endpoint), [Update a webhook endpoint](/docs/api-reference/webhooks/update-a-webhook-endpoint), [List webhook endpoints](/docs/api-reference/webhooks/list-webhook-endpoints) and [Delete a webhook endpoint](/docs/api-reference/webhooks/delete-a-webhook-endpoint).
+
+## Choose events
+
+Subscribe to the events your code acts on. A typical app that uploads videos needs `video.ready` and `video.failed`. One that uses [direct uploads](/docs/video/uploads) adds the `upload.*` events, and one that runs [live streams](/docs/live) adds `live_stream.active`, `live_stream.idle` and `live_session.ended`.
+
+To receive every event under a prefix, subscribe to a wildcard such as `video.*` or `live_stream.*`. A wildcard also matches event types that later versions of Vidcastx add under that prefix. The prefix must match at least one event type today, so a typo such as `vdeo.*` is refused with a 400.
+
+An endpoint with no event filter also receives event types that later versions of Vidcastx add. If your handler rejects types it does not know, it will fail on those; answer 2xx and ignore them instead.
+
+`webhook.test` cannot be subscribed to. It is sent only when you ask for it ([Send a test event](#send-a-test-event)).
+
+## The request Vidcastx sends
+
+Each delivery is one `POST` to the endpoint's URL, with these headers:
+
+| Header                 | Value                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Content-Type`         | `application/json`                                                                                                  |
+| `User-Agent`           | `Vidcastx-Webhooks/1`                                                                                               |
+| `Vidcastx-Signature`   | `t=<unix seconds>,v1=<hex HMAC-SHA256>`, described in [Verifying webhooks](/docs/api-reference/verifying-webhooks). |
+| `Vidcastx-Event-Id`    | The event's `evt_…` ID, the same on every attempt and every endpoint. Use it to skip events you already handled.    |
+| `Vidcastx-Delivery-Id` | The delivery's `whd_…` ID. A resend gets a new one.                                                                 |
+| `Vidcastx-Attempt`     | `1` for the first attempt, `2` for the first retry, and so on.                                                      |
+
+The body is the event envelope:
+
+```json
+{
+  "id": "evt_9fLp2RkW7cXv4BqN1TzMs",
+  "type": "video.ready",
+  "createdAt": "2026-12-10T09:33:47.962Z",
+  "data": {
+    "id": "vid_7Qm2XkP9bTzR4nWc8LhJd",
+    "status": "ready",
+    "playbackId": "pb_Hs3Kd8Vq1ZxN6tYw0RmPe"
+  }
+}
+```
+
+The `data` object is shortened here. It holds the whole object the event is about, in the shape the API returns, with one difference for videos: `thumbnailUrl` and `previewUrl` point at the poster and preview routes of the playback API, which never expire, instead of presigned links that would expire before a retry: the video, the upload, the live stream, the session or the simulcast target. See the [event reference](/docs/integrations/webhook-events) for each one.
+
+## Respond to a delivery
+
+Answer with any 2xx status within 10 seconds. Vidcastx keeps the first 1,024 characters of the response body in the delivery log (`lastResponseBody`), so an error message your server returns is visible there.
+
+Everything else counts as a failure and is tried again: a 3xx (redirects are not followed), a 4xx, a 5xx, a refused connection, a TLS error, or no response within 10 seconds. The 10 seconds cover the whole attempt, including trying each address the host name resolves to.
+
+Verify the signature before you trust the body, and answer quickly. If handling an event takes longer than a few seconds, store it, answer 2xx, and do the work in a background job.
+
+## Retries
+
+A delivery gets 31 attempts over about 24 hours, so an endpoint that is down for an afternoon or a night catches up on its own. After each failure Vidcastx waits twice as long as the time before, up to one hour:
+
+| Attempt | Sent after the previous attempt failed |
+| ------- | -------------------------------------- |
+| 1       | Right away                             |
+| 2       | 30 seconds                             |
+| 3       | 1 minute                               |
+| 4       | 2 minutes                              |
+| 5       | 4 minutes                              |
+| 6       | 8 minutes                              |
+| 7       | 16 minutes                             |
+| 8       | 32 minutes                             |
+| 9 to 31 | 1 hour                                 |
+
+If the last attempt fails too, the delivery is marked `failed` and Vidcastx stops trying. You can still [send it again](#recover-a-failed-delivery).
+
+Vidcastx sends at most 3 deliveries to one endpoint at a time (`WEBHOOK_ENDPOINT_CONCURRENCY`), so a burst of events or a slow endpoint does not hold up the deliveries to your other endpoints. Deliveries over that limit wait a few seconds; the wait does not count as an attempt.
+
+Some failures stop the retries at once, because trying again would not help or would not be safe:
+
+| `lastError`                                                       | Cause                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `Endpoint is disabled`                                            | The endpoint was disabled after the event was created.                                            |
+| `Organization was deleted`                                        | The organization was deleted.                                                                     |
+| `URL host could not be resolved`                                  | The host name did not resolve when Vidcastx tried to send, even if the DNS failure was temporary. |
+| `URL must not point to a private, loopback or link-local address` | The host name now resolves to a private address.                                                  |
+
+Each attempt is signed again with a fresh timestamp, so a retry passes the 5-minute timestamp check even an hour after the event.
+
+## The delivery log
+
+Vidcastx keeps a row for every delivery: one per event and endpoint. Read it to see what was sent, what your server answered, and when the next attempt is due.
+
+In the dashboard, open an endpoint. Its page lists each delivery's event, status (**Pending**, **Delivered** or **Failed**), last response, attempts and time, 50 at first with **Load more** for older ones, and refreshes every 10 seconds. Click a delivery to see its attempts, the response, the payload, the event ID and when it was delivered.
+
+![The delivery log with a pending video.ready delivery after 6 attempts that got no answer.](/images/dashboard/webhook-deliveries.webp)
+
+![A delivery's page: the event ID, Delivered: Not yet, the next attempt, the error from the DNS lookup and the JSON payload with a copy button.](/images/dashboard/webhook-delivery-payload.webp)
+
+With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. See [List deliveries](/docs/api-reference/webhooks/list-deliveries). It takes these query parameters:
+
+| Parameter   | Description                                                             |
+| ----------- | ----------------------------------------------------------------------- |
+| `limit`     | 1 to 100, 50 by default.                                                |
+| `status`    | `pending`, `succeeded` or `failed`.                                     |
+| `eventType` | One event type, such as `video.ready`.                                  |
+| `since`     | Only deliveries created at or after this ISO 8601 time.                 |
+| `cursor`    | The `nextCursor` of the previous page. `nextCursor` is null at the end. |
+
+`GET /api/v1/webhooks/{id}/deliveries/{deliveryId}` returns one delivery.
+
+| Field              | Type            | Description                                                                                                               |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | string          | `whd_…`                                                                                                                   |
+| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                                                  |
+| `eventType`        | string          | Such as `video.ready`.                                                                                                    |
+| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                                                       |
+| `attemptCount`     | integer         | Attempts made so far.                                                                                                     |
+| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                                                     |
+| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error.                              |
+| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                                                   |
+| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                                                 |
+| `finalAttemptAt`   | string or null  | About when the last attempt is made if the endpoint keeps failing. Null once the delivery is settled.                     |
+| `subject`          | object or null  | What the event is about: `type` (`video`, `upload`, `live_stream`, `simulcast_target`), `id` and its `title` at the time. |
+| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                                                          |
+| `createdAt`        | string          | When the delivery was created, which is when the event happened.                                                          |
+| `payload`          | object          | The envelope that was, or will be, sent.                                                                                  |
+
+Deleting an endpoint deletes its delivery log. Settled deliveries are deleted after 30 days (`RETENTION_WEBHOOK_DELIVERY_DAYS` on a self-hosted server).
+
+### Recover a failed delivery
+
+Send any delivery again: in the dashboard, open it and click **Resend**, or with the API:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/deliveries/whd_K2mQ8vTz5NcR1xLp7WbHa/retry \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "deliveryId": "whd_P4nW1xKc8TzQ3vLm6RbYa" }
+```
+
+The resend is a new delivery with its own ID and a full set of attempts. It carries the same event, with the same event `id`, so a handler that skips repeats stays correct.
+
+To catch up after an outage, send every failed event again at once:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/deliveries/retry-failed \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "since": "2026-12-09T00:00:00Z" }'
+```
+
+```json
+{ "queued": 12 }
+```
+
+It resends each event whose delivery to this endpoint failed since `since` (leave it out for every failed delivery in the log) and that has not been delivered, or queued again, since. One call resends up to 1,000 events; call it again for more.
+
+## Endpoint health
+
+When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows the endpoint as **Failing** and since when. The API returns the same as `consecutiveFailures` and `failingSince`; `GET /api/v1/webhooks/{id}` adds `successRate24h`, `retrying`, `failedEvents` (what `retry-failed` would send again), `lastFailure`, `turnsOffAt`, `turnsOffAfterDays`, `maxAttempts` and `deliveryLogDays`. The first delivery that succeeds clears both.
+
+An endpoint that keeps failing for 5 days is turned off: `enabled` becomes false, `disabledReason` says why, and the owners and admins get a second email. Fix the endpoint, turn it on again (which clears the reason), and [resend what it missed](#recover-a-failed-delivery). A self-hosted server sets the number of days with `WEBHOOK_AUTO_DISABLE_DAYS`; `0` never turns an endpoint off.
+
+## Send a test event
+
+Send a `webhook.test` event to check the URL, your signature check and your firewall. In the dashboard, open the endpoint and click **Send test event**. With the API:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/test \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "deliveryId": "whd_K2mQ8vTz5NcR1xLp7WbHa" }
+```
+
+The test event goes to that endpoint only, whatever its event filter. It is signed, retried and logged like any other delivery. Its body:
+
+```json
+{
+  "id": "evt_Ec7Wq1Tz4XkL9vRm2PbNd",
+  "type": "webhook.test",
+  "createdAt": "2026-12-10T08:55:03.219Z",
+  "data": { "message": "This is a test event from Vidcastx." }
+}
+```
+
+A test sent to a disabled endpoint is logged as failed with `Endpoint is disabled`.
+
+## Disable or delete an endpoint
+
+Turn **Enabled** off in the dashboard, or send `PATCH /api/v1/webhooks/{id}` with `{ "enabled": false }`, to pause an endpoint. A disabled endpoint gets no new events, and deliveries still waiting for a retry stop with `Endpoint is disabled`. Events that happen while it is disabled are not kept for later.
+
+Deleting the endpoint (**Delete** in its menu, or `DELETE /api/v1/webhooks/{id}`) stops all deliveries and removes its delivery log.
+
+## Rotate the signing secret
+
+Rotate the secret when it may have leaked, or when you lose it. In the dashboard, choose **Rotate secret** in the endpoint's menu. With the API:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/rotate-secret \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "secret": "whsec_…" }
+```
+
+By default the old secret stops working at once: every attempt from then on, retries of older events included, is signed with the new one. To switch without dropping events, keep the old secret signing for a while:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/rotate-secret \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "expiresInSeconds": 86400 }'
+```
+
+Until then each delivery carries two signatures, `t=…,v1=<new>,v1=<old>`, and a receiver that checks any `v1=` against its secret accepts it with either. Deploy the new secret within that time. `expiresInSeconds` takes up to 7 days; the response says when the old secret stops (`previousSecretExpiresAt`).
+
+Signing secrets are stored encrypted when the server sets `DATA_ENCRYPTION_KEY`.
+
+## Ordering and duplicates
+
+Deliveries run in parallel and retries come later, so events can reach you out of order: `video.ready` can arrive before `video.processing`, and a retried `video.updated` can arrive after a newer one. Your handler must not assume an order.
+
+- Use the event's `createdAt` to tell which of two events about the same object is newer, or fetch the object from the API when you need its current state.
+- The same event can arrive more than once, for example when your server handled it but the answer was lost. Store the IDs of the events you handled and skip repeats. The event `id` stays the same on every retry, and across all your endpoints.
+
+A video's status events (`video.processing`, `video.ready`, `video.failed`) are recorded in the same database transaction as the status change, so one is never lost when the change is saved. Every event is stored before it is queued; if the queue is briefly unavailable, a job that runs every minute sends what was left behind.
+
+## Handle events in Node.js
+
+A complete receiver in TypeScript with `node:http` and `node:crypto`, without dependencies. It reads the raw body, verifies the signature, skips repeats and answers 2xx when the event is handled, or 500 so that Vidcastx tries again.
+
+```ts title="server.ts"
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createServer, type IncomingMessage } from "node:http";
+
+interface VidcastxEvent {
+  id: string;
+  type: string;
+  createdAt: string;
+  data: { id?: string; status?: string; failureReason?: string | null };
+}
+
+const SECRET = process.env.VIDCASTX_WEBHOOK_SECRET ?? "";
+const TOLERANCE_SECONDS = 300;
+const MAX_BODY_BYTES = 1024 * 1024;
+
+// Keep handled event IDs in your database in production.
+const handled = new Set<string>();
+
+async function readBody(request: IncomingMessage): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function isSignedByVidcastx(header: string | string[] | undefined, body: Buffer): boolean {
+  if (typeof header !== "string") return false;
+  let timestamp = Number.NaN;
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const [key, value = ""] = part.split("=");
+    if (key === "t") timestamp = Number(value);
+    if (key === "v1") signatures.push(value);
+  }
+  if (!Number.isInteger(timestamp) || signatures.length === 0) return false;
+  if (Math.abs(Date.now() / 1000 - timestamp) > TOLERANCE_SECONDS) return false;
+
+  const expected = createHmac("sha256", SECRET).update(`${timestamp}.`).update(body).digest();
+  return signatures.some((signature) => {
+    const received = Buffer.from(signature, "hex");
+    return received.length === expected.length && timingSafeEqual(received, expected);
+  });
+}
+
+async function handleEvent(event: VidcastxEvent): Promise<void> {
+  switch (event.type) {
+    case "video.ready": {
+      console.log(`Video ${event.data.id} can play`);
+      break;
+    }
+    case "video.failed": {
+      console.log(`Video ${event.data.id} failed: ${event.data.failureReason}`);
+      break;
+    }
+    default: {
+      // An event this code does not use: answer 2xx and move on.
+      break;
+    }
+  }
+}
+
+const server = createServer(async (request, response) => {
+  if (request.method !== "POST" || request.url !== "/webhooks/vidcastx") {
+    response.writeHead(404).end();
+    return;
+  }
+
+  const body = await readBody(request);
+  if (body === null) {
+    response.writeHead(413).end();
+    return;
+  }
+  if (!isSignedByVidcastx(request.headers["vidcastx-signature"], body)) {
+    response.writeHead(400).end("Invalid signature");
+    return;
+  }
+
+  const event: VidcastxEvent = JSON.parse(body.toString("utf8"));
+  if (!handled.has(event.id)) {
+    try {
+      await handleEvent(event);
+      handled.add(event.id);
+    } catch (error) {
+      console.error(`Could not handle ${event.type} ${event.id}`, error);
+      response.writeHead(500).end();
+      return;
+    }
+  }
+  response.writeHead(204).end();
+});
+
+server.listen(3000, () => {
+  console.log("Listening on http://localhost:3000/webhooks/vidcastx");
+});
+```
+
+Node.js lowercases header names, so the signature is in `request.headers["vidcastx-signature"]`. With a framework, make sure you get the raw body: a JSON body parser that runs first changes the bytes and the signature no longer matches. [Verifying webhooks](/docs/api-reference/verifying-webhooks#keep-the-raw-body) shows how in Express, Next.js, Flask, FastAPI and Go.
+
+## URL rules
+
+Vidcastx checks the URL when you save it and again before every attempt:
+
+- It must be `http` or `https`, and must not contain a user name or password.
+- Its host must resolve, and none of its addresses may be private, loopback, link-local or otherwise reserved: `10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, the IPv6 equivalents, and similar ranges.
+- Vidcastx connects to the addresses it checked, so a DNS answer that changes between the check and the request cannot point it at your internal network. The `Host` header and the TLS server name stay those of your URL.
+
+This stops anyone who can add an endpoint from using your Vidcastx server to reach services on its private network. Use `https` for anything outside your own network, since the body is readable in transit with `http`.
+
+On an install where every receiver is on a private network, a server administrator can turn the address check off with `WEBHOOKS_ALLOW_PRIVATE_URLS=true` (in `prod.env` for a Docker Compose install). Keep it `false` on an install that other people can sign up to. See [Configuration](/docs/self-hosting/configuration) and [Security](/docs/self-hosting/security).
+
+## Test on your own machine
+
+Your laptop is not reachable from your Vidcastx server, and `localhost` is refused by the URL rules. Two ways around it:
+
+- Expose your local server through a tunnel and use its public HTTPS URL as the endpoint, for example with `ngrok http 3000` or `cloudflared tunnel --url http://localhost:3000`.
+- When Vidcastx itself runs on your machine for development, set `WEBHOOKS_ALLOW_PRIVATE_URLS=true` in its environment and use `http://localhost:3000/webhooks/vidcastx`. If the API runs in a Docker container, `localhost` is that container: use an address of your machine that the container can reach.
+
+Then click **Send test event** and watch the delivery log until it shows **Delivered**.

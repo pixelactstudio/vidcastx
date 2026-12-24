@@ -5,26 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./env": "./src/env.ts"
+    "./env": "./src/env.ts",
+    "./options": "./src/options.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "with-env": "dotenv -e ../../.env --"
   },
-  "prettier": "@vidcastx/prettier",
   "devDependencies": {
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "dotenv-cli": "^11.0.0",
-    "eslint": "^9.39.4"
+    "dotenv-cli": "^11.0.0"
   },
   "dependencies": {
     "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/env-files": "workspace:*",
     "ioredis": "5.10.0",
     "zod": "^4.3.6"
   }

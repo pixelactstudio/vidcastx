@@ -1,3 +1,10 @@
-export { SignupForm } from "./components/signup-form";
-export { AuthHeader } from "./components/auth-header";
-export { LoginForm } from "./components/login-form";
+export { signOut } from "./api/auth-actions";
+export { SignedInAs } from "./components/signed-in-as";
+export { useSignOut } from "./hooks/use-sign-out";
+export { ForgotPasswordForm } from "./components/forgot-password-form";
+export { ResetPasswordForm } from "./components/reset-password-form";
+export { SignInForm } from "./components/sign-in-form";
+export { SignUpForm } from "./components/sign-up-form";
+export { TwoFactorForm } from "./components/two-factor-form";
+export { ProviderIcon } from "./components/provider-icon";
+export { SOCIAL_PROVIDERS } from "./utils/social-providers";

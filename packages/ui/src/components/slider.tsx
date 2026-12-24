@@ -2,12 +2,13 @@ import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
+/** Only where the exact number does not matter. */
 function Slider({ className, defaultValue, value, min = 0, max = 100, ...props }: SliderPrimitive.Root.Props) {
-  const _values = Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max];
+  const _values = Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [value ?? min];
 
   return (
     <SliderPrimitive.Root
-      className={cn("data-horizontal:w-full data-vertical:h-full", className)}
+      className={cn("w-full", className)}
       data-slot="slider"
       defaultValue={defaultValue}
       value={value}
@@ -16,23 +17,17 @@ function Slider({ className, defaultValue, value, min = 0, max = 100, ...props }
       thumbAlignment="edge"
       {...props}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
-        <SliderPrimitive.Track
-          data-slot="slider-track"
-          className="bg-muted relative grow overflow-hidden rounded-none select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
-        >
-          <SliderPrimitive.Indicator
-            data-slot="slider-range"
-            className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
-          />
+      <SliderPrimitive.Control className="relative flex h-6 w-full touch-none items-center select-none data-disabled:opacity-50">
+        <SliderPrimitive.Track data-slot="slider-track" className="bg-track relative h-1.5 w-full rounded-full select-none">
+          <SliderPrimitive.Indicator data-slot="slider-range" className="bg-primary h-full rounded-full select-none" />
+          {Array.from({ length: _values.length }, (_, index) => (
+            <SliderPrimitive.Thumb
+              data-slot="slider-thumb"
+              key={index}
+              className="border-primary has-focus-visible:ring-ring has-focus-visible:ring-offset-background block size-5 shrink-0 rounded-full border-2 bg-white select-none after:absolute after:-inset-2 has-focus-visible:ring-2 has-focus-visible:ring-offset-2"
+            />
+          ))}
         </SliderPrimitive.Track>
-        {Array.from({ length: _values.length }, (_, index) => (
-          <SliderPrimitive.Thumb
-            data-slot="slider-thumb"
-            key={index}
-            className="border-ring ring-ring/50 relative block size-3 shrink-0 rounded-none border bg-white transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-1 focus-visible:ring-1 focus-visible:outline-hidden active:ring-1 disabled:pointer-events-none disabled:opacity-50"
-          />
-        ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>
   );

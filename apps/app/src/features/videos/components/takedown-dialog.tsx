@@ -1,0 +1,72 @@
+import { useState } from "react";
+
+import { Button } from "@vidcastx/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
+import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
+import { Textarea } from "@vidcastx/ui/components/textarea";
+
+import { DialogCancel } from "#app/components/dialog-parts";
+import { useTakedown } from "#app/features/videos/api/video-mutations";
+
+interface TakedownDialogProps {
+  videoId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** Takes the video down after asking why (owners and admins, MKT-36). */
+export function TakedownDialog({ videoId, open, onOpenChange }: TakedownDialogProps) {
+  const [reason, setReason] = useState("");
+  const takedown = useTakedown(videoId);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Take this video down?</DialogTitle>
+          <DialogDescription>
+            It stops playing everywhere until you reinstate it. Its open reports are marked as actioned.
+          </DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="takedown-reason">Reason</FieldLabel>
+          <Textarea
+            id="takedown-reason"
+            className="min-h-21"
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value);
+            }}
+          />
+          <FieldDescription>Shown to your team, never to viewers.</FieldDescription>
+        </Field>
+        <DialogFooter>
+          <DialogCancel />
+          <Button
+            variant="destructive"
+            disabled={reason.trim() === "" || takedown.isPending}
+            onClick={() => {
+              takedown.mutate(
+                { action: "takedown", reason: reason.trim() },
+                {
+                  onSuccess: () => {
+                    onOpenChange(false);
+                    setReason("");
+                  },
+                },
+              );
+            }}
+          >
+            Take down
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,175 +1,187 @@
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  BarChart3,
-  Copy,
-  Download,
-  Eye,
-  EyeOff,
-  FolderInput,
-  Globe,
-  Link as LinkIcon,
-  MoreVertical,
-  Pencil,
-  Share2,
-  Trash2,
-} from "lucide-react";
+import { Film01, Lock01, Pin01 } from "@untitledui/icons";
 
-import { Button } from "@vidcastx/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
+import { Checkbox } from "@vidcastx/ui/components/checkbox";
+import { Progress } from "@vidcastx/ui/components/progress";
+import { cn } from "@vidcastx/ui/lib/utils";
 
-import { VideoThumb } from "#app/components/video-thumb";
+import type { VideoStatus } from "#app/features/videos/utils/video-status";
+import { LocalDate } from "#app/components/local-date";
+import { StatusBadge } from "#app/components/status-badge";
+import { STATUS_LABELS } from "#app/features/videos/utils/video-status";
+import { formatDuration, formatViews } from "#app/lib/format";
+import { useReducedMotion } from "#app/lib/use-reduced-motion";
 
-interface VideoCardVideo {
+/** What a video card needs; every listing of videos provides it. */
+export interface VideoCardData {
   id: string;
   title: string;
-  description: string | null;
-  visibility: string;
-  status: string;
+  status: VideoStatus;
   duration: number | null;
-  resolution: string | null;
-  createdAt: string | Date;
+  views: number;
+  pinned?: boolean;
+  /** A private video shows "Private" with a lock instead of the views. */
+  visibility?: "private" | "public";
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
+  createdAt: Date | string;
+  /** Percent of the running transcode, where the listing knows it. */
+  progress?: number | null;
+  /** Why processing failed, where the listing knows it. */
+  failureReason?: string | null;
 }
 
-const pad2 = (n: number) => n.toString().padStart(2, "0");
-
-function formatDuration(seconds: number | null | undefined) {
-  if (!seconds || seconds <= 0) return null;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+interface VideoCardProps {
+  video: VideoCardData;
+  /** A menu shown beside the title. */
+  actions?: ReactNode;
+  /** What a failed video offers on its poster, e.g. "Replace file". */
+  failedAction?: ReactNode;
+  /** Shows a checkbox in the poster's corner; `selecting` keeps it visible on every card. */
+  selection?: { selected: boolean; selecting: boolean; onSelectedChange: (selected: boolean) => void };
 }
 
-function formatRelative(date: string | Date) {
-  const d = new Date(date);
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604_800) return `${Math.floor(diff / 86_400)}d ago`;
-  return d.toLocaleDateString();
-}
+const POSTER = "relative block aspect-video w-full overflow-hidden rounded-md";
+const FOCUS = "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
-function VisibilityIcon({ visibility }: { visibility: string }) {
-  if (visibility === "public") return <Globe className="h-3 w-3" />;
-  if (visibility === "unlisted") return <Eye className="h-3 w-3" />;
-  return <EyeOff className="h-3 w-3" />;
-}
-
-export function VideoCard({ video }: { video: VideoCardVideo }) {
-  const duration = formatDuration(video.duration);
-
+/** The poster of a video that does not play yet: its state, how far along it is and what to do about it. */
+function Waiting({ video, action }: { video: VideoCardData; action?: ReactNode }) {
+  const label = STATUS_LABELS[video.status];
+  const percent = typeof video.progress === "number" ? video.progress : null;
   return (
-    <div className="group flex flex-col gap-3">
-      <Link to="/dashboard/videos/$videoId" params={{ videoId: video.id }} className="block">
-        <VideoThumb
-          poster={video.thumbnailUrl}
-          preview={video.previewUrl}
-          title={video.title}
-          status={video.status}
-          duration={duration}
+    // Clicks pass through to the link under it, except on the action.
+    <div className="pointer-events-none relative flex size-full flex-col items-center justify-center gap-3 px-3 text-center">
+      <StatusBadge status={label} size="md">
+        {percent === null ? label : `${label} ${String(percent)}%`}
+      </StatusBadge>
+      {percent === null ? null : (
+        <Progress
+          value={percent}
+          aria-label={`Processing progress of ${video.title}`}
+          className="w-30 *:data-[slot=progress-track]:h-2"
         />
-      </Link>
-
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <Link to="/dashboard/videos/$videoId" params={{ videoId: video.id }} className="block">
-            <h3 className="line-clamp-2 text-sm leading-snug font-semibold group-hover:underline">{video.title}</h3>
-          </Link>
-          {video.description && <p className="text-muted-foreground line-clamp-1 text-xs">{video.description}</p>}
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1">
-              <VisibilityIcon visibility={video.visibility} />
-              <span className="capitalize">{video.visibility}</span>
-            </span>
-            <span>•</span>
-            <span>{formatRelative(video.createdAt)}</span>
-            {video.resolution && (
-              <>
-                <span>•</span>
-                <span className="font-mono">{video.resolution}</span>
-              </>
-            )}
-          </div>
-        </div>
-
-        <VideoCardMenu videoId={video.id} />
-      </div>
+      )}
+      {video.status === "failed" && video.failureReason ? (
+        <p className="text-secondary-foreground line-clamp-2 text-sm">{video.failureReason}</p>
+      ) : null}
+      {video.status === "failed" && action ? <div className="pointer-events-auto">{action}</div> : null}
     </div>
   );
 }
 
-function VideoCardMenu({ videoId: _videoId }: { videoId: string }) {
+function Poster({ video, previewing }: { video: VideoCardData; previewing: boolean }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 data-[state=open]:opacity-100"
-            aria-label="Video actions"
+    <>
+      {video.thumbnailUrl ? (
+        <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+      ) : (
+        <div className="bg-muted text-icon flex size-full items-center justify-center">
+          <Film01 className="size-6" />
+        </div>
+      )}
+      {previewing && video.previewUrl ? (
+        <video
+          src={video.previewUrl}
+          className="absolute inset-0 size-full object-cover"
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+      ) : null}
+      <span className="bg-media-chip text-media-fg absolute right-2 bottom-2 rounded-xs px-1.5 py-0.5 text-xs font-medium tabular-nums">
+        {formatDuration(video.duration)}
+      </span>
+      {video.pinned ? (
+        <span className="bg-media-chip text-media-fg absolute top-2 right-2 flex size-5.5 items-center justify-center rounded-xs">
+          <Pin01 className="size-3" aria-label="Pinned" />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** A video in a grid: poster or state, title, views and age, its menu. */
+export function VideoCard({ video, actions, failedAction, selection }: VideoCardProps) {
+  const [hovered, setHovered] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const ready = video.status === "ready";
+  const previewing = hovered && !reducedMotion && ready && Boolean(video.previewUrl);
+
+  return (
+    <div
+      className={cn(
+        "group/video relative isolate flex min-w-0 flex-col gap-3",
+        // The selection's ground reaches 8px past the card.
+        selection?.selected && "before:bg-selected before:absolute before:-inset-2 before:-z-10 before:rounded-xl",
+      )}
+    >
+      {ready ? (
+        <Link
+          to="/videos/$videoId"
+          params={{ videoId: video.id }}
+          aria-label={video.title}
+          className={cn(POSTER, FOCUS)}
+          onPointerEnter={() => {
+            setHovered(true);
+          }}
+          onPointerLeave={() => {
+            setHovered(false);
+          }}
+        >
+          <Poster video={video} previewing={previewing} />
+          <span aria-hidden className="border-media-edge pointer-events-none absolute inset-0 rounded-md border" />
+        </Link>
+      ) : (
+        <div className={cn(POSTER, "bg-secondary border-border border")}>
+          <Link
+            to="/videos/$videoId"
+            params={{ videoId: video.id }}
+            aria-label={video.title}
+            className={cn("absolute inset-0 rounded-md", FOCUS)}
           />
-        }
-      >
-        <MoreVertical className="h-4 w-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <Pencil className="h-4 w-4" />
-            Edit metadata
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <FolderInput className="h-4 w-4" />
-            Move to folder
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Copy className="h-4 w-4" />
-            Duplicate
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <Share2 className="h-4 w-4" />
-            Share
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <LinkIcon className="h-4 w-4" />
-            Copy link
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Download className="h-4 w-4" />
-            Download source
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Eye className="h-4 w-4" />
-            View public page
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">
-          <Trash2 className="h-4 w-4" />
-          Move to trash
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <Waiting video={video} action={failedAction} />
+        </div>
+      )}
+      <div className="flex items-start gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="text-foreground line-clamp-2 text-sm font-semibold" title={video.title}>
+            {video.title}
+          </p>
+          <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-sm">
+            {ready && video.visibility === "private" ? (
+              <>
+                <Lock01 className="size-3.5" aria-hidden />
+                Private ·
+              </>
+            ) : null}
+            {ready && video.visibility !== "private" ? <>{formatViews(video.views)} ·</> : null}
+            <LocalDate value={video.createdAt} />
+          </p>
+        </div>
+        {actions ? <div className="-mr-1 shrink-0">{actions}</div> : null}
+      </div>
+      {selection ? (
+        <div
+          className={cn(
+            "absolute top-2 left-2 flex transition-opacity",
+            selection.selecting || selection.selected
+              ? "opacity-100"
+              : "opacity-0 group-hover/video:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          <Checkbox
+            size="md"
+            aria-label={`Select ${video.title}`}
+            checked={selection.selected}
+            onCheckedChange={(checked) => {
+              selection.onSelectedChange(checked);
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }

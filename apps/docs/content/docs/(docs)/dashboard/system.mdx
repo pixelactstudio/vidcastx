@@ -1,0 +1,32 @@
+---
+title: System
+description: See whether the server's database, Redis, storage, workers and optional services work, and what to fix.
+---
+
+**System** (sidebar, **Settings**) shows how the server is doing. Only an owner of the organization can open it. An instance administrator (`INSTANCE_ADMIN_EMAILS`) who is an owner also sees how long the server has been up, the versions, latency and hosts of its dependencies, and where the workers connect from. No password or key is ever shown. The API has the same data at `GET /v1/system/status`.
+
+## What needs you
+
+**What needs you** lists what is wrong, worst first. **How to fix it** opens the docs page that explains the fix (the link needs `VITE_DOCS_URL`; without it, the page shows the path). With nothing to fix, the page says **Everything is working**.
+
+| Issue                                       | Severity       | What it means                                                                            |
+| ------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| PostgreSQL, Redis or object storage is down | Error          | The server cannot reach it. Uploads and playback fail until it is back.                  |
+| No transcoder is connected                  | Error, warning | No transcoder worker runs. Videos stay `queued`. An error when videos already wait.      |
+| A long transcode queue                      | Warning        | More than ten videos wait per transcoder. Start more transcoders.                        |
+| A queue holds failed jobs                   | Warning        | Jobs failed after their retries. The API log says why.                                   |
+| Read-only maintenance                       | Warning        | `MAINTENANCE_MODE=read-only`: every change is refused.                                   |
+| Email is not configured                     | Warning        | Invitations, password resets and notifications are only written to the log.              |
+| Live is on but no live worker is connected  | Error          | Streams cannot start.                                                                    |
+| AI is not configured                        | Note           | No transcripts, captions, chapters, summaries or semantic search. A choice, not a fault. |
+
+Before the first video, while errors or warnings remain, the **Get started** card on **Home** shows a **Fix the server's setup** step that opens this page.
+
+## Queues, connections and optional parts
+
+- **Queues**: for each job queue, the workers connected right now and the jobs waiting, running and failed. **Transcoding** with `0` workers means no transcoder runs.
+- **Connections**: whether PostgreSQL, Redis and object storage answer, and the mail server. The first three are the checks of `GET /ready`.
+- **Optional parts**: which of them are set up: email (its provider), AI (each stage), live streaming, how segments are delivered (presigned storage URLs or a CDN), webhooks, the MCP server and imports from a URL.
+- **Release**: the version and commit the API runs.
+
+**Check again** runs every check once more. The queue counts and workers are the server's, shared by every organization on it.
