@@ -74,7 +74,7 @@ overrides:
   exact-mirror: ~0.2.7
   # Older esbuild binaries are built with a Go that has a critical crypto/tls hole (CVE-2025-68121).
   esbuild@<0.28.1: ^0.28.1
-  fast-xml-parser@<5.7.0: ^5.12.0
+  fast-xml-parser@<5.7.0: ^5.12.2
   fast-xml-parser@>=5.0.0 <5.5.6: ^5.12.0
   fast-xml-parser@>=5.0.0 <5.5.7: ^5.12.0
   file-type@>=13.0.0 <21.3.1: ^21.3.4
