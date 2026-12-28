@@ -14,11 +14,11 @@
     "test:integration": "vitest run --project integration"
   },
   "devDependencies": {
-    "@types/node": "^25.3.3",
+    "@types/node": "^25.9.13",
     "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
-    "typescript": "^6.0.2",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
 }

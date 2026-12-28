@@ -52,7 +52,7 @@ env:
   # renovate: datasource=docker depName=mwader/static-ffmpeg
   FFMPEG_IMAGE: mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c
   # renovate: datasource=docker depName=semgrep/semgrep
-  SEMGREP_IMAGE: semgrep/semgrep:1.186.0
+  SEMGREP_IMAGE: semgrep/semgrep:1.190.0
   # renovate: datasource=docker depName=ghcr.io/zaproxy/zaproxy
   ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.0
   # renovate: datasource=docker depName=grafana/k6

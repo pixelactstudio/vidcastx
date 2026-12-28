@@ -19,15 +19,15 @@
     "./email": "./src/email.ts"
   },
   "devDependencies": {
-    "@types/node": "^25.3.3",
+    "@types/node": "^25.9.13",
     "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
-    "dotenv-cli": "^11.0.0",
+    "dotenv-cli": "^11.1.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {
     "@vidcastx/redis": "workspace:^",
-    "bullmq": "^5.70.1"
+    "bullmq": "^5.81.6"
   }
 }

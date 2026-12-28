@@ -107,7 +107,7 @@ services:
   # over UDP 8189.
   # -----------------------------------------------------------------
   mediamtx:
-    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    image: bluenviron/mediamtx:1.23.0-ffmpeg@sha256:5eaaa67d61e2202458684c8b7da2c4f91f9536970a69db37858b3044a8b016d0
     container_name: vidcastx_mediamtx
     profiles: ["live"]
     # Records into ./.live-recordings as your user (1000 on most Linux machines), so the live worker

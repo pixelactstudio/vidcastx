@@ -66,17 +66,17 @@
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {
-    "@videojs/hlsjs-video": "10.8.0",
-    "@videojs/html": "10.8.0"
+    "@videojs/hlsjs-video": "10.10.0",
+    "@videojs/html": "10.10.0"
   },
   "devDependencies": {
-    "@types/node": "^25.3.3",
-    "@types/react": "^19.2.14",
+    "@types/node": "^25.9.13",
+    "@types/react": "^19.3.4",
     "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
-    "react": "19.2.4",
-    "typescript": "^6.0.2",
+    "react": "19.3.1",
+    "typescript": "^6.0.3",
     "vite": "^7.3.8",
     "vitest": "^5.1.2"
   },

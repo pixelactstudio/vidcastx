@@ -32,16 +32,16 @@
     "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0; vp config --no-agent"
   },
   "devDependencies": {
-    "@turbo/gen": "^2.10.5",
+    "@turbo/gen": "^2.11.17",
     "@vidcastx/typescript-config": "workspace:*",
-    "knip": "^6.53.0",
-    "turbo": "^2.10.5",
-    "typescript": "^6.0.2",
-    "vite-plus": "^1.9.0"
+    "knip": "^6.58.0",
+    "turbo": "^2.11.17",
+    "typescript": "^6.0.3",
+    "vite-plus": "^1.12.0"
   },
-  "packageManager": "pnpm@11.15.0",
+  "packageManager": "pnpm@11.29.1",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.24.0"
   },
   "workspaces": [
     "apps/*",

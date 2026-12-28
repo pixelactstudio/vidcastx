@@ -7,7 +7,7 @@
 set -eu
 
 # renovate: datasource=docker depName=koalaman/shellcheck
-image="koalaman/shellcheck:v0.11.0"
+image="koalaman/shellcheck:v0.12.0"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 

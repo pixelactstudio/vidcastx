@@ -541,7 +541,7 @@ services:
     # The live worker's user (node, 1000): it deletes the recordings once they are uploaded.
     user: "1000:1000"
     # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
-    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    image: bluenviron/mediamtx:1.23.0-ffmpeg@sha256:5eaaa67d61e2202458684c8b7da2c4f91f9536970a69db37858b3044a8b016d0
     environment:
       VIDCASTX_API_URL: http://api:4001
       # This server's ID in LIVE_INGEST_SERVERS, when there are several (empty: the only one). The API
