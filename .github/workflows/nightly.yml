@@ -231,7 +231,7 @@ jobs:
     name: Images (arm64)
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 60
     env:
       VIDCASTX_TAG: system
