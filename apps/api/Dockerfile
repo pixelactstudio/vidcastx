@@ -9,7 +9,7 @@
 #   /app/migrate  applies pending migrations and exits (the compose `migrate` service runs it)
 
 ARG NODE_IMAGE=node:24.24.0-bookworm-slim
-ARG BUN_IMAGE=oven/bun:1.4.5-debian
+ARG BUN_IMAGE=oven/bun:1.5.0-debian@sha256:5093ee12bc622d7a9bff71ead39a6f248e68d4161646ed6a208daa9464464709
 ARG RUNTIME_IMAGE=debian:trixie-slim
 ARG PNPM_VERSION=11.15.0
 ARG TURBO_VERSION=2.11.2
